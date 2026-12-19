@@ -1,0 +1,616 @@
+//! Shared schema used by the content compiler and by native/WASM loaders.
+#[derive(Debug, Serialize, Deserialize)]
+pub struct LaneRules {
+    pub push_start: f64,
+    pub push_cap: f64,
+    pub push_damage: f64,
+    pub super_defense: f64,
+    pub super_hp5: f64,
+    pub super_hp5_step: f64,
+    pub super_hp5_flat_through: u32,
+    pub super_hp5_last_upgrade: u32,
+    pub structure_attack_ap: f64,
+    pub melee_turret_bonus: f64,
+    pub help_range: f64,
+    pub fountain_period: f64,
+    pub fountain_range: f64,
+    pub fountain_damage: f64,
+    pub grace_duration: f64,
+    pub grace_health: f64,
+    pub grace_cap: f64,
+    pub growth_first: f64,
+    pub growth_hold: f64,
+    pub growth_wait: f64,
+    pub growth_ramp: f64,
+    pub growth_min: [f64; 2],
+    pub growth_max: [f64; 2],
+    pub sources: BTreeMap<String, Source>,
+    pub minions: [MinionDef; 4],
+    pub forts: [FortDef; 6],
+    pub turret_sight: f64,
+    pub turret_range: f64,
+    pub turret_radius: f64,
+    pub turret_as: f64,
+    pub turret_missile: f64,
+    pub wave_gap: f64,
+    pub first_wave: f64,
+    pub upgrade: f64,
+    pub shares: f64,
+    pub attack_multiplier: f64,
+    pub ward_sight: f64,
+    pub assumptions: LaneEstimates,
+    pub wave_intervals: [f64; 3],
+    pub wave_change: [f64; 2],
+    pub siege_every: f64,
+    pub aggro_range: f64,
+    pub assist_range: f64,
+    pub xp_range: f64,
+    pub speed: f64,
+    pub speed_step: f64,
+    pub speed_at: [f64; 4],
+    pub reinforced_reduction: f64,
+    pub reinforced_delay: f64,
+    pub turret_pen: f64,
+    pub plate_fractions: [f64; 5],
+    pub plate_gold: f64,
+    pub first_tower: f64,
+}
+#[derive(Debug, Serialize, Deserialize)]
+pub struct MinionDef {
+    pub hp: f64,
+    pub ad: f64,
+    pub attack_speed: f64,
+    pub range: f64,
+    pub armor: f64,
+    pub mr: f64,
+    pub radius: f64,
+    pub path_radius: f64,
+    pub gold: f64,
+    pub xp: f64,
+    pub tower_fraction: f64,
+    pub pct_hit: f64,
+}
+#[derive(Debug, Serialize, Deserialize)]
+pub struct FortDef {
+    pub hp: f64,
+    pub ad: f64,
+    pub armor: f64,
+    pub mr: f64,
+    pub global_gold: f64,
+    pub regen: f64,
+    pub respawn: f64,
+}
+#[derive(Debug, Serialize, Deserialize)]
+pub struct LaneEstimates {
+    pub super_aura: f64,
+    pub source: String,
+    pub tower_windup: f64,
+    pub melee_windup: f64,
+    pub caster_windup: f64,
+    pub siege_windup: f64,
+    pub super_windup: f64,
+    pub caster_missile: f64,
+    pub siege_missile: f64,
+    pub inhib_radius: f64,
+    pub nexus_radius: f64,
+    pub reinforced_radius: f64,
+    pub shop_radius: f64,
+}
+
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+#[derive(Debug, Serialize, Deserialize)]
+pub struct Source {
+    pub url: String,
+    pub page_id: u32,
+    pub revision: u32,
+    pub date: String,
+    pub section: String,
+    pub mode: String,
+}
+impl Source {
+    pub fn verified(&self) -> bool {
+        self.url
+            .starts_with("https://wiki.leagueoflegends.com/en-us/")
+            && self.page_id > 0
+            && self.revision > 0
+            && self.mode == "SR"
+            && !self.section.is_empty()
+    }
+}
+#[derive(Debug, Serialize, Deserialize)]
+pub struct Catalog {
+    pub champions: [ChampionDef; 10],
+    pub general: General,
+    pub kits: Vec<Kit>,
+    pub lane: LaneRules,
+    pub jungle: JungleRules,
+    pub objectives: ObjectiveRules,
+    pub items: Vec<Item>,
+}
+impl Catalog {
+    pub fn valid(&self) -> bool {
+        let mut keys = std::collections::BTreeSet::new();
+        self.kits
+            .iter()
+            .find(|kit| kit.key == "ashe")
+            .is_some_and(|kit| {
+                kit.spells[2]
+                    .stats
+                    .get("count")
+                    .is_some_and(|n| n.iter().all(|k| *k >= 2. && *k <= 256. && k.fract() == 0.))
+            })
+            && self.general.passive_every > 0
+            && self.objectives.sources.values().all(Source::verified)
+            && self.jungle.sources.values().all(Source::verified)
+            && self.jungle.monsters.len() == MonsterKind::Baron as usize + 1
+            && self.jungle.monsters.iter().enumerate().all(|(i, d)| {
+                i == d.kind as usize
+                    && self.jungle.sources.contains_key(&d.source)
+                    && d.hp.iter().all(|&n| n > 0.)
+                    && d.radius > 0.
+                    && (1..=18).contains(&d.min_level)
+            })
+            && self.lane.sources.values().all(Source::verified)
+            && self
+                .lane
+                .minions
+                .iter()
+                .all(|d| d.hp > 0. && d.attack_speed > 0. && d.radius > 0.)
+            && self.lane.forts.iter().all(|d| d.hp > 0.)
+            && self.lane.upgrade > 0.
+            && self.lane.super_hp5_flat_through <= self.lane.super_hp5_last_upgrade
+            && self.lane.super_hp5_flat_through > 0
+            && [
+                self.lane.super_hp5_step,
+                self.lane.super_hp5,
+                self.lane.structure_attack_ap,
+                self.lane.melee_turret_bonus,
+                self.lane.help_range,
+            ]
+            .into_iter()
+            .all(|x| x.is_finite() && x >= 0.)
+            && self.lane.wave_change[0] < self.lane.wave_change[1]
+            && self.lane.wave_change[0] > self.lane.first_wave
+            && self.lane.wave_gap > 0.
+            && self.lane.wave_intervals.iter().all(|n| *n > 0.)
+            && self.kits.len() == self.champions.len()
+            && self.kits.iter().all(|k| {
+                k.source.verified()
+                    && self.champions.iter().any(|c| c.key == k.key)
+                    && k.spells.iter().enumerate().all(|(i, s)| {
+                        let max = match i {
+                            0 => 18,
+                            4 => 3,
+                            _ => 5,
+                        };
+                        s.configured()
+                            && s.cast.is_finite()
+                            && s.cast >= 0.
+                            && !s.name.is_empty()
+                            && [&s.cd, &s.cost]
+                                .into_iter()
+                                .chain(s.stats.values())
+                                .all(|v| {
+                                    !v.is_empty()
+                                        && v.len() <= max
+                                        && v.iter().all(|n| n.is_finite())
+                                })
+                    })
+            })
+            && self.items.iter().all(|i| {
+                i.id != 0
+                    && i.cost > 0.
+                    && i.sell <= i.cost
+                    && i.source.verified()
+                    && i.recipe
+                        .iter()
+                        .all(|part| self.items.iter().any(|p| p.id == *part && p.cost < i.cost))
+            })
+            && self
+                .items
+                .iter()
+                .map(|i| i.id)
+                .collect::<std::collections::BTreeSet<_>>()
+                .len()
+                == self.items.len()
+            && self
+                .kits
+                .iter()
+                .map(|k| k.key.as_str())
+                .collect::<std::collections::BTreeSet<_>>()
+                .len()
+                == self.kits.len()
+            && self.general.sources.values().all(Source::verified)
+            && self.champions.iter().all(|c| {
+                c.source.verified()
+                    && keys.insert(&c.key)
+                    && c.range > 0.
+                    && c.radius > 0.
+                    && c.ms > 0.
+                    && c.hp > 0.
+                    && c.base_as > 0.
+                    && (0.0..1.0).contains(&c.windup)
+            })
+    }
+}
+#[derive(Debug, Serialize, Deserialize)]
+pub struct ChampionDef {
+    pub key: String,
+    pub source: Source,
+    pub hp: f64,
+    pub hp_up: f64,
+    pub mana: f64,
+    pub mana_up: f64,
+    pub hp5: f64,
+    pub hp5_up: f64,
+    pub mp5: f64,
+    pub mp5_up: f64,
+    pub armor: f64,
+    pub armor_up: f64,
+    pub mr: f64,
+    pub mr_up: f64,
+    pub ad: f64,
+    pub ad_up: f64,
+    pub ms: f64,
+    pub range: f64,
+    pub base_as: f64,
+    pub as_ratio: f64,
+    pub as_up: f64,
+    pub windup: f64,
+    pub windup_mod: f64,
+    pub missile: f64,
+    pub radius: f64,
+    pub path_radius: f64,
+    pub selection_radius: f64,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct General {
+    pub homeguard: TravelRules,
+    pub sources: BTreeMap<String, Source>,
+    pub gold: f64,
+    pub passive_gold: f64,
+    pub crit_damage: f64,
+    pub passive_from: u32,
+    pub passive_every: u32,
+    pub recall_ticks: u32,
+    pub champ_sight: f64,
+    pub minion_sight: f64,
+    pub ward_sight: f64,
+    pub xp_start: f64,
+    pub xp_step: f64,
+    pub growth_start: f64,
+    pub growth_step: f64,
+    pub death: [f64; 18],
+    pub xp_solo: [f64; 18],
+    pub xp_team: [f64; 18],
+    pub bounty: [f64; 18],
+    pub first_blood: f64,
+    pub assist_frac: f64,
+    pub kill_window: u32,
+    pub kill_xp_radius: f64,
+}
+#[derive(Debug, Serialize, Deserialize)]
+pub struct Kit {
+    pub key: String,
+    pub source: Source,
+    pub spells: [Ability; 5],
+}
+#[derive(Debug, Serialize, Deserialize, Copy, Clone, PartialEq, Eq)]
+pub enum Aim {
+    Passive,
+    SelfCast,
+    Direction,
+    Enemy,
+    Ground,
+    Ally,
+    Any,
+}
+#[derive(Debug, Serialize, Deserialize)]
+pub struct Ability {
+    pub program: Program,
+    pub name: String,
+    pub target: Aim,
+    pub cast: f64,
+    pub cost: Vec<f64>,
+    pub cd: Vec<f64>,
+    pub stats: BTreeMap<String, Vec<f64>>,
+}
+#[derive(Debug, Serialize, Deserialize)]
+pub struct Item {
+    pub id: u16,
+    pub name: String,
+    pub cost: f64,
+    pub sell: f64,
+    pub stats: BTreeMap<String, f64>,
+    pub group: String,
+    pub recipe: Vec<u16>,
+    pub source: Source,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum MonsterKind {
+    Blue,
+    Red,
+    Gromp,
+    Wolf,
+    Pup,
+    Raptor,
+    Chick,
+    AncientKrug,
+    Krug,
+    MiniKrug,
+    FirstScuttle,
+    Scuttle,
+    Infernal,
+    Mountain,
+    Ocean,
+    Cloud,
+    Hextech,
+    Chemtech,
+    Elder,
+    Grub,
+    Herald,
+    Baron,
+}
+#[derive(Debug, Serialize, Deserialize)]
+pub struct JungleRules {
+    pub sources: BTreeMap<String, Source>,
+    pub monsters: Vec<MonsterDef>,
+    pub blue_haste: [f64; 18],
+    pub red_slow: [f64; 18],
+    pub red_regen: [f64; 18],
+    pub red_burn: [f64; 18],
+    pub baron_ad: [f64; 11],
+    pub baron_ap: [f64; 11],
+    pub crest_time: f64,
+    pub baron_time: f64,
+    pub ward_time: [f64; 2],
+    pub ward_recharge: [f64; 2],
+    pub ward_lockout: f64,
+    pub ward_limit: usize,
+    pub ward_uses: u8,
+    pub ward_range: f64,
+    pub ward_health: f64,
+    pub ward_bounty: f64,
+    pub flash_range: f64,
+    pub flash_cd: f64,
+    pub heal_range: f64,
+    pub heal_cd: f64,
+    pub smite_range: f64,
+    pub smite_damage: f64,
+    pub smite_cd: f64,
+    pub smite_recharge: f64,
+    pub soft_time: f64,
+    pub soft_heal: f64,
+    pub reset_grace: f64,
+    pub assumptions: JungleEstimates,
+}
+#[derive(Debug, Serialize, Deserialize)]
+pub struct MonsterDef {
+    pub kind: MonsterKind,
+    pub source: String,
+    pub min_level: u8,
+    pub initial: f64,
+    pub respawn: f64,
+    pub leash: f64,
+    pub ms: f64,
+    pub range: f64,
+    pub attack_speed: f64,
+    pub radius: f64,
+    pub path_radius: f64,
+    pub cs: f64,
+    pub gold: [f64; 18],
+    pub xp: [f64; 18],
+    pub hp: [f64; 18],
+    pub ad: [f64; 18],
+    pub armor: [f64; 18],
+    pub mr: [f64; 18],
+    pub provisional: String,
+}
+#[derive(Debug, Serialize, Deserialize)]
+pub struct JungleEstimates {
+    pub windup: f64,
+    pub patience: f64,
+    pub hard_heal: f64,
+    pub leash_margin: f64,
+    pub ward_visible: f64,
+    pub starting_wards: u8,
+    pub shrine_sight: f64,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct ObjectiveRules {
+    pub souls: SoulRules,
+    pub sources: BTreeMap<String, Source>,
+    pub merc_hp: [f64; 18],
+    pub merc_ad: [f64; 18],
+    pub merc_armor: [f64; 18],
+    pub merc_mr: [f64; 18],
+    pub merc_speed: f64,
+    pub merc_range: f64,
+    pub merc_as: f64,
+    pub merc_hit: f64,
+    pub merc_gold: f64,
+    pub merc_xp: f64,
+    pub merc_charge: f64,
+    pub merc_cost: f64,
+    pub merc_windup: f64,
+    pub merc_radius: f64,
+    pub eye_drop: f64,
+    pub eye_time: f64,
+    pub eye_lock: f64,
+    pub eye_cast: f64,
+    pub eye_delay: f64,
+    pub eye_range: f64,
+    pub void_duration: f64,
+    pub void_tick: f64,
+    pub void_damage: [f64; 3],
+    pub mite_cd: f64,
+    pub mite_speed: f64,
+    pub mite_radius: f64,
+    pub mite_range: f64,
+    pub mite_as: f64,
+    pub baron_trigger: f64,
+    pub baron_grant: f64,
+    pub baron_limit: f64,
+    pub baron_ranges: [f64; 4],
+    pub baron_sizes: [f64; 4],
+    pub baron_attacks: [f64; 4],
+    pub baron_bonus: [f64; 4],
+    pub baron_speed: [f64; 4],
+    pub elder_damage: [f64; 11],
+    pub elder_execute: f64,
+    pub elder_delay: f64,
+    pub elder_lock: f64,
+    pub red_duration: f64,
+    pub red_slow_time: f64,
+    pub attack_reveal: f64,
+    pub attack_reveal_range: f64,
+    pub estimates: ObjectiveEstimates,
+}
+#[derive(Debug, Serialize, Deserialize)]
+pub struct ObjectiveEstimates {
+    pub infernal_radius: f64,
+    pub hex_radius: f64,
+    pub herald_pickup: f64,
+    pub merc_charge_range: f64,
+    pub merc_sight: f64,
+    pub merc_windup: f64,
+    pub mite_delay: f64,
+    pub mite_windup: f64,
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub enum Delivery {
+    Custom,
+    Return,
+    Line,
+    Empower,
+    Circle,
+    Blink,
+    Zone,
+    Ray,
+    Barrier,
+}
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub enum School {
+    None,
+    Magic,
+    Physical,
+}
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub enum Applies {
+    Enemies,
+    Major,
+    Allies,
+}
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub enum Modifier {
+    TrueReturn,
+    Charm,
+    Slow,
+    Stun,
+    FollowLast,
+    CenterStun,
+    Vision,
+    OnHit,
+    RefundAll,
+    Flux,
+    Reveal,
+    SightTrail,
+    SmallDamage,
+    Cone,
+    Root,
+    Shield,
+    Recast,
+    Pulse,
+    MagicShield,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct Program {
+    pub delivery: Delivery,
+    pub school: School,
+    pub applies: Applies,
+    pub effects: Vec<Modifier>,
+}
+impl Ability {
+    pub fn has(&self, flag: Modifier) -> bool {
+        self.program.effects.contains(&flag)
+    }
+    fn configured(&self) -> bool {
+        let valid = |name: &str| {
+            self.stats
+                .get(name)
+                .is_some_and(|a| a.iter().all(|n| *n > 0. && n.is_finite()))
+        };
+        let required: &[&str] = match self.program.delivery {
+            Delivery::Custom => &[],
+            Delivery::Line | Delivery::Return => &["range", "speed", "radius", "base"],
+            Delivery::Zone | Delivery::Circle => &["range", "radius", "base"],
+            Delivery::Ray => &["range", "radius", "base"],
+            Delivery::Blink => &["range", "radius", "speed", "base"],
+            Delivery::Barrier => &["duration", "base", "range"],
+            Delivery::Empower => &["duration", "range_bonus"],
+        };
+        required.iter().all(|s| valid(s))
+            && (!self.has(Modifier::Recast) || valid("speed"))
+            && (!self.has(Modifier::Pulse) || valid("period"))
+            && (!self.has(Modifier::Root) || valid("root"))
+            && (!self.has(Modifier::Reveal) || valid("reveal"))
+            && (!self.has(Modifier::Slow) || valid("slow"))
+            && (!self.has(Modifier::Stun) || valid("stun"))
+            && (!self.has(Modifier::Shield) || valid("duration"))
+            && self.cost.iter().chain(self.cd.iter()).all(|v| *v >= 0.)
+    }
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct SoulRules {
+    pub soul_stacks: f64,
+    pub infernal: [f64; 4],
+    pub infernal_cd: f64,
+    pub mountain: [f64; 4],
+    pub mountain_delay: f64,
+    pub ocean: [f64; 4],
+    pub ocean_mp: [f64; 2],
+    pub ocean_duration: f64,
+    pub ocean_pve: f64,
+    pub cloud: [f64; 2],
+    pub cloud_cd: f64,
+    pub cloud_duration: f64,
+    pub chem: f64,
+    pub chem_threshold: f64,
+    pub chem_stack: f64,
+    pub cloud_stack: f64,
+    pub hex_damage: [f64; 2],
+    pub hex_slow: [f64; 5],
+    pub hex_duration: f64,
+    pub hex_targets: f64,
+    pub hex_cd: f64,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct TravelRules {
+    pub opening: f64,
+    pub refresh: f64,
+    pub persist: f64,
+    pub fade: f64,
+    pub available: f64,
+    pub upgrade: f64,
+    pub early: f64,
+    pub late: f64,
+    pub end: f64,
+    pub decay: f64,
+    pub reborn: f64,
+    pub regen: f64,
+    pub lock: f64,
+    pub combat_radius: f64,
+    pub outer_gap: f64,
+    pub front_gap: f64,
+    pub spawn_radius_estimate: f64,
+    pub base_radius_estimate: f64,
+    pub lane_width_estimate: f64,
+}

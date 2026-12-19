@@ -1,0 +1,49 @@
+"""Validate protocol, assets, rules and the two build targets before publishing."""
+import hashlib,json,subprocess,sys,shutil
+from pathlib import Path
+ENG=Path(__file__).resolve().parents[1]; REPO=ENG.parent
+sys.path.insert(0,str(ENG/'python'))
+from rift import Host, STAMP, SCHEMA
+def sha(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+def main():
+    exe=ENG/'target/release/sim-host.exe'
+    wasm=ENG/'target/wasm32-unknown-unknown/release/sim_web.wasm'
+    with Host(2,exe) as h:
+        native=h.rules.hex()
+        info={k:h.info[k]for k in ('hz','sample_hz','seats','map','rules_bytes')}
+    probe="""const fs=require('node:fs');require('./client/core.js');
+    const wasm=fs.readFileSync('target/wasm32-unknown-unknown/release/sim_web.wasm');
+    console.log(Buffer.from(new WasmRift(wasm).description.rules).toString('hex'));"""
+    wc=subprocess.check_output(['node.exe','-e',probe],cwd=ENG,text=True).strip()
+    if native!=wc:raise RuntimeError('inconsistent native and WASM rules')
+    subprocess.run([sys.executable,'-B','tools/package.py'],cwd=ENG,check=True)
+    dest=ENG/'play/sim-host.exe'
+    if not dest.exists() or sha(dest)!=sha(exe):shutil.copyfile(exe,dest)
+    data=next(p.with_name('rules.ldb')for p in (ENG/'target/release/build').rglob('rules.hash') if p.read_bytes().hex()==native)
+    if data.stat().st_size!=info['rules_bytes']:raise RuntimeError('content pack length differs')
+    pack=ENG/'play/rules.ldb'
+    if not pack.exists() or sha(data)!=sha(pack):shutil.copyfile(data,pack)
+    root=ENG/'content'
+    sources={}
+    for p in root.glob('*.json'):
+        data=json.loads(p.read_bytes())
+        if isinstance(data,dict):records=data.get('sources',{}).values()
+        else:records=(v['source']for v in data if 'source'in v)
+        for src in records:
+            entry={key:src[key]for key in ('revision','page_id','mode','date')}
+            if src['url']in sources:assert sources[src['url']]==entry
+            sources[src['url']]=entry
+    browser=[REPO/'峽谷對戰.html',REPO/'引擎數值.html',
+           REPO/'practice/terrain.js',REPO/'practice/landscape.js',REPO/'practice/bin/rift/nav.js',
+           *(ENG/'client').glob('*.js'),*(ENG/'client').glob('*.css'),
+           *(ENG/'play'/file for file in ('three.js','data.js','runtime.js','models.json','reference.js'))]
+    browser_files={p.relative_to(REPO).as_posix():sha(p) for p in browser}
+    manifest=dict(**info,browser_files=browser_files,rules=native,schema=STAMP.hex(),wire=[SCHEMA['major'],SCHEMA['minor']],
+        binary=sha(dest),wasm=sha(wasm),ldb=sha(pack),controller=json.loads((ENG/'play/modules.json').read_bytes())['reference'],
+        controller_adapter=sha(ENG/'client/reference-adapter.js'),
+        nav=sha(REPO/'practice/web-lol-main/public/assets/maps/rift-nav.bin'),
+        content={p.name:sha(p)for p in sorted(root.glob('*.json'))},wiki=sources)
+    (ENG/'play/version.json').write_text(json.dumps(manifest,indent=2,sort_keys=True,ensure_ascii=False)+'\n',encoding='utf8')
+    print('published',native,len(sources),'Wiki pages')
+if __name__=='__main__':main()

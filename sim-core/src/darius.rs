@@ -1,0 +1,265 @@
+use crate::{
+    combat::{AttackTag, DamageType, Impact},
+    spellbook::*,
+    state::{CastState, Zone, ZoneKind},
+    *,
+};
+
+pub(crate) fn in_cone(
+    origin: Point,
+    dir: Point,
+    other: Point,
+    range: f64,
+    radius: f64,
+    degrees: f64,
+) -> bool {
+    let delta = other - origin;
+    let dist = delta.len();
+    if dist > range + radius {
+        return false;
+    }
+    let half = 0.5 * degrees.to_radians();
+    let projected = delta.dot(dir);
+    projected >= -radius
+        && delta.dot(dir.perp()).abs() * half.cos() <= projected * half.sin() + radius
+}
+impl World {
+    pub(crate) fn darius_spell(
+        &mut self,
+        i: usize,
+        c: CastState,
+        inv: Invocation,
+        hits: &mut Vec<Impact>,
+    ) {
+        let t = self.s.tick;
+        match c.slot {
+            Slot::Q => {
+                self.s.heroes[i].runtime.pending =
+                    Some((inv, t + at(inv.stat(&self.rules, "delay"))));
+                let u = &mut self.s.units[inv.owner];
+                u.ghost = t + at(inv.stat(&self.rules, "ghost"));
+                u.swing = None;
+            }
+            Slot::E => {
+                let v = |n| inv.stat(&self.rules, n);
+                let p = inv.pos;
+                let dir = inv.dir;
+                self.s.zones.push(Zone {
+                    kind: ZoneKind::Sight,
+                    center: p + dir * (v("radius") * 0.5),
+                    radius: v("radius") * 0.5,
+                    owner: inv.owner,
+                    until: t + at(v("sight")),
+                });
+                let mut targets = Vec::new();
+                for (id, u) in self.s.units.iter() {
+                    if self.spell_candidate(u, inv.team, Applies::Enemies)
+                        && in_cone(p, dir, u.pos, v("radius"), u.radius, v("angle"))
+                    {
+                        targets.push((id, p + (u.pos - p).unit() * v("rebound")))
+                    }
+                }
+                let delay = at(v("pull_estimate"));
+                let slow = v("slow");
+                let duration = at(v("duration"));
+                self.s.heroes[i].runtime.lock = t + at(v("lock"));
+                for (id, end) in targets {
+                    if self.push_unit(id, end, delay) {
+                        self.s.units[id].apply_slow(t, slow, duration + delay)
+                    }
+                }
+            }
+            Slot::R => {
+                let target = c.target.unwrap();
+                let Some(v) = self
+                    .s
+                    .units
+                    .get(target)
+                    .filter(|v| v.alive() && v.untargetable <= t)
+                else {
+                    return;
+                };
+                let center = v.pos;
+                let target_radius = v.radius;
+                let n = self
+                    .mark_index(inv.owner, target, MarkKind::Bleed)
+                    .map_or(0, |j| self.s.magic.marks[j].stacks);
+                let mut hit = inv.hit(&self.rules, target);
+                hit.damage_type = DamageType::True;
+                hit.damage *= 1. + inv.stat(&self.rules, "per_stack") * n as f64;
+                hits.push(hit);
+                let h = &mut self.s.heroes[i];
+                h.runtime.execution = Some((target, t + at(inv.stat(&self.rules, "threshold"))));
+                h.runtime.lock = t + at(inv.stat(&self.rules, "lock"));
+                let u = &mut self.s.units[inv.owner];
+                let p = center.towards(
+                    u.pos,
+                    (u.radius + target_radius).min(u.pos.distance(center)),
+                );
+                if self.s.battle.is_none() || rift().clear(u.pos, p, u.path_radius, u.team) {
+                    u.pos = p;
+                    u.path = Default::default()
+                }
+            }
+            _ => {}
+        }
+    }
+    pub(crate) fn decimate(&mut self, inv: Invocation, hits: &mut Vec<Impact>) {
+        let v = |k| inv.stat(&self.rules, k);
+        let p = self.s.units[inv.owner].pos;
+        let mut targets = 0u8;
+        for (id, u) in self.s.units.iter() {
+            if !self.spell_candidate(u, inv.team, Applies::Enemies) {
+                continue;
+            }
+            let dist = u.pos.distance(p);
+            if dist > v("radius") + u.radius {
+                continue;
+            }
+            let mut h = inv.hit(&self.rules, id);
+            h.damage_type = DamageType::Physical;
+            if dist <= v("inner") {
+                h.damage *= v("handle");
+                h.tag = AttackTag::Handle
+            } else if u.kind == Kind::Hero
+                || u.monster.is_some_and(|k| {
+                    !matches!(
+                        k,
+                        MonsterKind::Chick
+                            | MonsterKind::Pup
+                            | MonsterKind::MiniKrug
+                            | MonsterKind::Krug
+                    )
+                })
+            {
+                targets += 1
+            }
+            hits.push(h)
+        }
+        let u = &mut self.s.units[inv.owner];
+        u.hp += (u.max_hp - u.hp) * v("heal") * (targets as f64).min(v("heal_cap"));
+    }
+    fn might(&mut self, i: usize) {
+        let h = &mut self.s.heroes[i];
+        let d = self.rules.passive(Champion::Darius);
+        h.runtime.expires = self.s.tick + at(d.stat("duration", 1));
+        self.refresh_stats(i);
+    }
+    pub(crate) fn darius_contact(&mut self, i: usize, h: &Impact, lethal: bool) {
+        let t = self.s.tick;
+        let owner = h.owner;
+        let target = h.target;
+        let slot = h.skill.map(|k| k.slot);
+        if slot == Some(Slot::W) && lethal {
+            let actor = &mut self.s.heroes[i];
+            let d = self.rules.spell(actor.champion, Slot::W).unwrap();
+            actor.mana = (actor.mana + d.mana(actor.rank[1])).min(actor.max_mana);
+            actor.ready[1] = actor.ready[1].saturating_sub(
+                (d.cooldown(actor.rank[1]) as f64 * d.stat("refund", 1)).round() as u32,
+            );
+        }
+        if !self.s.units[target].alive()
+            || h.tag == AttackTag::Handle
+            || h.tag != AttackTag::Basic && slot != Some(Slot::Q)
+        {
+            return;
+        }
+        let p = self.rules.passive(Champion::Darius);
+        let max = p.stat("stacks", 1) as u8;
+        let until = t + at(p.stat("duration", 1));
+        let first = t + at(p.stat("period", 1));
+        let idx = self.mark_index(owner, target, MarkKind::Bleed);
+        let count = if self.s.heroes[i].runtime.expires > t {
+            max
+        } else {
+            idx.map_or(1, |idx| (self.s.magic.marks[idx].stacks + 1).min(max))
+        };
+        let v = &self.s.units[target];
+        if v.kind.structure() {
+            return;
+        }
+        let life = v.life;
+        let monster = v.kind == Kind::Monster;
+        if count == max && v.kind == Kind::Hero {
+            self.might(i)
+        }
+        let actor = &self.s.heroes[i];
+        let p = self.rules.passive(Champion::Darius);
+        let power = (p.stat("base", actor.level) + actor.bonus_ad * p.stat("bad", 1))
+            * count as f64
+            * if monster { p.stat("monster", 1) } else { 1. };
+        let mark = Mark {
+            kind: MarkKind::Bleed,
+            owner,
+            target,
+            life,
+            until,
+            stacks: count,
+            amount: power,
+            next: idx.map_or(first, |j| self.s.magic.marks[j].next),
+        };
+        if let Some(j) = idx {
+            self.s.magic.marks[j] = mark
+        } else {
+            self.s.magic.marks.push(mark)
+        }
+    }
+    pub(crate) fn blood_ticks(&mut self, hits: &mut Vec<Impact>) {
+        if self.s.magic.marks.is_empty() {
+            return;
+        }
+        let t = self.s.tick;
+        let period = at(self.rules.passive(Champion::Darius).stat("period", 1));
+        for m in &mut self.s.magic.marks {
+            if m.kind != MarkKind::Bleed || m.next > t || t > m.until {
+                continue;
+            }
+            if let Some(u) = self.s.units.get(m.target)
+                && u.life == m.life
+                && u.alive()
+            {
+                let mut hit = Impact::spell(m.owner, m.target, m.amount, DamageType::Physical);
+                hit.tag = AttackTag::Periodic;
+                hits.push(hit);
+            }
+            m.next += period;
+        }
+    }
+    pub(crate) fn on_execution(&mut self, victim: EntityId) {
+        let t = self.s.tick;
+        for i in 0..SEATS {
+            let a = &mut self.s.heroes[i];
+            if let Some((id, until)) = a.runtime.execution
+                && id == victim
+                && t <= until
+            {
+                a.runtime.execution = None;
+                let r = self.rules.spell(a.champion, Slot::R).unwrap();
+                let rank = a.rank[3];
+                if rank == 3 {
+                    a.ready[3] = t
+                } else {
+                    a.runtime.recast_ready = t;
+                    a.runtime.recasts = 1;
+                    a.runtime.recast_until = t + at(r.stat("window", rank))
+                }
+                let center = self.s.units[victim].pos;
+                let team = Team::of(i as u8);
+                for (_, u) in self.s.units.iter_mut() {
+                    if (u.kind.minion() || u.kind == Kind::Monster)
+                        && u.team != team
+                        && u.alive()
+                        && u.pos.distance(center) <= r.stat("fear_radius_estimate", 1)
+                        && !u.monster.is_some_and(|k| k.epic())
+                    {
+                        u.stunned = t + at(r.stat("fear", rank));
+                        u.fear = Some((center, u.stunned));
+                        u.swing = None;
+                        u.apply_slow(t, r.stat("slow", rank), at(r.stat("fear", rank)));
+                    }
+                }
+                self.might(i)
+            }
+        }
+    }
+}

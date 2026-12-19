@@ -1,0 +1,296 @@
+//! Vault Breaker, charge interruption, hit stacks and target-following dash.
+use crate::{
+    combat::{AttackTag, DamageType, Impact},
+    mobility::Dash,
+    spellbook::*,
+    state::CastState,
+    *,
+};
+impl World {
+    pub(crate) fn vi_spell(&mut self, i: usize, c: CastState, inv: Invocation) {
+        let t = self.s.tick;
+        match c.slot {
+            Slot::Q => {
+                self.s.heroes[i].runtime.charge = Some((inv, t));
+                let u = &mut self.s.units[inv.owner];
+                u.swing = None;
+                u.apply_slow(
+                    t,
+                    inv.stat(&self.rules, "slow"),
+                    at(inv.stat(&self.rules, "duration")),
+                );
+            }
+            Slot::R => {
+                let target = c.target.unwrap();
+                let Some(enemy) = self.s.units.get(target).filter(|e| e.alive()) else {
+                    return;
+                };
+                let pos = enemy.pos;
+                self.dash_to(inv, pos, inv.stat(&self.rules, "speed"));
+                self.s.heroes[i].runtime.dash.as_mut().unwrap().target = Some(target);
+                self.s.units[inv.owner].immune_until = t + 2;
+                self.s.units[target].revealed_until[inv.team.side()] = t + 2;
+            }
+            _ => {}
+        }
+    }
+    pub(crate) fn release_charge(&mut self, i: usize, point: Point) -> Result<(), Reject> {
+        let h = &mut self.s.heroes[i];
+        let t = self.s.tick;
+        let Some((mut inv, start)) = h.runtime.charge else {
+            return Err(Reject::Unavailable);
+        };
+        let u = &mut self.s.units[h.id];
+        let v = |k| inv.stat(&self.rules, k);
+        if u.root > t || u.stunned > t {
+            return Err(Reject::Disabled);
+        }
+        if u.pos.distance(point) < 1e-6 {
+            return Err(Reject::InvalidPoint);
+        }
+        if t - start >= at(v("duration")) {
+            return Err(Reject::Cooldown);
+        }
+        let fraction = ((t - start) as f64 / (HZ as f64 * v("charge"))).min(1.);
+        let range = v("minimum") + (v("range") - v("minimum")) * fraction;
+        let speed = v("speed") + fraction * v("speed_up");
+        let gain = 1. + fraction * v("mult");
+        let end = u.pos.towards(point, range);
+        if u.slow == v("slow") {
+            u.slow_until = 0
+        }
+        inv.point = point;
+        inv.pos = u.pos;
+        inv.dir = (point - u.pos).unit();
+        h.runtime.charge = None;
+        h.ready[0] = t + h.ready[0].saturating_sub(start);
+        self.dash_to(inv, end, speed);
+        self.s.heroes[i].runtime.dash.as_mut().unwrap().gain = gain;
+        self.emit(EventKind::Release(Slot::Q), inv.owner, None, gain);
+        Ok(())
+    }
+    pub(crate) fn vi_clock(&mut self, i: usize, hits: &mut Vec<Impact>) {
+        let t = self.s.tick;
+        let h = &mut self.s.heroes[i];
+        let u = &mut self.s.units[h.id];
+        if let Some((inv, start)) = h.runtime.charge {
+            let cut = u.stunned > t || u.silence > t;
+            let v = |n| inv.stat(&self.rules, n);
+            if cut || t - start >= at(v("duration")) {
+                h.mana = (h.mana + inv.read(&self.rules).mana(inv.key.rank) * v("refund"))
+                    .min(h.max_mana);
+                h.ready[0] = t + if cut {
+                    at(v("interrupt"))
+                } else {
+                    h.ready[0].saturating_sub(start)
+                };
+                if u.slow == v("slow") {
+                    u.slow_until = 0
+                }
+                h.runtime.charge = None;
+            }
+        }
+        if h.e_next != 0 && h.e_next <= t {
+            let d = self.rules.spell(h.champion, Slot::E).unwrap();
+            h.e_charges += 1;
+            h.e_next = if h.e_charges >= d.stat("charges", 1) as u8 {
+                0
+            } else {
+                t + at(d.stat("recharge", h.rank[2]))
+            }
+        }
+        if let Some((inv, target, life, when)) = h.runtime.grab
+            && t >= when
+        {
+            h.runtime.grab = None;
+            if self
+                .s
+                .units
+                .get(target)
+                .is_some_and(|v| v.alive() && v.life == life)
+            {
+                let mut impact = inv.hit(&self.rules, target);
+                impact.damage_type = DamageType::Physical;
+                hits.push(impact)
+            }
+        }
+        if t > 0 && t == h.runtime.expires {
+            self.refresh_stats(i)
+        }
+    }
+    pub(crate) fn vi_dash(&mut self, i: usize, dash: &mut Dash, hits: &mut Vec<Impact>) -> bool {
+        let inv = dash.source;
+        let t = self.s.tick;
+        let main = dash.target;
+        if let Some(id) = main {
+            let Some(v) = self.s.units.get(id).filter(|v| v.alive()) else {
+                return true;
+            };
+            dash.end = v.pos;
+            self.s.units[id].revealed_until[inv.team.side()] = t + 2;
+            self.s.units[inv.owner].immune_until = t + 2;
+        }
+        let a = &self.s.units[inv.owner];
+        let begin = a.pos;
+        let end = begin.towards(dash.end, dash.speed * DT);
+        let dir = (dash.end - begin).unit();
+        let radius = if main.is_some() {
+            a.radius
+        } else {
+            inv.stat(&self.rules, "radius")
+        };
+        let mut contacts = Vec::new();
+        for (id, u) in self.s.units.iter() {
+            if Some(id) == main
+                || dash.seen.contains(&id)
+                || !self.spell_candidate(u, inv.team, Applies::Enemies)
+            {
+                continue;
+            }
+            if let Some(k) = contact(begin - u.previous, end - u.pos, radius + u.radius) {
+                contacts.push((k, u.serial, id))
+            }
+        }
+        contacts.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        for (k, _, id) in contacts {
+            dash.seen.push(id);
+            let mut h = inv.hit(&self.rules, id);
+            h.at = (k * 1e6).round() as u32;
+            h.damage_type = DamageType::Physical;
+            h.damage *= dash.gain;
+            let u = &self.s.units[id];
+            let pos = u.pos;
+            if main.is_some() {
+                let sign = if (pos - begin).dot(dir.perp()) >= 0. {
+                    1.
+                } else {
+                    -1.
+                };
+                let away = pos + dir.perp() * (sign * inv.stat(&self.rules, "aside"));
+                self.push_unit(id, away, at(inv.stat(&self.rules, "displace")));
+                h.stun = at(inv.stat(&self.rules, "stun"));
+                hits.push(h)
+            } else {
+                let hero = u.kind == Kind::Hero;
+                let to = if hero {
+                    pos + dir * inv.stat(&self.rules, "offset_estimate")
+                } else {
+                    end
+                };
+                self.push_unit(id, to, at(inv.stat(&self.rules, "knock")));
+                hits.push(h);
+                if hero {
+                    self.s.units[inv.owner].pos = begin + (end - begin) * k;
+                    return true;
+                }
+            }
+        }
+        let a = &mut self.s.units[inv.owner];
+        a.pos = end;
+        a.ghost = t + 2;
+        if let Some(id) = main
+            && end.distance(dash.end) <= inv.stat(&self.rules, "distance")
+        {
+            let until = t + at(inv.stat(&self.rules, "grab"));
+            a.immune_until = until;
+            let p = dash.end.towards(begin, a.radius + 60.);
+            a.pos = if self.s.battle.is_some() {
+                rift().reachable(p, a.path_radius, a.team)
+            } else {
+                p
+            };
+            let r = &mut self.s.heroes[i].runtime;
+            r.lock = until;
+            r.grab = Some((
+                inv,
+                id,
+                self.s.units[id].life,
+                t + at(inv.stat(&self.rules, "delay")),
+            ));
+            let v = &mut self.s.units[id];
+            v.revealed_until[inv.team.side()] = until;
+            if v.immune_until <= t && (v.magic_until <= t || v.magic_shield <= 0.) {
+                v.stunned = t + at(inv.stat(&self.rules, "knock"));
+                v.swing = None
+            }
+            return true;
+        }
+        end == dash.end
+    }
+    pub(crate) fn vi_cone(&self, inv: Invocation, h: &mut Impact, hits: &mut Vec<Impact>) {
+        let origin = self.s.units[h.owner].pos;
+        let dir = (self.s.units[h.target].pos - origin).unit();
+        let range = inv.stat(&self.rules, "radius");
+        let angle = inv.stat(&self.rules, "angle_estimate");
+        h.skill = Some(inv.key);
+        h.damage = inv.power(&self.rules);
+        for (id, u) in self.s.units.iter() {
+            if id == h.target || !self.spell_candidate(u, inv.team, Applies::Enemies) {
+                continue;
+            }
+            if crate::darius::in_cone(origin, dir, u.pos, range, u.radius, angle) {
+                let mut impact = inv.hit(&self.rules, id);
+                impact.damage_type = DamageType::Physical;
+                hits.push(impact)
+            }
+        }
+    }
+    pub(crate) fn vi_contact(&mut self, i: usize, h: &Impact, extra: &mut Vec<Impact>) {
+        let t = self.s.tick;
+        let owner = h.owner;
+        let target = h.target;
+        let slot = h.skill.map(|s| s.slot);
+        let q = slot == Some(Slot::Q);
+        let p = self.rules.passive(Champion::Vi);
+        let a = &mut self.s.heroes[i];
+        if slot.is_some() && a.passive_until <= t {
+            a.passive_until = t + p.cooldown(a.level);
+            let u = &mut self.s.units[a.id];
+            if u.alive() {
+                u.shield += p.stat("pct", 1) * u.max_hp;
+                u.shield_until = t + at(p.stat("duration", 1))
+            }
+        }
+        let k = a.rank[1];
+        if k == 0 || !q && h.tag != AttackTag::Basic {
+            return;
+        }
+        let w = self.rules.spell(Champion::Vi, Slot::W).unwrap();
+        let until = t + at(w.stat("duration", k));
+        if !self.s.units[target].alive() || self.s.units[target].kind.structure() {
+            return;
+        }
+        if let Some(j) = self.mark_index(owner, target, MarkKind::Dent) {
+            let m = &mut self.s.magic.marks[j];
+            m.stacks += 1;
+            m.until = until;
+            if m.stacks < w.stat("stacks", k) as u8 {
+                return;
+            }
+            self.s.magic.marks.remove(j);
+            let u = &mut self.s.units[target];
+            u.shred = w.stat("shred", k);
+            u.shred_until = until;
+            let a = &mut self.s.heroes[i];
+            a.passive_until = a.passive_until.saturating_sub(at(p.stat("reduction", 1)));
+            a.runtime.expires = until;
+            let mut n = (w.stat("percent", k) + w.stat("ratio", k) * a.bonus_ad) * u.max_hp;
+            if u.kind != Kind::Hero {
+                n = n.min(w.stat("cap", k))
+            }
+            extra.push(Self::proc(h, n, DamageType::Physical));
+            self.refresh_stats(i)
+        } else {
+            self.s.magic.marks.push(Mark {
+                owner,
+                target,
+                life: self.s.units[target].life,
+                kind: MarkKind::Dent,
+                until,
+                stacks: 1,
+                amount: 0.,
+                next: 0,
+            })
+        }
+    }
+}

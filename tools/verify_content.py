@@ -1,0 +1,61 @@
+"""Offline integrity check of normalized stats, references and source assets."""
+from pathlib import Path
+import struct,hashlib,json,re,base64,gzip
+ENGINE=Path(__file__).resolve().parents[1]
+ROOT=ENGINE.parent
+PLAY=ENGINE/'play'
+REF=ROOT/'practice'/'web-lol-main'
+def sha(raw):return hashlib.sha256(raw).hexdigest()
+def load(path):return json.loads(path.read_bytes())
+def verify():
+    v=load(PLAY/'version.json')
+    for name,digest in v['content'].items():
+        assert sha((ENGINE/'content'/name).read_bytes())==digest,name
+    for name,digest in v['browser_files'].items():
+        assert sha((ROOT/name).read_bytes())==digest,name
+    tables=json.loads((PLAY/'data.js').read_text('utf8').split('=',1)[1].strip().removesuffix(';'))
+    for name in v['content']:
+        assert tables[Path(name).stem]==load(ENGINE/'content'/name),name
+    assert tables['kernel_sha256']==v['wasm']
+    assert tables['reference_sha256']==v['controller']
+    assert sha((ENGINE/'protocol/schema.json').read_bytes())==v['schema']
+    assert sha((PLAY/'sim-host.exe').read_bytes())==v['binary']
+    assert sha((ENGINE/'client/reference-adapter.js').read_bytes())==v['controller_adapter']
+    api=json.loads((PLAY/'runtime.js').read_text('utf8').split('=',1)[1].strip().removesuffix(';'))
+    assert sha(base64.b64decode(api['wasm']))==v['wasm']
+    for name in ('reference-adapter.js','core.js','worker.js'):
+        assert (ENGINE/'client'/name).read_text('utf8') in api['worker'],name
+    assert (PLAY/'reference.js').read_text('utf8') in api['worker']
+    digest=hashlib.sha256()
+    for name in load(PLAY/'modules.json')['paths']:
+        digest.update(name.encode());digest.update((ROOT/name).read_bytes())
+    assert digest.hexdigest()==v['controller']
+    assert sha((REF/'public/assets/maps/rift-nav.bin').read_bytes())==v['nav']
+    models=load(PLAY/'models.json')
+    for key,stamp in models.items():
+        src=REF/f'public/assets/models/{key}.glb'
+        js=(PLAY/'models'/(key+'.js')).read_text('utf8').strip()
+        literal=js.split(',',1)[1].removesuffix(');')
+        unpacked=gzip.decompress(base64.b64decode(json.loads(literal)))
+        assert sha(unpacked)==stamp['sha256']==sha(src.read_bytes()),key
+    ldb=(PLAY/'rules.ldb').read_bytes()
+    magic,ver,tickrate,n,digest=struct.unpack_from('<4sIII32s',ldb)
+    assert (magic,ver,tickrate,n)==(b'LDB3',3,60,len(ldb)-48)
+    assert hashlib.sha256(ldb[48:]).digest()==digest and sha(ldb)==v['ldb']
+    wiki=v['wiki']
+    for url,meta in wiki.items():
+        assert url.startswith('https://wiki.leagueoflegends.com/en-us/')
+        assert meta['page_id']>0 and meta['revision']>0 and meta['mode']=='SR'
+    content=ENGINE/'content'
+    abilities,items,heroes=(load(content/(key+'.json')) for key in ('abilities','items','champions'))
+    assert len(heroes)==10 and [h['key']for h in heroes]==[c['key']for c in abilities]
+    assert all(len(c['spells'])==5 for c in abilities)
+    by_id={i['id']:i for i in items}
+    assert len(items)==len(by_id)
+    for item in items:
+        assert all(k in by_id and by_id[k]['cost']<item['cost'] for k in item['recipe'])
+        assert sum(by_id[k]['cost']for k in item['recipe'])<=item['cost']
+    result=dict(models=len(models),champions=len(heroes),items=len(items),abilities=sum(len(c['spells']) for c in abilities),
+         sources=len(wiki),tables_bytes=len(ldb),map=v['map'],rules=v['rules'],wasm=v['wasm'])
+    return result
+if __name__=='__main__':print(json.dumps(verify(),indent=2))

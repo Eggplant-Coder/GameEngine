@@ -1,0 +1,61 @@
+"""Prepare the signed-by-digest local asset manifest and JS byte envelopes.
+Keeps all geometry, embedded textures and skeleton clips from the provided GLBs.
+The playable entry uses no HTTP requests, CDN, npm, or network service.
+"""
+import base64,gzip,hashlib,json,re,sys,subprocess
+from pathlib import Path
+ROOT=Path(__file__).resolve().parents[2]
+ENG=ROOT/'engine'; PLAY=ENG/'play'; MODELS=PLAY/'models'
+CLIENT=ENG/'client'
+SOURCE=ROOT/'practice/web-lol-main/public/assets'
+def load(path):return json.loads(path.read_bytes())
+def compact(x):return json.dumps(x,ensure_ascii=False,separators=(',',':'))
+def encode(data):return base64.b64encode(data).decode()
+def store_text(path,text):
+    buf=text.encode('utf8')
+    if not path.is_file() or path.read_bytes()!=buf:path.write_bytes(buf)
+def model_files():
+    for h in load(ENG/'content/champions.json'):yield h['key']+'-base'
+    for side in ['blue','red']:
+        for k in ['melee','caster','siege','super']:yield side+'-'+k
+    for k in ['blue','red','crab','gromp','krug','krugmini','krugminimini','murkwolf','murkwolfmini',
+              'razorbeak','razorbeakmini','voidgrub','riftherald','baron','dragon','elder-dragon']:
+        yield 'sru-'+k+'-base'
+    yield 'controlward-base';yield 'sightward-base';yield 'ashe-q-arrow'
+def clips(p):
+    result={}
+    if not p.is_file():return result
+    clips=load(p).get('clips',[])
+    for row in clips:
+        if not isinstance(row,dict):continue
+        code=row['name']
+        result[code]=row.get('source','').rsplit('/',1)[-1].lower().replace('.anm','')
+    return result
+def main():
+    subprocess.run([sys.executable,'-B',str(ROOT/'tools/storage.py'),'--check-gb','0.26'],check=True)
+    PLAY.mkdir(exist_ok=True);MODELS.mkdir(exist_ok=True)
+    records={}
+    previous=load(PLAY/'models.json') if (PLAY/'models.json').exists() else {}
+    for name in model_files():
+        path=SOURCE/'models'/(name+'.glb');raw=path.read_bytes()
+        manifest=dict(sha256=hashlib.sha256(raw).hexdigest(),bytes=len(raw),clips=clips(path.with_suffix('.json')))
+        records[name]=manifest
+        dest=MODELS/(name+'.js')
+        if previous.get(name)==manifest and dest.exists():continue
+        data=encode(gzip.compress(raw,compresslevel=2,mtime=0))
+        store_text(dest,'RiftModels.receive('+compact(name)+','+compact(data)+');\n')
+    store_text(PLAY/'models.json',compact(records))
+    print(len(records),'GLBs',sum(d['bytes'] for d in records.values()),'raw bytes')
+    if '--models' in sys.argv:return
+    wasm=(ENG/'target/wasm32-unknown-unknown/release/sim_web.wasm').read_bytes()
+    runtime='\n'.join((p.read_text(encoding='utf8') for p in [
+        PLAY/'reference.js',CLIENT/'reference-adapter.js',CLIENT/'core.js',CLIENT/'worker.js']))
+    tables={f:load(ENG/('content/'+f+'.json')) for f in ('champions','abilities','items','geometry','lane','jungle','general','objectives','coverage')}
+    tables['models']=records
+    tables['icons']=[p.stem for p in sorted((SOURCE/'icons').glob('*.png'))]
+    tables['kernel_sha256']=hashlib.sha256(wasm).hexdigest()
+    tables['reference_sha256']=load(PLAY/'modules.json')['reference']
+    store_text(PLAY/'data.js','globalThis.RiftContent='+compact(tables)+';\n')
+    store_text(PLAY/'runtime.js','globalThis.RiftRuntime='+compact(dict(wasm=encode(wasm),worker=runtime))+';\n')
+    print('offline runtime',len(wasm),'WASM bytes',len(runtime),'JS characters',tables['kernel_sha256'][:16])
+if __name__=='__main__':main()

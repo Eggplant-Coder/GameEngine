@@ -1,0 +1,316 @@
+{
+  "sources": {
+    "Touch_of_the_Void": {
+      "url": "https://wiki.leagueoflegends.com/en-us/Touch_of_the_Void",
+      "page_id": 1620205,
+      "revision": 4036112,
+      "date": "2026-12-18",
+      "section": "SR passives, effect values, duration and unit collision",
+      "mode": "SR"
+    },
+    "Hunger_of_the_Void": {
+      "url": "https://wiki.leagueoflegends.com/en-us/Hunger_of_the_Void",
+      "page_id": 1621181,
+      "revision": 4053176,
+      "date": "2026-12-18",
+      "section": "SR passives, effect values, duration and unit collision",
+      "mode": "SR"
+    },
+    "Eye_of_the_Herald": {
+      "url": "https://wiki.leagueoflegends.com/en-us/Eye_of_the_Herald",
+      "page_id": 1250051,
+      "revision": 3979164,
+      "date": "2026-12-18",
+      "section": "SR passives, effect values, duration and unit collision",
+      "mode": "SR"
+    },
+    "Rift_Herald": {
+      "url": "https://wiki.leagueoflegends.com/en-us/Rift_Herald",
+      "page_id": 1249162,
+      "revision": 4085177,
+      "date": "2026-12-18",
+      "section": "SR passives, effect values, duration and unit collision",
+      "mode": "SR"
+    },
+    "Dragon_Slayer": {
+      "url": "https://wiki.leagueoflegends.com/en-us/Dragon_Slayer",
+      "page_id": 1127427,
+      "revision": 4063951,
+      "date": "2026-12-18",
+      "section": "Elemental buffs / Dragon Souls / Aspect of the Dragon",
+      "mode": "SR"
+    },
+    "Hand_of_Baron": {
+      "url": "https://wiki.leagueoflegends.com/en-us/Hand_of_Baron",
+      "page_id": 3559,
+      "revision": 3901398,
+      "date": "2026-12-18",
+      "section": "SR passives, effect values, duration and unit collision",
+      "mode": "SR"
+    },
+    "Crest_of_Cinders": {
+      "url": "https://wiki.leagueoflegends.com/en-us/Crest_of_Cinders",
+      "page_id": 4544,
+      "revision": 4049930,
+      "date": "2026-12-18",
+      "section": "SR passives, effect values, duration and unit collision",
+      "mode": "SR"
+    },
+    "Unit_collision": {
+      "url": "https://wiki.leagueoflegends.com/en-us/Unit_collision",
+      "page_id": 1077640,
+      "revision": 4058061,
+      "date": "2026-12-18",
+      "section": "SR passives, effect values, duration and unit collision",
+      "mode": "SR"
+    },
+    "Sight": {
+      "url": "https://wiki.leagueoflegends.com/en-us/Sight",
+      "page_id": 730794,
+      "revision": 4035710,
+      "date": "2026-12-18",
+      "section": "SR passives, effect values, duration and unit collision",
+      "mode": "SR"
+    },
+    "Minion": {
+      "url": "https://wiki.leagueoflegends.com/en-us/Minion",
+      "page_id": 2082,
+      "revision": 4094439,
+      "date": "2026-12-18",
+      "section": "SR passives, effect values, duration and unit collision",
+      "mode": "SR"
+    },
+    "Stealth_Ward": {
+      "url": "https://wiki.leagueoflegends.com/en-us/Stealth_Ward",
+      "page_id": 1062473,
+      "revision": 3989911,
+      "date": "2026-12-18",
+      "section": "SR passives, effect values, duration and unit collision",
+      "mode": "SR"
+    }
+  },
+  "merc_hp": [
+    4319.8,
+    4319.8,
+    4319.8,
+    4319.8,
+    4319.8,
+    4319.8,
+    4319.8,
+    4319.8,
+    4319.8,
+    4589.8,
+    4869.25,
+    5158.15,
+    5456.5,
+    5764.3,
+    6081.55,
+    6408.25,
+    6744.4,
+    7090
+  ],
+  "merc_ad": [
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    86,
+    92,
+    97,
+    109,
+    120,
+    132,
+    143,
+    154,
+    166,
+    177,
+    189,
+    200
+  ],
+  "merc_armor": [
+    87.92,
+    87.92,
+    87.92,
+    87.92,
+    87.92,
+    87.92,
+    87.92,
+    87.92,
+    87.92,
+    95.92,
+    104.2,
+    112.76,
+    121.6,
+    130.72,
+    140.12,
+    149.8,
+    159.76,
+    170
+  ],
+  "merc_mr": [
+    58.96,
+    58.96,
+    58.96,
+    58.96,
+    58.96,
+    58.96,
+    58.96,
+    58.96,
+    58.96,
+    62.96,
+    67.1,
+    71.38,
+    75.8,
+    80.36,
+    85.06,
+    89.9,
+    94.88,
+    100
+  ],
+  "merc_speed": 425,
+  "merc_range": 250,
+  "merc_as": 0.5,
+  "merc_hit": 0.0175,
+  "merc_gold": 25,
+  "merc_xp": 240,
+  "merc_charge": 3000,
+  "merc_cost": 0.66,
+  "merc_windup": 2.5,
+  "merc_radius": 110,
+  "eye_drop": 20,
+  "eye_time": 240,
+  "eye_lock": 3,
+  "eye_cast": 1,
+  "eye_delay": 5,
+  "eye_range": 350,
+  "void_duration": 4,
+  "void_tick": 0.5,
+  "void_damage": [
+    4,
+    12,
+    16
+  ],
+  "mite_cd": 15,
+  "mite_speed": 1.5,
+  "mite_radius": 30,
+  "mite_range": 125,
+  "mite_as": 0.4,
+  "baron_trigger": 600,
+  "baron_grant": 1450,
+  "baron_limit": 1500,
+  "baron_ranges": [
+    75,
+    100,
+    750,
+    0
+  ],
+  "baron_sizes": [
+    1.3,
+    1,
+    1.3,
+    1.15
+  ],
+  "baron_attacks": [
+    1,
+    1,
+    0.5,
+    1.25
+  ],
+  "baron_bonus": [
+    0,
+    20,
+    50,
+    0
+  ],
+  "baron_speed": [
+    0,
+    900,
+    1600,
+    0
+  ],
+  "elder_damage": [
+    25,
+    30,
+    35,
+    40,
+    45,
+    50,
+    55,
+    60,
+    65,
+    70,
+    75
+  ],
+  "elder_execute": 0.2,
+  "elder_delay": 0.5,
+  "elder_lock": 2,
+  "red_duration": 2,
+  "red_slow_time": 3,
+  "attack_reveal": 2,
+  "attack_reveal_range": 300,
+  "estimates": {
+    "herald_pickup": 230,
+    "merc_charge_range": 1000,
+    "merc_sight": 1000,
+    "merc_windup": 0.42,
+    "mite_delay": 1,
+    "mite_windup": 0.25,
+    "infernal_radius": 250,
+    "hex_radius": 450
+  },
+  "souls": {
+    "soul_stacks": 4,
+    "infernal": [
+      100,
+      0.225,
+      0.135,
+      0.0275
+    ],
+    "infernal_cd": 3,
+    "mountain": [
+      220,
+      0.16,
+      0.12,
+      0.12
+    ],
+    "mountain_delay": 5,
+    "ocean": [
+      150,
+      0.26,
+      0.17,
+      0.07
+    ],
+    "ocean_mp": [
+      100,
+      0.035
+    ],
+    "ocean_duration": 4,
+    "ocean_pve": 0.3,
+    "cloud": [
+      0.15,
+      0.6
+    ],
+    "cloud_cd": 30,
+    "cloud_duration": 6,
+    "chem": 0.13,
+    "chem_threshold": 0.5,
+    "chem_stack": 0.06,
+    "cloud_stack": 0.05,
+    "hex_damage": [
+      25,
+      50
+    ],
+    "hex_slow": [
+      0.45,
+      0.35,
+      0.0003,
+      0.0001,
+      0.00005
+    ],
+    "hex_duration": 2,
+    "hex_targets": 3,
+    "hex_cd": 8
+  }
+}

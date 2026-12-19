@@ -1,0 +1,322 @@
+{
+  "sources": {
+    "recall": {
+      "url": "https://wiki.leagueoflegends.com/en-us/Recall",
+      "page_id": 2806,
+      "revision": 4015108,
+      "date": "2026-12-18",
+      "section": "Recall",
+      "mode": "SR"
+    },
+    "gold": {
+      "url": "https://wiki.leagueoflegends.com/en-us/Gold",
+      "page_id": 3019,
+      "revision": 4039269,
+      "date": "2026-12-18",
+      "section": "Passive gold gain / Starting gold",
+      "mode": "SR"
+    },
+    "growth": {
+      "url": "https://wiki.leagueoflegends.com/en-us/Champion_statistic",
+      "page_id": 3251,
+      "revision": 4101452,
+      "date": "2026-12-18",
+      "section": "Growth statistics",
+      "mode": "SR"
+    },
+    "sight": {
+      "url": "https://wiki.leagueoflegends.com/en-us/Sight",
+      "page_id": 730794,
+      "revision": 4035710,
+      "date": "2026-12-18",
+      "section": "Sight ranges",
+      "mode": "SR"
+    },
+    "xp": {
+      "url": "https://wiki.leagueoflegends.com/en-us/Experience_(champion)",
+      "page_id": 3277,
+      "revision": 4053165,
+      "date": "2026-12-18",
+      "section": "Levels",
+      "mode": "SR"
+    },
+    "long_sword": {
+      "url": "https://wiki.leagueoflegends.com/en-us/Long_Sword",
+      "page_id": 2926,
+      "revision": 3989909,
+      "date": "2026-12-18",
+      "section": "Stats / Recipe",
+      "mode": "SR"
+    },
+    "Fountain": {
+      "url": "https://wiki.leagueoflegends.com/en-us/Fountain",
+      "page_id": 1102331,
+      "revision": 3994097,
+      "date": "2026-12-18",
+      "section": "Rules",
+      "mode": "SR"
+    },
+    "Basic_attack": {
+      "url": "https://wiki.leagueoflegends.com/en-us/Basic_attack",
+      "page_id": 41042,
+      "revision": 4091314,
+      "date": "2026-12-18",
+      "section": "Rules",
+      "mode": "SR"
+    },
+    "Death": {
+      "url": "https://wiki.leagueoflegends.com/en-us/Death",
+      "page_id": 5704,
+      "revision": 4051174,
+      "date": "2026-12-18",
+      "section": "Rules",
+      "mode": "SR"
+    },
+    "Armor": {
+      "url": "https://wiki.leagueoflegends.com/en-us/Armor",
+      "page_id": 3258,
+      "revision": 4099602,
+      "date": "2026-12-18",
+      "section": "Rules",
+      "mode": "SR"
+    },
+    "Magic_resistance": {
+      "url": "https://wiki.leagueoflegends.com/en-us/Magic_resistance",
+      "page_id": 3259,
+      "revision": 4101374,
+      "date": "2026-12-18",
+      "section": "Rules",
+      "mode": "SR"
+    },
+    "Attack_speed": {
+      "url": "https://wiki.leagueoflegends.com/en-us/Attack_speed",
+      "page_id": 2950,
+      "revision": 4100811,
+      "date": "2026-12-18",
+      "section": "Rules",
+      "mode": "SR"
+    },
+    "Movement_speed": {
+      "url": "https://wiki.leagueoflegends.com/en-us/Movement_speed",
+      "page_id": 3256,
+      "revision": 4099412,
+      "date": "2026-12-18",
+      "section": "Rules",
+      "mode": "SR"
+    },
+    "Ability_haste": {
+      "url": "https://wiki.leagueoflegends.com/en-us/Ability_haste",
+      "page_id": 1469502,
+      "revision": 4070414,
+      "date": "2026-12-18",
+      "section": "Rules",
+      "mode": "SR"
+    },
+    "Range": {
+      "url": "https://wiki.leagueoflegends.com/en-us/Range",
+      "page_id": 8451,
+      "revision": 4058499,
+      "date": "2026-12-18",
+      "section": "Rules",
+      "mode": "SR"
+    },
+    "Champion_gold_bounties": {
+      "url": "https://wiki.leagueoflegends.com/en-us/Champion_gold_bounties",
+      "page_id": 1698574,
+      "revision": 4040646,
+      "date": "2026-12-18",
+      "section": "Summoner’s Rift / kill credit",
+      "mode": "SR"
+    },
+    "Kill": {
+      "url": "https://wiki.leagueoflegends.com/en-us/Kill",
+      "page_id": 5387,
+      "revision": 4099720,
+      "date": "2026-12-18",
+      "section": "Summoner’s Rift / kill credit",
+      "mode": "SR"
+    },
+    "Assist": {
+      "url": "https://wiki.leagueoflegends.com/en-us/Assist",
+      "page_id": 4515,
+      "revision": 4096904,
+      "date": "2026-12-18",
+      "section": "Summoner’s Rift / kill credit",
+      "mode": "SR"
+    },
+    "Critical_strike": {
+      "url": "https://wiki.leagueoflegends.com/en-us/Critical_strike",
+      "page_id": 6442,
+      "revision": 4059009,
+      "date": "2026-12-18",
+      "section": "Basic attack critical damage and strike chance",
+      "mode": "SR"
+    },
+    "Homeguard": {
+      "url": "https://wiki.leagueoflegends.com/en-us/Homeguard",
+      "page_id": 1347644,
+      "revision": 4011966,
+      "date": "2026-12-18",
+      "section": "SR timing, endpoints and scaling",
+      "mode": "SR"
+    },
+    "Summoner_spell_haste": {
+      "url": "https://wiki.leagueoflegends.com/en-us/Summoner_spell_haste",
+      "page_id": 1469502,
+      "revision": 4070414,
+      "date": "2026-12-18",
+      "section": "SR timing, endpoints and scaling",
+      "mode": "SR"
+    },
+    "Grievous_Wounds": {
+      "url": "https://wiki.leagueoflegends.com/en-us/Grievous_Wounds",
+      "page_id": 263362,
+      "revision": 3969410,
+      "date": "2026-12-18",
+      "section": "SR timing, endpoints and scaling",
+      "mode": "SR"
+    },
+    "Heal_and_shield_power": {
+      "url": "https://wiki.leagueoflegends.com/en-us/Heal_and_shield_power",
+      "page_id": 1332899,
+      "revision": 4021804,
+      "date": "2026-12-18",
+      "section": "SR timing, endpoints and scaling",
+      "mode": "SR"
+    },
+    "Life_steal": {
+      "url": "https://wiki.leagueoflegends.com/en-us/Life_steal",
+      "page_id": 3255,
+      "revision": 4060425,
+      "date": "2026-12-18",
+      "section": "SR timing, endpoints and scaling",
+      "mode": "SR"
+    },
+    "Armor_penetration": {
+      "url": "https://wiki.leagueoflegends.com/en-us/Armor_penetration",
+      "page_id": 4510,
+      "revision": 4035725,
+      "date": "2026-12-18",
+      "section": "SR timing, endpoints and scaling",
+      "mode": "SR"
+    }
+  },
+  "gold": 500,
+  "passive_gold": 1.02,
+  "passive_from": 3900,
+  "passive_every": 30,
+  "recall_ticks": 510,
+  "champ_sight": 1350,
+  "minion_sight": 1200,
+  "ward_sight": 900,
+  "xp_start": 280,
+  "xp_step": 100,
+  "growth_start": 0.7025,
+  "growth_step": 0.0175,
+  "death": [
+    10,
+    10,
+    12,
+    12,
+    14,
+    16,
+    20,
+    25,
+    28,
+    32.5,
+    35,
+    37.5,
+    40,
+    42.5,
+    45,
+    47.5,
+    50,
+    52.5
+  ],
+  "xp_solo": [
+    42,
+    114,
+    144,
+    174,
+    204,
+    234,
+    308,
+    392,
+    486,
+    590,
+    640,
+    690,
+    740,
+    790,
+    840,
+    890,
+    940,
+    990
+  ],
+  "xp_team": [
+    27.97,
+    75.92,
+    95.9,
+    115.88,
+    135.86,
+    155.84,
+    252.56,
+    321.44,
+    437.4,
+    531,
+    576,
+    621,
+    666,
+    711,
+    756,
+    801,
+    846,
+    891
+  ],
+  "bounty": [
+    300,
+    300,
+    300,
+    300,
+    300,
+    300,
+    310,
+    320,
+    330,
+    340,
+    350,
+    360,
+    370,
+    380,
+    390,
+    400,
+    410,
+    420
+  ],
+  "first_blood": 100,
+  "assist_frac": 0.5,
+  "kill_window": 900,
+  "kill_xp_radius": 1600,
+  "crit_damage": 2,
+  "homeguard": {
+    "opening": 1.75,
+    "refresh": 55,
+    "persist": 15,
+    "fade": 0.75,
+    "available": 20,
+    "upgrade": 840,
+    "early": 0.8,
+    "late": 1.5,
+    "end": 0.4,
+    "decay": 4,
+    "reborn": 0.75,
+    "regen": 0.08,
+    "lock": 8,
+    "combat_radius": 5000,
+    "outer_gap": 500,
+    "front_gap": 2000,
+    "spawn_radius_estimate": 400,
+    "base_radius_estimate": 3350,
+    "lane_width_estimate": 900
+  }
+}

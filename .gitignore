@@ -1,0 +1,10 @@
+/target/
+/.cargo-cache/
+**/__pycache__/
+*.pyc
+/tmp/
+/.dev-deps/
+/play/
+/reports/*
+!/reports/*.md
+*.writing

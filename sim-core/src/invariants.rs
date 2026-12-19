@@ -1,0 +1,192 @@
+//! Trusted-host snapshot validation. Check cross-pool references before indexing.
+//! A pending command's target may legitimately have vanished during its delay.
+use crate::{state::*, *};
+impl State {
+    pub(crate) fn consistent(&self, r: &Rules) -> bool {
+        if !self.units.valid()
+            || !self.magic.flights.valid()
+            || !self.shots.valid()
+            || self.tick > self.cfg.limit
+            || self.cfg.limit == 0
+            || self.cfg.limit > 4 * 3600 * HZ
+            || self.winner == Some(Team::Neutral)
+            || self.epoch.contains(&0)
+            || self.pending.len() > 4096
+            || self.pending.iter().any(|c| {
+                c.seat >= 10
+                    || c.tick < self.tick
+                    || c.tick >= self.cfg.limit
+                    || c.epoch != self.epoch[c.seat as usize]
+                    || c.kind.point().is_some_and(|p| !p.valid())
+            })
+            || !self
+                .pending
+                .iter()
+                .map(|c| (c.tick, c.seat, c.seq))
+                .is_sorted()
+        {
+            return false;
+        }
+        for (i, h) in self.heroes.iter().enumerate() {
+            if self.units.get(h.id).is_none_or(|u| {
+                u.kind != Kind::Hero || u.seat != Some(i as u8) || u.team != Team::of(i as u8)
+            }) || h.champion != self.cfg.roster[i]
+                || !(1..=18).contains(&h.level)
+                || h.rank[3] > 3
+                || h.rank[..3].iter().any(|v| *v > 5)
+                || h.items
+                    .iter()
+                    .any(|&id| id != 0 && !r.items.contains_key(&id))
+                || h.buffs.baron_level >= r.jungle.baron_ad.len()
+                || h.buffs.wards > r.jungle.ward_uses
+                || h.buffs.smites > 2
+                || h.gear.treats > 35
+                || h.gear.wins > h.gear.deck
+                || !h.home.valid()
+                || h.last_player.is_some_and(|p| p >= 10)
+                || h.cast
+                    .is_some_and(|c| !c.point.valid() || c.rank == 0 || c.rank > 5)
+                || [
+                    h.mana,
+                    h.max_mana,
+                    h.xp,
+                    h.gold,
+                    h.ap,
+                    h.bonus_ad,
+                    h.bonus_hp,
+                    h.item_as,
+                    h.on_hit,
+                    h.buffs.jungle_cs,
+                ]
+                .iter()
+                .any(|v| !v.is_finite())
+                || h.gold < 0.
+                || h.mana < 0.
+                || h.xp < 0.
+                || h.mana > h.max_mana + 1e-6
+            {
+                return false;
+            }
+        }
+        for (id, u) in self.units.iter() {
+            if !u.pos.valid()
+                || !u.previous.valid()
+                || u.life == 0
+                || u.serial == 0
+                || u.seat
+                    .is_some_and(|i| i >= 10 || self.heroes[i as usize].id != id)
+                || (u.kind == Kind::Hero) != u.seat.is_some()
+                || u.path.next > u.path.points.len()
+                || u.path.points.iter().any(|p| !p.valid())
+                || u.lane.is_some_and(|n| n > 2)
+                || u.hp < 0.
+                || u.max_hp <= 0.
+                || u.hp > u.max_hp + 1e-5
+                || u.radius < 0.
+                || u.path_radius < 0.
+                || [
+                    u.hp,
+                    u.max_hp,
+                    u.ad,
+                    u.ms,
+                    u.radius,
+                    u.path_radius,
+                    u.armor,
+                    u.mr,
+                    u.shield,
+                    u.magic_shield,
+                    u.range,
+                    u.attack_speed,
+                    u.sight,
+                    u.haste,
+                    u.slow,
+                    u.reduction,
+                    u.tenacity,
+                    u.missile,
+                ]
+                .iter()
+                .any(|v| !v.is_finite())
+            {
+                return false;
+            }
+        }
+        if self.events.iter().any(|e| {
+            e.log.len() > 1024
+                || e.next == 0
+                || e.log
+                    .iter()
+                    .any(|m| m.id >= e.next || m.tick > self.tick || !m.value.is_finite())
+        }) {
+            return false;
+        }
+        for p in self.shots.iter() {
+            if let Payload::Spell(k) = p.kind
+                && self.magic.flights.get(k).is_none()
+            {
+                return false;
+            }
+        }
+        if self.zones.iter().any(|v| {
+            ![v.center.x, v.center.y, v.radius]
+                .iter()
+                .all(|n| n.is_finite())
+        }) || self.periodic.iter().any(|v| !v.valid())
+        {
+            return false;
+        }
+        let Some(b) = &self.battle else {
+            return self.cfg.map == MapKind::Fixture;
+        };
+        if self.cfg.map == MapKind::Fixture
+            || !b.valid(&self.units)
+            || !b.jungle.pets.valid(&self.units)
+            || b.forts.len() != rift().geo.forts.len()
+            || b.jungle.camps.len() != rift().geo.camps.len()
+            || b.lane_damage.iter().any(|v| !v.is_finite())
+        {
+            return false;
+        }
+        for (i, f) in b.forts.iter().enumerate() {
+            if f.tier >= r.lane.forts.len()
+                || self.units.get(f.id).is_none_or(|u| {
+                    !u.kind.structure()
+                        || u.site != Some(i as u8)
+                        || u.team != rift().geo.forts[i].team
+                })
+            {
+                return false;
+            }
+        }
+        for (i, c) in b.jungle.camps.iter().enumerate() {
+            if !(1..=18).contains(&c.level)
+                || c.members.iter().any(|m| {
+                    self.units.get(m.id).is_none_or(|u| {
+                        u.kind != Kind::Monster || u.monster.is_none() || u.site != Some(i as u8)
+                    })
+                })
+            {
+                return false;
+            }
+        }
+        if b.jungle.wards.iter().any(|m| {
+            self.units.get(m.id).is_none_or(|u| u.kind != Kind::Ward)
+                || self.units.get(m.owner).is_none()
+        }) {
+            return false;
+        }
+        self.units.iter().all(|(_, u)| match u.kind {
+            Kind::Monster => {
+                u.site.is_some_and(|i| (i as usize) < b.jungle.camps.len())
+                    && u.monster.is_some()
+                    && u.team == Team::Neutral
+            }
+            _ => u.team != Team::Neutral,
+        })
+    }
+}
+impl World {
+    /// Structural and finite-value check, with no effect on simulation state.
+    pub fn valid(&self) -> bool {
+        self.s.consistent(&self.rules)
+    }
+}

@@ -1,0 +1,564 @@
+use crate::{
+    combat::{DamageType, Impact},
+    *,
+};
+fn game() -> World {
+    World::new(Route::new(4, 1), Config::rift(844)).unwrap()
+}
+fn fort(w: &World, role: &str, lane: Option<u8>) -> EntityId {
+    let i = rift()
+        .geo
+        .forts
+        .iter()
+        .position(|f| f.team == Team::Red && f.role == role && f.lane == lane)
+        .unwrap();
+    w.s.battle.as_ref().unwrap().forts[i].id
+}
+fn destroy(w: &mut World, id: EntityId) {
+    w.settle(vec![
+        Impact::basic(w.actor(0), id, 300_000.),
+        Impact::basic(w.actor(1), id, 300_000.),
+    ])
+    .unwrap();
+}
+#[test]
+fn tower_chain_and_exactly_once_nexus_win() {
+    let mut w = game();
+    let nexus = fort(&w, "nexus", None);
+    let inhib = fort(&w, "inhibitor", Some(1));
+    let inner = fort(&w, "inner-turret", Some(1));
+    for id in [inhib, inner, nexus] {
+        assert!(!w.exposed(&w.s.units[id]));
+        destroy(&mut w, id);
+        assert_eq!(w.s.units[id].hp, w.s.units[id].max_hp)
+    }
+    let tower = fort(&w, "outer-turret", Some(1));
+    let before = w.s.heroes[0].gold;
+    destroy(&mut w, tower);
+    assert_eq!(w.summary().towers_fallen, [0, 1]);
+    let after = w.s.heroes[0].gold;
+    assert!(after >= before + 50.);
+    destroy(&mut w, tower);
+    assert_eq!(w.s.heroes[0].gold, after);
+    let base = fort(&w, "inhibitor-turret", Some(1));
+    for id in [inner, base, inhib] {
+        assert!(w.exposed(&w.s.units[id]));
+        destroy(&mut w, id)
+    }
+    let defenses: Vec<_> =
+        w.s.battle
+            .as_ref()
+            .unwrap()
+            .forts
+            .iter()
+            .map(|f| f.id)
+            .filter(|&id| {
+                let u = &w.s.units[id];
+                u.team == Team::Red && u.kind == Kind::Turret && u.lane.is_none()
+            })
+            .collect();
+    for id in defenses {
+        assert!(!w.exposed(&w.s.units[nexus]));
+        destroy(&mut w, id)
+    }
+    assert!(w.exposed(&w.s.units[nexus]));
+    let mut b = World::restore(w.route(), &w.snapshot().unwrap()).unwrap();
+    destroy(&mut w, nexus);
+    destroy(&mut b, nexus);
+    assert_eq!(w.winner(), Some(Team::Blue));
+    assert_eq!(w.step_ticks(1000), Ok(0));
+    assert_eq!(w.hash(), b.hash());
+    for s in [0, 5] {
+        assert_eq!(
+            w.observe(s)
+                .unwrap()
+                .events
+                .iter()
+                .filter(|e| e.kind == EventKind::Victory)
+                .count(),
+            1
+        )
+    }
+}
+#[test]
+fn turret_switch_and_projectile_cancel() {
+    let mut w = game();
+    let tower = fort(&w, "outer-turret", Some(1));
+    let p = w.s.units[tower].pos;
+    let hero = w.actor(0);
+    let foe = w.actor(5);
+    let mut m = crate::state::Unit::blank(Kind::Siege, Team::Blue, p + Point::new(410., 0.), 500);
+    m.hp = 500.;
+    m.max_hp = 500.;
+    let minion = w.s.units.insert(m);
+    w.s.units[hero].pos = p + Point::new(520., 0.);
+    w.s.units[foe].pos = p + Point::new(550., 0.);
+    w.rebuild_index();
+    w.step_ticks(2).unwrap();
+    assert_eq!(w.s.units[tower].order, Order::Attack(minion));
+    w.settle(vec![Impact::spell(hero, foe, 50., DamageType::Magic)])
+        .unwrap();
+    assert_eq!(w.s.units[tower].order, Order::Attack(hero));
+    w.step_ticks(16).unwrap();
+    assert!(w.s.shots.iter().any(|s| s.owner == tower));
+    let hp = w.s.units[hero].hp;
+    destroy(&mut w, tower);
+    w.step_ticks(60).unwrap();
+    assert_eq!(w.s.units[hero].hp, hp);
+    assert_eq!(w.s.units[minion].hp, 500.);
+}
+#[test]
+fn last_hit_and_shared_experience() {
+    let mut w = game();
+    w.step_ticks(1801).unwrap();
+    let creep =
+        w.s.units
+            .iter()
+            .find(|(_, u)| u.team == Team::Red && u.lane == Some(1) && u.kind == Kind::Melee)
+            .unwrap()
+            .0;
+    let before = w.s.heroes[0].gold;
+    for seat in 0..2 {
+        let id = w.actor(seat);
+        w.s.units[id].pos = w.s.units[creep].pos
+    }
+    w.rebuild_index();
+    w.settle(vec![Impact::basic(w.actor(0), creep, 900.)])
+        .unwrap();
+    assert_eq!(w.s.heroes[0].cs, 1);
+    assert_eq!(w.s.heroes[0].gold, before + 20.);
+    assert_eq!(w.s.heroes[1].gold, before);
+    for hero in &w.s.heroes[..2] {
+        assert_eq!(hero.xp, 62. * 1.3 / 2.)
+    }
+    w.step_ticks(1).unwrap();
+    assert!(w.s.units.get(creep).is_none())
+}
+
+#[test]
+fn lane_advantage_is_dynamic_and_lane_specific() {
+    let mut w = game();
+    w.step_ticks(1801).unwrap();
+    let first = |side| {
+        w.s.units
+            .iter()
+            .find(|(_, u)| u.team == side && u.kind == Kind::Melee && u.lane == Some(1))
+            .unwrap()
+            .0
+    };
+    let red = first(Team::Red);
+    let blue = first(Team::Blue);
+    w.s.heroes[0].level = 11;
+    w.s.tick = 210 * HZ - 1;
+    assert_eq!(
+        w.lane_adjustment(&w.s.units[blue], &w.s.units[red]),
+        (1., 0.)
+    );
+    w.s.tick += 1;
+    assert_eq!(
+        w.lane_adjustment(&w.s.units[blue], &w.s.units[red]),
+        (1.1, 0.)
+    );
+    let mid = fort(&w, "outer-turret", Some(1));
+    destroy(&mut w, mid);
+    assert_eq!(
+        w.lane_adjustment(&w.s.units[blue], &w.s.units[red]),
+        (1.2, 0.)
+    );
+    assert_eq!(
+        w.lane_adjustment(&w.s.units[red], &w.s.units[blue]),
+        (1., 3.)
+    );
+    for h in &mut w.s.heroes {
+        h.level = 10
+    }
+    assert_eq!(
+        w.lane_adjustment(&w.s.units[red], &w.s.units[blue]),
+        (1., 0.)
+    )
+}
+#[test]
+fn super_armor_precedes_turret_damage_and_death_grace_can_be_claimed() {
+    let mut w = game();
+    w.step_ticks(1801).unwrap();
+    let red =
+        w.s.units
+            .iter()
+            .find(|(_, u)| u.kind == Kind::Melee && u.team == Team::Red)
+            .unwrap()
+            .0;
+    let blue =
+        w.s.units
+            .iter()
+            .find(|(_, u)| u.kind == Kind::Melee && u.team == Team::Blue)
+            .unwrap()
+            .0;
+    let tower = fort(&w, "outer-turret", Some(1));
+    let a = &mut w.s.units[blue];
+    a.kind = Kind::Super;
+    a.armor = 100.;
+    a.max_hp = 1700.;
+    a.hp = 1700.;
+    w.settle(vec![Impact::basic(tower, blue, 1.)]).unwrap();
+    assert!((w.s.units[blue].hp - 1630.).abs() < 0.001);
+    w.s.units[red].hp = 1.5;
+    w.settle(vec![Impact::basic(blue, red, 60.)]).unwrap();
+    assert_eq!(w.s.units[red].hp, 1.);
+    let mut branch = w.clone();
+    w.settle(vec![Impact::basic(w.actor(0), red, 10.)]).unwrap();
+    assert_eq!(w.s.heroes[0].cs, 1);
+    branch.step_ticks(4).unwrap();
+    assert!(branch.s.units[red].alive());
+    branch.step_ticks(1).unwrap();
+    assert!(!branch.s.units[red].alive());
+    assert_eq!(branch.s.heroes[0].cs, 0)
+}
+#[test]
+fn spawn_laser_bypasses_shields_and_regenerates_life() {
+    let mut w = game();
+    let id = w.actor(0);
+    let p = rift().geo.spawns[1];
+    let u = &mut w.s.units[id];
+    u.pos = p;
+    u.shield = 4500.;
+    u.shield_until = 10000;
+    w.rebuild_index();
+    w.step_ticks(1).unwrap();
+    assert_eq!(w.s.units[id].hp, 0.);
+    assert_eq!(w.s.heroes[0].deaths, 1);
+    let rev = w.s.heroes[0].respawn_tick;
+    w.step_ticks(rev).unwrap();
+    assert!(w.s.units[id].alive());
+    assert_eq!(w.s.units[id].shield, 0.);
+    assert_eq!(w.s.heroes[0].deaths, 1);
+}
+#[test]
+fn overgrowth_cannot_double_proc() {
+    let mut w = game();
+    let tower = fort(&w, "outer-turret", Some(1));
+    w.step_ticks(101 * HZ).unwrap();
+    let site = w.s.units[tower].site.unwrap() as usize;
+    let f = &mut w.s.battle.as_mut().unwrap().forts[site];
+    f.unguarded_until = w.s.tick + 3 * HZ;
+    assert!(f.crystal);
+    let hp = w.s.units[tower].hp;
+    w.settle(vec![
+        Impact::basic(w.actor(0), tower, 100.),
+        Impact::basic(w.actor(3), tower, 100.),
+    ])
+    .unwrap();
+    assert!((hp - w.s.units[tower].hp - 305.).abs() < 1e-6);
+    assert!(!w.s.battle.as_ref().unwrap().forts[site].crystal)
+}
+
+#[test]
+fn fractional_last_hit_grace_is_never_immortal() {
+    let mut w = game();
+    w.step_ticks(1801).unwrap();
+    let first = |t| {
+        w.s.units
+            .iter()
+            .find(|(_, v)| v.team == t && v.kind == Kind::Melee)
+            .unwrap()
+            .0
+    };
+    let red = first(Team::Red);
+    let blue = first(Team::Blue);
+    w.s.units[red].hp = 0.31;
+    w.settle(vec![Impact::basic(blue, red, 16.)]).unwrap();
+    assert_eq!(w.s.units[red].hp, 1.);
+    assert_eq!(w.s.units[red].grace, Some((blue, w.tick() + 4)));
+    w.step_ticks(5).unwrap();
+    assert!(!w.s.units[red].alive());
+}
+
+// A simultaneous attack on the two different bases competes for a single
+// victory. Distinct arrival times always outrank the tie resolver.
+#[test]
+fn simultaneous_nexus_victory_has_one_replayable_winner_and_no_fixed_side() {
+    let mut base = game();
+    let targets = [Team::Blue, Team::Red].map(|side| {
+        base.s
+            .units
+            .iter()
+            .find(|(_, u)| u.team == side && u.kind == Kind::Nexus)
+            .unwrap()
+            .0
+    });
+    let others: Vec<_> = base
+        .s
+        .units
+        .iter()
+        .filter(|(_, u)| u.kind.structure() && u.kind != Kind::Nexus)
+        .map(|(id, _)| id)
+        .collect();
+    for id in others {
+        base.s.units[id].hp = 0.;
+    }
+    assert!(targets.iter().all(|&id| base.exposed(&base.s.units[id])));
+    let mut wins = [0usize; 2];
+    for seed in 0..64 {
+        for (a, b) in [(0, 0), (1, 0), (0, 1)] {
+            let mut w = base.clone();
+            w.s.cfg.seed = seed;
+            let mut h = Impact::basic(w.actor(0), targets[1], 500_000.);
+            let mut g = Impact::basic(w.actor(5), targets[0], 500_000.);
+            h.at = a;
+            g.at = b;
+            let mut other = w.clone();
+            other.s.units.reverse_rows();
+            other.rebuild_index();
+            w.settle(vec![h, g]).unwrap();
+            other.settle(vec![g, h]).unwrap();
+            assert_eq!(w.hash(), other.hash());
+            let win = w.winner().unwrap();
+            if a == b {
+                wins[win.side()] += 1
+            } else {
+                assert_eq!(win, if a < b { Team::Blue } else { Team::Red })
+            }
+            for side in [0, 5] {
+                assert_eq!(
+                    w.observe(side)
+                        .unwrap()
+                        .events
+                        .iter()
+                        .filter(|e| e.kind == EventKind::Victory)
+                        .count(),
+                    1
+                );
+            }
+        }
+    }
+    println!("simultaneous nexus: {wins:?}");
+    assert!(wins.iter().all(|&n| n > 0), "fixed side {wins:?}");
+}
+
+// Wiki Minion, SR wave sequence. The interval leading to a wave does not
+// change the composition of a wave which has already started.
+#[test]
+fn wave_interval_and_caster_count_use_distinct_boundary_times() {
+    for (time, number, next, melee, caster, cannon) in [
+        (810, 27, 840, 3, 3, 1),
+        (840, 28, 865, 3, 3, 0),
+        (865, 29, 890, 2, 3, 1),
+        (1465, 53, 1490, 2, 3, 1),
+        (1490, 54, 1515, 3, 3, 0),
+        (1515, 55, 1540, 2, 3, 1),
+        (1790, 66, 1810, 2, 3, 1),
+        (1810, 67, 1830, 2, 2, 1),
+    ] {
+        let mut w = game();
+        let b = w.s.battle.as_mut().unwrap();
+        w.s.tick = time * HZ;
+        b.waves = number - 1;
+        b.next_wave = w.s.tick;
+        w.step_ticks(6 * HZ).unwrap();
+        assert_eq!(
+            w.s.battle.as_ref().unwrap().next_wave,
+            next * HZ,
+            "start {time}"
+        );
+        for team in [Team::Blue, Team::Red] {
+            for lane in 0..=2 {
+                let count = |kind| {
+                    w.s.units
+                        .iter()
+                        .filter(|(_, u)| u.team == team && u.kind == kind && u.lane == Some(lane))
+                        .count()
+                };
+                assert_eq!(
+                    [count(Kind::Melee), count(Kind::Caster), count(Kind::Siege)],
+                    [melee, caster, cannon],
+                    "wave {number}, {time}s"
+                );
+            }
+        }
+    }
+}
+#[test]
+fn super_regeneration_respects_the_upgrade_curve_and_cap() {
+    for (level, hp5) in [(8, 67.5), (9, 68.275), (25, 80.675), (38, 80.675)] {
+        let mut w = game();
+        w.s.tick = (30 + (level - 1) * 90) * HZ;
+        let inhib = fort(&w, "inhibitor", Some(1));
+        w.s.units[inhib].hp = 0.;
+        let b = w.s.battle.as_mut().unwrap();
+        b.forts.iter_mut().find(|f| f.id == inhib).unwrap().respawn = w.s.tick + 300 * HZ;
+        b.next_wave = w.s.tick;
+        w.map_upkeep();
+        let id =
+            w.s.units
+                .iter()
+                .find(|(_, u)| u.kind == Kind::Super)
+                .unwrap()
+                .0;
+        w.s.units[id].hp = 100.;
+        w.objective_clocks(&mut vec![]);
+        let gain = (w.s.units[id].hp - 100.) * 5.;
+        assert!(
+            (gain - hp5).abs() < 1e-7,
+            "upgrade {level} regenerated {gain}"
+        );
+        w.s.units[id].hp = w.s.units[id].max_hp - 1.;
+        w.s.tick += HZ;
+        w.objective_clocks(&mut vec![]);
+        assert_eq!(w.s.units[id].hp, w.s.units[id].max_hp)
+    }
+}
+#[test]
+fn mixed_build_structure_attack_adds_both_stats_then_selects_damage_type() {
+    for kind in [Kind::Nexus, Kind::Inhibitor, Kind::Turret] {
+        for (ap, bonus, expected) in [
+            (50., 40., 130. / 1.2),
+            (100., 40., 160.),
+            (0., 40., 100. / 1.2),
+        ] {
+            let mut w = World::new(Route::new(22, 1), Config::fixture(552)).unwrap();
+            let a = w.actor(0);
+            w.s.heroes[0].bonus_ad = bonus;
+            w.s.heroes[0].ap = ap;
+            w.s.units[a].ad = 100.;
+            let mut fort = crate::state::Unit::blank(kind, Team::Red, Point::ZERO, 100);
+            fort.max_hp = 5000.;
+            fort.hp = 5000.;
+            fort.armor = 20.;
+            fort.mr = 0.;
+            let v = w.s.units.insert(fort);
+            w.rebuild_index();
+            let mut b = World::restore(Route::new(23, 1), &w.snapshot().unwrap()).unwrap();
+            for g in [&mut w, &mut b] {
+                g.settle(vec![Impact::basic(a, v, 100.)]).unwrap();
+                let amount = 5000. - g.s.units[v].hp;
+                assert!(
+                    (amount - expected).abs() < 1e-6,
+                    "{kind:?}, AP {ap}, lost {amount} expected {expected}"
+                );
+            }
+            assert_eq!(w.hash(), b.hash())
+        }
+    }
+}
+fn lane_target_fixture() -> (World, EntityId, EntityId, EntityId) {
+    let mut w = game();
+    w.s.tick = 120 * HZ;
+    let b = w.s.battle.as_mut().unwrap();
+    b.waves = 3;
+    b.next_wave = w.s.tick;
+    w.map_upkeep();
+    let a =
+        w.s.units
+            .iter()
+            .find(|(_, u)| u.kind == Kind::Melee && u.lane == Some(1) && u.team == Team::Blue)
+            .unwrap()
+            .0;
+    let b =
+        w.s.units
+            .iter()
+            .find(|(_, u)| u.kind == Kind::Melee && u.lane == Some(1) && u.team == Team::Red)
+            .unwrap()
+            .0;
+    let hero = w.actor(5);
+    for (id, x) in [(a, 0.), (b, 305.), (hero, 150.), (w.actor(0), -100.)] {
+        w.s.units[id].pos = Point::new(x, 0.);
+        w.s.units[id].previous = w.s.units[id].pos;
+    }
+    w.s.units[a].attacks_at = w.tick();
+    w.rebuild_index();
+    (w, a, b, hero)
+}
+#[test]
+fn minion_acquisition_respects_priority_and_sticky_equal_ranks() {
+    let (mut w, a, b, hero) = lane_target_fixture();
+    w.march();
+    assert_eq!(
+        w.s.units[a].order,
+        Order::Attack(b),
+        "an idle nearby hero must not outrank a minion"
+    );
+    let extra =
+        w.s.units
+            .iter()
+            .find(|(_, u)| u.team == Team::Red && u.kind == Kind::Melee && u.lane == Some(0))
+            .unwrap()
+            .0;
+    w.s.units[extra].pos = Point::new(140., 0.);
+    w.s.units[extra].previous = w.s.units[extra].pos;
+    w.s.units[b].order = Order::Idle;
+    w.s.units[extra].order = Order::Idle;
+    w.s.units[a].swing = None;
+    w.rebuild_index();
+    w.march();
+    assert_eq!(
+        w.s.units[a].order,
+        Order::Attack(b),
+        "don't switch equal priorities"
+    );
+    w.s.units[a].attacks_at = w.tick();
+    w.s.units[a].swing = None;
+    w.s.units[hero].order = Order::Attack(w.actor(0));
+    w.s.units[hero].attacks_at = w.tick() + 30;
+    w.march();
+    assert_eq!(w.s.units[a].order, Order::Attack(hero));
+}
+#[test]
+fn call_for_help_does_not_break_active_turret_attack_or_leak_across_map() {
+    let (mut w, id, _, hero) = lane_target_fixture();
+    let tower = fort(&w, "outer-turret", Some(1));
+    let ally = w.actor(0);
+    w.s.units[tower].pos = Point::new(125., 0.);
+    w.s.units[tower].previous = w.s.units[tower].pos;
+    w.s.units[id].order = Order::Attack(tower);
+    w.rebuild_index();
+    w.settle(vec![Impact::basic(hero, ally, 50.)]).unwrap();
+    assert_eq!(w.s.units[id].order, Order::Attack(tower));
+    w.s.units[id].order = Order::Idle;
+    w.s.units[ally].pos = Point::new(-1250., 0.);
+    w.rebuild_index();
+    w.settle(vec![Impact::basic(hero, ally, 50.)]).unwrap();
+    assert_eq!(w.s.units[id].order, Order::Idle);
+    w.s.units[ally].pos = Point::new(-90., 0.);
+    w.rebuild_index();
+    w.settle(vec![Impact::spell(hero, ally, 50., DamageType::Magic)])
+        .unwrap();
+    assert_eq!(w.s.units[id].order, Order::Idle);
+    w.settle(vec![Impact::basic(hero, ally, 50.)]).unwrap();
+    assert_eq!(w.s.units[id].order, Order::Attack(hero));
+}
+
+#[test]
+fn mirrored_minions_take_range_before_movement_and_scan_by_wave_age() {
+    for acquire in [true, false] {
+        let mut w = game();
+        w.s.tick = 60 * HZ;
+        let b = w.s.battle.as_mut().unwrap();
+        b.waves = 1;
+        b.next_wave = w.s.tick;
+        w.map_upkeep();
+        let [a, b] = [Team::Blue, Team::Red].map(|side| {
+            w.s.units
+                .iter()
+                .find(|(_, u)| u.kind == Kind::Melee && u.lane == Some(1) && u.team == side)
+                .unwrap()
+                .0
+        });
+        let reach = w.s.units[a].radius * 2. + w.s.units[a].range;
+        let d = (reach + if acquire { -1. } else { 2. }) * 0.5;
+        for (id, other, x) in [(a, b, -d), (b, a, d)] {
+            let u = &mut w.s.units[id];
+            u.pos = Point::new(x, 0.);
+            u.previous = u.pos;
+            if !acquire {
+                u.order = Order::Attack(other);
+            }
+        }
+        w.rebuild_index();
+        w.step_ticks(1).unwrap();
+        assert_eq!(w.s.units[a].swing.is_some(), acquire, "blue start");
+        assert_eq!(w.s.units[b].swing.is_some(), acquire, "red start");
+        w.step_ticks(1).unwrap();
+        let aa = w.s.units[a].swing.unwrap();
+        let bb = w.s.units[b].swing.unwrap();
+        assert_eq!(aa.finish, bb.finish);
+    }
+}

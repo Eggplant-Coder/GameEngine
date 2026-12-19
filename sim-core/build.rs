@@ -1,0 +1,73 @@
+#![forbid(unsafe_code)]
+#[path = "src/catalog.rs"]
+mod catalog;
+use sha2::{Digest, Sha256};
+use std::{env, fs, path::PathBuf};
+
+fn content(path: &str) -> Vec<u8> {
+    println!("cargo:rerun-if-changed={path}");
+    fs::read(path).unwrap_or_else(|e| panic!("cannot load {path}: {e}"))
+}
+fn main() {
+    let champions = content("../content/champions.json");
+    let general = content("../content/general.json");
+    let tables = catalog::Catalog {
+        objectives: serde_json::from_slice(&content("../content/objectives.json")).unwrap(),
+        jungle: serde_json::from_slice(&content("../content/jungle.json")).unwrap(),
+        lane: serde_json::from_slice(&content("../content/lane.json")).unwrap(),
+        kits: serde_json::from_slice(&content("../content/abilities.json")).unwrap(),
+        items: serde_json::from_slice(&content("../content/items.json")).unwrap(),
+        champions: serde_json::from_slice(&champions).unwrap(),
+        general: serde_json::from_slice(&general).unwrap(),
+    };
+    assert!(tables.valid(), "missing sources or invalid catalog values");
+    let bytes = bincode::serialize(&tables).unwrap();
+    let mut out = Vec::new();
+    out.extend(b"LDB3");
+    out.extend(3u32.to_le_bytes());
+    out.extend(60u32.to_le_bytes());
+    out.extend((bytes.len() as u32).to_le_bytes());
+    out.extend(Sha256::digest(&bytes));
+    out.extend(bytes);
+    let dir = PathBuf::from(env::var_os("OUT_DIR").unwrap());
+    fs::write(dir.join("rules.ldb"), out).unwrap();
+    // Any change to the simulation, numeric inputs or embedded terrain invalidates old snapshots.
+    // A change to a unit-test-only module cannot change a normal match.
+    // Keep all non-test Rust source bytes, including module declarations.
+    let lib = fs::read_to_string("src/lib.rs").unwrap();
+    let lines: Vec<_> = lib.lines().collect();
+    let test_files: std::collections::BTreeSet<_> = lines
+        .windows(2)
+        .filter(|p| p[0].trim() == "#[cfg(test)]")
+        .filter_map(|p| p[1].trim().strip_prefix("mod ")?.strip_suffix(';'))
+        .map(|name| format!("{name}.rs"))
+        .collect();
+    let mut paths: Vec<_> = fs::read_dir("src")
+        .unwrap()
+        .map(|v| v.unwrap().path())
+        .filter(|p| p.extension().is_some_and(|e| e == "rs"))
+        .filter(|p| !test_files.contains(p.file_name().unwrap().to_str().unwrap()))
+        .collect();
+    paths.sort();
+    let mut hash = Sha256::new();
+    hash.update(b"lanesight-60Hz-v1");
+    for source in [
+        "../content/geometry.json",
+        "../../practice/web-lol-main/public/assets/maps/rift-nav.bin",
+        "../../practice/web-lol-main/public/assets/maps/rift-nav.json",
+    ] {
+        hash.update(Sha256::digest(content(source)));
+    }
+    for path in paths {
+        hash.update(path.file_name().unwrap().to_str().unwrap().as_bytes());
+        let source = String::from_utf8(content(path.to_str().unwrap()))
+            .unwrap()
+            .replace("\r\n", "\n");
+        hash.update(Sha256::digest(source));
+    }
+    hash.update(Sha256::digest(fs::read(dir.join("rules.ldb")).unwrap()));
+    hash.update(Sha256::digest(content(
+        "../../docs/engine/examples/ashe.ldb",
+    )));
+    fs::write(dir.join("rules.hash"), hash.finalize()).unwrap();
+}

@@ -1,0 +1,294 @@
+{
+  "sources": {
+    "Turret": {
+      "url": "https://wiki.leagueoflegends.com/en-us/Turret",
+      "page_id": 2467,
+      "revision": 4080007,
+      "date": "2026-12-18",
+      "section": "Summoner’s Rift rules and statistics",
+      "mode": "SR"
+    },
+    "Minion": {
+      "url": "https://wiki.leagueoflegends.com/en-us/Minion",
+      "page_id": 2082,
+      "revision": 4094439,
+      "date": "2026-12-18",
+      "section": "Summoner’s Rift rules and statistics",
+      "mode": "SR"
+    },
+    "Melee_minion": {
+      "url": "https://wiki.leagueoflegends.com/en-us/Melee_minion",
+      "page_id": 3312,
+      "revision": 4100987,
+      "date": "2026-12-18",
+      "section": "Summoner’s Rift rules and statistics",
+      "mode": "SR"
+    },
+    "Siege_minion": {
+      "url": "https://wiki.leagueoflegends.com/en-us/Siege_minion",
+      "page_id": 3872,
+      "revision": 4013294,
+      "date": "2026-12-18",
+      "section": "Summoner’s Rift rules and statistics",
+      "mode": "SR"
+    },
+    "Caster_minion": {
+      "url": "https://wiki.leagueoflegends.com/en-us/Caster_minion",
+      "page_id": 10965,
+      "revision": 4015019,
+      "date": "2026-12-18",
+      "section": "Summoner’s Rift rules and statistics",
+      "mode": "SR"
+    },
+    "Super_minion": {
+      "url": "https://wiki.leagueoflegends.com/en-us/Super_minion",
+      "page_id": 3568,
+      "revision": 4068820,
+      "date": "2026-12-18",
+      "section": "Summoner’s Rift rules and statistics",
+      "mode": "SR"
+    },
+    "Nexus": {
+      "url": "https://wiki.leagueoflegends.com/en-us/Nexus",
+      "page_id": 2468,
+      "revision": 4070358,
+      "date": "2026-12-18",
+      "section": "Summoner’s Rift rules and statistics",
+      "mode": "SR"
+    },
+    "Inhibitor": {
+      "url": "https://wiki.leagueoflegends.com/en-us/Inhibitor",
+      "page_id": 2470,
+      "revision": 4070357,
+      "date": "2026-12-18",
+      "section": "Summoner’s Rift rules and statistics",
+      "mode": "SR"
+    },
+    "Nexus_Obelisk": {
+      "url": "https://wiki.leagueoflegends.com/en-us/Nexus_Obelisk",
+      "page_id": 238229,
+      "revision": 4015143,
+      "date": "2026-12-18",
+      "section": "Summoner’s Rift rules and statistics",
+      "mode": "SR"
+    },
+    "Stealth_Ward": {
+      "url": "https://wiki.leagueoflegends.com/en-us/Stealth_Ward",
+      "page_id": 1062473,
+      "revision": 3989911,
+      "date": "2026-12-18",
+      "section": "Summoner’s Rift rules and statistics",
+      "mode": "SR"
+    },
+    "Brush": {
+      "url": "https://wiki.leagueoflegends.com/en-us/Brush",
+      "page_id": 3017,
+      "revision": 4000055,
+      "date": "2026-12-18",
+      "section": "Summoner’s Rift rules and statistics",
+      "mode": "SR"
+    }
+  },
+  "minions": [
+    {
+      "hp": 465,
+      "ad": 11,
+      "attack_speed": 1.25,
+      "range": 110,
+      "armor": 0,
+      "mr": 0,
+      "radius": 48,
+      "path_radius": 35.7437,
+      "gold": 20,
+      "xp": 62,
+      "tower_fraction": 0.45,
+      "pct_hit": 0.02
+    },
+    {
+      "hp": 284,
+      "ad": 21,
+      "attack_speed": 0.667,
+      "range": 550,
+      "armor": 0,
+      "mr": 0,
+      "radius": 48,
+      "path_radius": 35.7437,
+      "gold": 14,
+      "xp": 31,
+      "tower_fraction": 0.7,
+      "pct_hit": 0.035
+    },
+    {
+      "hp": 835,
+      "ad": 37.5,
+      "attack_speed": 1,
+      "range": 300,
+      "armor": 0,
+      "mr": 0,
+      "radius": 65,
+      "path_radius": 55.7437,
+      "gold": 50,
+      "xp": 75,
+      "tower_fraction": 0.14,
+      "pct_hit": 0.05
+    },
+    {
+      "hp": 1600,
+      "ad": 185,
+      "attack_speed": 0.85,
+      "range": 170,
+      "armor": 100,
+      "mr": -30,
+      "radius": 65,
+      "path_radius": 55.5208,
+      "gold": 50,
+      "xp": 75,
+      "tower_fraction": 0.07,
+      "pct_hit": 0
+    }
+  ],
+  "forts": [
+    {
+      "hp": 9000,
+      "ad": 182,
+      "armor": 60,
+      "mr": 60,
+      "global_gold": 50,
+      "regen": 0,
+      "respawn": 0
+    },
+    {
+      "hp": 5000,
+      "ad": 187,
+      "armor": 60,
+      "mr": 60,
+      "global_gold": 25,
+      "regen": 0,
+      "respawn": 0
+    },
+    {
+      "hp": 4750,
+      "ad": 187,
+      "armor": 60,
+      "mr": 60,
+      "global_gold": 25,
+      "regen": 3,
+      "respawn": 0
+    },
+    {
+      "hp": 4000,
+      "ad": 0,
+      "armor": 20,
+      "mr": 0,
+      "global_gold": 0,
+      "regen": 15,
+      "respawn": 300
+    },
+    {
+      "hp": 3500,
+      "ad": 165,
+      "armor": 60,
+      "mr": 60,
+      "global_gold": 50,
+      "regen": 6,
+      "respawn": 180
+    },
+    {
+      "hp": 5500,
+      "ad": 0,
+      "armor": 20,
+      "mr": 0,
+      "global_gold": 0,
+      "regen": 20,
+      "respawn": 0
+    }
+  ],
+  "turret_sight": 1350,
+  "turret_range": 750,
+  "turret_radius": 88.4,
+  "turret_as": 0.833,
+  "turret_missile": 1200,
+  "wave_gap": 0.792,
+  "first_wave": 30,
+  "upgrade": 90,
+  "shares": 1.3,
+  "attack_multiplier": 0.6,
+  "ward_sight": 900,
+  "assumptions": {
+    "source": "Provisional geometry and combat timing where the selected PC Wiki pages give no exact numeric value",
+    "tower_windup": 0.17,
+    "melee_windup": 0.4,
+    "caster_windup": 0.47,
+    "siege_windup": 0.25,
+    "super_windup": 0.35,
+    "caster_missile": 650,
+    "siege_missile": 1200,
+    "inhib_radius": 214,
+    "nexus_radius": 304,
+    "reinforced_radius": 900,
+    "shop_radius": 400,
+    "super_aura": 600
+  },
+  "wave_intervals": [
+    30,
+    25,
+    20
+  ],
+  "wave_change": [
+    840,
+    1800
+  ],
+  "siege_every": 1500,
+  "aggro_range": 500,
+  "assist_range": 1400,
+  "xp_range": 1500,
+  "speed": 350,
+  "speed_step": 25,
+  "speed_at": [
+    660,
+    960,
+    1260,
+    1560
+  ],
+  "reinforced_reduction": 0.8,
+  "reinforced_delay": 3,
+  "turret_pen": 0.3,
+  "plate_fractions": [
+    0.9,
+    0.75,
+    0.55,
+    0.3,
+    0
+  ],
+  "plate_gold": 120,
+  "first_tower": 300,
+  "push_start": 210,
+  "push_cap": 3,
+  "push_damage": 0.05,
+  "super_defense": 35,
+  "super_hp5": 67.5,
+  "super_hp5_step": 0.775,
+  "super_hp5_flat_through": 8,
+  "super_hp5_last_upgrade": 25,
+  "structure_attack_ap": 0.6,
+  "melee_turret_bonus": 0.2,
+  "help_range": 1000,
+  "fountain_period": 0.5,
+  "fountain_range": 1250,
+  "fountain_damage": 1000,
+  "grace_duration": 0.066,
+  "grace_health": 0.0035,
+  "grace_cap": 190,
+  "growth_first": 100,
+  "growth_hold": 60,
+  "growth_ramp": 240,
+  "growth_wait": 90,
+  "growth_min": [
+    0.02,
+    0.088
+  ],
+  "growth_max": [
+    0.033,
+    0.189
+  ]
+}

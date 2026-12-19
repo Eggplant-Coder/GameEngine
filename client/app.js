@@ -1,0 +1,358 @@
+'use strict';
+(()=>{
+ const $=id=>document.getElementById(id);
+ const pointer={x:innerWidth/2,y:innerHeight/2};
+ const query=new URLSearchParams(location.search),live=query.has('live');
+ const instrumentation=query.has('measure');
+ const start=performance.now();
+ let game=null,view,ui,worker,chosen=0,prepared=false,viewReady=false,playing=false,readOnly=false,paused=false,finished=false;
+ let viCharge=false,aim='',drag=null,miniDrag=false,held=false,timer=-1,latest=0,previous=null,entered=0;
+ let fov=40,counter=0,stamp=performance.now(),fps=0,frames=0,baseTick=0,lastSample=0,tickHz=0;
+ let last=performance.now(),lastMove=null,scrollEdge=false,waiting=false;
+ let socket;
+ const stats={started:start,loaded:0,errors:[],frames:[],ticks:[],receipts:[],applied:[],inputs:[],lost:0,firstFrame:0,gameClock:null};
+ const decode=s=>Uint8Array.fromBase64?Uint8Array.fromBase64(s):Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+ const clamp=n=>Math.min(7425,Math.max(-7425,n));
+ const active=()=>playing&&!paused&&!finished&&!readOnly&&game;
+ function error(e){
+   console.error(e);const text=e.message||String(e);
+   stats.errors.push(text);$('error').hidden=false;$('error').querySelector('p').textContent=text
+ }
+ function tell(msg){
+   if(live){if(socket?.readyState===1)socket.send(JSON.stringify(msg));return}
+   worker.postMessage(msg)
+ }
+ function action(kind){
+   if(!active())return;
+   const input=performance.timeOrigin+performance.now();
+   if(instrumentation)stats.inputs.push({input,kind,tick:game.tick});
+   tell({op:'action',kind,input})
+ }
+ function frame(f,m){
+   if(!playing)return;
+   const now=performance.now();paused=m.paused??paused;
+   const first=m.initial||!game||f.route.match_id!==game.route.match_id||f.seat!==game.seat||f.tick<game.tick;
+   game=f;
+   if(first){
+     counter=0;stamp=now;$('perf').textContent='';latest=f.tick;lastSample=now;baseTick=f.tick;view.sceneReset();
+     ui.reset();ui.readOnly=readOnly;
+     if(!stats.firstFrame)stats.firstFrame=now-entered
+   }
+   if(instrumentation){
+     for(const e of f.events)if(e.seq!==null&&e.source?.slot===f.seat)stats.applied.push([e.seq,e.tick,e.kind,now]);
+     stats.lost+=f.dropped||0;
+     stats.ticks.push([now,f.tick,m.sent?performance.timeOrigin+now-m.sent:0,f.units.length,f.projectiles.length])
+   }
+   view.frameIn(f,now,first);ui.frame(f,first);
+   if(!first)LocalSound.frame(f,view.focus);
+   $('hud').hidden=false;$('lobby').hidden=true;
+   if(first&&f.tick===0&&!readOnly)ui.notify('Ctrl + Q / W / E 升級技能　·　P 商店',3300);
+   if(m.paused){$('menu').hidden=false;$('menuTitle').textContent='已暫停'}
+   else if(!finished)$('menu').hidden=true;
+   if(now-lastSample>1300&&!paused){
+     tickHz=(f.tick-baseTick)*1000/(now-lastSample);baseTick=f.tick;lastSample=now
+   }
+ }
+ function switchSeat(i){
+   if(!playing||!Number.isInteger(i)||i<0||i>9)return;
+   chosen=i;tell({op:'seat',seat:i,take:!readOnly});
+ }
+ function event(m){
+   if(m.type==='frame'){frame(m.frame,m);return}
+   if(m.type==='fault'){error(new Error(m.error+' '+(m.stack||'')));return}
+   if(m.type==='clock'){stats.gameClock=m;return}
+   if(m.type==='receipt'){
+     if(m.error)ui.notify(m.error);
+     if(instrumentation)stats.receipts.push({...m,returned:performance.timeOrigin+performance.now()});return
+   }
+   if(m.type==='tape'){
+     const a=document.createElement('a');a.download='rift-'+m.tape.seed+'-'+m.tape.until+'.rift';
+     a.href=URL.createObjectURL(new Blob([JSON.stringify(m.tape)],{type:'application/json'}));
+     a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000);return
+   }
+   if(m.type==='end'){
+     finished=true;paused=true;$('menu').hidden=false;
+     $('continue').hidden=true;
+     $('menuTitle').textContent=m.winner?(m.winner===view.team?'勝利':'敗北'):(m.verified===null?'時間到':'回放結束');
+     $('result').textContent=RiftHUD.clock(m.tick)+(m.verified===null?'':m.verified?'　回放驗證通過':'　回放狀態不一致');
+     stats.final=m;return
+   }
+   if(m.type==='hash')stats.hash=m;
+ }
+ function prepareWorker(){
+   return new Promise((resolve,reject)=>{
+     const src=URL.createObjectURL(new Blob([RiftRuntime.worker],{type:'text/javascript'}));
+     worker=new Worker(src);
+     worker.onmessage=({data:m})=>{
+       if(m.type==='ready'){URL.revokeObjectURL(src);stats.rules=m.description.rules;resolve();return}
+       if(m.type==='fault')reject(Error(m.error));
+       event(m)
+     };
+     worker.onerror=e=>{const ex=new Error('對局核心載入失敗　'+e.message);reject(ex);error(ex)};
+     const wasm=decode(RiftRuntime.wasm),grid=decode(RiftSource.data.nav).buffer;
+     const data={grid,layout:RiftSource.data.layout,meta:RiftSource.data.meta,heroes:RiftContent.champions,items:RiftContent.items};
+     worker.postMessage({op:'init',data,wasm},[wasm.buffer,grid]);
+   })
+ }
+ function choose(i){
+   if(playing||i<0||i>=10)return;chosen=i;
+   ui.choose(i);if(viewReady)view.showHero(i)
+ }
+ function startMatch(tape=null,seed=7001){
+   if(!prepared||live)return;
+   ui.reset();view.sceneReset();view.motion.speed=1;view.motion.buffer=1.25;entered=performance.now();
+   game=null;playing=true;finished=false;paused=false;readOnly=!!tape;viCharge=false;held=false;aim='';lastMove=null;
+   stats.frames.length=stats.inputs.length=stats.ticks.length=stats.receipts.length=stats.applied.length=0;stats.lost=0;stats.firstFrame=0;stats.final=null;
+   $('result').textContent='';$('continue').hidden=false;
+   $('playback').hidden=!tape;$('toggleSpeed').textContent='1×';
+   $('menu').hidden=true;
+   $('enter').disabled=true;
+   $('loadState').textContent='正在建立對局';
+   tell({op:'start',seed,seat:chosen,tape,scenario:instrumentation?query.get('scenario'):null});
+ }
+ function returnLobby(){
+    if(live)return;
+    playing=false;game=null;paused=false;finished=false;
+    tell({op:'stop'});ui.reset();view.sceneReset();$('hud').hidden=true;
+    $('lobby').hidden=false;$('enter').disabled=false;
+    $('loadState').textContent='右鍵移動或攻擊　·　? 操作說明';choose(chosen)
+ }
+ function pause(value){
+   if(!playing||finished)return;
+   tell({op:'pause',value});
+ }
+ function cursor(e){pointer.x=e.clientX;pointer.y=e.clientY}
+ function locationAtPointer(){
+   const r=$('mini').getBoundingClientRect();
+   return pointer.x>r.left&&pointer.y>r.top&&pointer.x<r.right&&pointer.y<r.bottom?
+     ui.mapPos({clientX:pointer.x,clientY:pointer.y}):view.ground(pointer.x,pointer.y)
+ }
+ function marker(point,attack=false){view.marker(point,attack)}
+ function issue(label){
+   if(!active())return;
+   const p=locationAtPointer(),n='QWER'.indexOf(label);
+   if(n>=0){
+     const skill=ui.hero.kit[n];const kind=skill.target;
+     if(kind==='Passive'){ui.notify('這是被動技能');return}
+     if(!game.me.rank[n]){ui.notify('Unlearned');return}
+     let target=null;
+     if(kind==='Enemy'||kind==='Ally'||kind==='Any'){
+       const u=view.hit(pointer.x,pointer.y,kind==='Ally'?'ally':kind==='Enemy'?'enemy':'any');
+       if(!u&&kind!=='Ally'){ui.notify('InvalidTarget');return}
+       target=u?u.id:game.me.id;
+     }
+     action({Cast:{slot:label,point:p,target}});return
+   }
+   if(label==='A'){action({AttackMove:p});marker(p,true);return}
+   if(label==='4'){action({Ward:p});return}
+   const number='123567'.indexOf(label);
+   if(number>=0){action({UseItem:{slot:number,point:p}});return}
+   if(label==='D'||label==='F'){
+     const what=ui.summoners[label==='D'?0:1];
+     if(what==='Smite'){
+        const target=view.hit(pointer.x,pointer.y,'enemy');if(target)action({Smite:target.id});else ui.notify('InvalidTarget')
+     }else action({[what]:p})
+   }
+ }
+ function setAim(label){
+    aim=label;view.world.classList.toggle('attack',!!label);
+    view.aim=label?previewAim:null
+ }
+ function previewAim(v){
+   const m=game?.me;if(!m)return;
+   const a=m.pos,b=locationAtPointer(),index='QWER'.indexOf(aim);
+   const paint='#63e4f4cc';
+   if(index===-1){const ability=ui.summoners[aim==='D'?0:1]?.toLowerCase();const radius=aim==='A'?m.range:aim==='4'?RiftContent.jungle.ward_range:RiftContent.jungle[ability+'_range'];if(radius)v.ring(a,radius,paint,1.4,'#24bac415');return}
+   const d=ui.hero.kit[index],cfg=d.stats;
+   const rank=m.rank[index]||1;
+   const val=k=>{const arr=cfg[k];return arr?arr[Math.min(rank-1,arr.length-1)]:0};
+   const range=val('range')||(val('angle')?val('radius'):0);
+   const radius=val('radius');
+   if(range>0&&range<4500)v.ring(a,range,paint,1.15);
+   if(d.target==='SelfCast'&&radius)v.ring(a,radius,paint,2,'#31dded29');
+   if(d.target==='Ground'&&radius){
+     const k=range?Math.min(1,range/Math.max(.001,Math.hypot(a.x-b.x,a.y-b.y))):1;
+     v.ring({x:a.x+(b.x-a.x)*k,y:a.y+(b.y-a.y)*k},radius,paint,2,'#31dded29')
+   }
+   if(d.target==='Direction'){
+     const c=v.ctx,angle=Math.atan2(b.y-a.y,b.x-a.x),half=val('angle')*Math.PI/360;
+     const length=Math.min(3500,Math.max(80,range)),width=Math.max(6,radius||val('width')*.5);
+     const vertex=(forward,side,first=false)=>{
+        const x=clamp(a.x+Math.cos(angle)*forward-Math.sin(angle)*side);
+        const y=clamp(a.y+Math.sin(angle)*forward+Math.cos(angle)*side);
+        const p=v.actorPoint(x,y,16);if(first)c.moveTo(p.x,p.y);else c.lineTo(p.x,p.y)
+     };
+     c.save();c.strokeStyle=paint;c.fillStyle='#37e5f32c';c.lineWidth=2;c.beginPath();
+     if(half){
+       const origin=val('origin');vertex(origin,0,true);
+       for(let i=0;i<=28;i++){const u=-half+i*half/14;vertex(origin+length*Math.cos(u),length*Math.sin(u))}
+     }else{
+       vertex(0,-width,true);
+       for(let j=1;j<=12;j++)vertex(j*length/12,-width);
+       for(let j=12;j>=0;j--)vertex(j*length/12,width)
+     }
+     c.closePath();
+     c.fill();c.stroke();c.restore()
+   }
+ }
+ function order(e,repeat=false){
+   if(!active())return;
+   cursor(e);setAim('');
+   const unit=view.hit(pointer.x,pointer.y,'enemy');
+   if(unit&&!repeat){
+      action({Attack:unit.id});marker(unit.pos,true);ui.selected=unit.id.slot;held=false;return
+   }
+   const p=view.ground(pointer.x,pointer.y);
+   if(!repeat||!lastMove||Math.hypot(p.x-lastMove.x,p.y-lastMove.y)>80){
+     action({Move:p});marker(p);lastMove=p
+   }
+ }
+
+function inputs(){
+   window.addEventListener('resize',()=>view.resize());
+   document.addEventListener('contextmenu',e=>e.preventDefault());
+   window.addEventListener('pointermove',e=>{
+     cursor(e);
+     if(miniDrag&&playing){view.locked=false;view.focus=ui.mapPos(e);return}
+     if(!playing||paused)return;
+     if(drag){
+        const a=view.ground(drag.x,drag.y),b=view.ground(e.clientX,e.clientY);
+        view.locked=false;
+        view.focus={x:clamp(view.focus.x+a.x-b.x),y:clamp(view.focus.y+a.y-b.y)};
+        drag={x:e.clientX,y:e.clientY}
+     }else if(held&&performance.now()-timer>85&&e.target===view.world){
+        order(e,true);timer=performance.now()
+     }
+     scrollEdge=e.target===view.world
+   });
+   window.addEventListener('pointerup',e=>{if(e.button===2)held=false;if(e.button===1)drag=null;if(!e.button)miniDrag=false});
+   window.addEventListener('blur',()=>{drag=null;held=false;scrollEdge=miniDrag=false;setAim('')});
+   view.world.onpointerdown=e=>{
+     e.preventDefault();cursor(e);
+     if(!playing||paused||!game)return;
+     if(e.button===1){drag={x:e.clientX,y:e.clientY};view.locked=false;return}
+     if(e.button===2){
+       if(aim){setAim('');return}
+       held=true;timer=performance.now();order(e);return
+     }
+     if(e.button===0){
+       if(aim){issue(aim);setAim('');return}
+       ui.selected=view.hit(e.clientX,e.clientY)?.id.slot??null
+     }
+   };
+   $('mini').onpointerdown=e=>{
+     e.preventDefault();cursor(e);const p=ui.mapPos(e);
+     if(e.button===2&&!readOnly){action({Move:p});marker(p)}
+     else if(!e.button&&aim){issue(aim);setAim('')}
+     else if(!e.button){view.locked=false;view.focus=p;miniDrag=true}
+   };
+   $('audio').onclick=()=>LocalSound.toggle($('audio'));
+   $('lock').onclick=()=>{view.locked=!view.locked};
+   $('pauseBtn').onclick=$('options').onclick=()=>pause();
+   $('continue').onclick=()=>pause(false);
+   $('openTape').onclick=()=>$('file').click();
+   $('file').onchange=async e=>{
+      const file=e.target.files[0];if(!file)return;
+      try{
+        if(file.size>48*1024*1024)throw Error('回放檔案太大');
+        startMatch(JSON.parse(await file.text()))
+      }catch(err){error(err)}
+      finally{e.target.value=''}
+   };
+   $('toggleSpeed').onclick=()=>{
+      const speeds=[1,2,4,8,16,.5];const i=speeds.indexOf(parseFloat($('toggleSpeed').textContent));
+      const speed=speeds[(i+1)%speeds.length];view.motion.speed=speed;view.motion.buffer=Math.max(1,speed*1.25);view.motion.reset();$('toggleSpeed').textContent=speed+'×';tell({op:'speed',value:speed})
+   };
+   $('restart').onclick=()=>startMatch();
+   $('roster').onclick=returnLobby;
+   $('saveTape').onclick=()=>tell({op:'tape'});
+   $('enter').onclick=()=>startMatch(null,query.has('seed')?Number(query.get('seed'))>>>0:crypto.getRandomValues(new Uint32Array(1))[0]);
+   document.querySelectorAll('[data-close]').forEach(btn=>btn.onclick=()=>{$(btn.dataset.close).hidden=true;$('tip').hidden=true});
+   document.querySelectorAll('.helpBtn').forEach(el=>el.onclick=()=>{$('help').hidden=!$('help').hidden});
+   document.querySelectorAll('.fullBtn').forEach(el=>el.onclick=()=>{
+     if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen()
+   });
+   document.addEventListener('keydown',e=>{
+     if(e.key==='Escape'){
+       for(const id of ['help','scoreboard','shop'])if(!$(id).hidden){$(id).hidden=true;$('tip').hidden=true;$('search').blur();return}
+       if(aim){setAim('');return}
+       if(playing)pause();return
+     }
+     if(!playing){if(e.key==='Enter'&&prepared&&$('help').hidden)$('enter').click();return}
+     if(e.key==='Tab'){
+       e.preventDefault();if(!e.repeat&&$('menu').hidden&&$('help').hidden)ui.board();
+       return
+     }
+     if(e.target===$('search')||e.repeat||e.altKey||e.metaKey)return;
+     const label=e.code.startsWith('Digit')?e.code[5]:e.code.replace(/^Key/,'');
+     if(!paused&&label==='P'){e.preventDefault();ui.shop();return}
+     if(!game||paused||!$('help').hidden||!$('shop').hidden)return;
+     if(label==='Y'){view.locked=!view.locked;return}
+     if(e.code==='Space'){e.preventDefault();view.focus={...game.me.pos};view.locked=true;return}
+     if(!active())return;
+     if('QWER'.split('').includes(label)){
+       e.preventDefault();
+       if(e.ctrlKey){action({Learn:label});return}
+       if(e.shiftKey){setAim(label);return}
+       if(game.seat===7&&label==='Q'&&game.me.rank[0]&&game.me.actions.cast[0])viCharge=true;
+       issue(label);setAim('');return
+     }
+     if(e.ctrlKey)return;
+     if(label==='A'){setAim('A');return}
+     if(label==='B')action('Recall');
+     else if(label==='S'||label==='H')action('Stop');
+     else if('1234567DF'.split('').includes(label))issue(label)
+   });
+   document.addEventListener('keyup',e=>{
+      if(e.key==='Tab')$('scoreboard').hidden=true;
+      if(e.code==='KeyQ'&&viCharge){viCharge=false;issue('Q')}
+      if(e.key==='Shift'&&aim)setAim('')
+   });
+ }
+ function animate(now){
+    const dt=Math.max(0,Math.min(.09,(now-last)*.001));last=now;
+    if(playing&&game){
+      if(!view.locked&&scrollEdge&&!drag&&!miniDrag&&!paused){
+         const dx=(pointer.x>innerWidth-7?1:pointer.x<7?-1:0),dy=(pointer.y>innerHeight-7?1:pointer.y<7?-1:0);
+         view.focus.x=clamp(view.focus.x+dx*dt*1900);view.focus.y=clamp(view.focus.y+dy*dt*1900)
+      }
+      view.render(now,paused?0:dt,pointer);ui.draw(now);
+      if(instrumentation){const r=view.renderer.info.render;stats.frames.push([now,performance.now(),game.tick,r.calls,r.triangles,view.actors.size,view.focus.x,view.focus.y])}
+      if(!readOnly&&now-stamp>700){
+        fps=Math.round(counter*1000/(now-stamp));counter=0;stamp=now;
+        $('perf').textContent=fps+' FPS'+(tickHz>0?'　'+Math.round(tickHz)+' Hz':'');
+      }
+      counter++
+    }else if(viewReady)view.lobby(now,dt);
+    requestAnimationFrame(animate)
+ }
+ async function boot(){
+    view=new RiftView();ui=new RiftHUD.HUD(view,action,switchSeat);ui.arm=setAim;
+    ui.lobby(choose);choose(chosen);inputs();
+    const show=(k)=>{
+       $('progress').style.width=Math.round(100*k)+'%';
+       $('loadState').textContent=(k<.9?'正在載入地形與模型':'正在準備畫面')+'　'+Math.round(k*100)+'%'
+    };
+    const kernel=live?Promise.resolve():prepareWorker();
+    await Promise.all([kernel,view.load(show)]);
+    prepared=true;viewReady=true;stats.loaded=performance.now()-start;
+    $('lobby').classList.add('ready');$('enter').disabled=false;
+    $('loadState').textContent='右鍵移動或攻擊　·　? 操作說明';
+    view.showHero(chosen);
+    last=performance.now();requestAnimationFrame(animate);
+    if(live){
+       $('lobby').hidden=true;playing=true;entered=performance.now();readOnly=query.get('live')==='watch';ui.readOnly=readOnly;
+       $('roster').hidden=$('restart').hidden=$('saveTape').hidden=true;
+       if(typeof globalThis.connectRift!=='function')throw Error('請由本機主機開啟觀戰模式');
+       if(readOnly){view.motion.buffer=8;view.motion.speed=Number(query.get('rate'))||1}
+       socket=globalThis.connectRift({event,error,query});
+    }
+ }
+ if(instrumentation)globalThis.RiftTest={
+    stats,get view(){return view},get ui(){return ui},get ready(){return prepared},get frame(){return game},
+    get paused(){return paused},get playing(){return playing},start:startMatch,choose,switchSeat,returnLobby,action,pause,
+    report:()=>view.perf(),hash:()=>tell({op:'hash'}),
+    clear(){stats.frames.length=stats.ticks.length=stats.receipts.length=stats.inputs.length=stats.applied.length=0}
+ };
+ boot().catch(error)
+})();

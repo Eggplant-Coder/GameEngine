@@ -1,0 +1,115 @@
+'use strict';
+(()=>{
+ const $=name=>document.getElementById(name);
+ const tables=RiftContent,available=new Set(tables.icons);
+ const modes=['英雄與技能','道具與配方','野怪與資源','兵線與建築'];
+ const creatures=['蒼藍雕紋魔像','赤焰紋章樹怪','啾吉','暗影狼首領','小暗影狼','巨喙鳥','小巨喙鳥','遠古石甲蟲','石甲蟲','小石甲蟲','首波河蟹','河蟹','煉獄飛龍','裂地飛龍','海洋飛龍','疾風飛龍','海克斯飛龍','生化飛龍','遠古巨龍','虛空幼蟲','預示者','巴龍納什'];
+ const structures=['近戰小兵','遠程小兵','砲車','超級士兵','外塔','內塔','兵營塔','兵營','主堡塔','主堡'];
+ const labels={base:'基礎值',bad:'額外物攻係數',ap:'魔攻係數',ad:'總物攻係數',base_ad:'基礎物攻係數',attack_speed:'攻速加成',
+  range:'射程',range_bonus:'額外射程',radius:'半徑',inner:'內圈',speed:'速度',duration:'持續秒數',origin:'起點距離',origin_width:'發射寬度',width:'寬度',angle:'夾角（度）',
+  count:'數量',stacks:'層數',slow:'緩速比例',slow_time:'緩速秒數',stun:'暈眩秒數',root:'定身秒數',mana:'魔力',shield:'護盾',period:'間隔（秒）',delay:'延遲（秒）',sight:'視野',recharge:'充能秒數',duration_estimate:'持續時間估算',charges:'充能上限',cast:'前搖（秒）',cd:'冷卻（秒）',cost:'消耗魔力',
+  armor:'物理防禦',mr:'魔法防禦',hp:'生命值',regen:'每秒回復',respawn:'重生（秒）',global_gold:'全隊每人金錢',path_radius:'通行半徑',gold:'金錢',xp:'經驗',tower_fraction:'塔擊比例',pct_hit:'額外目前生命比',haste:'技能加速',ms:'跑速',ms_percent:'跑速百分比',lifesteal:'物理吸血',on_hit:'命中附傷',crit:'暴擊率',crit_bonus:'額外暴擊傷害',omnivamp:'全能吸血',penetration:'穿透',tenacity:'韌性',attack_period:'攻擊週期',leash:'牽引距離',cast_tick:'前搖刻度',bonus_hp:'額外生命係數',armor_pen:'物理穿透',magic_pen:'魔法穿透'}
+ const field=(k,equip=false)=>equip&&['ad','ap','attack_speed'].includes(k)?({ad:'物攻',ap:'魔攻',attack_speed:'攻速'})[k]:labels[k]||k.replaceAll('_',' ');
+ const num=n=>typeof n==='number'?String(+n.toFixed(4)):n;
+ const icon=(k,alt='')=>available.has(String(k))?`<img src="./practice/web-lol-main/public/assets/icons/${k}.png" alt="">`:`<span class="number">${alt}</span>`;
+ const cards=items=>'<dl class="stats">'+items.map(([k,v])=>`<div><dt>${k}</dt><dd>${num(v)}</dd></div>`).join('')+'</dl>';
+ const stats=(rows,equip=false)=>'<div class="scroll"><table><thead><tr><th>欄位</th><th>資料值</th></tr></thead><tbody>'+rows.map(([k,v])=>`<tr><td>${field(k,equip)}<code>${k}</code></td><td>${num(v)}</td></tr>`).join('')+'</tbody></table></div>';
+ const heroes=RiftHUD.champions;
+ const list=[
+   heroes.map(v=>({name:v.cn,detail:v.title,icon:v.key,source:v.source,row:v})),
+   [...RiftHUD.gear.values()].map(v=>({name:v.cn,detail:v.id+' · '+v.name,icon:v.id,source:v.source,row:v})),
+   tables.jungle.monsters.map((v,i)=>({name:creatures[i],detail:v.kind,source:tables.jungle.sources[v.source],row:v})),
+   [...tables.lane.minions,...tables.lane.forts].map((v,i)=>({name:structures[i],detail:i<4?'首波基準':'建築基準',
+     source:tables.lane.sources[['Melee_minion','Caster_minion','Siege_minion','Super_minion','Turret','Turret','Turret','Inhibitor','Turret','Nexus'][i]],row:v}))
+ ];
+ let mode=0,selection=0,ability=2,rank=1,level=1;
+ function data(){
+   const row=list[mode][selection],v=row.row,src=row.source;
+   $('subject').innerHTML=icon(row.icon,String(v.id??selection+1))+`<div><h2>${row.name}</h2><p>${row.detail}</p></div><div class="source"><a href="${src.url}" target="_blank" rel="noopener noreferrer">LoL Wiki ↗</a><br>修訂 ${src.revision}　·　${src.date}</div>`;
+   $('levelBox').hidden=mode!==0&&mode!==2;
+   const min=v.min_level||1;level=Math.max(min,level);
+   $('level').min=min;$('level').value=level;$('levelNumber').value=level;
+   if(mode===0)champ(v);
+   if(mode===1)item(v);
+   if(mode===2)monster(v);
+   if(mode===3)lane(v);
+ }
+ function champ(v){
+   const g=tables.general,n=level-1,growth=n*(g.growth_start+n*g.growth_step);
+   const val=k=>v[k]+v[k+'_up']*growth;
+   const as=v.base_as+v.as_ratio*v.as_up*growth;
+   const metrics=[['生命',val('hp')],['魔力',val('mana')],['基礎攻擊',val('ad')],['基礎跑速',v.ms],
+       ['物理防禦',val('armor')],['魔法防禦',val('mr')],['攻速（次／秒）',as],['普攻射程',v.range],
+       ['碰撞半徑',v.radius],['通行半徑',v.path_radius],['生命回復／5 秒',val('hp5')],['魔力回復／5 秒',val('mp5')]];
+   const moves=tables.abilities[selection].spells,d=moves[ability];
+   const ev=tables.coverage[v.key][ability];
+   const isP=ability===0,cap=isP?1:ability===4?3:5;
+   rank=Math.min(rank,cap);
+   const slotBar=moves.map((s,j)=>`<button data-j="${j}" class="${j===ability?'active':''}">${icon(j?v.icons[j-1]:v.key)} <b>${'PQWER'[j]}</b>${j?v.skills[j-1]:'被動'}</button>`).join('');
+   let panel=cards(metrics)+`<small>不含裝備、開場加速和臨時增益。英雄等級和技能階級可獨立查閱。</small><div id="slots">${slotBar}</div>
+     <div class="description"><span class="tag">${ev.grade==='A'?'規則案例':'部分近似'}</span>${ev.note}</div><h3>${d.name}</h3>`;
+   if(!isP)panel+='<div id="ranks">技能階級 '+Array.from({length:cap},(_,j)=>`<button data-r="${j+1}" class="${j===rank-1?'active':''}">${j+1}</button>`).join('')+'</div>';
+   const pick=arr=>arr[Math.min((isP?level:rank)-1,arr.length-1)];
+   const fields={cast:[d.cast],cast_tick:[Math.ceil(60*d.cast-1e-8)||0],cd:d.cd,cost:d.cost,...d.stats};
+   if(selection===0&&ability===2)panel+=arrows(d.stats,pick);
+   if(isP){
+     panel+=stats(Object.entries(fields).map(([k,a])=>[k,a.length===2?num(a[0])+' – '+num(a[1]):pick(a)]))
+   }else{
+     const columns=Array.from({length:cap},(_,i)=>i);
+     const rr=Object.entries(fields).map(([k,arr])=>`<tr><td>${field(k)}<code>${k}</code></td>${columns.map(i=>`<td class="${rank===i+1?'active':''}">${num(arr[Math.min(i,arr.length-1)])}</td>`).join('')}</tr>`).join('');
+     panel+=`<div class="scroll"><table><thead><tr><th>欄位</th>${columns.map(i=>`<th data-grade="${i+1}" class="${rank===i+1?'active':''}">第 ${i+1} 級</th>`).join('')}</tr></thead><tbody>${rr}</tbody></table></div>`;
+   }
+   $('data').innerHTML=panel+'<p class="description">係數採小數表示，距離為地圖單位。標有 estimate 的欄位是工程估算。規則案例表示有指定情境的測試，未涵蓋所有可能連招。</p>';
+   for(const el of document.querySelectorAll('[data-j]'))el.onclick=()=>{ability=+el.dataset.j;rank=1;data()};
+   for(const el of document.querySelectorAll('[data-r]'))el.onclick=()=>{rank=+el.dataset.r;data()};
+ }
+ function arrows(s,pick){
+   const n=pick(s.count),angle=pick(s.angle);let lines='';
+   for(let i=0;i<n;i++){
+     const a=(i/(n-1)-.5)*angle*Math.PI/180;
+     const x=18+305*Math.cos(a),y=146+305*Math.sin(a);
+     lines+=`<path d="M18 146 L${x} ${y}" marker-end="url(#arrow)" stroke="#91edff" stroke-width="1.6"/>`;
+   }
+   return `<div class="preview"><svg viewBox="0 0 360 292" role="img" aria-label="${n} 支箭，總夾角 ${angle} 度"><defs><marker id="arrow" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6 L1 3Z" fill="#d6feff"/></marker></defs><path d="M18 146H335" stroke="#406d79" stroke-dasharray="3 4"/>${lines}<circle cx="18" cy="146" r="5" fill="#dfbc7e"/></svg>
+   <div><div class="angle">${n} 支　${angle}°</div>基礎傷害 ${pick(s.base)}　＋　${pick(s.bad)*100}% 額外物攻<br>射程 ${pick(s.range)}　·　速度 ${pick(s.speed)}<p><small>上視方向示意。夾角由最外側兩箭量起，未繪出各箭起點偏移。</small></p></div></div>`
+ }
+
+function item(v){
+   let panel=cards([['總價',v.cost],['售回',v.sell||'不可售回'],['合成費',v.cost-v.recipe.reduce((a,b)=>a+RiftHUD.gear.get(b).cost,0)],['編號',v.id]]);
+   if(v.recipe.length)panel+='<h3>合成材料</h3><section class="parts">'+v.recipe.map(id=>{
+     const b=RiftHUD.gear.get(id);return `<button data-item="${id}">${icon(id,id)} ${b.cn}　${b.cost}</button>`
+   }).join('')+'</section>';
+   const entries=Object.entries(v.stats);
+   panel+='<h3>數值欄位</h3>'+(entries.length?stats(entries,true):'<p>此道具的作用由使用事件處理。</p>');
+   if(v.group)panel+=`<p class="description">互斥群組　${v.group}</p>`;
+   $('data').innerHTML=panel;
+   for(const el of document.querySelectorAll('[data-item]'))el.onclick=()=>{selection=list[1].findIndex(x=>x.row.id===+el.dataset.item);$('find').value='';update()}
+ }
+ function monster(v){
+   const k=level-1;
+   const seconds=x=>x>0?Math.floor(x/60)+' 分 '+x%60+' 秒':'依事件';
+   const s=cards([['生命',v.hp[k]],['攻擊',v.ad[k]],['物理防禦',v.armor[k]],['魔法防禦',v.mr[k]],
+    ['首次出現',seconds(v.initial)],['刷新',seconds(v.respawn)],['金錢',v.gold[k]],['經驗',v.xp[k]]]);
+   $('data').innerHTML=s+'<h3>營地與戰鬥</h3>'+stats([['leash',v.leash||'不適用'],['range',v.range],['attack_period',v.attack_speed?num(1/v.attack_speed)+' 秒':'無普攻'],['ms',v.ms],['radius',v.radius],['path_radius',v.path_radius]])+
+    (v.provisional?`<p class="description">估算或簡化欄位　${v.provisional}</p>`:'')+'<p class="description">數值以出生時的營地等級套表。隊伍增益及打野裝的額外獎勵另計。</p>';
+ }
+ function lane(v){
+   const l=tables.lane;
+   $('data').innerHTML=cards([['首波出兵',l.first_wave+' 秒'],['前期出兵間隔',l.wave_intervals[0]+' 秒'],['兵種強化間隔',l.upgrade+' 秒'],['塔攻擊距離',l.turret_range]])+
+    '<h3>基礎數值</h3>'+stats(Object.entries(v),true)+'<p class="description">塔傷比例為小兵最大生命值的比例，套用物理防禦前計算。各階段升級與局內效果另計。</p>';
+ }
+ function rows(){
+   const q=$('find').value.trim().toLowerCase();
+   const items=list[mode].map(({name,detail,icon:k},i)=>(name+' '+detail).toLowerCase().includes(q)?
+      `<button class="${i===selection?'active':''}" data-i="${i}">${icon(k,k||i+1)}<span><b>${name}</b><small>${detail}</small></span></button>`:'').join('');
+   $('list').innerHTML=items||'<small>沒有符合的項目</small>';
+   for(const el of document.querySelectorAll('[data-i]'))el.onclick=()=>{selection=+el.dataset.i;rank=1;level=1;update();window.scrollTo({top:0})};
+ }
+ function update(){
+   $('tabs').innerHTML=modes.map((t,k)=>`<button data-tab="${k}" class="${k===mode?'active':''}">${t}</button>`).join('');
+   for(const el of document.querySelectorAll('[data-tab]'))el.onclick=()=>{mode=+el.dataset.tab;selection=0;level=1;rank=1;$('find').value='';$('list').scrollTop=0;update();window.scrollTo({top:0})};
+   rows();data()
+ }
+ $('level').oninput=()=>{level=+$('level').value;data()};$('find').oninput=rows;
+ update()
+})();

@@ -1,0 +1,171 @@
+use crate::{state::*, *};
+impl World {
+    pub(crate) fn movement(&mut self) {
+        let t = self.tick();
+        for (_, u) in self.s.units.iter_mut() {
+            u.previous = u.pos;
+        }
+        // Resolve attack eligibility on the same positions for both teams.
+        // Apply walks only after every seat chose its action for this tick.
+        let mut goals = [None; SEATS];
+        for (seat, goal) in goals.iter_mut().enumerate() {
+            let hero = &self.s.heroes[seat];
+            let id = hero.id;
+            let u = &self.s.units[id];
+            if !u.alive()
+                || hero.cast.is_some()
+                || hero.runtime.lock > t
+                || hero.runtime.dash.is_some()
+                || hero.runtime.meditation.is_some()
+                || hero.recall_until != 0
+                || u.stunned > t
+                || u.swing.is_some()
+            {
+                continue;
+            }
+            *goal = match u.order {
+                Order::Idle => None,
+                Order::Move(p) => Some(p),
+                Order::Attack(target) => self.engage(id, target),
+                Order::AttackMove(dest) => {
+                    let pos = u.pos;
+                    let pick = self
+                        .s
+                        .units
+                        .iter()
+                        .filter(|(_, v)| {
+                            v.team == u.team.opp()
+                                && v.alive()
+                                && (pos - v.pos).len2()
+                                    <= (u.range + v.radius + u.radius + self.empower_range(u.seat))
+                                        .powi(2)
+                                && self.exposed(v)
+                                && self.visible(u.team, v)
+                        })
+                        .min_by(|(_, a), (_, b)| {
+                            a.pos
+                                .distance(dest)
+                                .total_cmp(&b.pos.distance(dest))
+                                .then(a.serial.cmp(&b.serial))
+                        })
+                        .map(|(i, _)| i);
+                    if let Some(b) = pick {
+                        self.engage(id, b)
+                    } else {
+                        Some(dest)
+                    }
+                }
+            };
+        }
+        for (i, point) in goals.into_iter().enumerate() {
+            if let Some(p) = point {
+                self.walk(self.s.heroes[i].id, p)
+            }
+        }
+    }
+    pub(crate) fn walk(&mut self, id: EntityId, p: Point) {
+        let u = &mut self.s.units[id];
+        if u.root > self.s.tick {
+            return;
+        }
+        let t = self.s.tick;
+        let step = u.moving_speed(t) * DT;
+        if self.s.battle.is_none() {
+            u.pos = u.pos.towards(p, step);
+            if u.pos == p && matches!(u.order, Order::Move(_)) {
+                u.order = Order::Idle
+            }
+            return;
+        }
+        let nav = rift();
+        let r = u.path_radius;
+        let change = u.path.goal != p
+            && (!matches!(u.order, Order::Attack(_))
+                || (u.path.goal - p).len2() > 45. * 45.
+                || u.path.next == u.path.points.len());
+        if change || u.path.points.is_empty() && t >= u.path.retry {
+            u.path.goal = p;
+            u.path.next = 0;
+            let dest = nav.reachable(p, r, u.team);
+            if nav.clear(u.pos, dest, r, u.team) {
+                u.path.points.clear();
+                u.path.points.push(dest);
+            } else {
+                u.path.points = nav.path(u.pos, dest, r, u.team);
+            }
+            u.path.retry = t + HZ;
+        }
+        // A path corner is a guide, not a tile that every unit must occupy.
+        // Cut the corner only when the entire swept disc clears the next leg.
+        while u.path.next + 1 < u.path.points.len()
+            && u.pos.distance(u.path.points[u.path.next]) < r * 3. + 20.
+            && nav.clear(u.pos, u.path.points[u.path.next + 1], r, u.team)
+        {
+            u.path.next += 1;
+        }
+        if let Some(&point) = u.path.points.get(u.path.next) {
+            let q = u.pos.towards(point, step);
+            if nav.walkable(q, r, u.team) {
+                u.pos = q;
+                if u.pos == point {
+                    u.path.next += 1;
+                    u.path.retry = t + HZ;
+                }
+            } else {
+                u.path.next = 0;
+                u.path.points.clear();
+                u.path.retry = t + 1;
+                return;
+            }
+        }
+        if u.path.next >= u.path.points.len() && matches!(u.order, Order::Move(_)) {
+            u.order = Order::Idle
+        }
+    }
+    pub(crate) fn pursue(&mut self, id: EntityId, target: EntityId) {
+        if let Some(p) = self.engage(id, target) {
+            self.walk(id, p)
+        }
+    }
+    /// Start a windup or return a chase point, without moving either unit.
+    pub(crate) fn engage(&mut self, id: EntityId, target: EntityId) -> Option<Point> {
+        let u = &self.s.units[id];
+        let Some(v) = self.s.units.get(target).filter(|v| {
+            v.alive()
+                && v.team != u.team
+                && self.exposed(v)
+                && (u.team == Team::Neutral || self.visible(u.team, v))
+        }) else {
+            self.s.units[id].order = Order::Idle;
+            return None;
+        };
+        let r = u.radius + v.radius + u.range + self.empower_range(u.seat);
+        if (u.pos - v.pos).len2() > r * r {
+            if u.ms > 0. {
+                let goal = if v.kind.structure() {
+                    v.pos.towards(u.pos, 0.92 * r)
+                } else {
+                    v.pos
+                };
+                return Some(goal);
+            }
+            return None;
+        }
+        if u.seat.is_some_and(|s| {
+            let h = &self.s.heroes[s as usize];
+            h.spin.is_some() || h.champion == Champion::Darius && h.runtime.pending.is_some()
+        }) {
+            return None;
+        }
+        let u = &mut self.s.units[id];
+        if u.attacks_at <= self.s.tick && u.attack_speed > 0. {
+            u.swing = Some(Windup {
+                target,
+                finish: self.s.tick + at(u.windup).max(1),
+            });
+            u.attacks_at = self.s.tick + at(1. / u.attack_speed).max(1);
+            self.emit(EventKind::Basic, id, Some(target), 0.)
+        }
+        None
+    }
+}
