@@ -6,8 +6,8 @@ import * as path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
 const require=createRequire(import.meta.url),engine=fileURLToPath(new URL('../',import.meta.url));
-const work=path.dirname(engine.slice(0,-1));
-const provided=path.resolve(work,'practice/web-lol-main'),out=path.join(engine,'play');
+const work=path.resolve(engine);
+const provided=path.resolve(work,'client/vendor/web-lol'),out=path.join(engine,'play');
 const ts=require(path.join(engine,'.dev-deps/typescript-5.9.3/lib/typescript.js'));
 fs.mkdirSync(out,{recursive:true});
 function bundle(entries,external={}){
@@ -20,7 +20,8 @@ function bundle(entries,external={}){
    const id=modules.size,m={id,code:null};
    modules.set(abs,m);
    const label=path.relative(work,abs).replaceAll('\\','/');
-   digest.update(label).update(raw);
+   // Keep the original logical source name in the controller fingerprint.
+   digest.update(label.replace('client/vendor/web-lol/', 'practice/web-lol-main/')).update(raw);
    if(abs.endsWith('.json')){m.code='module.exports={default:'+JSON.stringify(JSON.parse(raw))+'}';return id}
    // ESM initializes imports before top-level constants, even for imports
    // placed later in the text. Preserve that ordering when emitting CommonJS.
@@ -54,7 +55,7 @@ function bundle(entries,external={}){
 const src=path.join(provided,'src');
 const addons=path.join(engine,'.dev-deps/three-0.180.0/examples/jsm');
 const three=bundle({loader:path.join(addons,'loaders/GLTFLoader.js'),skeleton:path.join(addons,'utils/SkeletonUtils.js')},{three:'globalThis.THREE'});
-const core=fs.readFileSync(path.join(work,'practice/vendor/three.cjs'),'utf8');
+const core=fs.readFileSync(path.join(work,'client/vendor/three.cjs'),'utf8');
 const license=fs.readFileSync(path.join(engine,'.dev-deps/three-0.180.0/LICENSE'),'utf8');
 fs.writeFileSync(path.join(out,'three.js'),'/*\n'+license+'*/\n(function(exports){\n'+core+'\n})(globalThis.THREE={});\nglobalThis.ThreeRift='+three.code+';\n');
 const modules=bundle({rules:path.join(src,'content/rules.ts'),lane:path.join(src,'simulation/lane-match.ts'),rift:path.join(src,'content/rift.ts'),nav:path.join(src,'simulation/navgrid.ts')});

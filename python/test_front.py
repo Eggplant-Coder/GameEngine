@@ -58,7 +58,12 @@ class Foreground(unittest.TestCase):
                 self.assertEqual(first['frame']['tick'],0)
                 stream.send({'op':'action','kind':{'Move':{'x':0,'y':0}},'input':2.0})
                 mark=time.perf_counter()
-                h.step_ticks(back,2400,mask=0)
+                # Fast builds may finish the first batch in less than a few
+                # foreground frames. Keep the background busy for at least 12.
+                advanced=0
+                while time.perf_counter()-mark < .2:
+                    h.step_ticks(back,2400,mask=0)
+                    advanced+=2400
                 elapsed=time.perf_counter()-mark
                 rec=None;latest=None;limit=max(2,int(elapsed*60)-3)
                 for _ in range(360):
@@ -68,7 +73,7 @@ class Foreground(unittest.TestCase):
                         latest=m['frame'];break
                 self.assertTrue(rec and not rec.get('error'))
                 self.assertNotEqual(latest['me']['pos'],first['frame']['me']['pos'])
-                self.assertEqual(back[-1].tick,2400)
+                self.assertTrue(all(w.tick==advanced for w in back))
                 self.assertGreaterEqual(latest['tick'],limit)
                 self.assertGreater(limit,2)
                 with self.assertRaises(EngineError):h.inspect(f)

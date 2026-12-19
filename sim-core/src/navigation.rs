@@ -5,9 +5,8 @@ use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use std::{cmp::Reverse, collections::BinaryHeap, sync::OnceLock};
 
-const BIN: &[u8] = include_bytes!("../../../practice/web-lol-main/public/assets/maps/rift-nav.bin");
-const META: &[u8] =
-    include_bytes!("../../../practice/web-lol-main/public/assets/maps/rift-nav.json");
+const BIN: &[u8] = include_bytes!("../../client/assets/maps/rift-nav.bin");
+const META: &[u8] = include_bytes!("../../client/assets/maps/rift-nav.json");
 const GEO: &[u8] = include_bytes!("../../content/geometry.json");
 const BRUSH: u16 = 1;
 const WALL: u16 = 2;

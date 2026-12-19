@@ -8,7 +8,6 @@ from acceptance import version,timestamp,atomic_report,ORDER_PROTOCOL_SHA,LANE_P
 from verify_content import verify
 from compare_runs import compare
 ENG=Path(__file__).resolve().parents[1]
-sys.path.append(str(ENG.parent/'tools'))
 from storage import require_space
 REPORT=ENG/'reports'
 

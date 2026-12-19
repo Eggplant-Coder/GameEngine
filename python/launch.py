@@ -4,7 +4,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 import webbrowser
-ROOT=Path(__file__).resolve().parents[2]
+ROOT=Path(__file__).resolve().parents[1]
 ENTRY=ROOT/'峽谷對戰.html'
 def browser_path():
     for folder in ('ProgramFiles','PROGRAMFILES(X86)','LOCALAPPDATA'):
@@ -17,8 +17,10 @@ def play(url=None):
     program=browser_path()
     if not program:
         webbrowser.open(target);return
+    # Keep Windows' default compositor in visible app windows. The headless
+    # benchmark override caused a mirrored black rectangle and low FPS here.
     with tempfile.TemporaryDirectory(prefix='rift-player-',ignore_cleanup_errors=True) as profile:
-        subprocess.run([str(program),'--app='+target,'--user-data-dir='+profile,'--disable-direct-composition',
+        subprocess.run([str(program),'--app='+target,'--user-data-dir='+profile,
             '--no-default-browser-check','--no-first-run','--disable-background-networking','--disable-sync',
             '--start-maximized','--enable-gpu'],check=False)
 if __name__=='__main__':play()

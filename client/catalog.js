@@ -11,7 +11,7 @@
   armor:'物理防禦',mr:'魔法防禦',hp:'生命值',regen:'每秒回復',respawn:'重生（秒）',global_gold:'全隊每人金錢',path_radius:'通行半徑',gold:'金錢',xp:'經驗',tower_fraction:'塔擊比例',pct_hit:'額外目前生命比',haste:'技能加速',ms:'跑速',ms_percent:'跑速百分比',lifesteal:'物理吸血',on_hit:'命中附傷',crit:'暴擊率',crit_bonus:'額外暴擊傷害',omnivamp:'全能吸血',penetration:'穿透',tenacity:'韌性',attack_period:'攻擊週期',leash:'牽引距離',cast_tick:'前搖刻度',bonus_hp:'額外生命係數',armor_pen:'物理穿透',magic_pen:'魔法穿透'}
  const field=(k,equip=false)=>equip&&['ad','ap','attack_speed'].includes(k)?({ad:'物攻',ap:'魔攻',attack_speed:'攻速'})[k]:labels[k]||k.replaceAll('_',' ');
  const num=n=>typeof n==='number'?String(+n.toFixed(4)):n;
- const icon=(k,alt='')=>available.has(String(k))?`<img src="./practice/web-lol-main/public/assets/icons/${k}.png" alt="">`:`<span class="number">${alt}</span>`;
+ const icon=(k,alt='')=>available.has(String(k))?`<img src="./client/assets/icons/${k}.png" alt="">`:`<span class="number">${alt}</span>`;
  const cards=items=>'<dl class="stats">'+items.map(([k,v])=>`<div><dt>${k}</dt><dd>${num(v)}</dd></div>`).join('')+'</dl>';
  const stats=(rows,equip=false)=>'<div class="scroll"><table><thead><tr><th>欄位</th><th>資料值</th></tr></thead><tbody>'+rows.map(([k,v])=>`<tr><td>${field(k,equip)}<code>${k}</code></td><td>${num(v)}</td></tr>`).join('')+'</tbody></table></div>';
  const heroes=RiftHUD.champions;

@@ -61,7 +61,7 @@ def main():
         for i in range(3):
             for d in ([False,True] if i%2==0 else [True,False]):
                 v=once(pw,d)
-                print(i,'default' if d else 'launcher','lobby',round(v['lobby_ms']), 'first',round(v['first_tick_ms']),
+                print(i,'default' if d else 'headless override','lobby',round(v['lobby_ms']), 'first',round(v['first_tick_ms']),
                       'idle',v['idle']['fps'],'game',v['game']['fps'],'tick rate',round(v['tick_rate'],2),flush=True)
                 output.append(v)
                 atomic_report(args.out,output)

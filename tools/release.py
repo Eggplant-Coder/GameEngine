@@ -1,7 +1,7 @@
 """Validate protocol, assets, rules and the two build targets before publishing."""
 import hashlib,json,subprocess,sys,shutil
 from pathlib import Path
-ENG=Path(__file__).resolve().parents[1]; REPO=ENG.parent
+ENG=Path(__file__).resolve().parents[1]; REPO=ENG
 sys.path.insert(0,str(ENG/'python'))
 from rift import Host, STAMP, SCHEMA
 def sha(path):
@@ -35,14 +35,14 @@ def main():
             if src['url']in sources:assert sources[src['url']]==entry
             sources[src['url']]=entry
     browser=[REPO/'峽谷對戰.html',REPO/'引擎數值.html',
-           REPO/'practice/terrain.js',REPO/'practice/landscape.js',REPO/'practice/bin/rift/nav.js',
+           *(p for p in (ENG/'client/assets').rglob('*') if p.is_file()),
            *(ENG/'client').glob('*.js'),*(ENG/'client').glob('*.css'),
            *(ENG/'play'/file for file in ('three.js','data.js','runtime.js','models.json','reference.js'))]
     browser_files={p.relative_to(REPO).as_posix():sha(p) for p in browser}
     manifest=dict(**info,browser_files=browser_files,rules=native,schema=STAMP.hex(),wire=[SCHEMA['major'],SCHEMA['minor']],
         binary=sha(dest),wasm=sha(wasm),ldb=sha(pack),controller=json.loads((ENG/'play/modules.json').read_bytes())['reference'],
         controller_adapter=sha(ENG/'client/reference-adapter.js'),
-        nav=sha(REPO/'practice/web-lol-main/public/assets/maps/rift-nav.bin'),
+        nav=sha(REPO/'client/assets/maps/rift-nav.bin'),
         content={p.name:sha(p)for p in sorted(root.glob('*.json'))},wiki=sources)
     (ENG/'play/version.json').write_text(json.dumps(manifest,indent=2,sort_keys=True,ensure_ascii=False)+'\n',encoding='utf8')
     print('published',native,len(sources),'Wiki pages')

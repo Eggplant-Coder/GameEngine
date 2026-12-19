@@ -2,7 +2,9 @@
 from browser import *
 import hashlib
 def check():
-    f=ROOT/'上路對練.html';digest=hashlib.sha256(f.read_bytes()).hexdigest()
+    f=ROOT.parent/'上路對練.html'
+    if not f.is_file():raise SystemExit('Legacy workspace not installed. This optional check requires the 1v1 project.')
+    digest=hashlib.sha256(f.read_bytes()).hexdigest()
     with sync_playwright() as p:
         browser=launch(p)
         try:

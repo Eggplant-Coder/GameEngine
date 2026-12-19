@@ -3,13 +3,13 @@ from pathlib import Path
 import json
 from playwright.sync_api import sync_playwright
 ENGINE=Path(__file__).resolve().parents[1]
-ROOT=ENGINE.parent
+ROOT=ENGINE
 def launch(p,visible=False,*,default_compositor=False):
     return p.chromium.launch(channel="chrome",headless=not visible,args=[
         "--disable-features=CalculateNativeWinOcclusion","--disable-background-timer-throttling",
         "--disable-renderer-backgrounding","--no-first-run","--no-default-browser-check","--enable-gpu",
         "--disable-background-networking","--disable-sync","--window-size=1920,1080",
-        *([] if default_compositor else ['--disable-direct-composition'])
+        *([] if visible or default_compositor else ['--disable-direct-composition'])
     ])
 def create_page(browser):
     return browser.new_page(viewport={'width':1920,'height':1080},device_scale_factor=1)

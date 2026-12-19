@@ -10,7 +10,7 @@ const RiftModels=(()=>{
     const data=await new Promise((resolve,reject)=>{
       waiting.set(key,resolve);
       const js=document.createElement('script');
-      js.src='./engine/play/models/'+key+'.js';
+      js.src='./play/models/'+key+'.js';
       js.onerror=()=>reject(Error('無法讀取模型 '+key));js.onload=()=>js.remove();document.head.append(js)
     });
     const bytes=await new Response(new Blob([decode(data)]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();

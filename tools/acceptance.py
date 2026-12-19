@@ -74,7 +74,7 @@ def main():
         if opt.input!='reference':ap.error('blind tests use only the supplied controller')
         seeds=blind_seeds()
     folder=ROOT/'reports'/opt.label
-    subprocess.run([sys.executable,'-B',str(ROOT.parent/'tools/storage.py'),'--check-gb','0.6'],check=True)
+    subprocess.run([sys.executable,'-B',str(ROOT/'tools/storage.py'),'--check-gb','0.6'],check=True)
     folder.mkdir(parents=True,exist_ok=True)
     run=dict(version=version(),input=opt.input,suite=opt.suite,seeds=seeds,cap=216000,hz=60)
     if opt.suite in ('ordered','lane','motion'):run['protocol']=ORDER_PROTOCOL_SHA

@@ -1,6 +1,6 @@
 use sha2::{Digest, Sha256};
 use sim_core::*;
-const LDB: &[u8] = include_bytes!("../../../docs/engine/examples/ashe.ldb");
+const LDB: &[u8] = include_bytes!("../../content/ashe.ldb");
 #[test]
 fn typed_catalog_shared_between_worlds() {
     assert!(read_catalog(&PACK[..16]).is_err());

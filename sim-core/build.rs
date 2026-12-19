@@ -53,8 +53,8 @@ fn main() {
     hash.update(b"lanesight-60Hz-v1");
     for source in [
         "../content/geometry.json",
-        "../../practice/web-lol-main/public/assets/maps/rift-nav.bin",
-        "../../practice/web-lol-main/public/assets/maps/rift-nav.json",
+        "../client/assets/maps/rift-nav.bin",
+        "../client/assets/maps/rift-nav.json",
     ] {
         hash.update(Sha256::digest(content(source)));
     }
@@ -63,11 +63,28 @@ fn main() {
         let source = String::from_utf8(content(path.to_str().unwrap()))
             .unwrap()
             .replace("\r\n", "\n");
+        // Asset relocation does not change simulation rules. Canonicalize
+        // just the include declarations to their original replay labels.
+        // The actual input bytes are hashed separately above and below.
+        let source = match path.file_name().and_then(|p| p.to_str()) {
+            Some("navigation.rs") => source
+                .replace(
+                    "const META: &[u8] = include_bytes!",
+                    "const META: &[u8] =\n    include_bytes!",
+                )
+                .replace(
+                    "../../client/assets/maps/",
+                    "../../../practice/web-lol-main/public/assets/maps/",
+                ),
+            Some("ldb.rs") => source.replace(
+                "../../content/ashe.ldb",
+                "../../../docs/engine/examples/ashe.ldb",
+            ),
+            _ => source,
+        };
         hash.update(Sha256::digest(source));
     }
     hash.update(Sha256::digest(fs::read(dir.join("rules.ldb")).unwrap()));
-    hash.update(Sha256::digest(content(
-        "../../docs/engine/examples/ashe.ldb",
-    )));
+    hash.update(Sha256::digest(content("../content/ashe.ldb")));
     fs::write(dir.join("rules.hash"), hash.finalize()).unwrap();
 }

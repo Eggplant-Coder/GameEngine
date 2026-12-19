@@ -115,7 +115,7 @@ def main():
     line()
     line('## 玩家席和畫面')
     line()
-    line('以下八次量測使用硬體加速及獨立啟動器的合成設定。每個場景熱身後記錄至少 60 秒。FPS 和 p99 依序列出瀏覽器動畫回呼、繪製完成提交的結果。兩者皆須平均至少 59 FPS、p99 不超過 25 ms、無超過 50 ms 的長幀。沒有在計時中截圖。')
+    line('以下八次量測採用無頭 Chrome 的硬體加速與測試專用合成設定，與目前 CMD 啟動的可見視窗有別。每個場景熱身後記錄至少 60 秒。FPS 和 p99 依序列出瀏覽器動畫回呼、繪製完成提交的結果。兩者皆須平均至少 59 FPS、p99 不超過 25 ms、無超過 50 ms 的長幀。沒有在計時中截圖。')
     labels={'first':'初次進野區','repeat':'同局回城重走','Teamfight':'十人團戰','Barrage':'集中箭雨'}
     table_rows=[]
     inputs=[]
@@ -164,8 +164,8 @@ def main():
     line('### 首次載入和野區')
     table(['三次中位數','從啟動瀏覽器至選角 ms','從開啟頁面至選角 ms','點選進場至首份狀態 ms','空白頁 FPS','出生點 FPS'],
           ([name,f"{s['launch_ms']:.0f}",f"{s['lobby_ms']:.0f}",f"{s['first_tick_ms']:.1f}",f"{s['idle']:.2f}",f"{s['spawn']:.2f}"]
-           for name,s in [('預設合成',r['startup']['default']),('獨立啟動器',r['startup']['launcher'])]))
-    line('每輪[啟動測量](startup.json)建立全新 Chromium 程序及暫存設定檔，保留作業系統檔案快取。空白頁和出生點用於比較合成設定。專用啟動器只在本次程序加上 `--disable-direct-composition`。沒有修改系統設定。地形紋理和模型會在選角前預熱。')
+           for name,s in [('預設合成',r['startup']['default']),('無頭測試設定',r['startup']['launcher'])]))
+    line('每輪[啟動測量](startup.json)建立全新 Chromium 程序及暫存設定檔，保留作業系統檔案快取。空白頁和出生點用於比較合成設定。只有無頭測試使用 `--disable-direct-composition`。目前 CMD 的可見遊戲視窗使用 Chrome 預設合成。沒有修改系統設定。地形紋理和模型會在選角前預熱。')
     private=r['startup']['launcher']['private_bytes']
     line()
     line(f'進場後取樣的 Chrome 子程序合計私用記憶體（private bytes）約 {private/1e9:.2f} GB，取三次中位數。這個數字包含單局畫面、素材、瀏覽器和 WASM 程序，不代表 GPU 專用記憶體或原生 World 增量。')

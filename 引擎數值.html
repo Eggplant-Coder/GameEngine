@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="zh-Hant"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>數值查閱 · 峽谷對戰</title>
+<link rel="icon" href="./client/assets/icons/Volley.png">
+<link rel="stylesheet" href="./client/catalog.css"></head>
+<body>
+<header><a class="back" href="./峽谷對戰.html">‹　峽谷對戰</a><h1>數值查閱</h1><nav id="tabs"></nav><span class="mode">召喚峽谷 · 60 Hz</span></header>
+<main>
+ <aside><label for="find">名稱或編號</label><input type="search" id="find" autocomplete="off" placeholder="搜尋"><div id="list"></div></aside>
+ <article><section id="subject"></section>
+ <section id="levelBox"><label>等級　<output id="levelNumber">1</output></label><input id="level" type="range" min="1" max="18" value="1" aria-label="英雄或野怪等級"></section>
+ <div id="data"></div>
+ <footer>資料來自本機發行版本。調整等級只切換查閱值，不會改動對局。<br>來源連結可查看 Wiki 頁面，目前網站的數值可能已更新。</footer>
+ </article>
+</main>
+<script src="./play/data.js"></script><script src="./client/hud.js"></script><script src="./client/catalog.js"></script>
+</body></html>

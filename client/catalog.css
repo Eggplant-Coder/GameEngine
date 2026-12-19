@@ -1,4 +1,4 @@
-@font-face{font-family:Spiegel;src:url(../../practice/web-lol-main/public/assets/fonts/spiegel-regular.otf)}
+@font-face{font-family:Spiegel;src:url(./assets/fonts/spiegel-regular.otf)}
 :root{color-scheme:dark;--ink:#e4ebec;--gold:#ddc48c;--ice:#8ee5e7;--muted:#91a9b8;--edge:#263c48;--surface:#0d202a;font:16px/1.55 Spiegel,"Microsoft JhengHei",sans-serif;color:var(--ink);background:#06121a}
 *{box-sizing:border-box}body{margin:0}
 h1,h2,h3,p,dl{margin:0}

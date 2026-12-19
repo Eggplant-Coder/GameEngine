@@ -2,9 +2,9 @@
 from pathlib import Path
 import struct,hashlib,json,re,base64,gzip
 ENGINE=Path(__file__).resolve().parents[1]
-ROOT=ENGINE.parent
+ROOT=ENGINE
 PLAY=ENGINE/'play'
-REF=ROOT/'practice'/'web-lol-main'
+ASSETS=ROOT/'client/assets'
 def sha(raw):return hashlib.sha256(raw).hexdigest()
 def load(path):return json.loads(path.read_bytes())
 def verify():
@@ -28,12 +28,12 @@ def verify():
     assert (PLAY/'reference.js').read_text('utf8') in api['worker']
     digest=hashlib.sha256()
     for name in load(PLAY/'modules.json')['paths']:
-        digest.update(name.encode());digest.update((ROOT/name).read_bytes())
+        digest.update(name.replace('client/vendor/web-lol/', 'practice/web-lol-main/').encode());digest.update((ROOT/name).read_bytes())
     assert digest.hexdigest()==v['controller']
-    assert sha((REF/'public/assets/maps/rift-nav.bin').read_bytes())==v['nav']
+    assert sha((ASSETS/'maps/rift-nav.bin').read_bytes())==v['nav']
     models=load(PLAY/'models.json')
     for key,stamp in models.items():
-        src=REF/f'public/assets/models/{key}.glb'
+        src=ASSETS/f'models/{key}.glb'
         js=(PLAY/'models'/(key+'.js')).read_text('utf8').strip()
         literal=js.split(',',1)[1].removesuffix(');')
         unpacked=gzip.decompress(base64.b64decode(json.loads(literal)))

@@ -1,22 +1,32 @@
-param([ValidateSet('test','build','check','verify','bench','fmt','release')][string]$Task='verify')
+param([ValidateSet('test','build','check','verify','bench','fmt','release')][string]$Task='verify',
+      [string]$Python=$env:ENGINE_PYTHON)
 $ErrorActionPreference='Stop'
 $env:PATH = "$env:USERPROFILE\.cargo\bin;$env:PATH"
 $env:CARGO_HOME = Join-Path $PSScriptRoot '.cargo-cache'
 $env:CARGO_INCREMENTAL = '0'
+if (-not $Python) {
+    $local = Join-Path $PSScriptRoot '.venv\Scripts\python.exe'
+    $Python = if (Test-Path -LiteralPath $local) { $local } else { 'python.exe' }
+} elseif (Test-Path -LiteralPath $Python) {
+    $Python = (Resolve-Path -LiteralPath $Python).Path
+}
 function Invoke-EngineTool {
     param([string]$command)
     & $command @args
     if ($LASTEXITCODE -ne 0) { throw "$command failed ($LASTEXITCODE)" }
 }
 function Invoke-EnginePython {
-    Invoke-EngineTool ..\.cuda\Scripts\python.exe -B -X utf8 @args
+    Invoke-EngineTool $Python -B -X utf8 @args
 }
 Push-Location -LiteralPath $PSScriptRoot
 try {
-    Invoke-EnginePython ..\tools\storage.py --check-gb 0.6
+    Invoke-EnginePython .\tools\storage.py --check-gb 0.6
     if ($Task -eq 'fmt') {
         Invoke-EngineTool cargo.exe fmt --all
         return
+    }
+    if ($Task -eq 'release') {
+        Invoke-EngineTool cargo.exe fetch --locked --target x86_64-pc-windows-msvc --target wasm32-unknown-unknown
     }
     if ($Task -in 'check','verify','release') {
         Invoke-EngineTool cargo.exe fmt --all '--' --check

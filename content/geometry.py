@@ -3,8 +3,8 @@ from pathlib import Path
 import json, re, hashlib
 
 dest=Path(__file__).resolve().parent
-source=dest.parents[1]/'practice'/'web-lol-main'
-maps=source/'public/assets/maps'
+source=dest.parent/'client/vendor/web-lol'
+maps=dest.parent/'client/assets/maps'
 def read(p):
     return json.loads(p.read_bytes())
 layout=read(maps/'rift-layout.json')

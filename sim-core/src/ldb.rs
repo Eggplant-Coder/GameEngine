@@ -2,7 +2,7 @@
 use crate::HZ;
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
-pub const ASHE_SAMPLE: &[u8] = include_bytes!("../../../docs/engine/examples/ashe.ldb");
+pub const ASHE_SAMPLE: &[u8] = include_bytes!("../../content/ashe.ldb");
 pub const ASHE_SOURCE: [u8; 32] = [
     188, 232, 20, 2, 9, 4, 188, 102, 91, 233, 245, 169, 57, 243, 124, 6, 97, 60, 118, 69, 191, 9,
     47, 0, 173, 91, 238, 103, 202, 147, 31, 124,

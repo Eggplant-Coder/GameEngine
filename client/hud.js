@@ -2,7 +2,7 @@ const RiftHUD=(()=>{
  const $=id=>document.getElementById(id);
  const html=(el,s)=>{if(el._html!==s){el.innerHTML=s;el._html=s}};
  const txt=(el,s)=>{if(el.textContent!==String(s))el.textContent=s};
- const path='./practice/web-lol-main/public/assets/icons/';
+ const path='./client/assets/icons/';
  const url=k=>path+k+'.png';
  const icons=new Set(RiftContent.icons);
  const names=['艾希','蓋倫','易大師','阿璃','雷歐娜','伊澤瑞爾','達瑞斯','菲艾','拉克絲','魔甘娜'];

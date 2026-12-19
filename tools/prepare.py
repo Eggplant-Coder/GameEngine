@@ -14,10 +14,10 @@ import tarfile
 from urllib.parse import urlparse
 
 ENGINE=Path(__file__).resolve().parents[1]
-REPO=ENGINE.parent
-VENDOR=REPO/'practice'/'vendor'
+REPO=ENGINE
+VENDOR=ENGINE/'client/vendor'
 CACHE=ENGINE/'.dev-deps'
-TS=json.loads((REPO/'practice/web-lol-main/package-lock.json').read_bytes())['packages']['node_modules/typescript']
+TS=json.loads((VENDOR/'web-lol/package-lock.json').read_bytes())['packages']['node_modules/typescript']
 THREE=json.loads((VENDOR/'three-release.json').read_bytes())
 def prepare(name,meta,files):
     target=CACHE/(name+'-'+meta['version'])

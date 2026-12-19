@@ -104,7 +104,7 @@ const RiftSounds={
 };
 
 const LocalSound=(()=>{
-  const playing=new Set(),root='./practice/web-lol-main/public/assets/audio/';let enabled=false;
+  const playing=new Set(),root='./client/assets/audio/';let enabled=false;
   const ahri={Q:'orb',W:'fox-fire',E:'charm',R:'spirit-rush'};
   function toggle(button){
     enabled=!enabled;

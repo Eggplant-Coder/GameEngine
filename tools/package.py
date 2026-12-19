@@ -4,10 +4,10 @@ The playable entry uses no HTTP requests, CDN, npm, or network service.
 """
 import base64,gzip,hashlib,json,re,sys,subprocess
 from pathlib import Path
-ROOT=Path(__file__).resolve().parents[2]
-ENG=ROOT/'engine'; PLAY=ENG/'play'; MODELS=PLAY/'models'
+ROOT=Path(__file__).resolve().parents[1]
+ENG=ROOT; PLAY=ENG/'play'; MODELS=PLAY/'models'
 CLIENT=ENG/'client'
-SOURCE=ROOT/'practice/web-lol-main/public/assets'
+SOURCE=CLIENT/'assets'
 def load(path):return json.loads(path.read_bytes())
 def compact(x):return json.dumps(x,ensure_ascii=False,separators=(',',':'))
 def encode(data):return base64.b64encode(data).decode()

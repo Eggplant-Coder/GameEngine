@@ -96,8 +96,8 @@ for(let n=0;n<results.length;n++){
 }
 console.log('Rust native and WASM match:',requests.length,'requests, fixture + Rift, 10 seats and simultaneous branches');
 
-const src=new URL('../practice/web-lol-main/src/',engine);
-const maps=new URL('../practice/web-lol-main/public/assets/maps/',engine);
+const src=new URL('client/vendor/web-lol/src/',engine);
+const maps=new URL('client/assets/maps/',engine);
 const read=file=>readFileSync(new URL(file,maps));
 globalThis.__SIMULATION_HASH__='command-comparison-only';
 const hook=registerHooks({

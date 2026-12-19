@@ -1,9 +1,23 @@
 """The game launchers should match the installed UI even after a local build."""
 import unittest,json,tempfile
 from pathlib import Path
+from unittest.mock import patch
+import launch
 from rift import ROOT,Host,EngineError
 
 class Installation(unittest.TestCase):
+    def test_visible_player_uses_default_compositor(self):
+        with patch.object(launch, 'browser_path', return_value=Path('chrome.exe')), \
+             patch.object(launch.subprocess, 'run') as start:
+            for mode in ('', '?live=play', '?live=watch'):
+                with self.subTest(mode=mode):
+                    target = launch.ENTRY.as_uri() + mode
+                    launch.play(target if mode else None)
+                    args = start.call_args.args[0]
+                    self.assertIn('--app=' + target, args)
+                    self.assertNotIn('--disable-direct-composition', args)
+                    self.assertNotIn('--disable-gpu', args)
+
     def test_installed_pair(self):
         release=json.loads((ROOT/'play/version.json').read_bytes())
         with Host.published(2) as h:

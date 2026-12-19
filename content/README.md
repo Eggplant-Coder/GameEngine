@@ -1,6 +1,6 @@
 # 內容編輯與證據
 
-[本機數值查閱](../../引擎數值.html) 可依英雄和技能階級查看目前資料包，包含艾希 W 的扇形角度圖。調整後重新建置才會影響後續新局。
+[本機數值查閱](../引擎數值.html) 可依英雄和技能階級查看目前資料包，包含艾希 W 的扇形角度圖。調整後重新建置才會影響後續新局。
 
 ## 編輯來源
 
@@ -22,10 +22,10 @@
 
 1. 核對資料頁、公式提示和模式，更新對應欄位與 source。沒有明確值時，使用有說明的估算欄或暫不提供該機制。
 2. 新增或調整既有效果組合時更新對照測試。直線、去回、光束、區域、定時圓形、護盾、強化普攻及瞬移可沿用既有處理。被動、特殊狀態、位移和指定英雄特例可能需要新增 Rust 程式。
-3. 在工作區根目錄執行 `.\engine\run.ps1 release`。資料編譯器會拒絕不合法的 ID、修訂、配方、超出階級數量和多種必要效果欄位缺漏。它不會自動上網更改數值。
-4. 執行 `.\.cuda\Scripts\python.exe -B engine\tools\verify_content.py`。這會用本機原始檔核對模型、原始模組、導航、數值檔、兩種執行目標及協議版本。
+3. 在工作區根目錄執行 `.\run.ps1 release`。資料編譯器會拒絕不合法的 ID、修訂、配方、超出階級數量和多種必要效果欄位缺漏。它不會自動上網更改數值。
+4. 執行 `.\.venv\Scripts\python.exe -B tools\verify_content.py`。這會用本機原始檔核對模型、原始模組、導航、數值檔、兩種執行目標及協議版本。
 
-目前 [rules.ldb](../play/rules.ldb) 使用 LDB3。起始 4 bytes 為 LDB3，後接版本、Hz、payloadBytes 三個 u32，再接 32 bytes 的內容 SHA-256。負載使用 [Rust 型別定義](../sim-core/src/catalog.rs) 經 bincode 1 的固定寬度小端序格式儲存。主機啟動時只反序列化一次並建立索引。英雄、技能和野怪用陣列，道具用有序索引。沒有把 Rust 指標或 struct padding 寫入檔案。較早的 [LDB1 艾希樣本](../../docs/engine/examples/ashe.ldb) 仍有讀取驗證，正式 W 的數值來自 LDB3。
+目前 [rules.ldb](../play/rules.ldb) 使用 LDB3。起始 4 bytes 為 LDB3，後接版本、Hz、payloadBytes 三個 u32，再接 32 bytes 的內容 SHA-256。負載使用 [Rust 型別定義](../sim-core/src/catalog.rs) 經 bincode 1 的固定寬度小端序格式儲存。主機啟動時只反序列化一次並建立索引。英雄、技能和野怪用陣列，道具用有序索引。沒有把 Rust 指標或 struct padding 寫入檔案。較早的 [LDB1 艾希樣本](ashe.ldb) 仍有讀取驗證，正式 W 的數值來自 LDB3。
 
 ## 明確差異
 

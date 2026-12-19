@@ -1,5 +1,5 @@
-@font-face{font-family:Beaufort;src:url(../../practice/web-lol-main/public/assets/fonts/beaufortforlol-bold.otf);font-weight:700}
-@font-face{font-family:Spiegel;src:url(../../practice/web-lol-main/public/assets/fonts/spiegel-semibold.otf);font-weight:600}
+@font-face{font-family:Beaufort;src:url(./assets/fonts/beaufortforlol-bold.otf);font-weight:700}
+@font-face{font-family:Spiegel;src:url(./assets/fonts/spiegel-semibold.otf);font-weight:600}
 :root{color-scheme:dark;--gold:#c9a965;--light:#f0e6d2;--blue:#65daeb;--red:#f59886;--scale:clamp(.7,calc(.48 + .31 * (100vw / 1000px)),1.13);--map:clamp(188px,15vw,300px);--icons:clamp(39px,3.04vw,58px);--line:rgba(178,151,94,.65);font-family:Spiegel,"Microsoft JhengHei",sans-serif;font-weight:600;color:#ebe5d5}
 *{box-sizing:border-box}
 html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#030d15;user-select:none}

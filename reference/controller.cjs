@@ -3,7 +3,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
 const root=path.resolve(__dirname,'..');
 require('../play/reference.js');require('../client/reference-adapter.js');require('../client/core.js');
 const load=p=>fs.readFileSync(path.resolve(root,p)),json=p=>JSON.parse(load(p));
-const read=name=>load('../practice/web-lol-main/public/assets/maps/'+name);
+const read=name=>load('client/assets/maps/'+name);
 const wasm=load('target/wasm32-unknown-unknown/release/sim_web.wasm');
 const config={heroes:json('content/champions.json'),items:json('content/items.json'),seed:Number(process.argv[5]||7001),
   layout:JSON.parse(read('rift-layout.json')),meta:JSON.parse(read('rift-nav.json')),grid:Uint8Array.from(read('rift-nav.bin')).buffer};

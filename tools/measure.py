@@ -59,7 +59,7 @@ def main():
     env=dict(os.environ,CARGO_HOME=str(ROOT/'.cargo-cache'),CARGO_INCREMENTAL='0')
     env['PATH']=str(Path.home()/'.cargo'/'bin')+os.pathsep+env['PATH']
     opts=dict(cwd=ROOT,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0),env=env)
-    subprocess.run(py+['../tools/storage.py','--check-gb','0.6'],check=True,**opts)
+    subprocess.run(py+['tools/storage.py','--check-gb','0.6'],check=True,**opts)
     initial=version()
     failures=[]
     for group in (groups if args.group=='all'else [args.group]):

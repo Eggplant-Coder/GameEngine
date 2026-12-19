@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>召喚峽谷 · 5v5 對戰</title>
+<link rel="icon" href="./client/assets/icons/ashe.png">
+<link rel="stylesheet" href="./client/rift.css">
+</head>
+<body>
+<canvas id="world" aria-label="三維召喚峽谷戰場"></canvas>
+<canvas id="glass" aria-hidden="true"></canvas>
+<main id="lobby">
+  <div class="veil"></div>
+  <header class="lobby-header">
+    <div class="heading"><i class="crest">V</i><div><h1>召喚峽谷</h1><small>SUMMONER’S RIFT</small></div></div>
+    <div class="selection-label"><span>5 <em>V</em> 5</span><b>選擇你的英雄</b></div>
+    <div class="lobby-actions"><button id="openTape" class="outline">載入回放</button><button class="outline helpBtn" aria-label="操作說明">?</button><button class="outline fullBtn" aria-label="全螢幕">⛶</button></div>
+  </header>
+  <div id="blueRoster" class="roster blue"></div>
+  <div id="redRoster" class="roster red"></div>
+  <div id="featured">
+    <div id="profile"><div id="role"></div><div id="name"></div><div id="abilities"></div></div>
+    <button id="enter" disabled><span>進入峽谷</span></button>
+    <div id="loadState" role="status">正在載入地形與模型</div>
+    <div id="rail"><i id="progress"></i></div>
+  </div>
+  <footer><span>離線對戰</span><span>5v5 &nbsp; / &nbsp; 60 Hz</span></footer>
+</main>
+<section id="hud" hidden>
+  <div class="topbar panel">
+    <div class="team-score"><b id="ourScore">0</b><i>⚔</i><b id="enemyScore">0</b></div>
+    <span id="kda" title="擊殺 / 死亡 / 助攻">0 / 0 / 0</span><span title="擊殺小兵"><span class="coin">◈</span> <span id="cs">0</span></span>
+    <span id="clock">00:00</span><button class="menu" id="options" aria-label="對局選單">Ⅱ</button>
+  </div>
+  <div class="perf" id="perf"></div>
+  <div class="party" id="party"></div>
+  <div class="target panel" id="target" hidden></div>
+  <div id="track"></div>
+  <div id="feed"></div>
+  <div id="announcer"></div>
+  <div class="notice" id="notice"></div>
+  <div class="status" id="status"></div>
+  <div id="death" hidden></div>
+  <div class="lower">
+    <div class="attributes panel" id="attrs"></div>
+    <div class="dock panel">
+      <div class="medallion" id="portrait"><img alt=""><span></span></div>
+      <div class="main-skills">
+        <div id="skills"></div>
+        <div id="hp" class="bar"><i></i><b></b></div>
+        <div id="mana" class="bar"><i></i><b></b></div>
+      </div>
+      <div class="bag"><div id="items"></div><button id="gold" title="開啟商店 (P)">500</button></div>
+    </div>
+  </div>
+  <div class="map-rim panel"><canvas id="mini" aria-label="小地圖"></canvas><button id="lock" title="鎖定鏡頭 (Y)">◎</button></div>
+  <div id="tools"><button id="audio" aria-pressed="false" title="切換本機技能音效">音效關</button><button id="pauseBtn" title="暫停 (Esc)">Ⅱ</button><button class="helpBtn">?</button><button class="fullBtn">⛶</button></div>
+  <div class="playback panel" id="playback" hidden><span>回放</span><button id="toggleSpeed">1×</button></div>
+</section>
+<section id="shop" class="modal panel" hidden>
+  <header><h2>道具商店</h2><div id="funds"></div><button data-close="shop" aria-label="關閉商店">×</button></header>
+  <div class="shop-body"><div><div id="filters"></div><input type="search" placeholder="搜尋道具" id="search" autocomplete="off"><div id="catalog"></div></div><aside id="build"></aside></div>
+  <footer><div id="inventory"></div><button id="sell" class="outline">出售</button><span id="shopNote"></span></footer>
+</section>
+<section class="modal panel" id="scoreboard" hidden></section>
+<section class="modal panel shade" id="menu" hidden>
+  <h2 id="menuTitle">已暫停</h2><div id="result"></div>
+  <button id="continue" class="accent">繼續遊戲</button>
+  <button class="outline helpBtn">操作說明</button><button class="outline" id="saveTape">儲存回放</button>
+  <button class="outline" id="restart">重新開始</button><button class="outline" id="roster">回到選角</button>
+</section>
+<section id="help" class="modal panel" hidden>
+  <header><h2>操作說明</h2><button data-close="help">×</button></header>
+  <div class="keys">
+    <kbd>右鍵</kbd><span>移動或指定攻擊</span><kbd>A ＋ 左鍵</kbd><span>攻擊移動</span>
+    <kbd>Q W E R</kbd><span>朝游標施放技能</span><kbd>Ctrl ＋ 技能</kbd><span>升級技能</span>
+    <kbd>D F</kbd><span>召喚師技能</span><kbd>B</kbd><span>回城</span>
+    <kbd>1 2 3 5 6 7</kbd><span>使用裝備</span><kbd>4</kbd><span>守衛或預示者之眼</span>
+    <kbd>空白鍵</kbd><span>鏡頭移回英雄</span><kbd>Y</kbd><span>切換鏡頭鎖定</span>
+    <kbd>滑鼠中鍵</kbd><span>拖曳鏡頭</span><kbd>小地圖左鍵</kbd><span>移動鏡頭</span>
+    <kbd>Tab</kbd><span>顯示計分板</span><kbd>P</kbd><span>開啟商店</span>
+    <kbd>S</kbd><span>停止動作</span><kbd>Esc</kbd><span>取消或暫停</span>
+  </div>
+  <p>指向技需要將滑鼠移到目標上。菲艾的 Q 按住蓄力，放開出拳。按住 Shift 預覽施法範圍。</p>
+</section>
+<div id="tip" class="panel" hidden></div>
+<div id="error" class="modal panel" hidden><h2>無法開啟對局</h2><p></p><button onclick="location.reload()" class="outline">重新載入</button></div>
+<input hidden id="file" type="file" accept=".rift,.json,application/json">
+<script>
+  addEventListener('error',e=>{if(e.message){const box=document.getElementById('error');box.hidden=false;box.querySelector('p').textContent=e.message}});
+</script>
+<script src="./play/three.js"></script>
+<script src="./client/assets/maps/scene/nav.js"></script>
+<script src="./client/terrain.js"></script>
+<script src="./client/landscape.js"></script>
+<script src="./play/data.js"></script>
+<script src="./play/runtime.js"></script>
+<script src="./client/models.js"></script>
+<script src="./client/audio.js"></script>
+<script src="./client/interpolate.js"></script>
+<script src="./client/view.js"></script>
+<script src="./client/hud.js"></script>
+<script src="./client/live.js"></script>
+<script src="./client/app.js"></script>
+</body>
+</html>
