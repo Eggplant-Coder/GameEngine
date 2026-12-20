@@ -122,6 +122,14 @@ h1{font-size:clamp(20px,1.72vw,32px)}.heading small{font:700 10px Beaufort;lette
 #death{top:24%;font-size:23px}
 #tools,.playback{position:absolute;bottom:6px;left:8px;display:flex;gap:4px;pointer-events:auto}
 #tools button,.playback button{border:1px solid #917d56;color:#e5ce9a;padding:6px 8px;background:#03161eda}
+#tools #pickDebug[aria-pressed=true]{color:#ffe19a;background:#3d2d13;border-color:#ffcf66}
+#pickLegend{position:absolute;bottom:45px;left:8px;display:flex;gap:12px;background:#03161eea;padding:6px 9px;font-size:13px;pointer-events:none}
+#pickLegend span{display:flex;align-items:center;gap:5px}
+#pickLegend span:before{content:"";width:13px;border-top:2px solid #ff9982}
+#pickLegend span:nth-child(2):before{border-top:2px dashed #71e1ff}
+#pickLegend span:last-child:before{width:9px;height:9px;background:#ffda64;border:0;transform:rotate(45deg)}
+#pickLegend:not([hidden]) + .playback{bottom:83px}
+@media(max-width:1150px){#tools{flex-wrap:wrap;max-width:148px}#pickLegend{bottom:84px;flex-direction:column;gap:4px}#pickLegend:not([hidden]) + .playback{bottom:170px}}
 .playback{bottom:52px;padding:6px 12px;align-items:center;gap:12px}
 #feed{position:absolute;top:88px;right:12px;display:grid;gap:5px}
 #feed>div{display:flex;align-items:center;justify-content:center;gap:7px;background:#04141ad9;border:1px solid #575545;color:#ceaf6c;padding:3px 8px}

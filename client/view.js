@@ -96,7 +96,7 @@ const RiftView=(()=>{
     this.projectiles=[];this.actors=new Map();this.fallen=[];this.effects=[];this.triggers=new Map();
     this.records=[];this.shown=new Map();this.forts=Array.from({length:30},(_,site)=>({site,hp:1}));
     this.motion=new RiftMotion();this.frame=null;this.before=new Map();this.frameAt=0;this.gap=1;this.focus={x:0,y:0};
-    this.target={x:0,y:0};this.locked=true;this.hover=null;this.frameNo=0;
+    this.target={x:0,y:0};this.locked=true;this.hover=null;this.frameNo=0;this.pickDebug=false;
     this.preview=null;this.aim=null;this.dim=0;
     this.scene.add(new T.HemisphereLight(0xeaffff,0xaab9d0,1.95));const light=new T.DirectionalLight(0xfff0ce,2.15);
     light.position.set(-600,1400,750);this.scene.add(light);
@@ -325,6 +325,9 @@ const RiftView=(()=>{
     const pickHeight=(u.team==='Red'?pick?.red_selection_height:null)??pick?.selection_height;
     return {x,y,u,p,r,h:p.y-top,top,base,pick,pickHeight}
   }
+  pickCenter(rec){
+    return rec.pick?this.project(rec.x,rec.y,rec.base+rec.pickHeight*.5):{x:rec.p.x,y:rec.p.y-rec.h*.35}
+  }
   hit(x,y,mode='any',kinds=null){
     let chosen=null,nearest=Infinity,ray;
     for(const rec of this.records){
@@ -335,7 +338,7 @@ const RiftView=(()=>{
       if(rec.pick){
         ray??=this.pointerRay(x,y);
         if(!cylinder(ray,rec))continue;
-        const center=this.project(rec.x,rec.y,rec.base+rec.pickHeight*.5);
+        const center=this.pickCenter(rec);
         dx=x-center.x;dy=y-center.y
       }else{
         // Retain the existing screen ellipse for uncalibrated unit kinds.
@@ -634,6 +637,10 @@ const RiftView=(()=>{
     }
     for(const u of f.units)if(u.cast_pose)this.castEffect(u,interp(u));
     this.missiles(now,f,alpha);
+    if(this.pickDebug){
+      const target=pointer&&pointer.onWorld!==false?this.hit(pointer.x,pointer.y,'enemy'):null;
+      RiftSelection.draw(this,target)
+    }
     for(const rec of this.records){
       const {x,y,u}=rec;
       if(own===key(u.id)){
@@ -641,7 +648,7 @@ const RiftView=(()=>{
         if(f.me.recall_until>f.tick){
           this.ring({x,y},112,'#79f5ff',2.3,'#80efff35');this.ring({x,y},77+33*Math.sin(now/152),'#78f7ff',3)
         }
-      }else if(this.hover===u)this.ring({x,y},Math.max(u.radius,45)+8,color(u.team,this.team),2);
+      }else if(this.hover===u&&(!this.pickDebug||RiftContent.unit_groups[u.kind]!=='Minion'))this.ring({x,y},Math.max(u.radius,45)+8,color(u.team,this.team),2);
       if(u.garen_q_active&&!u.windup&&!u.spin){
         this.ring({x,y},u.radius+22,'#ffdb75d9',2,'#ffca4016');
       }

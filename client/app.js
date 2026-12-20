@@ -1,7 +1,7 @@
 'use strict';
 (()=>{
  const $=id=>document.getElementById(id);
- const pointer={x:innerWidth/2,y:innerHeight/2};
+ const pointer={x:innerWidth/2,y:innerHeight/2,onWorld:false};
  const query=new URLSearchParams(location.search),live=query.has('live');
  const instrumentation=query.has('measure');
  const start=performance.now();
@@ -121,7 +121,7 @@
    if(!playing||finished)return;
    tell({op:'pause',value});
  }
- function cursor(e){pointer.x=e.clientX;pointer.y=e.clientY}
+ function cursor(e){pointer.x=e.clientX;pointer.y=e.clientY;pointer.onWorld=e.target===view.world}
  function locationAtPointer(){
    const r=$('mini').getBoundingClientRect();
    return pointer.x>r.left&&pointer.y>r.top&&pointer.x<r.right&&pointer.y<r.bottom?
@@ -211,6 +211,8 @@
 
 function inputs(){
    window.addEventListener('resize',()=>view.resize());
+   view.world.addEventListener('pointerenter',cursor);
+   view.world.addEventListener('pointerleave',()=>{pointer.onWorld=false;scrollEdge=false});
    document.addEventListener('contextmenu',e=>e.preventDefault());
    window.addEventListener('pointermove',e=>{
      cursor(e);
@@ -248,6 +250,11 @@ function inputs(){
      else if(!e.button){view.locked=false;view.focus=p;miniDrag=true}
    };
    $('audio').onclick=()=>LocalSound.toggle($('audio'));
+   $('pickDebug').onclick=()=>{
+     view.pickDebug=!view.pickDebug;
+     $('pickDebug').setAttribute('aria-pressed',String(view.pickDebug));
+     $('pickLegend').hidden=!view.pickDebug
+   };
    $('lock').onclick=()=>{view.locked=!view.locked};
    $('pauseBtn').onclick=$('options').onclick=()=>pause();
    $('continue').onclick=()=>pause(false);
@@ -285,6 +292,9 @@ function inputs(){
        return
      }
      if(e.target===$('search')||e.repeat||e.altKey||e.metaKey)return;
+     if(e.code==='KeyV'&&!e.ctrlKey&&!e.shiftKey&&$('help').hidden&&$('shop').hidden){
+       e.preventDefault();$('pickDebug').click();return
+     }
      const label=e.code.startsWith('Digit')?e.code[5]:e.code.replace(/^Key/,'');
      if(!paused&&label==='P'){e.preventDefault();ui.shop();return}
      if(!game||paused||!$('help').hidden||!$('shop').hidden)return;

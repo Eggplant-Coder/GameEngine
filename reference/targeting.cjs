@@ -3,6 +3,7 @@ const fs=require('fs'),vm=require('vm'),assert=require('node:assert/strict');
 require('../play/data.js');
 require('../play/three.js');
 const View=vm.runInNewContext(fs.readFileSync('client/view.js','utf8')+'\nRiftView',{THREE,RiftContent});
+const debug=vm.runInNewContext(fs.readFileSync('client/selection.js','utf8')+'\nRiftSelection',{RiftContent});
 assert.notEqual(View.entityKey({slot:42,generation:1}),View.entityKey({slot:42,generation:2}));
 const skills=RiftContent.abilities.flatMap(k=>k.spells);
 const make=(kind,team,x)=>({u:{hp:500,kind,team,attackable:team!=='Blue'},p:{x,y:135},r:25,h:100});
@@ -47,7 +48,7 @@ const dimensions=[
  }),
  ...RiftContent.champions.map(c=>['Hero',c.selection_radius,RiftContent.selection.champion_heights[c.key],c.key])
 ];
-for(const [width,height,base] of [[1280,720,-70],[1920,1080,0],[3840,2160,97]]){
+for(const [width,height,base] of [[1280,720,-70],[1920,1080,0],[2560,1440,0],[3840,2160,97]]){
  v.w=width;v.h=height;v.camera=new THREE.PerspectiveCamera(40,width/height,15,12000);
  v.cam(0,0);
  for(const [kind,radius,tall,champion] of dimensions){
@@ -63,6 +64,20 @@ for(const [width,height,base] of [[1280,720,-70],[1920,1080,0],[3840,2160,97]]){
    assert.equal(at(v.project(-radius-10,0,base+tall/2)),null);
    assert.equal(at(v.project(0,0,base+tall)),r.u);
    assert.equal(at(v.project(0,0,base+tall+3*radius)),null);
+ }
+ // Check the silhouette against real cursor rays. Every edge, including
+ // the cylinder sides, should be within half a CSS pixel of the hit test.
+ for(const [x,y] of [[0,0],[-720,350],[570,-540]]){
+   const r=rec('Melee',45,x,y,base);
+   v.records=[r];
+   const center=mid(r),points=debug.outline(v,r);
+   for(let i=0;i<points.length;i++){
+     const a=points[i],b=points[(i+1)%points.length];
+     const dx=(a.x+b.x)/2-center.x,dy=(a.y+b.y)/2-center.y,d=Math.hypot(dx,dy);
+     const shift=n=>({x:center.x+dx*(1+n/d),y:center.y+dy*(1+n/d)});
+     assert.equal(at(shift(-.5)),r.u);
+     assert.equal(at(shift(.5)),null)
+   }
  }
  const m=rec('Melee',48,305,180,base),tower=rec('Turret',22,370,180,base,null,'Red',88.4);
  const c=rec('Hero',19,275,175,base,'Darius','Red',65);
@@ -83,4 +98,4 @@ for(const [width,height,base] of [[1280,720,-70],[1920,1080,0],[3840,2160,97]]){
  assert.equal(at(mid(m)),null);
  assert.equal(at(mid(m),'any'),other.u);
 }
-console.log('Target filters and projected selection volumes passed at 720p, 1080p and 2160p');
+console.log('Target filters, cylinder projection and debug outlines passed at 720p, 1080p, 1440p and 2160p');

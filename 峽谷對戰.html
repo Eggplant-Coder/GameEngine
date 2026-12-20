@@ -55,7 +55,8 @@
     </div>
   </div>
   <div class="map-rim panel"><canvas id="mini" aria-label="小地圖"></canvas><button id="lock" title="鎖定鏡頭 (Y)">◎</button></div>
-  <div id="tools"><button id="audio" aria-pressed="false" title="切換本機技能音效">音效關</button><button id="pauseBtn" title="暫停 (Esc)">Ⅱ</button><button class="helpBtn">?</button><button class="fullBtn">⛶</button></div>
+  <div id="tools"><button id="audio" aria-pressed="false" title="切換本機技能音效">音效關</button><button id="pickDebug" aria-pressed="false" aria-keyshortcuts="V" title="顯示小兵選取範圍 (V)">選取 V</button><button id="pauseBtn" title="暫停 (Esc)">Ⅱ</button><button class="helpBtn">?</button><button class="fullBtn">⛶</button></div>
+  <div id="pickLegend" hidden><span>敵兵</span><span>友兵</span><span>右鍵目標</span></div>
   <div class="playback panel" id="playback" hidden><span>回放</span><button id="toggleSpeed">1×</button></div>
 </section>
 <section id="shop" class="modal panel" hidden>
@@ -82,6 +83,7 @@
     <kbd>Tab</kbd><span>顯示計分板</span><kbd>P</kbd><span>開啟商店</span>
     <kbd>S</kbd><span>停止動作</span><kbd>Esc</kbd><span>取消或暫停</span>
   </div>
+  <p><kbd>V</kbd> 顯示小兵選取範圍。金色區域代表右鍵會選到同一目標的位置。</p>
   <p>指向技需要將滑鼠移到目標上。菲艾的 Q 按住蓄力，放開出拳。按住 Shift 預覽施法範圍。</p>
 </section>
 <div id="tip" class="panel" hidden></div>
@@ -99,6 +101,7 @@
 <script src="./client/models.js"></script>
 <script src="./client/audio.js"></script>
 <script src="./client/interpolate.js"></script>
+<script src="./client/selection.js"></script>
 <script src="./client/view.js"></script>
 <script src="./client/hud.js"></script>
 <script src="./client/live.js"></script>
