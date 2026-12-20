@@ -18,6 +18,23 @@
 
 原始數值採用英文 [LoL Wiki](https://wiki.leagueoflegends.com/en-us/Ashe) 的 PC 召喚峽谷資料。來源欄位保留 URL、頁面 ID、修訂、擷取日、模式與區段。建置產生的 `play/version.json` 彙整頁面修訂與每份 JSON 的 SHA-256。跨頁修訂並非 Riot 單一伺服器版本。模型、地形的版本號只代表素材。
 
+## 滑鼠點選範圍
+
+戰鬥距離與技能碰撞使用 `radius`，單位碰撞與尋路使用 `path_radius`。Chrome 另讀選取半徑及高度，單位都是地圖距離。相關概念見 [LoL Wiki 的單位數值說明](https://wiki.leagueoflegends.com/en-us/Champion_statistics)。
+
+| 物件 | 選取半徑 | 選取高度 |
+| --- | ---: | ---: |
+| [近戰兵](https://raw.communitydragon.org/16.24/game/data/characters/sru_orderminionmelee/sru_orderminionmelee.bin.json) | 115 | 藍 75、[紅 68](https://raw.communitydragon.org/16.24/game/data/characters/sru_chaosminionmelee/sru_chaosminionmelee.bin.json) |
+| [遠程兵](https://raw.communitydragon.org/16.24/game/data/characters/sru_orderminionranged/sru_orderminionranged.bin.json) | 115 | 75 |
+| [砲車](https://raw.communitydragon.org/16.24/game/data/characters/sru_orderminionsiege/sru_orderminionsiege.bin.json) | 140 | 95 |
+| [超級兵](https://raw.communitydragon.org/16.24/game/data/characters/sru_orderminionsuper/sru_orderminionsuper.bin.json) | 145 | 110 |
+| [防禦塔](https://raw.communitydragon.org/16.24/game/data/characters/turret/turret.bin.json) | 130 | 200 |
+| [達瑞斯](https://raw.communitydragon.org/16.24/game/data/characters/darius/darius.bin.json) | 120 | 155 |
+
+[selection.json](selection.json) 的 `units` 和 `champion_heights` 取自 CommunityDragon 16.24.8469498 的角色資料。英雄按角色名稱讀取 [champions.json](champions.json) 的 `selection_radius`。打包時 selection.json 進入瀏覽器的 `play/data.js`，不影響 Rust 的時間、傷害、彈道、尋路、觀測格式或存檔。
+
+[玩家端](../client/view.js) 以鏡頭射線與直立圓柱相交近似選取體積。圓柱底部跟著畫面上單位腳下的地形高度。多個合格目標重疊時，選螢幕上圓柱中心最靠近游標者。野怪、召喚物、守衛、兵營及主堡沿用原有螢幕橢圓。這些判定屬於本專案的實作。
+
 ## 指定技的目標
 
 在 [abilities.json](abilities.json) 的同一筆技能資料設定陣營 `target` 和允許的物件類型 `target_kinds`。滑鼠點選先篩掉不合格的物件，再比較點擊位置。Rust 執行指令時會重新判定。

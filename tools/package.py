@@ -50,7 +50,7 @@ def main():
     wasm=(ENG/'target/wasm32-unknown-unknown/release/sim_web.wasm').read_bytes()
     runtime='\n'.join((p.read_text(encoding='utf8') for p in [
         PLAY/'reference.js',CLIENT/'reference-adapter.js',CLIENT/'core.js',CLIENT/'worker.js']))
-    tables={f:load(ENG/('content/'+f+'.json')) for f in ('champions','abilities','items','geometry','lane','jungle','general','objectives','coverage')}
+    tables={f:load(ENG/('content/'+f+'.json')) for f in ('champions','abilities','items','geometry','lane','jungle','general','objectives','coverage','selection')}
     if '--groups' in sys.argv:
         groups=Path(sys.argv[sys.argv.index('--groups')+1])
     else:

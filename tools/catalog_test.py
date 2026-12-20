@@ -23,6 +23,13 @@ with sync_playwright() as pw:
                  if(!i)for(let k=0;k<5;k++)document.querySelector('[data-j="'+k+'"]').click();
                  const text=document.querySelector('article').innerText;
                  if(text.includes('NaN')||text.includes('undefined'))throw Error(i+':'+j);
+                 if(i===0 || (i===3 && j!==7 && j!==9)){
+                    const radius=i===0?RiftContent.champions[j].selection_radius:
+                       RiftContent.selection.units[['Melee','Caster','Siege','Super'][j]||'Turret'].selection_radius;
+                    if(!text.includes('選取半徑 '+radius)||!text.includes('戰鬥半徑')||
+                       !document.querySelector('#data a[href^="https://raw.communitydragon.org/"]'))
+                       throw Error('Selection data missing for '+i+':'+j);
+                 }
               }
            }return result
         }"""))

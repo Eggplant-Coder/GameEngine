@@ -104,6 +104,13 @@ def verify(page):
         return pixel[1]>100 && pixel[2]>150 && pixel[3]===255;
       });
       check(bars.length===6,'full hp bars: '+bars.length);
+      // Use the live, interpolated wave on the terrain. Pick well outside
+      // the old combat radius and inside the independent selection radius.
+      for(const rec of bars){
+        const p=v.project(rec.x+90,rec.y,rec.base+rec.pickHeight/2);
+        check(p.x-rec.p.x>rec.r,'test point within old body radius');
+        check(v.hit(p.x,p.y,'ally')===rec.u,'missed minion selection margin');
+      }
       w.start(42, null);
       w.submit(0,{Move:{x:-460,y:410}});
       w.run(3140);
@@ -111,7 +118,11 @@ def verify(page):
       paint(lane,true);
       const minion=lane.units.find(u=>u.team==='Red'&&u.kind==='Melee'&&u.in_range&&u.hp<=100);
       check(minion,'missing last-hit opportunity');
-      w.submit(0,{Attack:minion.id});
+      const rec=v.records.find(r=>r.u===minion);
+      const p=v.project(rec.x,rec.y,rec.base+rec.pickHeight/2);
+      const picked=v.hit(p.x,p.y,'enemy');
+      check(picked===minion,'adjacent minion intercepted the last hit');
+      w.submit(0,{Attack:picked.id});
       w.run(40);
       const earned=w.delta(0),reward=earned.events.find(e=>e.kind==='LastHit');
       check(reward?.value===20 && earned.me.cs===1, 'actual CS reward');

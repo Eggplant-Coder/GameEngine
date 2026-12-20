@@ -9,7 +9,8 @@
   range:'射程',range_bonus:'額外射程',radius:'半徑',inner:'內圈',speed:'速度',duration:'持續秒數',origin:'起點距離',origin_width:'發射寬度',width:'寬度',angle:'夾角（度）',
   count:'數量',stacks:'層數',slow:'緩速比例',slow_time:'緩速秒數',stun:'暈眩秒數',root:'定身秒數',mana:'魔力',shield:'護盾',period:'間隔（秒）',delay:'延遲（秒）',sight:'視野',recharge:'充能秒數',duration_estimate:'持續時間估算',charges:'充能上限',cast:'前搖（秒）',cd:'冷卻（秒）',cost:'消耗魔力',
   armor:'物理防禦',mr:'魔法防禦',hp:'生命值',regen:'每秒回復',respawn:'重生（秒）',global_gold:'全隊每人金錢',path_radius:'通行半徑',gold:'金錢',xp:'經驗',tower_fraction:'塔擊比例',pct_hit:'額外目前生命比',haste:'技能加速',ms:'跑速',ms_percent:'跑速百分比',lifesteal:'物理吸血',on_hit:'命中附傷',crit:'暴擊率',crit_bonus:'額外暴擊傷害',omnivamp:'全能吸血',penetration:'穿透',tenacity:'韌性',attack_period:'攻擊週期',leash:'牽引距離',cast_tick:'前搖刻度',bonus_hp:'額外生命係數',armor_pen:'物理穿透',magic_pen:'魔法穿透'}
- const field=(k,equip=false)=>equip&&['ad','ap','attack_speed'].includes(k)?({ad:'物攻',ap:'魔攻',attack_speed:'攻速'})[k]:labels[k]||k.replaceAll('_',' ');
+ const baseLabels={ad:'物攻',ap:'魔攻',attack_speed:'攻速',radius:'戰鬥半徑',turret_radius:'戰鬥半徑'};
+ const field=(k,equip=false)=>(equip&&baseLabels[k])||labels[k]||k.replaceAll('_',' ');
  const num=n=>typeof n==='number'?String(+n.toFixed(4)):n;
  const icon=(k,alt='')=>available.has(String(k))?`<img src="./client/assets/icons/${k}.png" alt="">`:`<span class="number">${alt}</span>`;
  const cards=items=>'<dl class="stats">'+items.map(([k,v])=>`<div><dt>${k}</dt><dd>${num(v)}</dd></div>`).join('')+'</dl>';
@@ -19,8 +20,11 @@
    heroes.map(v=>({name:v.cn,detail:v.title,icon:v.key,source:v.source,row:v})),
    [...RiftHUD.gear.values()].map(v=>({name:v.cn,detail:v.id+' · '+v.name,icon:v.id,source:v.source,row:v})),
    tables.jungle.monsters.map((v,i)=>({name:creatures[i],detail:v.kind,source:tables.jungle.sources[v.source],row:v})),
-   [...tables.lane.minions,...tables.lane.forts].map((v,i)=>({name:structures[i],detail:i<4?'首波基準':'建築基準',
-     source:tables.lane.sources[['Melee_minion','Caster_minion','Siege_minion','Super_minion','Turret','Turret','Turret','Inhibitor','Turret','Nexus'][i]],row:v}))
+   [...tables.lane.minions,...tables.lane.forts].map((v,i)=>{
+     const kind=['Melee','Caster','Siege','Super','Turret','Turret','Turret','Inhibitor','Turret','Nexus'][i];
+     return {name:structures[i],detail:i<4?'首波基準':'建築基準',kind,
+       source:tables.lane.sources[i<4?kind+'_minion':kind],row:v}
+   })
  ];
  let mode=0,selection=0,ability=2,rank=1,level=1;
  function data(){
@@ -34,19 +38,25 @@
    if(mode===2)monster(v);
    if(mode===3)lane(v);
  }
+ function selectionInfo(radius,height,key,redHeight){
+   const link=(id,label)=>`<a href="${tables.selection.reference_url.replaceAll('{key}',id)}" target="_blank" rel="noopener noreferrer">${label} ↗</a>`;
+   const refs=key.startsWith('sru_order')?link(key,'藍方')+' · '+link(key.replace('order','chaos'),'紅方'):link(key,'角色資料');
+   const heights=redHeight==null?num(height):`藍方 ${num(height)}、紅方 ${num(redHeight)}`;
+   return `<p class="description"><span class="tag">滑鼠選取</span>選取半徑 ${num(radius)}　選取高度 ${heights}　<small>CommunityDragon · ${refs}</small></p>`
+ }
  function champ(v){
    const g=tables.general,n=level-1,growth=n*(g.growth_start+n*g.growth_step);
    const val=k=>v[k]+v[k+'_up']*growth;
    const as=v.base_as+v.as_ratio*v.as_up*growth;
    const metrics=[['生命',val('hp')],['魔力',val('mana')],['基礎攻擊',val('ad')],['基礎跑速',v.ms],
        ['物理防禦',val('armor')],['魔法防禦',val('mr')],['攻速（次／秒）',as],['普攻射程',v.range],
-       ['碰撞半徑',v.radius],['通行半徑',v.path_radius],['生命回復／5 秒',val('hp5')],['魔力回復／5 秒',val('mp5')]];
+       ['戰鬥半徑',v.radius],['通行半徑',v.path_radius],['生命回復／5 秒',val('hp5')],['魔力回復／5 秒',val('mp5')]];
    const moves=tables.abilities[selection].spells,d=moves[ability];
    const ev=tables.coverage[v.key][ability];
    const isP=ability===0,cap=isP?1:ability===4?3:5;
    rank=Math.min(rank,cap);
    const slotBar=moves.map((s,j)=>`<button data-j="${j}" class="${j===ability?'active':''}">${icon(j?v.icons[j-1]:v.key)} <b>${'PQWER'[j]}</b>${j?v.skills[j-1]:'被動'}</button>`).join('');
-   let panel=cards(metrics)+`<small>不含裝備、開場加速和臨時增益。英雄等級和技能階級可獨立查閱。</small><div id="slots">${slotBar}</div>
+   let panel=cards(metrics)+selectionInfo(v.selection_radius,tables.selection.champion_heights[v.key],v.key)+`<small>不含裝備、開場加速和臨時增益。英雄等級和技能階級可獨立查閱。</small><div id="slots">${slotBar}</div>
      <div class="description"><span class="tag">${ev.grade==='A'?'規則案例':'部分近似'}</span>${ev.note}</div><h3>${d.name}</h3>`;
    if(!isP)panel+='<div id="ranks">技能階級 '+Array.from({length:cap},(_,j)=>`<button data-r="${j+1}" class="${j===rank-1?'active':''}">${j+1}</button>`).join('')+'</div>';
    const pick=arr=>arr[Math.min((isP?level:rank)-1,arr.length-1)];
@@ -95,8 +105,13 @@ function item(v){
  }
  function lane(v){
    const l=tables.lane;
+   const kind=list[mode][selection].kind;
+   const pick=tables.selection.units[kind];
+   const geometry=pick?selectionInfo(pick.selection_radius,pick.selection_height,pick.key,pick.red_selection_height):'';
+   const rows=Object.entries(v);
+   if(kind==='Turret')rows.push(['turret_radius',l.turret_radius]);
    $('data').innerHTML=cards([['首波出兵',l.first_wave+' 秒'],['前期出兵間隔',l.wave_intervals[0]+' 秒'],['兵種強化間隔',l.upgrade+' 秒'],['塔攻擊距離',l.turret_range]])+
-    '<h3>基礎數值</h3>'+stats(Object.entries(v),true)+'<p class="description">塔傷比例為小兵最大生命值的比例，套用物理防禦前計算。各階段升級與局內效果另計。</p>';
+    geometry+'<h3>基礎數值</h3>'+stats(rows,true)+'<p class="description">塔傷比例為小兵最大生命值的比例，套用物理防禦前計算。各階段升級與局內效果另計。</p>';
  }
  function rows(){
    const q=$('find').value.trim().toLowerCase();

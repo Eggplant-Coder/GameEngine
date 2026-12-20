@@ -6,6 +6,22 @@ const RiftView=(()=>{
  const key=id=>id==null?undefined:id.generation===1?id.slot:id.slot+":"+id.generation;
  const ground=(x,y)=>Ridge.grid.heightAt({x,y});
  const kits=new Map(RiftContent.abilities.map(kit=>[kit.key,kit.spells]));
+ const picks=RiftContent.selection;
+ const heroPicks=new Map(RiftContent.champions.map(c=>[c.key,{
+   selection_radius:c.selection_radius,selection_height:picks.champion_heights[c.key]
+ }]));
+ // Intersect the cursor ray with the upright selection cylinder. Clip it to
+ // the height interval first, then find the closest point to the axis in XZ.
+ // The gameplay camera always looks down, including the top of the viewport.
+ function cylinder(ray,rec){
+   const {origin:o,direction:d}=ray,{x,y,base,pick}=rec;
+   if(d.y>=0)return false;
+   const near=Math.max(0,(base+rec.pickHeight-o.y)/d.y),far=(base-o.y)/d.y;
+   if(near>far)return false;
+   const dx=o.x-x,dz=o.z-y,a=d.x*d.x+d.z*d.z;
+   const t=a>1e-12?Math.min(far,Math.max(near,-(dx*d.x+dz*d.z)/a)):near;
+   return (dx+t*d.x)**2+(dz+t*d.z)**2<=pick.selection_radius**2+1e-7
+ }
  const skill=(u,slot)=>kits.get(u.champion.toLowerCase())?.[1+'QWER'.indexOf(slot)];
  // These four lightweight rigs share the same authored keyframe times (seconds).
  const simpleRig=new Set(['Darius','Ezreal','Morgana','Vi']);
@@ -138,10 +154,13 @@ const RiftView=(()=>{
     this.clipMatrix.multiplyMatrices(this.camera.projectionMatrix,this.camera.matrixWorldInverse);
     this.frustum.setFromProjectionMatrix(this.clipMatrix)
   }
-  ground(px,py){
+  pointerRay(px,py){
     this.ndc.set(px/this.w*2-1,1-2*py/this.h);
     this.ray.setFromCamera(this.ndc,this.camera);
-    const ray=this.ray.ray;let lo=0,hi=11500;
+    return this.ray.ray
+  }
+  ground(px,py){
+    const ray=this.pointerRay(px,py);let lo=0,hi=11500;
     for(let i=0;i<19;i++){
       const p=ray.at((lo+hi)*.5,this.vec);
       if(p.y>ground(p.x,p.z))lo=(lo+hi)*.5;else hi=(lo+hi)*.5;
@@ -296,14 +315,37 @@ const RiftView=(()=>{
     if(fortChanged)RiftScene.draw(this,{forts:this.forts});
     this.fog.update(f,this.team)
   }
+  record(u,x,y,base,p){
+    // Keep model and health bar dimensions independent of click tolerance.
+    const radius=u.radius;
+    const tall=u.kind==='Hero'?238:isStructure(u)?(u.kind==='Turret'?500:290):u.kind==='Monster'?Math.min(420,2*radius+98):u.kind==='Ward'?93:u.kind==='Summon'?195:117;
+    const top=this.project(x,y,base+tall).y;
+    const r=Math.max(10,Math.abs(this.project(x+Math.max(26,radius),y,base).x-p.x));
+    const pick=u.champion?heroPicks.get(u.champion.toLowerCase()):picks.units[u.kind];
+    const pickHeight=(u.team==='Red'?pick?.red_selection_height:null)??pick?.selection_height;
+    return {x,y,u,p,r,h:p.y-top,top,base,pick,pickHeight}
+  }
   hit(x,y,mode='any',kinds=null){
-    let chosen=null,nearest=Infinity;
-    for(const {u,p,r,h} of this.records){
+    let chosen=null,nearest=Infinity,ray;
+    for(const rec of this.records){
+      const {u,p,r,h}=rec;
       if(!u.hp||mode==='enemy'&&!u.attackable||mode==='ally'&&u.team!==this.team)continue;
       if(kinds&&!kinds.includes(u.kind)&&!kinds.includes(RiftContent.unit_groups[u.kind]))continue;
-      const dx=x-p.x,dy=y-(p.y-h*.35);
-      const d=(dx/r)**2+(dy/Math.max(h*.62,r))**2;
-      if(d<=1&&d<nearest){chosen=u;nearest=d}
+      let dx,dy;
+      if(rec.pick){
+        ray??=this.pointerRay(x,y);
+        if(!cylinder(ray,rec))continue;
+        const center=this.project(rec.x,rec.y,rec.base+rec.pickHeight*.5);
+        dx=x-center.x;dy=y-center.y
+      }else{
+        // Retain the existing screen ellipse for uncalibrated unit kinds.
+        dx=x-p.x;dy=y-(p.y-h*.35);
+        if((dx/r)**2+(dy/Math.max(h*.62,r))**2>1)continue
+      }
+      // Compare in CSS pixels. Dividing by radius would favor larger bodies
+      // even when a smaller unit is closer to the pointer.
+      const d=dx*dx+dy*dy;
+      if(d<nearest||d===nearest&&u.id?.slot<chosen?.id?.slot){chosen=u;nearest=d}
     }
     return chosen
   }
@@ -553,11 +595,7 @@ const RiftView=(()=>{
       const {x,y}=interp(u),height=ground(x,y),screen=this.project(x,y,height);
       if(screen.z>1||screen.x< -240||screen.x>this.w+240||screen.y< -190||screen.y>this.h+445)continue;
       const fort=isStructure(u),hero=u.kind==='Hero',radius=u.radius;
-      const tall=hero?238:fort?(u.kind==='Turret'?500:290):u.kind==='Monster'?Math.min(420,2*radius+98):u.kind==='Ward'?93:u.kind==='Summon'?195:117;
-      const top=this.project(x,y,height+tall).y;
-      const pixels=Math.max(10,Math.abs(this.project(x+Math.max(26,radius),y,height).x-screen.x));
-      const rec={x,y,u,p:screen,r:pixels,h:screen.y-top,top};
-      this.records.push(rec);
+      this.records.push(this.record(u,x,y,height,screen));
       if(!fort){
         const k=RiftModels.name(u);if(!k)continue;
         let a=this.actors.get(id);if(!a){a=RiftModels.take(k,this.scene);this.actors.set(id,a)}

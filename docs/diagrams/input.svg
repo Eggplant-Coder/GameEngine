@@ -8,7 +8,7 @@
 <text x="48" y="110" text-anchor="start" font-family="'Microsoft JhengHei', 'Noto Sans TC', 'PingFang TC', sans-serif" font-size="18" font-weight="700" fill="#1658A1">輸入</text>
 <text x="144" y="110" text-anchor="start" font-family="'Microsoft JhengHei', 'Noto Sans TC', 'PingFang TC', sans-serif" font-size="19" font-weight="400" fill="#102C42">滑鼠右鍵與目前攝影機</text>
 <text x="48" y="146" text-anchor="start" font-family="'Microsoft JhengHei', 'Noto Sans TC', 'PingFang TC', sans-serif" font-size="18" font-weight="700" fill="#1658A1">點選</text>
-<text x="144" y="146" text-anchor="start" font-family="'Microsoft JhengHei', 'Noto Sans TC', 'PingFang TC', sans-serif" font-size="19" font-weight="400" fill="#102C42">以最近繪製的螢幕橢圓選取單位</text>
+<text x="144" y="146" text-anchor="start" font-family="'Microsoft JhengHei', 'Noto Sans TC', 'PingFang TC', sans-serif" font-size="19" font-weight="400" fill="#102C42">依畫面上的位置與選取體積判定</text>
 <text x="48" y="182" text-anchor="start" font-family="'Microsoft JhengHei', 'Noto Sans TC', 'PingFang TC', sans-serif" font-size="18" font-weight="700" fill="#1658A1">點空地</text>
 <text x="144" y="182" text-anchor="start" font-family="'Microsoft JhengHei', 'Noto Sans TC', 'PingFang TC', sans-serif" font-size="19" font-weight="400" fill="#102C42">從攝影機投射射線，求出地面座標</text>
 <polyline points="305.00,213.00 305.00,248.00" fill="none" stroke="#1658A1" stroke-width="2.6" stroke-dasharray="none"/>

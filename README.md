@@ -39,6 +39,7 @@ Windows 本機 5v5 模擬器。Rust 負責對局規則，瀏覽器以 Three.js �
 | --- | --- | --- |
 | 基礎血量、物攻、雙防與成長 | [champions.json](content/champions.json) | 用 `key` 找英雄。基礎值為 `hp`、`ad`、`armor`、`mr`，成長值以 `_up` 結尾 |
 | 跑速、射程、攻速與普攻前搖 | [champions.json](content/champions.json) | `ms`、`range`、`base_as`、`as_ratio`、`windup`、`missile` |
+| 滑鼠點選範圍 | [selection.json](content/selection.json) 和 [champions.json](content/champions.json) | 小兵與防禦塔的 `selection_radius`、`selection_height` 以及英雄的 `champion_heights` 在前者，英雄半徑在後者。詳見[點選設定](content/README.md#滑鼠點選範圍) |
 | 技能消耗、冷卻、前搖與每級效果 | [abilities.json](content/abilities.json) | `spells` 依被動、Q、W、E、R 排列。`cost` 為魔力，`cd` 和 `cast` 為秒，各級數值放在 `stats` |
 | 指定技能選得到誰 | [abilities.json](content/abilities.json) | `target` 選陣營，`target_kinds` 選物件類型。可填 `Minion`、`Structure` 等分組，或用 `Siege` 單獨指定砲車 |
 | 價格、賣價、配方與屬性 | [items.json](content/items.json) | 用 `id` 找道具，修改 `cost`、`sell`、`recipe`、`stats`、`group` |

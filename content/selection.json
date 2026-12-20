@@ -1,0 +1,23 @@
+{
+  "reference_version": "16.24.8469498",
+  "reference_url": "https://raw.communitydragon.org/16.24/game/data/characters/{key}/{key}.bin.json",
+  "champion_heights": {
+    "ashe": 155,
+    "garen": 188.88890075683594,
+    "masteryi": 155,
+    "ahri": 135,
+    "leona": 188.88890075683594,
+    "ezreal": 170,
+    "darius": 155,
+    "vi": 100,
+    "lux": 85,
+    "morgana": 145
+  },
+  "units": {
+    "Melee":  { "key": "sru_orderminionmelee", "selection_radius": 115, "selection_height": 75, "red_selection_height": 68 },
+    "Caster": { "key": "sru_orderminionranged", "selection_radius": 115, "selection_height": 75 },
+    "Siege":  { "key": "sru_orderminionsiege", "selection_radius": 140, "selection_height": 95 },
+    "Super":  { "key": "sru_orderminionsuper", "selection_radius": 145, "selection_height": 110 },
+    "Turret": { "key": "turret", "selection_radius": 130, "selection_height": 200 }
+  }
+}
