@@ -101,7 +101,7 @@
  function startMatch(tape=null,seed=7001){
    if(!prepared||live)return;
    ui.reset();view.sceneReset();view.motion.speed=1;view.motion.buffer=1.25;entered=performance.now();
-   game=null;playing=true;finished=false;paused=false;readOnly=!!tape;viCharge=false;held=false;aim='';lastMove=null;
+   game=null;playing=true;finished=false;paused=false;readOnly=!!tape;viCharge=false;held=false;setAim('');lastMove=null;
    stats.frames.length=stats.inputs.length=stats.ticks.length=stats.receipts.length=stats.applied.length=0;stats.lost=0;stats.firstFrame=0;stats.final=null;
    $('result').textContent='';$('continue').hidden=false;
    $('playback').hidden=!tape;$('toggleSpeed').textContent='1×';
@@ -327,7 +327,8 @@ function inputs(){
          const dx=(pointer.x>innerWidth-7?1:pointer.x<7?-1:0),dy=(pointer.y>innerHeight-7?1:pointer.y<7?-1:0);
          view.focus.x=clamp(view.focus.x+dx*dt*1900);view.focus.y=clamp(view.focus.y+dy*dt*1900)
       }
-      view.render(now,paused?0:dt,pointer);ui.draw(now);
+      const canOrder=!!(active()&&game.me.hp>0&&!aim&&!drag&&!miniDrag);
+      view.render(now,paused?0:dt,pointer,canOrder);ui.draw(now);
       if(instrumentation){const r=view.renderer.info.render;stats.frames.push([now,performance.now(),game.tick,r.calls,r.triangles,view.actors.size,view.focus.x,view.focus.y])}
       if(!readOnly&&now-stamp>700){
         fps=Math.round(counter*1000/(now-stamp));counter=0;stamp=now;

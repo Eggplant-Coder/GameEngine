@@ -6,9 +6,15 @@ from display_bench import opens, enter
 def verify(page, width, height, scale):
     errors = opens(page, (ROOT / "峽谷對戰.html").as_uri() + "?measure=1&seed=9911")
     page.add_script_tag(path=str(ROOT / "client/core.js"))
-    result = page.evaluate("""() => {
+    result = page.evaluate("""async () => {
       const view=RiftTest.view;
       const check=(ok,msg)=>{if(!ok)throw Error(msg)};
+      for(const [name,size] of [['command.png',95],['command.svg',32],['attack.svg',32]]){
+        const icon=new Image();
+        icon.src=new URL('client/assets/cursors/'+name,location.href);
+        await icon.decode();
+        check(icon.naturalWidth===size && icon.naturalHeight===size,name+' cursor asset');
+      }
       const w=new WasmRift(Uint8Array.from(atob(RiftRuntime.wasm), c=>c.charCodeAt(0)));
       w.start(9911,null);w.run(3098);
       const frame=w.delta(0);
@@ -20,7 +26,32 @@ def verify(page, width, height, scale):
       const r=enemies[1], pointer=view.pickCenter(r);
       check(view.hit(pointer.x,pointer.y,'enemy')===r.u,'unexpected caster at center');
       const old=view.hit(pointer.x,pointer.y,'enemy');
+      const cursor=()=>getComputedStyle(view.world).cursor;
+      const arrow=cursor();
+      const primary=arrow.split(',')[0];
+      check(primary.includes('command.png')&&primary.includes('1.25')&&primary.includes('38 38'),
+            'move cursor scale and hotspot: '+arrow);
       check(!view.pickDebug,'debug should be off by default');
+      view.render(t,0,pointer,true);
+      const sword=cursor();
+      check(sword.includes('attack.svg')&&sword.includes('2 2')&&view.hover===old,'attack cursor');
+      // Prefer the same attackable unit as a fresh right-click, even behind an ally.
+      const overlap=Object.create(view);
+      const ally={...r,u:{...r.u,attackable:false,team:'Blue',id:{slot:0,generation:1}}};
+      overlap.records=[ally,r];
+      check(overlap.updateHover(pointer,true)===old && overlap.hover===old && cursor()===sword,'ally overlap');
+      overlap.records=[ally];
+      overlap.updateHover(pointer,true);
+      check(cursor()===arrow,'ally cursor');
+      overlap.records=[r];
+      overlap.updateHover(pointer,true);
+      check(cursor()===sword,'stationary mouse');
+      overlap.updateHover({...pointer,onWorld:false},true);
+      check(cursor()===arrow,'pointer over interface');
+      view.updateHover(pointer,false);
+      check(cursor()===arrow,'read-only cursor');
+      view.updateHover({x:2,y:2},true);
+      check(cursor()===arrow,'ground cursor');
       const overlay=Object.create(view), canvas=document.createElement('canvas');
       canvas.width=view.w;canvas.height=view.h;
       overlay.ctx=canvas.getContext('2d',{willReadFrequently:true});
@@ -43,8 +74,8 @@ def verify(page, width, height, scale):
         else if(Math.hypot(x-pointer.x,y-pointer.y)<r.r*1.8)excluded++;
       }
       check(inside>0 && excluded>0,'no overlapping points measured');
-      view.pickDebug=true;view.render(t,0,pointer);
-      check(view.hit(pointer.x,pointer.y,'enemy')===old,'debug changed target');
+      view.pickDebug=true;view.render(t,0,pointer,true);
+      check(view.hit(pointer.x,pointer.y,'enemy')===old && cursor()===sword,'debug changed target or cursor');
       view.pickDebug=false;
       // Controlled measurement at the screen center on level ground.
       const probe=Object.create(view);

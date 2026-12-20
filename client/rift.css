@@ -9,7 +9,10 @@ button:disabled{cursor:default;filter:saturate(.4) brightness(.68)}
 button:focus-visible{outline:2px solid #58e7fa;outline-offset:4px}
 #world,#glass,#lobby,#hud{position:absolute;inset:0;width:100%;height:100%}
 #glass,#hud{pointer-events:none}
-#world{cursor:crosshair}#world.attack{cursor:cell}
+/* 95 / 1.25 = 76 CSS pixels. Keep the tip at round(47 / 1.25). */
+body,#world{cursor:image-set(url("./assets/cursors/command.png") 1.25x) 38 38,url("./assets/cursors/command.svg") 2 2,default}
+#world.can-attack{cursor:url("./assets/cursors/attack.svg") 2 2,pointer}
+#world.attack{cursor:cell}
 #lobby{isolation:isolate;--w:clamp(214px,19vw,350px);--portrait:clamp(43px,min(5vw,7.5vh),85px)}
 .veil{position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,#020c15f7 0%,#06192350 24%,#00081409 49%,#020e17b8 76%,#010a13fc 100%),linear-gradient(90deg,#02111afc,#03131acd 15%,#03131a00 41% 59%,#03131acd 85%,#02111afc)}
 #lobby:not(.ready) .veil{background:radial-gradient(ellipse 42% 70% at center,rgba(16,50,60,.62),#010d17f8),linear-gradient(135deg,#051b28,#081416)}

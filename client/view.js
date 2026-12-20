@@ -579,7 +579,18 @@ const RiftView=(()=>{
     })
   }
   perf(){return {...this.renderer.info.render,resources:this.renderer.info.memory,active:this.actors.size}}
-  render(now,dt,pointer){
+  updateHover(pointer,canOrder){
+    // Resolve again each frame: the pointer can be stationary while units move.
+    const nearest=pointer&&pointer.onWorld!==false?this.hit(pointer.x,pointer.y):null;
+    // An ally can be nearer than the enemy that a right-click will attack.
+    const enemy=nearest&&(canOrder||this.pickDebug)
+      ? (nearest.attackable?nearest:this.hit(pointer.x,pointer.y,'enemy')):null;
+    const sword=!!(canOrder&&enemy);
+    this.hover=sword?enemy:nearest;
+    this.world.classList.toggle('can-attack',sword);
+    return enemy
+  }
+  render(now,dt,pointer,canOrder=false){
     const f=this.frame;
     if(!f)return;
     const c=this.ctx;c.clearRect(0,0,this.w,this.h);
@@ -628,7 +639,7 @@ const RiftView=(()=>{
     }
     this.shadows.instanceMatrix.needsUpdate=true;
     this.renderer.render(this.scene,this.camera);
-    this.hover=pointer?this.hit(pointer.x,pointer.y):null;
+    const rightClick=this.updateHover(pointer,canOrder);
     for(const area of f.areas){
       if(area.kind<10)continue;
       const ink=area.team===this.team?'#97e7ff':'#fb8061';
@@ -637,10 +648,7 @@ const RiftView=(()=>{
     }
     for(const u of f.units)if(u.cast_pose)this.castEffect(u,interp(u));
     this.missiles(now,f,alpha);
-    if(this.pickDebug){
-      const target=pointer&&pointer.onWorld!==false?this.hit(pointer.x,pointer.y,'enemy'):null;
-      RiftSelection.draw(this,target)
-    }
+    if(this.pickDebug)RiftSelection.draw(this,rightClick);
     for(const rec of this.records){
       const {x,y,u}=rec;
       if(own===key(u.id)){
