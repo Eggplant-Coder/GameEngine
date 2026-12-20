@@ -144,6 +144,70 @@ fn focus_five_arrows_one_on_hit() {
     );
 }
 #[test]
+fn garen_q_arms_without_swinging_then_commits_at_the_window_boundary() {
+    let mut w = arena(Champion::Garen);
+    let a = w.actor(0);
+    let b = w.actor(5);
+    cast(&mut w, Slot::Q);
+    step(&mut w, 1);
+    let until = w.s.heroes[0].q_until;
+    assert_eq!(until, 270);
+    assert!(w.s.units[a].swing.is_none());
+    assert!(
+        w.observe(0)
+            .unwrap()
+            .units
+            .iter()
+            .find(|u| u.id == a)
+            .unwrap()
+            .garen_q_active
+    );
+    step(&mut w, until - 2);
+    issue(&mut w, 0, CommandKind::Attack(b));
+    step(&mut w, 1);
+    let started = w.s.units[a].swing.unwrap();
+    assert_eq!(started.garen_q_rank, Some(1));
+    assert_eq!(started.finish, until - 1 + 19);
+    let next = w.s.units[a].attacks_at;
+    let hp = w.s.units[b].hp;
+    issue(&mut w, 0, CommandKind::Move(Point::new(-500., 0.)));
+    assert_eq!(w.cast(0, Slot::E, Point::ZERO, None), Err(Reject::Disabled));
+    step(&mut w, started.finish - until);
+    assert_eq!(w.s.units[a].pos, Point::ZERO);
+    assert_eq!(w.s.units[b].hp, hp);
+    step(&mut w, 1);
+    assert!(w.s.units[b].silence > w.tick());
+    assert!(w.s.units[b].hp < hp);
+    assert_eq!(w.s.heroes[0].q_until, 0);
+    step(&mut w, 1);
+    assert!(w.s.units[a].pos.x < 0.);
+    assert_eq!(w.s.units[a].attacks_at, next);
+    assert!(next > w.tick());
+}
+
+#[test]
+fn garen_q_commit_survives_control_but_does_not_retarget() {
+    for dead in [true, false] {
+        let mut w = arena(Champion::Garen);
+        let a = w.actor(0);
+        let b = w.actor(5);
+        cast(&mut w, Slot::Q);
+        issue(&mut w, 0, CommandKind::Attack(b));
+        step(&mut w, 1);
+        w.s.units[a].stunned = 50;
+        w.s.units[a].interrupt_basic();
+        if dead {
+            w.s.units[b].hp = 0.
+        } else {
+            w.s.units[b].untargetable = 50
+        }
+        step(&mut w, 21);
+        assert_eq!(w.s.units[b].silence > w.tick(), !dead);
+        assert!(w.s.units[a].swing.is_none());
+    }
+}
+
+#[test]
 fn garen_cleanses_and_silences() {
     let mut w = arena(Champion::Garen);
     let id = w.actor(5);
@@ -231,6 +295,71 @@ fn item_recipes_are_atomic() {
     issue(&mut w, 0, CommandKind::Buy(1036));
     step(&mut w, 1);
     assert_eq!(w.observe(0).unwrap().me.items, h.items)
+}
+
+#[test]
+fn move_before_and_after_basic_launch() {
+    // The command phase runs before release_basic at the same tick.
+    for seat in [0u8, 1, 5] {
+        for offset in [-4i32, -3, -2, -1, 0, 1, 3, 7, 12] {
+            let mut w = World::new(Route::new(1, 1), Config::fixture(42)).unwrap();
+            let attacker = w.actor(seat);
+            let origin = Point::ZERO;
+            w.s.units[attacker].pos = origin;
+            let distance = if seat == 1 { 150. } else { 550. };
+            let mut m = Unit::blank(
+                Kind::Melee,
+                Team::of(seat).opp(),
+                Point::new(distance, 0.),
+                100,
+            );
+            m.radius = 48.;
+            m.max_hp = 500.;
+            m.hp = 500.;
+            let victim = w.s.units.insert(m);
+            w.rebuild_index();
+            issue(&mut w, seat, CommandKind::Attack(victim));
+            step(&mut w, 1);
+            let release = w.s.units[attacker].swing.unwrap().finish;
+            let ready = w.s.units[attacker].attacks_at;
+            let click = release.checked_add_signed(offset).unwrap();
+            step(&mut w, click - 1);
+            if offset == 1 && seat != 1 {
+                assert!(w.s.shots.iter().any(|p| p.owner == attacker));
+                assert_eq!(w.s.units[victim].hp, 500.);
+            }
+            issue(&mut w, seat, CommandKind::Move(Point::new(-900., 0.)));
+            step(&mut w, 40);
+            let committed = offset >= -2;
+            let events = w.observe(seat).unwrap().events;
+            let count = |kind| {
+                events
+                    .iter()
+                    .filter(|e| {
+                        e.kind == kind && e.source == Some(attacker) && e.target == Some(victim)
+                    })
+                    .count()
+            };
+            assert_eq!(count(EventKind::Basic), 1);
+            assert_eq!(count(EventKind::BasicRelease), usize::from(committed));
+            let hits = count(EventKind::Hit);
+            assert_eq!(
+                hits,
+                usize::from(committed),
+                "seat={seat} release={release} click={click}"
+            );
+            assert_eq!(w.s.units[victim].hp < 500., committed);
+            assert!(w.s.units[attacker].pos.x < 0.);
+            if committed {
+                assert_eq!(w.s.units[attacker].attacks_at, ready);
+            }
+            if offset == 1 {
+                println!(
+                    "seat {seat}: release {release}, click {click}, next attack {ready}, hits {hits}"
+                );
+            }
+        }
+    }
 }
 
 #[test]
@@ -349,6 +478,7 @@ pub(crate) fn install_test_catalog(w: &mut World, catalog: Catalog) {
         jungle: catalog.jungle,
         objectives: catalog.objectives,
         kits,
+        carve: effects::SharedStackRule::carve(&catalog.items),
         items: catalog.items.into_iter().map(|it| (it.id, it)).collect(),
         hash: [1; 32],
         volley: w.rules.volley.clone(),

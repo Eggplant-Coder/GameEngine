@@ -18,10 +18,13 @@ mod darius;
 #[cfg(test)]
 mod duels;
 mod economy;
+mod effects;
+use effects::Status;
 mod equipment;
 #[cfg(test)]
 mod equipment_test;
 mod grid;
+mod hit_history;
 mod host;
 #[cfg(test)]
 mod interaction_tests;

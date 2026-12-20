@@ -20,10 +20,13 @@ pub(crate) enum AttackTag {
     Echo,
     Repeat,
     Handle,
+    Shield,
 }
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 pub(crate) struct Impact {
     pub skill: Option<crate::spellbook::SpellKey>,
+    pub window: Option<hit_history::Window>,
+    pub shield_ticks: u32,
     pub critical: bool,
     pub owner: EntityId,
     pub target: EntityId,
@@ -43,6 +46,8 @@ impl Impact {
             damage,
             damage_type,
             skill: None,
+            window: None,
+            shield_ticks: 0,
             critical: false,
             at: 0,
             tag: AttackTag::Spell,
@@ -102,7 +107,11 @@ impl World {
         self.settle(hits)?;
         let mut reactions = Vec::new();
         self.pulses(&mut reactions);
-        self.settle(reactions)
+        self.settle(reactions)?;
+        self.s
+            .cast_hits
+            .retain_active(self.s.magic.flights.iter().map(|(_, f)| f.spell.cast));
+        Ok(())
     }
     fn release_basic(&mut self, hits: &mut Vec<Impact>) {
         let t = self.s.tick;
@@ -113,17 +122,20 @@ impl World {
                 v.alive()
                     && u.alive()
                     && self.exposed(v)
-                    && (u.team == Team::Neutral || self.visible(u.team, v))
-                    && u.stunned <= t
+                    && (s.garen_q_rank.is_some()
+                        || ((u.team == Team::Neutral || self.visible(u.team, v)) && u.stunned <= t))
             });
             if !valid || s.finish <= t {
-                launches.push((id, s.target, valid))
+                launches.push((id, s.target, valid, s.garen_q_rank))
             }
         }
         launches.sort_unstable_by_key(|v| self.s.units[v.0].serial);
-        for (id, target, valid) in launches {
+        for (id, target, valid, garen_q_rank) in launches {
             if valid {
-                self.expose_attack(id, target)
+                self.expose_attack(id, target);
+                if self.s.units[id].kind == Kind::Hero {
+                    self.emit(EventKind::BasicRelease, id, Some(target), 0.);
+                }
             }
             let critical = valid
                 && !self.s.units[target].kind.structure()
@@ -150,25 +162,15 @@ impl World {
                         h.focus_until = t + at(q.stat("focus_duration", 1));
                     }
                 }
-                if h.champion == Champion::Garen && h.q_until > t {
+                if let Some(rank) = garen_q_rank {
                     let q = self.rules.spell(h.champion, Slot::Q).unwrap();
                     h.q_until = 0;
-                    damage += q.stat("base", h.rank[0]) + q.stat("ad", h.rank[0]) * u.ad;
-                    silence = at(q.stat("silence", h.rank[0]));
+                    damage += q.stat("base", rank) + q.stat("ad", rank) * u.ad;
+                    silence = at(q.stat("silence", rank));
                 }
             }
             if u.missile > 0. {
-                let template = Shot {
-                    owner: id,
-                    team: u.team,
-                    pos: u.pos,
-                    dir: Point::ZERO,
-                    speed: u.missile,
-                    radius: 0.,
-                    damage,
-                    left: 0.,
-                    kind: Payload::Volley { cast: 0 },
-                };
+                let (team, pos, speed) = (u.team, u.pos, u.missile);
                 let life = self.s.units[target].life;
                 for k in 0..flurry {
                     let kind = if flurry == 1 {
@@ -186,8 +188,15 @@ impl World {
                         }
                     };
                     let p = Shot {
+                        owner: id,
+                        team,
+                        pos,
+                        dir: Point::ZERO,
+                        speed,
+                        radius: 0.,
+                        damage,
+                        left: 0.,
                         kind,
-                        ..template.clone()
                     };
                     if k == 0 {
                         self.s.shots.push(p)
@@ -214,7 +223,6 @@ impl World {
     }
     fn advance_shots(&mut self, hits: &mut Vec<Impact>) {
         let mut shots = std::mem::take(&mut self.s.shots);
-        let mut seen = std::mem::take(&mut self.s.hits);
         let t = self.s.tick;
         shots.retain_mut(|p| {
             let units = &self.s.units;
@@ -355,56 +363,11 @@ impl World {
                     p.left -= dist;
                     p.left > 0. && p.pos.valid()
                 }
-                Payload::Volley { cast } => {
-                    let end = p.pos + p.dir * step.min(p.left);
-                    let mut first: Option<(f64, u64, EntityId)> = None;
-                    self.grid
-                        .query(Bounds::sweep(p.pos, end, p.radius), &mut self.candidates);
-                    for &id in &self.candidates {
-                        let u = &units[id];
-                        if u.team == p.team
-                            || !u.alive()
-                            || u.kind.structure()
-                            || u.kind == Kind::Ward
-                            || u.untargetable > t
-                        {
-                            continue;
-                        }
-                        if let Some(frac) =
-                            contact(p.pos - u.previous, end - u.pos, p.radius + u.radius)
-                        {
-                            let k = (frac, u.serial, id);
-                            if first.is_none_or(|v| k < v) {
-                                first = Some(k)
-                            }
-                        }
-                    }
-                    if let Some((frac, _, id)) = first {
-                        if !seen.contains(&(cast, id)) {
-                            seen.push((cast, id));
-                            let mut h = Impact::spell(p.owner, id, p.damage, DamageType::Physical);
-                            h.at = (frac * 1e6).round() as u32;
-                            h.tag = AttackTag::Volley;
-                            hits.push(h)
-                        }
-                        return false;
-                    }
-                    p.pos = end;
-                    p.left -= step;
-                    p.left > 1e-9
-                }
             }
         });
         for p in self.s.shots.iter() {
             shots.push(p)
         }
         self.s.shots = shots;
-        self.s.hits = seen;
-        self.s.hits.retain(|&(cast, _)| {
-            self.s
-                .shots
-                .iter()
-                .any(|p| matches!(p.kind,Payload::Volley{cast:c} if c==cast))
-        });
     }
 }

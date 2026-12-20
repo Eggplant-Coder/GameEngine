@@ -181,6 +181,8 @@ impl Proposal {
 }
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize)]
 pub struct Applied {
+    /// Monotonic within a World. Standalone resolution numbers one batch.
+    pub event_id: u64,
     pub source: EntityId,
     pub target: EntityId,
     pub root: u64,
@@ -353,6 +355,7 @@ pub fn resolve(before: &Ledger, intents: &[Proposal], limits: Limits) -> Result<
                     died_here.insert(p.target);
                 }
                 entries.push(Applied {
+                    event_id: entries.len() as u64 + 1,
                     source: p.source,
                     target: p.target,
                     root: p.key,

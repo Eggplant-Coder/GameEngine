@@ -66,6 +66,196 @@ fn typed_catalog_all_50_and_passive_slot_blocked() {
     assert!(!w.observe(7).unwrap().me.actions.cast[1])
 }
 #[test]
+fn fan_policy_is_separate_from_blocking_and_damage_school() {
+    // Reuse the fan on a different champion via the private catalog. Disabling
+    // OncePerCast changes the number of hits, never the number of blocked arrows.
+    for once in [true, false] {
+        let mut w = game();
+        let mut table = read_catalog(PACK).unwrap();
+        let ashe = table.kits.iter().position(|k| k.key == "ashe").unwrap();
+        let lux = table.kits.iter().position(|k| k.key == "lux").unwrap();
+        let mut data = serde_json::to_value(&table.kits[ashe].spells[2]).unwrap();
+        data["program"]["school"] = serde_json::json!("Magic");
+        if !once {
+            data["program"]["effects"] = serde_json::json!([]);
+        }
+        table.kits[lux].spells[1] = serde_json::from_value(data).unwrap();
+        crate::duels::install_test_catalog(&mut w, table);
+        at_pos(&mut w, 8, 0., 0.);
+        let front = at_pos(&mut w, 0, 200., 0.);
+        let back = at_pos(&mut w, 1, 450., 0.);
+        w.s.units[front].radius = 110.;
+        w.s.units[front].mr = 100.;
+        w.rebuild_index();
+        aim(&mut w, 8, Slot::Q, 1000., 0.);
+        go(&mut w, 55);
+        // Read resolved damage: the hero can regenerate between impact and observation.
+        let damage: Vec<_> = w
+            .observe(8)
+            .unwrap()
+            .events
+            .into_iter()
+            .filter(|e| e.kind == EventKind::Hit && e.target == Some(front))
+            .map(|e| e.value)
+            .collect();
+        assert_eq!(damage, vec![30.; if once { 1 } else { 7 }]);
+        assert_eq!(w.s.units[back].hp, 5000.);
+        assert!(w.s.cast_hits.is_empty());
+        assert!(w.s.magic.flights.is_empty());
+    }
+}
+
+#[test]
+fn restricted_hit_policy_does_not_silently_clamp_other_skill_types() {
+    for (champ, slot) in [("morgana", Slot::W), ("lux", Slot::W), ("ashe", Slot::Q)] {
+        let mut table = read_catalog(PACK).unwrap();
+        let kit = table.kits.iter_mut().find(|k| k.key == champ).unwrap();
+        kit.spells[slot.index() + 1]
+            .program
+            .effects
+            .push(Modifier::OncePerCast);
+        assert!(!table.valid());
+    }
+    for count in [1., 7.5, 257.] {
+        let mut table = read_catalog(PACK).unwrap();
+        let kit = table.kits.iter_mut().find(|k| k.key == "ashe").unwrap();
+        kit.spells[2].stats.insert("count".into(), vec![count]);
+        assert!(!table.valid());
+    }
+}
+
+#[test]
+fn blocked_first_contact_consumes_the_cast_without_double_procs() {
+    let mut w = game();
+    let source = w.actor(0);
+    let target = w.actor(5);
+    let mut hit = Impact::spell(source, target, 100., DamageType::Magic);
+    hit.window = Some(hit_history::Window::cast(1));
+    hit.stun = 30;
+    w.s.units[target].block_until = 60;
+    w.settle(vec![hit, hit]).unwrap();
+    assert_eq!(w.trace().len(), 1);
+    assert!(w.trace()[0].blocked);
+    assert_eq!(w.s.units[target].stunned, 0);
+    assert_eq!(w.s.units[target].hp, 5000.);
+}
+
+#[test]
+fn once_per_cast_is_opt_in_for_a_returning_projectile() {
+    let mut w = game();
+    let mut table = read_catalog(PACK).unwrap();
+    let ahri = table.kits.iter_mut().find(|k| k.key == "ahri").unwrap();
+    ahri.spells[1].program.effects.push(Modifier::OncePerCast);
+    crate::duels::install_test_catalog(&mut w, table);
+    at_pos(&mut w, 3, 0., 0.);
+    let foe = at_pos(&mut w, 5, 440., 0.);
+    aim(&mut w, 3, Slot::Q, 1100., 0.);
+    go(&mut w, 47);
+    assert!(!w.s.cast_hits.is_empty());
+    go(&mut w, 80);
+    let hits = w
+        .observe(3)
+        .unwrap()
+        .events
+        .into_iter()
+        .filter(|e| e.kind == EventKind::Hit && e.target == Some(foe))
+        .count();
+    assert_eq!(hits, 1);
+    assert!(w.s.cast_hits.is_empty());
+}
+
+#[test]
+fn cast_history_survives_a_snapshot_and_expires_after_the_last_missile() {
+    let mut w = game();
+    at_pos(&mut w, 0, 0., 0.);
+    let target = at_pos(&mut w, 5, 200., 0.);
+    let other = at_pos(&mut w, 6, 200., 350.);
+    w.s.cast_id = 2;
+    let inv = w.invocation(
+        0,
+        state::CastState {
+            slot: Slot::W,
+            point: Point::new(1000., 0.),
+            target: None,
+            finish: 0,
+            cast: 1,
+            rank: 1,
+        },
+    );
+    // Two targets, two distinct casts, one duplicate arriving several ticks later.
+    w.launch(inv, None, 60.);
+    w.launch(
+        crate::spellbook::Invocation {
+            pos: Point::new(0., 350.),
+            ..inv
+        },
+        None,
+        60.,
+    );
+    w.launch(crate::spellbook::Invocation { cast: 2, ..inv }, None, 60.);
+    w.launch(
+        crate::spellbook::Invocation {
+            pos: Point::new(-500., 0.),
+            ..inv
+        },
+        None,
+        60.,
+    );
+    go(&mut w, 6);
+    assert_eq!(w.s.shots.len(), 1);
+    assert!(!w.s.cast_hits.is_empty());
+    let saved = w.snapshot().unwrap();
+    w = World::restore(w.route(), &saved).unwrap();
+    go(&mut w, 20);
+    assert!(w.s.cast_hits.is_empty());
+    assert!(w.s.magic.flights.is_empty());
+    let view = w.observe(0).unwrap();
+    let count = |id| {
+        view.events
+            .iter()
+            .filter(|e| e.target == Some(id) && e.kind == EventKind::Hit)
+            .count()
+    };
+    assert_eq!(count(target), 2);
+    assert_eq!(count(other), 1);
+}
+
+#[test]
+fn cast_history_uses_full_handles_and_first_contact_time() {
+    let mut w = game();
+    let a = w.actor(0);
+    let b = w.actor(5);
+    let mut late = Impact::spell(a, b, 200., DamageType::True);
+    late.window = Some(hit_history::Window::cast(1));
+    late.at = 800000;
+    let first = Impact {
+        at: 100000,
+        damage: 55.,
+        ..late
+    };
+    w.settle(vec![late, first]).unwrap();
+    assert_eq!(w.s.units[b].hp, 4945.);
+    let key = hit_history::HitKey {
+        window: hit_history::Window::cast(1),
+        source: a,
+        target: b,
+        life: w.s.units[b].life,
+    };
+    assert!(!w.s.cast_hits.claim(key));
+    assert!(w.s.cast_hits.claim(hit_history::HitKey {
+        target: EntityId {
+            generation: b.generation + 1,
+            ..b
+        },
+        ..key
+    }));
+    assert!(w.s.cast_hits.claim(hit_history::HitKey {
+        life: key.life + 1,
+        ..key
+    }));
+}
+
+#[test]
 fn lux_binding_stops_after_two_and_passive_consumes() {
     let mut w = game();
     let lux = at_pos(&mut w, 8, 0., 0.);
@@ -351,6 +541,61 @@ fn yi_alpha_vanish_reappear_and_kill_reduces_cooldown() {
     w.settle(vec![Impact::basic(yi, foe, 7000.)]).unwrap();
     assert!(w.s.heroes[2].ready[0] < ready / 2)
 }
+#[test]
+fn visible_cast_pose_precedes_darius_hits_and_preserves_fog() {
+    for (slot, duration) in [(Slot::Q, 45), (Slot::E, 15), (Slot::R, 23)] {
+        let mut w = game();
+        let caster = at_pos(&mut w, 6, 0., 0.);
+        let victim = at_pos(&mut w, 0, 320., 0.);
+        if slot == Slot::R {
+            targeted(&mut w, 6, slot, victim);
+        } else {
+            aim(&mut w, 6, slot, 320., 0.);
+        }
+        let initial = w.s.units[victim].hp;
+        let pose = |w: &World| {
+            w.observe(0)
+                .unwrap()
+                .units
+                .into_iter()
+                .find(|u| u.id == caster)
+                .unwrap()
+                .cast_pose
+        };
+        for t in 1..=duration {
+            go(&mut w, 1);
+            let info = pose(&w).unwrap();
+            assert_eq!((info.slot, info.start, info.finish), (slot, 0, duration));
+            assert_eq!(info.facing, (slot != Slot::Q).then_some(Point::new(1., 0.)));
+            assert_eq!(w.s.units[victim].hp, initial, "early damage at {t}");
+            assert!(w.s.units[victim].pushed.is_none());
+        }
+        go(&mut w, 1);
+        assert!(pose(&w).is_none());
+        if slot == Slot::E {
+            assert!(w.s.units[victim].pushed.is_some());
+        } else {
+            assert!(w.s.units[victim].hp < initial);
+        }
+    }
+    let mut w = game();
+    let d = at_pos(&mut w, 6, 0., 0.);
+    at_pos(&mut w, 0, 5000., -5000.);
+    aim(&mut w, 6, Slot::Q, 0., 0.);
+    go(&mut w, 1);
+    assert!(!w.observe(0).unwrap().units.iter().any(|u| u.id == d));
+    at_pos(&mut w, 0, 350., 0.);
+    let view = w.observe(0).unwrap();
+    let cue = view
+        .units
+        .iter()
+        .find(|u| u.id == d)
+        .unwrap()
+        .cast_pose
+        .unwrap();
+    assert_eq!((cue.start, cue.finish), (0, 45));
+}
+
 #[test]
 fn darius_handle_blade_bleed_and_might() {
     let mut w = game();
@@ -732,4 +977,6 @@ fn a_composed_projectile_uses_the_existing_command_and_event_schema() {
     assert!(w.s.units[first].root > w.tick());
 }
 
+mod interaction_audit;
+mod shared_stacks;
 mod single_match;

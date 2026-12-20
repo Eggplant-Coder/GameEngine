@@ -15,7 +15,7 @@ enum Claim {
 
 // SplitMix64 finalizer, used as a deterministic permutation, not as mutable
 // match RNG. Ties cannot consume a future crit, path or objective roll.
-fn permute(mut x: u64) -> u64 {
+pub(crate) fn permute(mut x: u64) -> u64 {
     x = (x ^ (x >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
     x = (x ^ (x >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
     x ^ (x >> 31)
@@ -195,7 +195,7 @@ impl World {
                 1.
             };
         if u.carve_until > self.s.tick {
-            armor *= 1. - 0.06 * u.carve as f64;
+            armor *= 1. - u.carve_reduction;
         }
         if let Some(hero) = attacker
             && hero.champion == Champion::Darius
@@ -463,18 +463,63 @@ impl World {
                 h.tag as u8,
                 h.damage_type as u8,
                 h.damage.to_bits(),
+                // On a total tie a single block consumes stun before silence.
+                (
+                    std::cmp::Reverse(h.stun),
+                    std::cmp::Reverse(h.silence),
+                    h.skill.map(|k| (k.champion as u8, k.slot as u8, k.rank)),
+                    h.critical,
+                    h.shred.map(|(n, t)| (n.to_bits(), t)),
+                    h.window,
+                    h.shield_ticks,
+                    h.owner,
+                    h.target,
+                ),
             )
+        });
+        // Resolve the earliest contact, not the first projectile stored in the
+        // pool. Geometry (blocking, piercing) has already consumed each hit.
+        hits.retain(|h| {
+            h.window.is_none_or(|window| {
+                let Some(u) = self.s.units.get(h.target) else {
+                    return false;
+                };
+                self.s.cast_hits.claim(hit_history::HitKey {
+                    window,
+                    source: h.owner,
+                    target: h.target,
+                    life: u.life,
+                })
+            })
         });
         let mut offset = 0;
         for group in hits.chunk_by_mut(|a, b| a.at == b.at) {
             self.order_claims(group);
         }
         for group in hits.chunk_by(|a, b| a.at == b.at) {
+            // At equal contact time, grants precede damage. An earlier
+            // group has already committed. Grants never run on-hit hooks.
+            for h in group.iter().filter(|h| h.tag == AttackTag::Shield) {
+                if let Some(u) = self.s.units.get_mut(h.target).filter(|u| u.alive()) {
+                    let t = self.s.tick;
+                    self.s.effects.apply(
+                        h.target,
+                        u,
+                        h.owner,
+                        t,
+                        Status::Shield,
+                        t + h.shield_ticks,
+                        h.damage,
+                    );
+                }
+            }
             let mut procs = Vec::new();
             let mut ledger = Ledger::default();
             let mut batch = Vec::with_capacity(group.len());
             for (i, h) in group.iter().enumerate() {
-                if let Some(p) = self.incoming(h, offset + i as u64) {
+                if h.tag != AttackTag::Shield
+                    && let Some(p) = self.incoming(h, offset + i as u64)
+                {
                     for id in [p.source, p.target] {
                         if let Some(balance) = self.ledger_balance(id) {
                             ledger.health.insert(id, balance);
@@ -486,13 +531,22 @@ impl World {
             for b in &self.s.barriers {
                 ledger.resources.insert(b.id, b.capacity);
             }
-            let result = resolve(&ledger, &batch, Limits::default()).map_err(|e| {
+            let mut result = resolve(&ledger, &batch, Limits::default()).map_err(|e| {
                 if matches!(e, Fault::Budget { .. }) {
                     Reject::Capacity
                 } else {
                     Reject::InvalidConfig
                 }
             })?;
+            // Internal ids survive recursive proc settlement and replay. Team
+            // streams retain separate counters so fog never leaks through gaps.
+            let base = self.s.damage_serial;
+            self.s.damage_serial = base
+                .checked_add(result.entries.len() as u64)
+                .ok_or(Reject::Capacity)?;
+            for entry in &mut result.entries {
+                entry.event_id += base;
+            }
             // Fix event audiences before deaths change vision.
             for entry in &result.entries {
                 self.emit(EventKind::Hit, entry.source, Some(entry.target), entry.loss);
@@ -505,7 +559,13 @@ impl World {
                 u.hp = balance.hp;
                 u.overheal = balance.overheal;
                 u.stone = u.stone.min(balance.shield);
-                u.shield = balance.shield - u.stone;
+                let ordinary = balance.shield - u.stone;
+                self.s.effects.spend(*id, u, Status::Shield, ordinary);
+                self.s
+                    .effects
+                    .spend(*id, u, Status::MagicShield, balance.magic_shield);
+                let remaining = u.shield;
+                u.shield = ordinary;
                 u.magic_shield = balance.magic_shield;
                 if ledger.health[id].lifeline.is_some()
                     && balance.lifeline.is_none()
@@ -518,9 +578,17 @@ impl World {
                         .gear
                         .ready
                         .insert(3053, t + at(d.number("cooldown")));
-                    u.shield_until = t + ticks;
-                    u.decay_until = t + ticks;
-                    u.decay = u.shield / ticks as f64;
+                    if ordinary > remaining {
+                        self.s.effects.decaying(
+                            *id,
+                            u,
+                            *id,
+                            t,
+                            Status::Shield,
+                            ordinary - remaining,
+                            ticks,
+                        );
+                    }
                 }
                 if !balance.block {
                     u.block_until = 0
@@ -537,6 +605,11 @@ impl World {
                 }
                 if !entry.blocked && entry.parent.is_none() {
                     let h = &hits[entry.root as usize];
+                    // A physical bleed can stack armor reduction without
+                    // rerunning the on-hit or ability hooks that produced it.
+                    if h.damage_type == DamageType::Physical {
+                        self.apply_carve(h, entry);
+                    }
                     if !matches!(
                         h.tag,
                         AttackTag::Periodic
@@ -594,22 +667,49 @@ impl World {
             let def = self.rules.passive(hero.champion);
             let min = def.stat("slow", 1);
             let slow = min + (def.stat("slow", 2) - min) * (hero.level - 1) as f64 / 17.;
-            u.slow = slow;
-            u.slow_until = t + u.control(t, at(def.stat("duration", 1)));
-            if h.critical || h.tag == AttackTag::Volley && u.kind == Kind::Hero {
-                u.slow_decay = t + at(def.stat("decay", 1))
-            }
+            let boost = if h.critical || h.tag == AttackTag::Volley && u.kind == Kind::Hero {
+                t + at(def.stat("decay", 1))
+            } else {
+                0
+            };
+            self.s.effects.slow(
+                id,
+                u,
+                h.owner,
+                t,
+                slow,
+                at(def.stat("duration", 1)),
+                boost,
+                false,
+            );
         }
         if let Some((shred, duration)) = h.shred {
-            u.shred = shred;
-            u.shred_until = t + duration
+            self.s
+                .effects
+                .apply(id, u, h.owner, t, Status::Shred, t + duration, shred)
         }
         if h.stun > 0 {
-            u.stunned = u.stunned.max(t + u.control(t, h.stun));
-            u.swing = None
+            self.s.effects.apply(
+                id,
+                u,
+                h.owner,
+                t,
+                Status::Stun,
+                t + u.control(t, h.stun),
+                0.,
+            );
+            u.interrupt_basic()
         }
         if h.silence > 0 {
-            u.silence = u.silence.max(t + u.control(t, h.silence))
+            self.s.effects.apply(
+                id,
+                u,
+                h.owner,
+                t,
+                Status::Silence,
+                t + u.control(t, h.silence),
+                0.,
+            )
         }
     }
     fn damage_event(&mut self, e: &Applied, origin: Option<&Impact>) {

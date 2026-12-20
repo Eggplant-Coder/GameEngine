@@ -14,7 +14,7 @@ pub const HEADER: usize = 96;
 pub const MAX_BYTES: usize = 64 * 1024 * 1024;
 const MAX_WORLDS: usize = 256;
 const SCHEMA: &[u8] = include_bytes!("../../protocol/schema.json");
-const VERSION: [u8; 4] = [1, 0, 3, 0];
+const VERSION: [u8; 4] = [1, 0, 5, 0];
 pub const TASKS: u32 = 1;
 pub const CONFIG: u32 = 2;
 pub const COMMANDS: u32 = 3;
@@ -34,7 +34,7 @@ pub const RECEIPTS: u32 = 13;
 pub const HASHES: u32 = 14;
 pub const HEALTH: u32 = 15;
 const STRIDES: [usize; 16] = [
-    0, 48, 24, 48, 1, 56, 320, 284, 244, 56, 24, 56, 24, 24, 32, 240,
+    0, 48, 24, 48, 1, 56, 320, 404, 244, 56, 24, 56, 24, 24, 32, 240,
 ];
 pub(crate) fn code(r: Reject) -> u32 {
     match r {

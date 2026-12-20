@@ -14,6 +14,8 @@ pub(crate) enum Effect {
 }
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 pub(crate) struct Periodic {
+    pub id: u64,
+    pub start: u32,
     effect: Effect,
     owner: EntityId,
     target: EntityId,
@@ -21,7 +23,7 @@ pub(crate) struct Periodic {
     damage: f64,
     next: u32,
     period: u32,
-    end: u32,
+    pub end: u32,
 }
 impl Periodic {
     pub fn valid(&self) -> bool {
@@ -41,14 +43,17 @@ impl World {
         let life = self.s.units[target].life;
         let [first, spacing, duration] = times;
         let end = t + at(duration);
-        if let Some(v) = self.s.periodic.iter_mut().find(|v| {
+        if let Some(v) = self.s.effects.periodic.iter_mut().find(|v| {
             v.owner == source && v.target == target && v.life == life && v.effect == effect
         }) {
             v.end = end;
             v.damage = damage;
             return;
         }
-        self.s.periodic.push(Periodic {
+        let id = self.s.effects.allocate();
+        self.s.effects.periodic.push(Periodic {
+            id,
+            start: t,
             effect,
             owner: source,
             target,
@@ -62,7 +67,7 @@ impl World {
     pub(crate) fn pulses(&mut self, hits: &mut Vec<Impact>) {
         let t = self.s.tick;
         let units = &self.s.units;
-        self.s.periodic.retain_mut(|p| {
+        self.s.effects.periodic.retain_mut(|p| {
             let Some(v) = units
                 .get(p.target)
                 .filter(|v| v.life == p.life && v.alive())
@@ -87,6 +92,10 @@ impl World {
                     hit.damage_type = DamageType::Magic;
                 }
                 hit.tag = AttackTag::Periodic;
+                hit.window = Some(hit_history::Window::Pulse {
+                    id: p.id,
+                    due: p.next,
+                });
                 hits.push(hit);
                 if p.period == 0 {
                     return false;
@@ -152,9 +161,15 @@ impl World {
             let slow = self.rules.jungle.red_slow[idx] * if ranged { 0.5 } else { 1. };
             let u = &mut self.s.units[target];
             if u.monster.is_none_or(|k| !k.epic()) && (u.slow_until <= t || u.slow <= slow) {
-                u.slow = slow;
-                u.slow_until = t + at(self.rules.objectives.red_slow_time);
-                u.slow_decay = 0
+                self.s.effects.apply(
+                    target,
+                    u,
+                    owner,
+                    t,
+                    Status::Slow,
+                    t + at(self.rules.objectives.red_slow_time),
+                    slow,
+                )
             }
             self.pulse(
                 owner,

@@ -21,6 +21,7 @@ pub(crate) struct Ticket {
 pub(crate) struct Windup {
     pub target: EntityId,
     pub finish: u32,
+    pub garen_q_rank: Option<u8>,
 }
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 pub(crate) struct CastState {
@@ -94,9 +95,7 @@ pub(crate) struct Unit {
     pub travel_speed: f64,
     pub slow_resist: f64,
     pub fading_slow: Option<(u32, u32, f64)>,
-    pub decay: f64,
-    pub decay_until: u32,
-    pub carve: u8,
+    pub carve_reduction: f64,
     pub carve_until: u32,
     pub flat_speed: f64,
     pub flat_until: u32,
@@ -112,6 +111,12 @@ pub(crate) struct Unit {
     pub life: u32,
 }
 impl Unit {
+    pub fn interrupt_basic(&mut self) {
+        if self.swing.is_some_and(|s| s.garen_q_rank.is_none()) {
+            self.swing = None;
+        }
+    }
+
     pub fn blank(kind: Kind, team: Team, pos: Point, serial: u64) -> Self {
         Self {
             serial,
@@ -175,9 +180,7 @@ impl Unit {
             travel_speed: 0.,
             slow_resist: 0.,
             fading_slow: None,
-            decay: 0.,
-            decay_until: 0,
-            carve: 0,
+            carve_reduction: 0.,
             carve_until: 0,
             flat_speed: 0.,
             flat_until: 0,
@@ -406,9 +409,6 @@ pub(crate) enum Payload {
         target: EntityId,
         life: u32,
     },
-    Volley {
-        cast: u64,
-    },
     Flurry {
         target: EntityId,
         life: u32,
@@ -476,8 +476,9 @@ pub(crate) struct State {
     pub delayed: Vec<(u32, Shot)>,
     pub zones: Vec<Zone>,
     pub barriers: Vec<SharedBarrier>,
-    pub hits: Vec<(u64, EntityId)>,
-    pub periodic: Vec<crate::periodic::Periodic>,
+    pub cast_hits: crate::hit_history::CastHits,
+    pub effects: effects::EffectSystem,
+    pub damage_serial: u64,
     pub first_blood: bool,
     pub winner: Option<Team>,
     pub paused: bool,
@@ -512,8 +513,9 @@ impl State {
             delayed: vec![],
             zones: vec![],
             barriers: vec![],
-            hits: vec![],
-            periodic: vec![],
+            cast_hits: Default::default(),
+            effects: Default::default(),
+            damage_serial: 0,
             first_blood: false,
             winner: None,
             paused: false,

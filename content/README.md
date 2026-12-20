@@ -36,6 +36,38 @@
 
 清單只管施法時點選的主要目標。投射物碰撞、範圍效果、彈跳及普攻各自保留原有判定。LDB4 加入這份清單，舊資料包需重新建置。
 
+## 同一招能命中幾次
+
+在 [abilities.json](abilities.json) 的 `program` 選擇投射方式與命中限制。例如艾希 W 的設定如下。
+
+```json
+{
+  "delivery": "Fan",
+  "school": "Physical",
+  "applies": "Enemies",
+  "effects": ["OncePerCast"]
+}
+```
+
+| 設定 | 影響 |
+| --- | --- |
+| `Fan` | 依 `count` 和 `angle` 發射扇形彈道，每支在第一個合格目標處停止。`width` 是單支全寬，`origin` 和 `origin_width` 決定起始位置 |
+| `Line` | 每枚投射物對同一目標只接觸一次。`contacts` 限制這枚投射物能碰到幾個不同目標 |
+| `Return` | 去程、回程各有一次命中機會。返程時清空這一段的目標紀錄 |
+| `OncePerCast` | 可加在上述三種傷害投射物上，同一次施法對每個目標只處理最早的一次碰撞效果。即使第一次被格擋，後續碰撞也不會再次扣盾、扣血或觸發控制 |
+
+同一發扇形攻擊可命中多個不同目標。即使前排已受過傷，後續箭矢仍會被它擋下。移除 `OncePerCast` 後，各支箭獨立結算。持續區域依 `period` 觸發，護盾依去回程套用，兩者都不使用此傷害限制。
+
+命中紀錄隨 World 存檔。引擎以施法序號和目標的完整 `(slot, generation)` 區分命中，最後一枚投射物消失且該刻結算完成後即清除。詳見 [命中紀錄](../sim-core/src/hit_history.rs)、[投射物](../sim-core/src/spellbook.rs) 和 [傷害結算](../sim-core/src/settle.rs)。
+
+## 多位持有者共用的疊層
+
+[黑色切割者](https://wiki.leagueoflegends.com/en-us/Black_Cleaver) 的 Carve 設定在 [items.json](items.json) 的 3071。建置時會檢查層數上限 `carve_stacks`、持續秒數 `carve_duration` 和每層降防比例 `carve_armor`。目前為 5 層、6 秒、每層 0.06。每次符合規則的命中都會刷新整份狀態，包括已滿層時。
+
+兩名持有者各打一次同一名英雄，物防 100 會降為 88。第三名沒買黑切的隊友也享有降防，但他的攻擊無法增加層數或延長時間。非普攻物理傷害以引擎的一個 tick 模擬一次觸發窗口，按持有者和目標分別計數。這項限制只影響疊層，所有合法傷害仍會結算。
+
+新增同類機制時，由 [觸發端](../sim-core/src/equipment.rs) 篩選命中並呼叫 [EffectSystem::stack_on_target](../sim-core/src/effects.rs)。共用鍵包含目標 EntityId、生命輪次和效果種類。需要分開疊的狀態使用不同種類。達瑞斯的流血仍按來源區分。
+
 ## 編輯與打包
 
 1. 核對資料頁、公式提示和模式，更新對應欄位與 source。沒有明確值時，使用有說明的估算欄或暫不提供該機制。
@@ -45,6 +77,8 @@
 目前 `play/rules.ldb` 使用 LDB4。起始 4 bytes 為 LDB4，後接版本、Hz、payloadBytes 三個 u32，再接 32 bytes 的內容 SHA-256。負載使用 [Rust 型別定義](../sim-core/src/catalog.rs) 經 bincode 1 的固定寬度小端序格式儲存。主機啟動時只反序列化一次並建立索引。英雄、技能和野怪用陣列，道具用有序索引。沒有把 Rust 指標或 struct padding 寫入檔案。較早的 [LDB1 艾希樣本](ashe.ldb) 仍有讀取驗證，正式 W 的數值來自 LDB4。
 
 ## 明確差異
+
+- **蓋倫 Q** 啟動後的 `window` 為強化普攻待命秒數，`duration` 為移速加成秒數。強化攻擊在起手時記錄技能等級。參考所附 Web-LOL 的 `garen-attack-timing.ts` 估算攻擊週期，以 `attack_period` 減去 `attack_speed_reduction` 乘當前攻速，再乘 `windup_ratio` 得出前搖秒數。這組係數未經正式客戶端逐幀校準。普通攻擊的前搖仍由英雄基本資料決定。
 
 - **首波兵仇恨** 依 [Minion 行為說明](https://wiki.leagueoflegends.com/en-us/Minion) 將穿越單位與選敵分開。穿越碰撞維持中路 18 秒、上下路 28 秒。資料沒有給出首波主動鎖定英雄的確切近距離門檻，首次接敵前採近戰兵射程加雙方半徑估算。已接受的求援可直接生效。各兵首次接敵後改用一般選敵規則。
 - **地圖** 使用提供的基本地圖、導航和高度網格。資料夾沒有每一種元素峽谷的替換碰撞網格，故沒有依龍種增刪牆體、地形、傳送門或植物。戰爭迷霧的畫面邊緣為漸層，能否看見和指定單位由引擎另行判定。

@@ -72,6 +72,21 @@ impl Item {
         price.max(0.)
     }
 }
+impl effects::SharedStackRule {
+    // Validated when compiling and loading the catalog. No per-hit string lookup.
+    pub fn carve(items: &[Item]) -> Self {
+        let d = items
+            .iter()
+            .find(|item| item.id == catalog::BLACK_CLEAVER)
+            .expect("validated Black Cleaver");
+        Self {
+            kind: Status::Carve,
+            limit: d.stats["carve_stacks"] as u8,
+            duration: at(d.stats["carve_duration"]),
+            per_stack: d.stats["carve_armor"],
+        }
+    }
+}
 impl Gear {
     pub fn active_until(&self, item: u16) -> u32 {
         self.ready.get(&item).copied().unwrap_or(0)
@@ -139,9 +154,17 @@ impl World {
             3142 => {
                 let u = &mut self.s.units[id];
                 let melee = u.missile <= 0.;
-                u.haste = if melee { 0.2 } else { 0.15 };
-                u.haste_until = t + if melee { 6 * HZ } else { 4 * HZ };
-                u.ghost = u.ghost.max(u.haste_until);
+                let end = t + if melee { 6 * HZ } else { 4 * HZ };
+                self.s.effects.apply(
+                    id,
+                    u,
+                    id,
+                    t,
+                    Status::Haste,
+                    end,
+                    if melee { 0.2 } else { 0.15 },
+                );
+                u.ghost = u.ghost.max(end);
             }
             3157 | 2420 => {
                 let a = &mut self.s.heroes[i];
@@ -155,8 +178,10 @@ impl World {
                 let u = &mut self.s.units[id];
                 a.gear.stasis = end;
                 a.runtime.dash = None;
-                u.untargetable = end;
-                u.stunned = end;
+                self.s
+                    .effects
+                    .apply(id, u, id, t, Status::Untargetable, end, 0.);
+                self.s.effects.apply(id, u, id, t, Status::Stun, end, 0.);
                 u.order = Order::Idle;
                 u.swing = None;
             }
@@ -168,10 +193,15 @@ impl World {
                     if ally.team == team && ally.alive() && ally.pos.distance(pos) <= value("range")
                     {
                         let n = low + (high - low) * h.level.saturating_sub(8) as f64 / 10.;
-                        ally.shield += n;
-                        ally.shield_until = t + at(value("duration"));
-                        ally.decay = n / at(value("duration")) as f64;
-                        ally.decay_until = ally.shield_until;
+                        self.s.effects.decaying(
+                            h.id,
+                            ally,
+                            id,
+                            t,
+                            Status::Shield,
+                            n,
+                            at(value("duration")),
+                        );
                     }
                 }
             }
@@ -179,7 +209,8 @@ impl World {
                 let ad = u.ad;
                 let mut champs = 0;
                 let center = pos.towards(point, 1.);
-                for (key, v) in self.s.units.iter_mut() {
+                let mut targets = Vec::new();
+                for (key, v) in self.s.units.iter() {
                     if !v.alive()
                         || team == v.team
                         || v.kind.structure()
@@ -189,12 +220,17 @@ impl World {
                     {
                         continue;
                     }
+                    targets.push(key);
+                }
+                targets.sort_unstable();
+                for key in targets {
+                    let v = &mut self.s.units[key];
                     let mut h = Impact::basic(id, key, ad * value("active"));
                     h.tag = AttackTag::Proc;
                     self.s.magic.immediate.push(h);
                     if number == 6631 {
                         if v.magic_shield <= 0. || v.magic_until <= t {
-                            v.apply_slow(t, 0.35, 3 * HZ)
+                            self.s.effects.slow(key, v, id, t, 0.35, 3 * HZ, 0, false)
                         }
                         if v.kind == Kind::Hero {
                             champs += 1
@@ -203,8 +239,15 @@ impl World {
                 }
                 if champs > 0 {
                     let u = &mut self.s.units[id];
-                    u.haste = 0.35 * champs as f64;
-                    u.haste_until = t + 3 * HZ;
+                    self.s.effects.apply(
+                        id,
+                        u,
+                        id,
+                        t,
+                        Status::Haste,
+                        t + 3 * HZ,
+                        0.35 * champs as f64,
+                    );
                 }
             }
             _ => return Err(Reject::Unavailable),
@@ -306,7 +349,8 @@ impl World {
             }
         }
         if (on_hit && (hero.items.contains(&3078) || hero.items.contains(&3044)))
-            || (hero.items.contains(&3071) && h.damage_type == DamageType::Physical)
+            || (hero.items.contains(&catalog::BLACK_CLEAVER)
+                && h.damage_type == DamageType::Physical)
         {
             g.amount = if hero.items.contains(&3078) || a.missile == 0. {
                 20.
@@ -333,19 +377,49 @@ impl World {
                 g.kraken_until = t + 4 * HZ
             }
         }
-        if h.damage_type == DamageType::Physical
-            && v.kind == Kind::Hero
-            && hero.items.contains(&3071)
+    }
+
+    pub(crate) fn apply_carve(&mut self, hit: &Impact, entry: &Applied) {
+        use crate::catalog::BLACK_CLEAVER;
+        let Some(owner) = entry.credited else { return };
+        let Some(actor) = self.s.units.get(owner) else {
+            return;
+        };
+        let Some(seat) = actor.seat else { return };
+        let victim = &self.s.units[hit.target];
+        if victim.kind != Kind::Hero
+            || victim.team == actor.team
+            || !victim.alive()
+            || !self.s.heroes[seat as usize].items.contains(&BLACK_CLEAVER)
         {
-            let u = &mut self.s.units[h.target];
-            let stacks = if t >= u.carve_until {
-                1
-            } else {
-                (u.carve + 1).min(5)
-            };
-            u.carve = stacks;
-            u.carve_until = t + 6 * HZ;
+            return;
         }
+        let t = self.s.tick;
+        let basic = matches!(
+            hit.tag,
+            AttackTag::Basic | AttackTag::Echo | AttackTag::Flurry
+        );
+        if !basic
+            && (entry.loss + entry.absorbed <= 0.
+                || !self.s.cast_hits.claim(hit_history::HitKey {
+                    source: owner,
+                    target: hit.target,
+                    life: victim.life,
+                    window: hit_history::Window::ItemTick {
+                        item: BLACK_CLEAVER,
+                        tick: t,
+                    },
+                }))
+        {
+            return;
+        }
+        self.s.effects.stack_on_target(
+            hit.target,
+            &mut self.s.units[hit.target],
+            owner,
+            t,
+            self.rules.carve,
+        );
     }
 }
 
@@ -431,8 +505,9 @@ impl World {
                 g.moon = None;
                 let amount = (150. + 0.4 * hero.bonus_ad) * if ranged { 0.5 } else { 1. };
                 let u = &mut self.s.units[h.owner];
-                u.shield += amount;
-                u.shield_until = t + 2 * HZ
+                self.s
+                    .effects
+                    .apply(h.owner, u, h.owner, t, Status::Shield, t + 2 * HZ, amount)
             } else {
                 g.moon = Some((h.target, t + 2 * HZ))
             }
@@ -444,7 +519,9 @@ impl World {
         if slow {
             let v = &mut self.s.units[h.target];
             if v.magic_shield <= 0. || v.magic_until <= t {
-                v.apply_slow(t, 0.3, HZ)
+                self.s
+                    .effects
+                    .slow(h.target, v, h.owner, t, 0.3, HZ, 0, false)
             }
         }
         let held = hero.items;
@@ -499,7 +576,7 @@ impl World {
             self.pulse(h.owner, h.target, Effect::Torment, amount, [0.5, 0.5, 3.])
         }
         if ignite {
-            let nearby: Vec<_> = self
+            let mut nearby: Vec<_> = self
                 .s
                 .units
                 .iter()
@@ -511,9 +588,12 @@ impl World {
                         .then_some((id, v.max_hp))
                 })
                 .collect();
+            nearby.sort_unstable_by_key(|(id, _)| *id);
             for (id, hp) in nearby {
                 self.pulse(h.owner, id, Effect::Scorch, hp * 0.0125, [1., 1., 4.]);
-                self.s.units[id].apply_slow(t, 0.3, 2 * HZ);
+                self.s
+                    .effects
+                    .slow(id, &mut self.s.units[id], h.owner, t, 0.3, 2 * HZ, 0, false);
             }
         }
     }
@@ -562,12 +642,17 @@ impl World {
                 match g.jungle {
                     1101 if t.is_multiple_of(HZ / 2) => g.embers = (g.embers + 3).min(100),
                     1102 if rift().brush(p) => {
-                        u.haste = u.haste.max(0.3);
-                        u.haste_until = t + at(1.5)
+                        self.s
+                            .effects
+                            .apply(h.id, u, h.id, t, Status::Haste, t + at(1.5), 0.3)
                     }
                     1103 if t == g.meal || t >= g.damaged + 2 * HZ && u.shield <= 0. => {
-                        u.shield = u.shield.max(200. + 20. * h.level.saturating_sub(10) as f64);
-                        u.shield_until = u32::MAX;
+                        let extra = 200. + 20. * h.level.saturating_sub(10) as f64 - u.shield;
+                        if extra > 0. {
+                            self.s
+                                .effects
+                                .apply(h.id, u, h.id, t, Status::Shield, u32::MAX, extra);
+                        }
                     }
                     _ => {}
                 }
@@ -730,7 +815,15 @@ impl World {
                         .has(Modifier::OnHit)
                 }))
         {
-            self.s.units[h.owner].wounds = t + 3 * HZ
+            self.s.effects.apply(
+                h.owner,
+                &mut self.s.units[h.owner],
+                h.target,
+                t,
+                Status::Wounds,
+                t + 3 * HZ,
+                0.,
+            )
         }
         if hero.items.contains(&4401) {
             let g = &mut hero.gear;

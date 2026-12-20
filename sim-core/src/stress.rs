@@ -1,5 +1,26 @@
 //! High-density fixtures exercise real world storage and collision, without controllers.
 use crate::{state::*, *};
+fn arrow(w: &mut World, cast: u64) -> Payload {
+    let spell = w.invocation(
+        0,
+        CastState {
+            slot: Slot::W,
+            target: None,
+            point: Point::ZERO,
+            finish: w.tick(),
+            rank: 1,
+            cast,
+        },
+    );
+    Payload::Spell(w.s.magic.flights.insert(crate::spellbook::Flight {
+        spell,
+        contacts: Default::default(),
+        returning: false,
+        homing: None,
+        last: None,
+        burst: false,
+    }))
+}
 fn stress_world() -> World {
     let mut w = World::new(Route::new(1, 1), Config::fixture(91)).unwrap();
     for i in 0u32..646 {
@@ -27,6 +48,7 @@ fn stress_world() -> World {
         });
     }
     for n in 0..513 {
+        let kind = arrow(&mut w, n);
         w.s.shots.push(Shot {
             owner: w.actor(0),
             team: Team::Blue,
@@ -36,7 +58,7 @@ fn stress_world() -> World {
             radius: 10.,
             damage: 1.,
             left: 200.,
-            kind: Payload::Volley { cast: n },
+            kind,
         });
     }
     w.rebuild_index();
@@ -243,6 +265,7 @@ fn terrain_stress(dense: bool) -> World {
             } else {
                 p
             };
+            let kind = arrow(&mut w, k as u64);
             w.s.shots.push(Shot {
                 owner: w.actor(0),
                 team: Team::Blue,
@@ -252,7 +275,7 @@ fn terrain_stress(dense: bool) -> World {
                 radius: 10.,
                 damage: 1.,
                 left: 200.,
-                kind: Payload::Volley { cast: k as u64 },
+                kind,
             });
         }
     }

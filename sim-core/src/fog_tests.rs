@@ -164,7 +164,7 @@ fn shots_and_cooldowns_have_filtered_owners() {
         speed: 111.,
         radius: 20.,
         damage: 10.,
-        kind: Payload::Volley { cast: 7 },
+        kind: Payload::Hawk { trail: 0. },
     };
     w.s.shots.push(shot.clone());
     w.s.shots.push(Shot {

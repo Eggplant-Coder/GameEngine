@@ -82,7 +82,9 @@ impl World {
                 return Err(Reject::Disabled);
             }
         }
-        if self.s.heroes[seat].runtime.meditation.is_some() {
+        if !matches!(c.kind, CommandKind::Cast { .. })
+            && self.s.heroes[seat].runtime.meditation.is_some()
+        {
             self.end_meditation(seat)
         }
         let order = match c.kind {
@@ -106,13 +108,12 @@ impl World {
             return Err(Reject::Unavailable);
         }
         let actor = &mut self.s.units[id];
-        let empowered = (self.s.heroes[seat].champion == Champion::Garen
-            && self.s.heroes[seat].q_until > t)
-            || self.s.heroes[seat]
-                .runtime
-                .empowered
-                .is_some_and(|(_, until)| until > t);
+        let empowered = self.s.heroes[seat]
+            .runtime
+            .empowered
+            .is_some_and(|(_, until)| until > t);
         if let Some(s) = actor.swing
+            && s.garen_q_rank.is_none()
             && !empowered
             && order != actor.order
             && order != Order::Attack(s.target)

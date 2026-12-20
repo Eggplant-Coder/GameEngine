@@ -2,7 +2,7 @@
 //! geometry and target health are sampled at contact. A missile's hit list is
 //! stored only for spell shots, never on ordinary attacks.
 use crate::{
-    combat::{DamageType, Impact},
+    combat::{AttackTag, DamageType, Impact},
     state::*,
     *,
 };
@@ -52,6 +52,9 @@ impl Invocation {
         };
         let mut h = Impact::spell(self.owner, id, self.power(r), school);
         h.skill = Some(self.key);
+        if a.has(Modifier::OncePerCast) {
+            h.window = Some(hit_history::Window::cast(self.cast));
+        }
         h
     }
 }
@@ -59,7 +62,7 @@ impl Invocation {
 pub(crate) struct Flight {
     pub spell: Invocation,
     pub returning: bool,
-    pub seen: Vec<EntityId>,
+    pub contacts: crate::hit_history::HitHistory,
     pub last: Option<EntityId>,
     pub homing: Option<(EntityId, u32)>,
     pub burst: bool,
@@ -90,6 +93,8 @@ pub(crate) enum MarkKind {
 }
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 pub(crate) struct Mark {
+    pub id: u64,
+    pub start: u32,
     pub owner: EntityId,
     pub target: EntityId,
     pub life: u32,
@@ -104,7 +109,6 @@ pub(crate) struct Magic {
     pub flights: Pool<Flight>,
     pub areas: Vec<Area>,
     pub links: Vec<Link>,
-    pub marks: Vec<Mark>,
     pub immediate: Vec<Impact>,
 }
 impl Default for Magic {
@@ -113,7 +117,6 @@ impl Default for Magic {
             flights: Pool::new(12),
             areas: vec![],
             links: vec![],
-            marks: vec![],
             immediate: vec![],
         }
     }
@@ -158,7 +161,11 @@ impl World {
         let a = inv.read(&self.rules);
         let speed = inv.stat(&self.rules, "speed");
         let mut left = inv.value(&self.rules, "range");
-        let mut radius = inv.value(&self.rules, "radius");
+        let mut radius = if a.program.delivery == Delivery::Fan {
+            inv.stat(&self.rules, "width") * 0.5
+        } else {
+            inv.value(&self.rules, "radius")
+        };
         if a.program.delivery == Delivery::Zone {
             left = inv.point.distance(inv.pos).min(left);
             radius = 0.
@@ -170,7 +177,7 @@ impl World {
         }
         let f = self.s.magic.flights.insert(Flight {
             spell: inv,
-            seen: vec![],
+            contacts: Default::default(),
             returning: false,
             homing,
             last: None,
@@ -188,12 +195,40 @@ impl World {
             kind: Payload::Spell(f),
         })
     }
+    fn launch_fan(&mut self, inv: Invocation) {
+        let v = |name| inv.stat(&self.rules, name);
+        let angle = v("angle").to_radians();
+        let n = v("count") as usize;
+        let dir = inv.dir;
+        let origin = inv.pos + dir * v("origin");
+        let half_width = v("origin_width") / 2.;
+        let damage = inv.power(&self.rules);
+        for k in 0..n {
+            let mid = k as f64 - (n - 1) as f64 / 2.;
+            let a = angle * mid / (n - 1) as f64;
+            let dir2 = dir * a.cos() + dir.perp() * a.sin();
+            let offset = if n.is_multiple_of(2) {
+                let j = mid.abs() - 0.5;
+                mid.signum() * (10. + 15. * j.min(1.) + 12.5 * (j - 1.).max(0.)).min(half_width)
+            } else {
+                mid.signum() * (mid.abs() * 12.5).min(half_width)
+            };
+
+            let ray = Invocation {
+                pos: origin + dir.perp() * offset,
+                dir: dir2,
+                ..inv
+            };
+            self.launch(ray, None, damage);
+        }
+    }
     pub(crate) fn program_release(&mut self, i: usize, c: CastState, hits: &mut Vec<Impact>) {
         let inv = self.invocation(i, c);
         let a = inv.read(&self.rules);
         let t = self.s.tick;
         let v = |k| inv.value(&self.rules, k);
         match a.program.delivery {
+            Delivery::Fan => self.launch_fan(inv),
             Delivery::Line | Delivery::Return => {
                 let power = inv.power(&self.rules);
                 if a.has(Modifier::FollowLast) {
@@ -204,8 +239,15 @@ impl World {
             Delivery::Barrier => {
                 let Some(id) = c.target else { return };
                 let u = &mut self.s.units[id];
-                u.magic_shield = inv.power(&self.rules);
-                u.magic_until = t + at(v("duration"));
+                self.s.effects.apply(
+                    id,
+                    u,
+                    inv.owner,
+                    t,
+                    Status::MagicShield,
+                    t + at(v("duration")),
+                    inv.power(&self.rules),
+                );
             }
             Delivery::Zone | Delivery::Circle => {
                 let p = inv.pos.towards(inv.point, v("range"));
@@ -321,10 +363,23 @@ impl World {
                 if hold {
                     let u = &mut self.s.units[id];
                     if u.magic_until <= t || u.magic_shield <= 0. {
-                        u.apply_slow(t, v("slow"), at(v("linger")));
+                        self.s.effects.slow(
+                            id,
+                            u,
+                            inv.owner,
+                            t,
+                            v("slow"),
+                            at(v("linger")),
+                            0,
+                            false,
+                        );
                     }
                 }
                 if detonate {
+                    h.window.get_or_insert(hit_history::Window::Area {
+                        cast: inv.cast,
+                        due: z.next,
+                    });
                     hits.push(h)
                 }
             }
@@ -347,6 +402,10 @@ impl World {
         let a = inv.read(&self.rules);
         let t = self.s.tick;
         let returning = f.returning;
+        let leg = hit_history::Window::Flight {
+            projectile: id,
+            returning,
+        };
         let v = |k| inv.value(&self.rules, k);
         if let Some((target, life)) = f.homing {
             let Some(u) = self
@@ -362,6 +421,7 @@ impl World {
             let d = u.pos.distance(p.pos);
             if d <= p.speed * DT {
                 let mut h = inv.hit(&self.rules, target);
+                h.window.get_or_insert(leg);
                 h.damage = p.damage;
                 h.at = (d / (p.speed * DT) * 1e6).round() as u32;
                 hits.push(h);
@@ -417,33 +477,57 @@ impl World {
         }
         self.grid
             .query(Bounds::sweep(p.pos, end, p.radius), &mut self.candidates);
+        let fan = a.program.delivery == Delivery::Fan;
+        let mut nearest = None;
         let mut contacts = Vec::new();
         for &target in &self.candidates {
             let u = &self.s.units[target];
-            if f.seen.contains(&target) || !self.spell_candidate(u, p.team, a.program.applies) {
+            if !self.spell_candidate(u, p.team, a.program.applies) {
                 continue;
             }
             if a.has(Modifier::Shield) && target == inv.owner && returning && p.left > dist {
                 continue;
             }
             if let Some(at) = contact(p.pos - u.previous, end - u.pos, p.radius + u.radius) {
-                contacts.push((at, u.serial, target))
+                let candidate = (at, u.serial, target);
+                if fan {
+                    // No allocation or sorting for single-contact fan missiles.
+                    if nearest.is_none_or(|best| candidate < best) {
+                        nearest = Some(candidate);
+                    }
+                } else {
+                    contacts.push(candidate)
+                }
             }
         }
         contacts.sort_by(|a, b| a.partial_cmp(b).unwrap());
         let f = &mut self.s.magic.flights[id];
-        for (time, _, target) in contacts {
+        for (time, _, target) in nearest.into_iter().chain(contacts) {
+            // A fan missile stops at its first body even if a sibling already
+            // hit it. Piercing shots remember contacts for this leg only.
+            if !fan && !f.contacts.claim(target, self.s.units[target].life) {
+                continue;
+            }
             let u = &mut self.s.units[target];
-            f.seen.push(target);
             if a.has(Modifier::Shield) {
-                u.shield += p.damage;
-                u.shield_until = t + at(v("duration"));
+                let mut grant = inv.hit(&self.rules, target);
+                grant.window = Some(leg);
+                grant.tag = AttackTag::Shield;
+                grant.shield_ticks = at(v("duration"));
+                grant.damage = p.damage;
+                grant.at = (time * 1e6).round() as u32;
+                hits.push(grant);
                 continue;
             }
             if u.kind == Kind::Hero {
                 f.last = Some(target)
             }
             let mut h = inv.hit(&self.rules, target);
+            h.window.get_or_insert(leg);
+            if fan {
+                h.tag = AttackTag::Volley;
+                h.damage = p.damage;
+            }
             if returning && a.has(Modifier::TrueReturn) {
                 h.damage_type = DamageType::True
             }
@@ -457,8 +541,9 @@ impl World {
             }
             h.at = (time * 1e6).round() as u32;
             hits.push(h);
-            if let Some(n) = a.value("contacts", 1)
-                && f.seen.len() >= n as usize
+            if fan
+                || a.value("contacts", 1)
+                    .is_some_and(|n| f.contacts.count() >= n as usize)
             {
                 return false;
             }
@@ -469,7 +554,7 @@ impl World {
             return p.pos.valid();
         }
         if !returning && a.program.delivery == Delivery::Return {
-            f.seen.clear();
+            f.contacts.next_pass();
             f.returning = true;
             p.speed = a.value("return_min", 1).unwrap_or(p.speed);
             return true;
@@ -480,21 +565,5 @@ impl World {
             self.follow_blade(inv, target);
         }
         false
-    }
-}
-impl Unit {
-    pub(crate) fn apply_slow(&mut self, t: u32, amount: f64, ticks: u32) {
-        if amount <= 0.
-            || self.slow_immune > t
-            || self.immune_until > t
-            || self.monster.is_some_and(|m| m.epic())
-        {
-            return;
-        }
-        if self.slow_until <= t || self.slow <= amount {
-            self.slow = amount;
-            self.slow_decay = 0;
-            self.slow_until = t + self.control(t, ticks)
-        }
     }
 }

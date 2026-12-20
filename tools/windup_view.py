@@ -1,0 +1,117 @@
+"""Single-world Chrome checks of pre-hit poses and projectile silhouettes."""
+from browser import ROOT, create_page, launch, sync_playwright
+from display_bench import opens
+
+
+def verify(page):
+    errors = opens(page, (ROOT / "峽谷對戰.html").as_uri() + "?measure=1&seed=7001")
+    page.add_script_tag(path=str(ROOT / "client/core.js"))
+    report = page.evaluate("""() => {
+      const w=new WasmRift(Uint8Array.from(atob(RiftRuntime.wasm), c=>c.charCodeAt(0)));
+      const v=RiftTest.view, check=(ok,msg)=>{if(!ok)throw Error(msg)};
+      const pose=()=>v.actors.get(6).current;
+      function paint(initial=false){
+        const f=w.delta(0),now=f.tick*1000/60;
+        v.frameIn(f,now,initial);v.render(now,1/60,null);
+        return f
+      }
+      const casts={};
+      for(const [slot,duration] of [['Q',45],['E',15],['R',23]]){
+        w.start(42,null,{map:'Teamfight'});
+        if(slot!=='Q')w.run(46);
+        const base=paint(true);
+        w.submit(6,{Flash:base.me.pos});
+        if(slot!=='Q')w.submit(6,{Cast:{slot,point:base.me.pos,target:slot==='R'?base.me.id:null}});
+        w.run(1);
+        const f=paint(),caster=f.units.find(u=>u.seat===6);
+        const expected='spell'+('QWER'.indexOf(slot)+1);
+        check(caster.cast_pose.slot===slot,slot+' missing pose');
+        check(caster.cast_pose.finish-base.tick===duration,'deadline '+slot);
+        check(pose().getClip().name===expected,'wrong clip '+slot);
+        const swing=v.triggers.get(6);
+        let prev=pose().time;
+        for(let i=1;i<duration;i++){
+          w.run(1);const step=paint();
+          check(pose().time>prev,slot+' frozen at '+i);
+          check(!step.events.some(e=>e.kind==='Hit'&&e.source?.slot===6&&e.target?.slot===0),
+                slot+' premature hit');
+          prev=pose().time;
+        }
+        w.run(1);const end=paint();
+        if(slot!=='E')check(end.events.some(e=>e.kind==='Hit'&&e.source?.slot===6&&e.target?.slot===0),
+                           slot+' missing hit');
+        check(v.triggers.get(6)===swing&&pose().time>=prev,'clip restarted at release '+slot);
+        casts[slot]={ticks:duration,clip:expected,contact:prev};
+      }
+      w.start(42,null);
+      w.submit(0,{Move:{x:-80,y:80}});
+      w.submit(6,{Move:{x:80,y:-80}});
+      w.submit(6,{Learn:'W'});w.run(1150);
+      const before=paint(true);
+      w.submit(6,{Cast:{slot:'W',point:before.me.pos,target:null}});
+      w.run(1);paint();
+      check(pose().getClip().name!=='spell2','W swung on activation');
+      w.submit(6,{Attack:before.me.id});w.run(1);paint();
+      check(pose().getClip().name==='spell2','W did not empower basic');
+      casts.W=pose().getClip().name;
+      w.start(42,null);
+      w.submit(0,{Move:{x:-80,y:80}});
+      w.submit(6,{Move:{x:80,y:-80}});
+      w.run(1150);
+      const lane=paint(true);
+      w.submit(6,{Attack:lane.me.id});
+      w.run(1);
+      const swing=paint().units.find(u=>u.seat===6);
+      check(pose().getClip().name==='attack1','Darius basic attack did not start');
+      while(w.tick<swing.windup){
+        w.run(1);
+        check(paint().me.hp===lane.me.hp,'basic hit during windup');
+      }
+      check(Math.abs(pose().time-.45)<.001,'Darius axe did not reach the contact frame');
+      w.run(1);
+      check(paint().me.hp<lane.me.hp,'basic hit missing');
+      // At tick 60 several different champions have simultaneous non-instant casts.
+      w.start(42,null,{map:'Teamfight'});
+      w.run(60);paint(true);w.run(1);
+      const timed=paint().units.filter(u=>u.cast_pose);
+      check(timed.length>=5,'expected multiple timed abilities');
+      for(const u of timed){
+        const a=v.actors.get(u.id.slot);
+        check(a?.current?.getClip()===a?.clips?.[u.cast_pose.slot]&&a.current.time>0,
+              u.champion+' did not animate during cast');
+      }
+      const canvas=document.createElement('canvas');
+      canvas.width=v.w;canvas.height=v.h;
+      const ctx=canvas.getContext('2d',{willReadFrequently:true});
+      const old=v.ctx;v.ctx=ctx;v.cam(0,0);
+      function footprint(kind,radius){
+        ctx.clearRect(0,0,v.w,v.h);
+        const shot={kind,radius,pos:{x:0,y:0},dir:{x:1,y:0},speed:1500,team:'Red'};
+        v.missiles(0,{projectiles:[shot]},1);
+        const data=ctx.getImageData(0,0,v.w,v.h).data;
+        let left=v.w,right=0,top=v.h,bottom=0;
+        for(let i=3;i<data.length;i+=4)if(data[i]>20){
+          const x=(i>>2)%v.w,y=Math.floor((i>>2)/v.w);
+          left=Math.min(x,left);right=Math.max(x,right);
+          top=Math.min(y,top);bottom=Math.max(y,bottom);
+        }
+        return {width:right-left+1,height:bottom-top+1};
+      }
+      const basic=footprint('Attack',0),thin=footprint({Spell:['Ezreal','Q']},60);
+      const wide=footprint({Spell:['Ahri','Q']},100),arrow=footprint('Crystal',130);
+      v.ctx=old;
+      check(basic.width<30&&basic.height<thin.height&&thin.height<wide.height&&wide.height<arrow.height,
+            'projectile widths');
+      return {casts,timed:timed.map(u=>u.champion),basic,thin,wide,arrow}
+    }""")
+    assert not errors, errors
+    print(report)
+
+
+if __name__ == "__main__":
+    with sync_playwright() as pw:
+        browser = launch(pw, default_compositor=True)
+        try:
+            verify(create_page(browser))
+        finally:
+            browser.close()

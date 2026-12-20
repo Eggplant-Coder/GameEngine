@@ -159,11 +159,30 @@ impl World {
         }
         let u = &mut self.s.units[id];
         if u.attacks_at <= self.s.tick && u.attack_speed > 0. {
+            let garen_q_rank = u.seat.and_then(|i| {
+                let h = &self.s.heroes[i as usize];
+                (h.champion == Champion::Garen && h.q_until > self.s.tick).then_some(h.rank[0])
+            });
+            // Match the supplied Web-LOL Q cycle, using current attack speed.
+            // A strike committed just before the buff expires remains empowered.
+            let (windup, period) = if let Some(rank) = garen_q_rank {
+                let q = self.rules.spell(Champion::Garen, Slot::Q).unwrap();
+                let duration = q.stat("attack_period", rank)
+                    - q.stat("attack_speed_reduction", rank) * u.attack_speed;
+                let ticks = |seconds: f64| ((seconds * HZ as f64).round() as u32).max(1);
+                (
+                    ticks(duration * q.stat("windup_ratio", rank)),
+                    ticks(duration),
+                )
+            } else {
+                (at(u.windup).max(1), at(1. / u.attack_speed).max(1))
+            };
             u.swing = Some(Windup {
                 target,
-                finish: self.s.tick + at(u.windup).max(1),
+                finish: self.s.tick + windup,
+                garen_q_rank,
             });
-            u.attacks_at = self.s.tick + at(1. / u.attack_speed).max(1);
+            u.attacks_at = self.s.tick + period.max(windup);
             self.emit(EventKind::Basic, id, Some(target), 0.)
         }
         None

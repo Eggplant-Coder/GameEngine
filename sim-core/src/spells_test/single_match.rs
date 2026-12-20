@@ -317,36 +317,44 @@ fn expired_minion_handle_cannot_hit_a_reused_slot() {
 }
 
 #[test]
-fn simultaneous_alpha_strikes_probe() {
+fn simultaneous_alpha_strikes_seeded_arbitration() {
     for pair in [[0u8, 5], [2, 7], [4, 9]] {
-        let mut baseline = None;
-        for reverse in [false, true] {
-            let [a, b] = pair;
-            let mut cfg = Config::fixture(555);
-            cfg.roster = [Champion::MasterYi; 10];
-            let mut w = World::new(Route::new(1, 1), cfg).unwrap();
-            let x = at_pos(&mut w, a, 0., 0.);
-            let y = at_pos(&mut w, b, 200., 0.);
-            for id in [a, b] {
-                w.s.heroes[id as usize].rank[0] = 1;
+        let mut won = [false; 2];
+        for seed in 0..16 {
+            let mut baseline = None;
+            for reverse in [false, true] {
+                let [a, b] = pair;
+                let mut cfg = Config::fixture(seed);
+                cfg.roster = [Champion::MasterYi; 10];
+                let mut w = World::new(Route::new(1, 1), cfg).unwrap();
+                let x = at_pos(&mut w, a, 0., 0.);
+                let y = at_pos(&mut w, b, 200., 0.);
+                for id in [a, b] {
+                    w.s.heroes[id as usize].rank[0] = 1;
+                }
+                let mut list = [(a, y), (b, x)];
+                if reverse {
+                    list.reverse()
+                }
+                for (seat, target) in list {
+                    submit(&mut w, seat, 1, 0, cast_at(Slot::Q, target)).unwrap();
+                }
+                go(&mut w, 1);
+                let results = [outcome(&w, a, 1), outcome(&w, b, 1)];
+                assert_eq!(
+                    results.iter().filter(|&&e| e == EventKind::Applied).count(),
+                    1
+                );
+                won[usize::from(results[1] == EventKind::Applied)] = true;
+                assert_eq!(*baseline.get_or_insert(results), results);
+                assert!(results.contains(&EventKind::Applied));
+                assert!(results.iter().all(|r| matches!(
+                    r,
+                    EventKind::Applied | EventKind::Rejected(Reject::InvalidTarget)
+                )));
             }
-            let mut list = [(a, y), (b, x)];
-            if reverse {
-                list.reverse()
-            }
-            for (seat, target) in list {
-                submit(&mut w, seat, 1, 0, cast_at(Slot::Q, target)).unwrap();
-            }
-            go(&mut w, 1);
-            let results = [outcome(&w, a, 1), outcome(&w, b, 1)];
-            println!("Yi vs Yi {pair:?}, reverse {reverse}: {results:?}");
-            assert_eq!(*baseline.get_or_insert(results), results);
-            assert!(results.contains(&EventKind::Applied));
-            assert!(results.iter().all(|r| matches!(
-                r,
-                EventKind::Applied | EventKind::Rejected(Reject::InvalidTarget)
-            )));
         }
+        assert_eq!(won, [true, true]);
     }
 }
 
@@ -413,9 +421,6 @@ fn rejected_cast_during_meditation_probe() {
             continue;
         }
         assert_eq!(outcome(&w, 2, 2), EventKind::Rejected(Reject::Unlearned));
-        println!(
-            "W active after rejected E: {}",
-            w.s.heroes[2].runtime.meditation.is_some()
-        );
+        assert!(w.s.heroes[2].runtime.meditation.is_some());
     }
 }

@@ -288,7 +288,7 @@ fn armor_shred_and_magic_burn_have_boundary() {
     assert!((before - w.s.units[enemy].hp - 100.).abs() < 1e-6);
     w.step_ticks(181).unwrap();
     assert!(w.s.units[enemy].hp < before - 108.);
-    assert!(w.s.periodic.is_empty());
+    assert!(w.s.effects.periodic.is_empty());
 }
 
 #[test]

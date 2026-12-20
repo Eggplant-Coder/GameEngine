@@ -575,6 +575,7 @@ impl World {
             let last = credit == Some(i as u8);
             if last {
                 self.s.heroes[i].cs += 1;
+                self.emit(EventKind::LastHit, self.s.heroes[i].id, None, gold);
             }
             self.grant(i, if last { gold } else { 0. }, xp)
         }

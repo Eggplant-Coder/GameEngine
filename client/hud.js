@@ -220,6 +220,9 @@ bind(i){
        html(this.bag[j],(item?icon(item):'')+`<i>${j===6?'4':slots[j]}</i>${charges}<strong>${item?seconds(cd,t):''}</strong>`)
      }
      const self=this.bySeat[this.seat];
+     if(self?.garen_q_active){
+       buffs.push(self.windup?'Q 強化普攻':'Q 待命  '+(Math.max(0,h.stance-t)/60).toFixed(1)+' 秒')
+     }
      if(h.recall_until>t)buffs.push('回城中  '+((h.recall_until-t)/60).toFixed(1)+' 秒');
      if(h.recasts>0)buffs.push('R  × '+h.recasts);
      if(h.charge_start!=null)buffs.push('蓄力  '+Math.round(100*Math.min(1,(t-h.charge_start)/75))+'%');

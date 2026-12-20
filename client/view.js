@@ -5,6 +5,11 @@ const RiftView=(()=>{
  const isStructure=u=>RiftContent.unit_groups[u.kind]==='Structure';
  const key=id=>id==null?undefined:id.generation===1?id.slot:id.slot+":"+id.generation;
  const ground=(x,y)=>Ridge.grid.heightAt({x,y});
+ const kits=new Map(RiftContent.abilities.map(kit=>[kit.key,kit.spells]));
+ const skill=(u,slot)=>kits.get(u.champion.toLowerCase())?.[1+'QWER'.indexOf(slot)];
+ // These four lightweight rigs share the same authored keyframe times (seconds).
+ const simpleRig=new Set(['Darius','Ezreal','Morgana','Vi']);
+ const contactFrame={Q:.70,W:.30,E:.55,R:.70};
  const circle=Array.from({length:44},(_,i)=>{
    const angle=i*2*Math.PI/44;
    return [Math.cos(angle),Math.sin(angle)]
@@ -191,20 +196,63 @@ const RiftView=(()=>{
       this.focus={...f.me.pos};this.locked=true;this.effects.length=0;this.fog.reset();
       this.triggers.clear();for(const a of this.actors.values())RiftModels.drop(a);this.actors.clear();
     }
-    let fortChanged=false;
+    let fortChanged=false,reward=null;
     for(const u of f.units)if(isStructure(u)&&this.forts[u.site]){
       if((this.forts[u.site].hp<=0)!==(u.hp<=0))fortChanged=true;
       this.forts[u.site].hp=u.hp;
     }
-    for(const [id,trigger] of this.triggers)if(trigger.until<now)this.triggers.delete(id);
+    for(const [id,trigger] of this.triggers){
+      if(trigger.until<now||trigger.cast&&f.tick>trigger.cast.finish+trigger.recovery)this.triggers.delete(id);
+    }
     for(const e of f.events){
       if(f.tick-e.tick>10&&initial)continue;
       const id=key(e.source);
+      if(e.kind==='LastHit'&&id===key(f.me.id)&&!initial&&e.value>0){
+        if(reward?.tick===e.tick)reward.gold+=e.value;
+        else{
+          const row=this.effects.filter(fx=>fx.kind==='gold'&&now-fx.start<440).length;
+          reward={kind:'gold',tick:e.tick,start:now,p:{...f.me.pos},gold:e.value,row:row%3};
+          this.effects.push(reward)
+        }
+      }
       if(e.kind==='Death'&&e.target?.slot>=10&&e.target.slot<40){
         this.forts[e.target.slot-10].hp=0;fortChanged=true;
       }
-      if(e.kind==='Basic')this.triggers.set(id,{anim:'attack',until:now+600,ms:540,target:key(e.target)});
-      if(e.kind?.Release)this.triggers.set(id,{anim:e.kind.Release,until:now+630,ms:585,target:key(e.target)});
+      if(e.kind==='Basic'){
+        const actor=f.units.find(u=>key(u.id)===id);
+        const attack={anim:'attack',start:e.tick,until:now+600,ms:540,target:key(e.target)};
+        const ticks=Math.max(1,(actor?.windup||e.tick+1)-e.tick);
+        if(actor?.garen_q_active){
+          // Spell1's strike frame is 10 at 30 fps. Match it to the engine windup.
+          attack.clip='Q';attack.speed=(10/30)/(ticks/60);
+          attack.ms=ticks*1000/60+330;attack.until=now+attack.ms;
+        }else if(actor?.windup){
+          if(actor.attack_buff)attack.clip=actor.attack_buff;
+          if(simpleRig.has(actor.champion)){
+            attack.speed=(contactFrame[attack.clip]??.45)*60/ticks;
+            attack.ms=ticks*1000/60+280;attack.until=now+attack.ms;
+          }
+        }
+        this.triggers.set(id,attack);
+      }
+      if(e.kind==='BasicRelease'){
+        const attack=this.triggers.get(id);
+        if(attack?.anim==='attack')attack.released=true
+      }
+      if(e.kind?.Release){
+        const actor=f.units.find(u=>key(u.id)===id);
+        if(!actor?.champion)continue;
+        const slot=e.kind.Release,def=skill(actor,slot);
+        if(def?.cast>0||actor.cast_pose?.slot===slot)continue;
+        if((actor.champion==='Garen'&&slot==='Q')||def?.program.delivery==='Empower'){
+          // Arming an attack resets the previous pose. The swing starts on Basic.
+          this.triggers.delete(id);
+          const model=this.actors.get(id);
+          if(model)model.lock=0;
+        }else if(!(actor.champion==='Garen'&&slot==='W')){
+          this.triggers.set(id,{anim:e.kind.Release,until:now+630,ms:585,target:key(e.target)});
+        }
+      }
       if(e.kind==='Hit'&&e.value>=1){
         const unit=f.units.find(u=>key(u.id)===key(e.target))||this.before.get(key(e.target));
         if(unit&&(id===key(f.me.id)||key(e.target)===key(f.me.id)))this.effects.push({kind:'damage',start:now,p:unit.pos,hp:Math.round(e.value),hurt:id!==key(f.me.id)});
@@ -219,6 +267,30 @@ const RiftView=(()=>{
           this.fallen.push({actor,until:now+Math.min(u?.champion?2200:1050,actor.clips.death.duration*1000)})
         }
         this.triggers.delete(target);
+      }
+    }
+    // Stop the pose on a canceled windup. After release, walking may replace
+    // the recovery animation without affecting an arrow already in flight.
+    for(const u of f.units){
+      if(u.kind!=='Hero')continue;
+      const id=key(u.id),attack=this.triggers.get(id),cast=u.cast_pose;
+      if(cast){
+        if(attack?.cast?.finish!==cast.finish||attack?.anim!==cast.slot){
+          this.triggers.set(id,{anim:cast.slot,cast,until:Infinity,recovery:15,
+            contact:simpleRig.has(u.champion)?contactFrame[cast.slot]:null});
+        }
+        continue;
+      }
+      if(attack?.cast){
+        if(f.tick<=attack.cast.finish||
+           f.tick>attack.cast.finish+1&&u.moving.x**2+u.moving.y**2>.05)this.triggers.delete(id);
+        continue;
+      }
+      if(u.windup)continue;
+      if(attack?.anim==='attack'&&(!attack.released||u.moving.x**2+u.moving.y**2>.05)){
+        this.triggers.delete(id);
+        const actor=this.actors.get(id);
+        if(actor?.trigger===attack)actor.lock=0
       }
     }
     if(fortChanged)RiftScene.draw(this,{forts:this.forts});
@@ -277,7 +349,8 @@ const RiftView=(()=>{
   marker(p,attack=false){this.effects.push({kind:attack?'attack':'move',p,start:performance.now()})}
   drawBar(rec,now){
     const {u,p,r,top}=rec,hero=u.kind==='Hero',me=u.seat===this.frame.seat,fort=isStructure(u);
-    if(u.hp<=0||(!hero&&!fort&&u.kind!=='Monster'&&u.hp>=u.max_hp&&this.hover!==u&&u.kind!=='Ward'))return;
+    if(u.hp<=0)return;
+    if(RiftContent.unit_groups[u.kind]==='Summon'&&u.hp>=u.max_hp&&this.hover!==u)return;
     const c=this.ctx,big=hero||fort||u.kind==='Monster'&&u.max_hp>1800;
     const w=hero?111:fort?143:big?82:Math.max(32,Math.min(63,r*1.55)),h=hero?10:fort?9:big?7:4;
     const left=Math.round(p.x-w/2),y=Math.round(top-h-4),ally=u.team===this.team;
@@ -310,11 +383,13 @@ const RiftView=(()=>{
         c.fillStyle='#ffd688';
         for(let j=0;j<n;j++)c.fillRect(left+j*7,y+h+7,5,3)
       }
-      if(u.casting&&u.release>this.frame.tick){
-        const kit=RiftContent.abilities.find(k=>k.key===u.champion.toLowerCase());
-        const span=60*(kit?.spells[1+'QWER'.indexOf(u.casting)]?.cast||.25);
+      const attack=u.windup?this.triggers.get(key(u.id)):null;
+      if(u.cast_pose||attack?.anim==='attack'){
+        const start=u.cast_pose?.start??attack.start,finish=u.cast_pose?.finish??u.windup;
+        const progress=Math.min(1,Math.max(0,(this.frame.tick-start)/Math.max(1,finish-start)));
         c.fillStyle='#141e24';c.fillRect(left,y+h+11,w,3);
-        c.fillStyle='#fce090';c.fillRect(left,y+h+11,w*Math.max(0,1-(u.release-this.frame.tick)/span),3)
+        c.fillStyle=u.cast_pose?'#fce090':ally?'#9ce5f7':'#ff9967';
+        c.fillRect(left,y+h+11,w*progress,3)
       }
       const name=(RiftHUD.champions.find(h=>h.key===u.champion.toLowerCase())||RiftHUD.champions[u.seat]).cn;
       const state=u.effects.stunned>this.frame.tick?'暈眩':u.effects.rooted>this.frame.tick?'定身':u.effects.silenced>this.frame.tick?'沉默':'';
@@ -323,7 +398,48 @@ const RiftView=(()=>{
     }else if(fort||big){c.font='600 12px Spiegel, sans-serif';c.textAlign='center';c.fillStyle='#f5eeda';c.fillText(Math.ceil(u.hp),p.x,y-6)}
   }
 
-missiles(now,f,alpha){
+  castEffect(u,center){
+    const {x,y}=center,cast=u.cast_pose;
+    const def=skill(u,cast.slot),stats=def.stats;
+    const progress=Math.min(1,(this.frame.tick-cast.start)/(cast.finish-cast.start));
+    const ally=u.team===this.team,ink=ally?'#6fdaff':'#ff694f';
+    const c=this.ctx;
+    c.save();
+    c.globalAlpha=.65+progress*.35;
+    if(def.indicator==='ring'){
+      const outer=stats.radius[0],inner=stats.inner[0],h=ground(x,y)+7;
+      // The blade is the annulus. Keep the weaker handle hit visually distinct.
+      let n=0;
+      for(const r of [outer,inner]){
+        for(let i=0;i<=circle.length;i++){
+          const [dx,dy]=circle[(r===outer?i:circle.length-i)%circle.length];
+          this.overlayVertex(n++,x+r*dx,y+r*dy,h)
+        }
+      }
+      this.overlayPolygon(n,'transparent',1,ink+'40');
+      this.ring(center,inner,ink+'a8',1.4,ink+'0e');
+      this.ring(center,outer,ink,2.4);
+      this.ring(center,inner+(outer-inner)*progress,ally?'#d9fbff':'#ffdda4',1.6+progress*2);
+    }else if(cast.facing&&(cast.facing.x||cast.facing.y)){
+      const d=cast.facing;
+      const vertex=(i,along,side)=>this.overlayVertex(i,x+d.x*along-d.y*side,y+d.y*along+d.x*side);
+      if(def.indicator==='cone'){
+        const a=stats.angle[0]*Math.PI/360,r=stats.radius[0];
+        vertex(0,0,0);
+        for(let i=0;i<=20;i++){
+          const angle=a*(i/10-1);
+          vertex(i+1,r*Math.cos(angle),r*Math.sin(angle))
+        }
+        this.overlayPolygon(22,ink,2,ink+'30')
+      }else if(def.indicator==='line'){
+        const r=stats.radius[0],length=stats.range[0];
+        vertex(0,0,-r);vertex(1,length,-r);vertex(2,length,r);vertex(3,0,r);
+        this.overlayPolygon(4,ink,1.5,progress>.85?'#fff6b98c':ink+'2c')
+      }
+    }
+    c.restore()
+  }
+  missiles(now,f,alpha){
     const c=this.ctx;
     c.save();c.lineCap='round';
     for(const v of f.projectiles){
@@ -332,27 +448,72 @@ missiles(now,f,alpha){
       const h=ground(v.pos.x,v.pos.y)+(v.kind==='Hawk'?330:75);
       const travel=v.speed/60*(1-alpha),p={x:v.pos.x-dir.x*travel,y:v.pos.y-dir.y*travel};
       const end=this.project(p.x,p.y,h);if(end.z< -1||end.z>1||end.x< -170||end.y< -170||end.x>this.w+170||end.y>this.h+170)continue;
-      const d=arrow?280:spell?126:v.kind==='Volley'?99:67;
+      const basic=v.kind==='Attack'||v.kind==='Flurry';
+      const d=basic?32:arrow?280:spell?155:v.kind==='Volley'?99:86;
       const start=this.project(p.x-dir.x*d,p.y-dir.y*d,h);
-      const radius=arrow?13:spell?8:v.kind==='Volley'?4:3;
+      if(start.z< -1||start.z>1)continue;
       const ink=spell?({Ahri:'#ffa0dd',Morgana:'#ca7bff',Lux:'#fff0a1',Ezreal:'#ffcd6d',Leona:'#ffc35f'}[spell[0]]||'#a2dcff')
-             :v.kind==='Attack'?color(v.team,this.team):'#63dfff';
-      for(const k of [2.3,1,.4]){
-        c.globalAlpha=k>1?.2:k===1?.86:1;
-        c.beginPath();c.moveTo(start.x,start.y);c.lineTo(end.x,end.y);c.lineWidth=radius*k;c.strokeStyle=k<1?'#fffbea':ink;c.stroke()
+             :basic?color(v.team,this.team):'#63dfff';
+      let width=basic?2.4:11;
+      if(!basic&&v.radius>0){
+        // Project both edges perpendicular to travel at the projectile's actual height.
+        const l=this.project(p.x-dir.y*v.radius,p.y+dir.x*v.radius,h);
+        const r=this.project(p.x+dir.y*v.radius,p.y-dir.x*v.radius,h);
+        width=Math.max(6,Math.hypot(l.x-r.x,l.y-r.y))
       }
-      c.fillStyle=ink;c.beginPath();c.arc(end.x,end.y,radius*.9,0,Math.PI*2);c.fill()
+      const core=basic?width:Math.min(19,Math.max(4,width*.27));
+      if(!basic){
+        // The faint swept edge spans the collision width; the bright tip shows travel.
+        const glow=c.createLinearGradient(start.x,start.y,end.x,end.y);
+        glow.addColorStop(0,ink+'00');glow.addColorStop(1,ink+'85');
+        c.globalAlpha=1;c.strokeStyle=glow;c.lineWidth=width;
+        c.beginPath();c.moveTo(start.x,start.y);c.lineTo(end.x,end.y);c.stroke()
+      }
+      const trail=(size,opacity,shade)=>{
+        c.globalAlpha=opacity;c.strokeStyle=shade;c.lineWidth=size;
+        c.beginPath();c.moveTo(start.x,start.y);c.lineTo(end.x,end.y);c.stroke()
+      };
+      if(basic)trail(5,.24,ink);
+      else trail(width*.52,.24,ink);
+      trail(core,.96,ink);trail(Math.max(1,core*.35),1,'#fffbea');
+      c.fillStyle=ink;c.beginPath();c.arc(end.x,end.y,basic?2.2:core*.72,0,Math.PI*2);c.fill()
     }
     c.restore()
+  }
+  goldText(fx,k){
+    const c=this.ctx,p=this.actorPoint(fx.p.x,fx.p.y,270);
+    const rise=1-(1-k)**3;
+    c.translate(p.x,p.y-31-52*rise-25*fx.row);
+    c.globalAlpha=Math.min(1,(1-k)*3.5);
+    const scale=1+.18*Math.sin(Math.PI*Math.min(1,k*4));
+    c.scale(scale,scale);
+    c.font='bold 19px Spiegel, sans-serif';c.textBaseline='middle';c.textAlign='center';
+    const label='+'+Math.round(fx.gold)+'g',edge=c.measureText(label).width/2+10;
+    c.lineJoin='round';c.lineWidth=4;c.strokeStyle='#211305';c.strokeText(label,6,0);
+    c.fillStyle='#ffe07c';c.fillText(label,6,0);
+    c.beginPath();c.ellipse(6-edge,0,5,7,.36,0,Math.PI*2);
+    c.lineWidth=3;c.stroke();c.fillStyle='#f7b735';c.fill();
+    c.strokeStyle='#fff1a0';c.lineWidth=1.4;c.stroke();
+    if(k<.38){
+      const t=k/.38;
+      c.globalAlpha=1-t;c.fillStyle='#fff7ca';
+      for(let i=0;i<6;i++){
+        const angle=i*Math.PI/3+.3;
+        const x=Math.cos(angle)*(edge+15*t),y=Math.sin(angle)*(9+17*t);
+        c.fillRect(x-1,y-3,2,6);c.fillRect(x-3,y-1,6,2)
+      }
+    }
   }
   particles(now){
     const c=this.ctx;
     this.effects=this.effects.filter(fx=>{
-      const k=(now-fx.start)/(fx.kind==='damage'?720:fx.kind==='death'?520:365);
+      const k=(now-fx.start)/(fx.kind==='gold'?1000:fx.kind==='damage'?720:fx.kind==='death'?520:365);
       if(k>1)return false;
       if(!this.effectVisible(fx.p,ground(fx.p.x,fx.p.y)+215,300))return true;
       c.save();c.globalAlpha=1-k;
-      if(fx.kind==='damage'){
+      if(fx.kind==='gold'){
+        this.goldText(fx,k)
+      }else if(fx.kind==='damage'){
         const p=this.actorPoint(fx.p.x,fx.p.y,160);
         c.textAlign='center';c.font='700 '+(fx.hp>110?24:18)+'px Spiegel, sans-serif';
         c.fillStyle=fx.hurt?'#ff9478':'#ffc784';c.strokeStyle='#391808';c.lineWidth=3;
@@ -404,12 +565,14 @@ missiles(now,f,alpha){
         if(trigger?.until<now)this.triggers.delete(id);
         const target=this.shown.get(key(u.target)??trigger?.target);
         const move=u.moving.x**2+u.moving.y**2>.05;
-        if(target&&(trigger?.until>now||u.target))a.lastHeading=Math.atan2(target.pos.x-x,target.pos.y-y);
+        const face=u.cast_pose?.facing;
+        if(face&&(face.x||face.y))a.lastHeading=Math.atan2(face.x,face.y);
+        else if(target&&(trigger?.until>now||u.target))a.lastHeading=Math.atan2(target.pos.x-x,target.pos.y-y);
         else if(move)a.lastHeading=Math.atan2(u.moving.x,u.moving.y);
         else if(a.first)a.lastHeading=u.team==='Red'?-.75:2.35;
-        const anim=self&&f.me.recall_until>f.tick?'recall':move?'walk':'idle';
+        const anim=self&&f.me.recall_until>f.tick?'recall':move?(u.garen_q_active?'qRun':'walk'):'idle';
         a.seen=this.frameNo;
-        a.place(x,height,y,a.lastHeading||0,anim,dt,now,1,trigger?.until>now?trigger:null,u.empowered?1.23:1);
+        a.place(x,height,y,a.lastHeading||0,anim,dt,now,1,trigger?.until>now?trigger:null,u.empowered?1.23:1,f.tick);
         this.contact(x,y,height,hero?radius*1.48:radius*1.19);
       }
     }
@@ -431,6 +594,7 @@ missiles(now,f,alpha){
       this.ring(area.center,area.radius,ink,1.65,area.team===this.team?'#5cc4fc33':'#993dd156');
       this.ring(area.center,area.radius*(.71+.15*Math.sin(now/285)),ink+'7a',1);
     }
+    for(const u of f.units)if(u.cast_pose)this.castEffect(u,interp(u));
     this.missiles(now,f,alpha);
     for(const rec of this.records){
       const {x,y,u}=rec;
@@ -440,6 +604,9 @@ missiles(now,f,alpha){
           this.ring({x,y},112,'#79f5ff',2.3,'#80efff35');this.ring({x,y},77+33*Math.sin(now/152),'#78f7ff',3)
         }
       }else if(this.hover===u)this.ring({x,y},Math.max(u.radius,45)+8,color(u.team,this.team),2);
+      if(u.garen_q_active&&!u.windup&&!u.spin){
+        this.ring({x,y},u.radius+22,'#ffdb75d9',2,'#ffca4016');
+      }
       if(u.spin){
         const r=RiftContent.abilities[1].spells[3].stats.radius[0];
         this.ring({x,y},r,'#ffd88eaa',2.5,'#ffe38a16');

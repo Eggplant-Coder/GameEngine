@@ -2,7 +2,7 @@
  "name": "Rift local pipe",
  "entity_identity": "world_slot_generation",
  "major": 1,
- "minor": 3,
+ "minor": 5,
  "header": "<4sHH32s32sQIIHHI",
  "max_bytes": 67108864,
  "op": [
@@ -155,7 +155,9 @@
   "Objective",
   "CampReset",
   "Herald",
-  "Item"
+  "Item",
+  "BasicRelease",
+  "LastHit"
  ],
  "projectiles": [
   "Attack",
@@ -331,7 +333,7 @@
   },
   "teams": {
    "id": 7,
-   "format": "<IIIIIIIIII12I2IQQ2I10I60HI",
+   "format": "<IIIIIIIIII12I2IQQ2I10I60HI10I20f",
    "fields": [
     ["unit_start","I",1],
     ["unit_count","I",1],
@@ -350,9 +352,11 @@
     ["kills","I",2],
     ["tab_champions","I",10],
     ["tab_items","H",60],
-    ["ally_ultimate_ready","I",1]
+    ["ally_ultimate_ready","I",1],
+    ["cast_slot","I",10],
+    ["cast_facing","f",20]
    ],
-   "stride": 284
+   "stride": 404
   },
   "units": {
    "id": 8,

@@ -13,7 +13,7 @@ pub(crate) struct Dash {
     pub speed: f64,
     pub target: Option<EntityId>,
     pub gain: f64,
-    pub seen: Vec<EntityId>,
+    pub contacts: crate::hit_history::HitHistory,
 }
 impl World {
     pub(crate) fn dash_to(&mut self, inv: Invocation, destination: Point, speed: f64) {
@@ -34,7 +34,7 @@ impl World {
             speed,
             target: None,
             gain: 1.,
-            seen: vec![],
+            contacts: Default::default(),
         })
     }
     pub(crate) fn follow_blade(&mut self, inv: Invocation, target: EntityId) {
@@ -48,7 +48,15 @@ impl World {
             return;
         }
         if v.immune_until <= t && (v.magic_shield <= 0. || v.magic_until <= t) {
-            v.root = t + v.control(t, at(inv.stat(&self.rules, "root")));
+            self.s.effects.apply(
+                target,
+                v,
+                inv.owner,
+                t,
+                Status::Root,
+                t + v.control(t, at(inv.stat(&self.rules, "root"))),
+                0.,
+            );
         }
         let end = v.pos + inv.dir * inv.stat(&self.rules, "offset");
         self.dash_to(inv, end, inv.stat(&self.rules, "dash_estimate"));
@@ -229,17 +237,6 @@ impl World {
                 h.runtime.empowered = None;
             }
             let mut update = false;
-            if h.champion == Champion::Ahri && h.runtime.haste_start.is_some() {
-                let start = h.runtime.haste_start.unwrap();
-                let w = self.rules.spell(h.champion, Slot::W).unwrap();
-                let duration = at(w.stat("duration", 1));
-                if t >= start + duration {
-                    h.runtime.haste_start = None
-                } else {
-                    self.s.units[id].haste =
-                        w.stat("haste", 1) * (1. - (t - start) as f64 / duration as f64)
-                }
-            }
             if h.champion == Champion::Ezreal && h.runtime.expires == t && h.runtime.stacks > 0 {
                 h.runtime.stacks = 0;
                 update = true
@@ -316,7 +313,13 @@ impl World {
 }
 
 impl World {
-    pub(crate) fn push_unit(&mut self, id: EntityId, end: Point, ticks: u32) -> bool {
+    pub(crate) fn push_unit(
+        &mut self,
+        source: EntityId,
+        id: EntityId,
+        end: Point,
+        ticks: u32,
+    ) -> bool {
         let u = &mut self.s.units[id];
         let t = self.s.tick;
         if u.immune_until > t
@@ -334,8 +337,10 @@ impl World {
         };
         let until = t + ticks.max(1);
         u.pushed = Some((p, until));
-        u.swing = None;
-        u.stunned = u.stunned.max(until);
+        u.interrupt_basic();
+        self.s
+            .effects
+            .apply(id, u, source, t, Status::Stun, until, 0.);
         u.ghost = u.ghost.max(until);
         u.path = Default::default();
         if let Some(i) = u.seat {

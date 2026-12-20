@@ -39,10 +39,11 @@ const RiftModels=(()=>{
     return {
       idle:find('idle1','idle1_base','idle','idle_normal','idle_aggro','idle_var2','idle2'),
       walk:find('run','run_base','walk','run2','run_fast','run_haste'),
+      qRun:key==='garen-base'?find('run_spell1','run_haste','run_base'):null,
       attack:find('attack1','attack1_base','attack','attack2','attack2_base','crit'),
       death:find('death','death_base','death1'),
       recall:find('recall_loop','recall','recall_base','channel','spell2_loop'),
-      Q:find('spell1','spell1_base','spell1_in','spell1_north','attack1'),
+      Q:find('spell1','spell1_base','spell1_in','spell1_north'),
       W:find('spell2','spell2_in','spell2_base','spell2_loop'),
       E:find('spell3','spell3_0','spell3_north','spell3_south','spell3_base'),
       R:find('spell4','spell4_base','spell4_in','spell4_loop','crit')
@@ -98,7 +99,7 @@ const RiftModels=(()=>{
       }
       action.setEffectiveTimeScale(scale)
     }
-    place(x,y,z,heading,anim,dt,now,rate,trigger,modelScale=1){
+    place(x,y,z,heading,anim,dt,now,rate,trigger,modelScale=1,tick=0){
       this.root.visible=true;
       this.root.position.set(x,y,z);
       this.root.scale.setScalar(100*modelScale);
@@ -109,14 +110,27 @@ const RiftModels=(()=>{
         yaw+=Math.atan2(Math.sin(a),Math.cos(a))*Math.min(1,dt*20);
       }
       this.root.rotation.y=yaw;
-      if(trigger&&trigger!==this.trigger){
+      const timed=trigger?.cast && this.clips[trigger.anim];
+      if(timed){
+        // Sample the clip on the simulation clock, including pause, replay and
+        // enemies entering vision halfway through the cast. Do not restart at hit.
+        const {start,finish}=trigger.cast;
+        const duration=timed.duration;
+        const contact=Math.min(duration,trigger.contact??duration*.58);
+        const t=tick<=finish ? contact*Math.max(0,tick-start)/(finish-start)
+          : contact+(duration-contact)*Math.min(1,(tick-finish)/trigger.recovery);
+        this.pose(trigger.anim,0,0,trigger!==this.trigger);
+        this.current.time=t;
+        this.trigger=trigger;this.lock=0;
+      }else if(trigger&&trigger!==this.trigger){
         this.trigger=trigger;
-        if(this.clips[trigger.anim]){
-          this.pose(trigger.anim,0,1,true);
-          this.lock=now+Math.min(trigger.ms,this.clips[trigger.anim].duration*1000);
+        const clip=trigger.clip||trigger.anim, speed=trigger.speed||1;
+        if(this.clips[clip]){
+          this.pose(clip,0,speed,true);
+          this.lock=now+Math.min(trigger.ms,this.clips[clip].duration*1000/speed);
         }
       }
-      if(now>=this.lock||anim==='death'||anim==='recall')this.pose(anim,0,rate);
+      if(!timed&&(now>=this.lock||anim==='death'||anim==='recall'))this.pose(anim,0,rate);
       this.mixer.update(dt);this.first=false;
     }
   }

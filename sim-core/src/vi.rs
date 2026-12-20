@@ -14,10 +14,15 @@ impl World {
                 self.s.heroes[i].runtime.charge = Some((inv, t));
                 let u = &mut self.s.units[inv.owner];
                 u.swing = None;
-                u.apply_slow(
+                self.s.effects.slow(
+                    inv.owner,
+                    u,
+                    inv.owner,
                     t,
                     inv.stat(&self.rules, "slow"),
                     at(inv.stat(&self.rules, "duration")),
+                    0,
+                    false,
                 );
             }
             Slot::R => {
@@ -28,7 +33,15 @@ impl World {
                 let pos = enemy.pos;
                 self.dash_to(inv, pos, inv.stat(&self.rules, "speed"));
                 self.s.heroes[i].runtime.dash.as_mut().unwrap().target = Some(target);
-                self.s.units[inv.owner].immune_until = t + 2;
+                self.s.effects.apply(
+                    inv.owner,
+                    &mut self.s.units[inv.owner],
+                    inv.owner,
+                    t,
+                    Status::Immune,
+                    t + 2,
+                    0.,
+                );
                 self.s.units[target].revealed_until[inv.team.side()] = t + 2;
             }
             _ => {}
@@ -56,9 +69,7 @@ impl World {
         let speed = v("speed") + fraction * v("speed_up");
         let gain = 1. + fraction * v("mult");
         let end = u.pos.towards(point, range);
-        if u.slow == v("slow") {
-            u.slow_until = 0
-        }
+        self.s.effects.clear(h.id, u, Status::Slow, Some(h.id));
         inv.point = point;
         inv.pos = u.pos;
         inv.dir = (point - u.pos).unit();
@@ -84,9 +95,7 @@ impl World {
                 } else {
                     h.ready[0].saturating_sub(start)
                 };
-                if u.slow == v("slow") {
-                    u.slow_until = 0
-                }
+                self.s.effects.clear(h.id, u, Status::Slow, Some(h.id));
                 h.runtime.charge = None;
             }
         }
@@ -128,7 +137,15 @@ impl World {
             };
             dash.end = v.pos;
             self.s.units[id].revealed_until[inv.team.side()] = t + 2;
-            self.s.units[inv.owner].immune_until = t + 2;
+            self.s.effects.apply(
+                inv.owner,
+                &mut self.s.units[inv.owner],
+                inv.owner,
+                t,
+                Status::Immune,
+                t + 2,
+                0.,
+            );
         }
         let a = &self.s.units[inv.owner];
         let begin = a.pos;
@@ -141,10 +158,7 @@ impl World {
         };
         let mut contacts = Vec::new();
         for (id, u) in self.s.units.iter() {
-            if Some(id) == main
-                || dash.seen.contains(&id)
-                || !self.spell_candidate(u, inv.team, Applies::Enemies)
-            {
+            if Some(id) == main || !self.spell_candidate(u, inv.team, Applies::Enemies) {
                 continue;
             }
             if let Some(k) = contact(begin - u.previous, end - u.pos, radius + u.radius) {
@@ -153,7 +167,9 @@ impl World {
         }
         contacts.sort_by(|a, b| a.partial_cmp(b).unwrap());
         for (k, _, id) in contacts {
-            dash.seen.push(id);
+            if !dash.contacts.claim(id, self.s.units[id].life) {
+                continue;
+            }
             let mut h = inv.hit(&self.rules, id);
             h.at = (k * 1e6).round() as u32;
             h.damage_type = DamageType::Physical;
@@ -167,7 +183,7 @@ impl World {
                     -1.
                 };
                 let away = pos + dir.perp() * (sign * inv.stat(&self.rules, "aside"));
-                self.push_unit(id, away, at(inv.stat(&self.rules, "displace")));
+                self.push_unit(inv.owner, id, away, at(inv.stat(&self.rules, "displace")));
                 h.stun = at(inv.stat(&self.rules, "stun"));
                 hits.push(h)
             } else {
@@ -177,7 +193,7 @@ impl World {
                 } else {
                     end
                 };
-                self.push_unit(id, to, at(inv.stat(&self.rules, "knock")));
+                self.push_unit(inv.owner, id, to, at(inv.stat(&self.rules, "knock")));
                 hits.push(h);
                 if hero {
                     self.s.units[inv.owner].pos = begin + (end - begin) * k;
@@ -192,7 +208,9 @@ impl World {
             && end.distance(dash.end) <= inv.stat(&self.rules, "distance")
         {
             let until = t + at(inv.stat(&self.rules, "grab"));
-            a.immune_until = until;
+            self.s
+                .effects
+                .apply(inv.owner, a, inv.owner, t, Status::Immune, until, 0.);
             let p = dash.end.towards(begin, a.radius + 60.);
             a.pos = if self.s.battle.is_some() {
                 rift().reachable(p, a.path_radius, a.team)
@@ -210,8 +228,16 @@ impl World {
             let v = &mut self.s.units[id];
             v.revealed_until[inv.team.side()] = until;
             if v.immune_until <= t && (v.magic_until <= t || v.magic_shield <= 0.) {
-                v.stunned = t + at(inv.stat(&self.rules, "knock"));
-                v.swing = None
+                self.s.effects.apply(
+                    id,
+                    v,
+                    inv.owner,
+                    t,
+                    Status::Stun,
+                    t + at(inv.stat(&self.rules, "knock")),
+                    0.,
+                );
+                v.interrupt_basic()
             }
             return true;
         }
@@ -247,8 +273,15 @@ impl World {
             a.passive_until = t + p.cooldown(a.level);
             let u = &mut self.s.units[a.id];
             if u.alive() {
-                u.shield += p.stat("pct", 1) * u.max_hp;
-                u.shield_until = t + at(p.stat("duration", 1))
+                self.s.effects.apply(
+                    a.id,
+                    u,
+                    a.id,
+                    t,
+                    Status::Shield,
+                    t + at(p.stat("duration", 1)),
+                    p.stat("pct", 1) * u.max_hp,
+                )
             }
         }
         let k = a.rank[1];
@@ -261,16 +294,23 @@ impl World {
             return;
         }
         if let Some(j) = self.mark_index(owner, target, MarkKind::Dent) {
-            let m = &mut self.s.magic.marks[j];
+            let m = &mut self.s.effects.marks.get_mut(&target).unwrap()[j];
             m.stacks += 1;
             m.until = until;
             if m.stacks < w.stat("stacks", k) as u8 {
                 return;
             }
-            self.s.magic.marks.remove(j);
+            self.s.effects.take_mark(target, j);
             let u = &mut self.s.units[target];
-            u.shred = w.stat("shred", k);
-            u.shred_until = until;
+            self.s.effects.apply(
+                target,
+                u,
+                owner,
+                t,
+                Status::Shred,
+                until,
+                w.stat("shred", k),
+            );
             let a = &mut self.s.heroes[i];
             a.passive_until = a.passive_until.saturating_sub(at(p.stat("reduction", 1)));
             a.runtime.expires = until;
@@ -281,16 +321,21 @@ impl World {
             extra.push(Self::proc(h, n, DamageType::Physical));
             self.refresh_stats(i)
         } else {
-            self.s.magic.marks.push(Mark {
-                owner,
-                target,
-                life: self.s.units[target].life,
-                kind: MarkKind::Dent,
-                until,
-                stacks: 1,
-                amount: 0.,
-                next: 0,
-            })
+            self.s.effects.write_mark(
+                Mark {
+                    id: 0,
+                    start: t,
+                    owner,
+                    target,
+                    life: self.s.units[target].life,
+                    kind: MarkKind::Dent,
+                    until,
+                    stacks: 1,
+                    amount: 0.,
+                    next: 0,
+                },
+                None,
+            )
         }
     }
 }

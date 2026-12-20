@@ -196,7 +196,7 @@ fn burns_expire_and_disappear_between_lives() {
     let foe = w.actor(5);
     w.s.heroes[0].buffs.red = 120 * HZ;
     w.settle(vec![Impact::basic(id, foe, 10.)]).unwrap();
-    assert_eq!(w.s.periodic.len(), 1);
+    assert_eq!(w.s.effects.periodic.len(), 1);
     let hp = w.s.units[foe].hp;
     w.step_ticks(1).unwrap();
     assert_eq!(w.s.units[foe].hp, hp - 5.);
@@ -207,7 +207,7 @@ fn burns_expire_and_disappear_between_lives() {
     assert!(w.s.units[foe].hp < hp - 5.);
     w.s.units[foe].life += 1;
     w.step_ticks(HZ).unwrap();
-    assert!(w.s.periodic.is_empty());
+    assert!(w.s.effects.periodic.is_empty());
 }
 #[test]
 fn grubs_give_one_mite_with_owner_credit() {

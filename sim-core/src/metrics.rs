@@ -52,8 +52,8 @@ impl World {
         counts[6] = s.units.len() as u32;
         counts[7] = s.shots.len() as u32;
         counts[8] = (s.zones.len() + s.magic.areas.len()) as u32;
-        counts[9] = s.magic.marks.len() as u32;
-        counts[10] += (s.periodic.len() + s.magic.links.len() + s.barriers.len()) as u32;
+        counts[9] = s.effects.marks.values().map(|v| v.len() as u32).sum();
+        counts[10] += (s.effects.periodic.len() + s.magic.links.len() + s.barriers.len()) as u32;
         counts[11] = s.pending.len() as u32;
         counts[12] = s.events[0].log.len().max(s.events[1].log.len()) as u32;
         counts[13] = self.trace.len() as u32;
@@ -69,7 +69,7 @@ impl World {
             s.shots.capacity(),
             s.zones.capacity(),
             s.magic.flights.capacity(),
-            s.magic.marks.capacity(),
+            s.effects.marks.values().map(Vec::capacity).sum(),
             s.pending.capacity(),
             s.events[0].log.capacity(),
             s.events[1].log.capacity(),

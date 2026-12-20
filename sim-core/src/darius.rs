@@ -63,9 +63,19 @@ impl World {
                 let slow = v("slow");
                 let duration = at(v("duration"));
                 self.s.heroes[i].runtime.lock = t + at(v("lock"));
+                targets.sort_unstable_by_key(|(id, _)| *id);
                 for (id, end) in targets {
-                    if self.push_unit(id, end, delay) {
-                        self.s.units[id].apply_slow(t, slow, duration + delay)
+                    if self.push_unit(inv.owner, id, end, delay) {
+                        self.s.effects.slow(
+                            id,
+                            &mut self.s.units[id],
+                            inv.owner,
+                            t,
+                            slow,
+                            duration + delay,
+                            0,
+                            false,
+                        )
                     }
                 }
             }
@@ -83,7 +93,7 @@ impl World {
                 let target_radius = v.radius;
                 let n = self
                     .mark_index(inv.owner, target, MarkKind::Bleed)
-                    .map_or(0, |j| self.s.magic.marks[j].stacks);
+                    .map_or(0, |j| self.s.effects.marks_on(target)[j].stacks);
                 let mut hit = inv.hit(&self.rules, target);
                 hit.damage_type = DamageType::True;
                 hit.damage *= 1. + inv.stat(&self.rules, "per_stack") * n as f64;
@@ -172,7 +182,9 @@ impl World {
         let count = if self.s.heroes[i].runtime.expires > t {
             max
         } else {
-            idx.map_or(1, |idx| (self.s.magic.marks[idx].stacks + 1).min(max))
+            idx.map_or(1, |idx| {
+                (self.s.effects.marks_on(target)[idx].stacks + 1).min(max)
+            })
         };
         let v = &self.s.units[target];
         if v.kind.structure() {
@@ -189,6 +201,8 @@ impl World {
             * count as f64
             * if monster { p.stat("monster", 1) } else { 1. };
         let mark = Mark {
+            id: 0,
+            start: t,
             kind: MarkKind::Bleed,
             owner,
             target,
@@ -196,21 +210,17 @@ impl World {
             until,
             stacks: count,
             amount: power,
-            next: idx.map_or(first, |j| self.s.magic.marks[j].next),
+            next: idx.map_or(first, |j| self.s.effects.marks_on(target)[j].next),
         };
-        if let Some(j) = idx {
-            self.s.magic.marks[j] = mark
-        } else {
-            self.s.magic.marks.push(mark)
-        }
+        self.s.effects.write_mark(mark, idx);
     }
     pub(crate) fn blood_ticks(&mut self, hits: &mut Vec<Impact>) {
-        if self.s.magic.marks.is_empty() {
+        if self.s.effects.marks.is_empty() {
             return;
         }
         let t = self.s.tick;
         let period = at(self.rules.passive(Champion::Darius).stat("period", 1));
-        for m in &mut self.s.magic.marks {
+        for m in self.s.effects.marks.values_mut().flatten() {
             if m.kind != MarkKind::Bleed || m.next > t || t > m.until {
                 continue;
             }
@@ -220,6 +230,10 @@ impl World {
             {
                 let mut hit = Impact::spell(m.owner, m.target, m.amount, DamageType::Physical);
                 hit.tag = AttackTag::Periodic;
+                hit.window = Some(hit_history::Window::Pulse {
+                    id: m.id,
+                    due: m.next,
+                });
                 hits.push(hit);
             }
             m.next += period;
@@ -245,18 +259,28 @@ impl World {
                 }
                 let center = self.s.units[victim].pos;
                 let team = Team::of(i as u8);
-                for (_, u) in self.s.units.iter_mut() {
-                    if (u.kind.minion() || u.kind == Kind::Monster)
-                        && u.team != team
-                        && u.alive()
-                        && u.pos.distance(center) <= r.stat("fear_radius_estimate", 1)
-                        && !u.monster.is_some_and(|k| k.epic())
-                    {
-                        u.stunned = t + at(r.stat("fear", rank));
-                        u.fear = Some((center, u.stunned));
-                        u.swing = None;
-                        u.apply_slow(t, r.stat("slow", rank), at(r.stat("fear", rank)));
-                    }
+                let mut victims: Vec<_> = self
+                    .s
+                    .units
+                    .iter()
+                    .filter_map(|(id, u)| {
+                        ((u.kind.minion() || u.kind == Kind::Monster)
+                            && u.team != team
+                            && u.alive()
+                            && u.pos.distance(center) <= r.stat("fear_radius_estimate", 1)
+                            && !u.monster.is_some_and(|k| k.epic()))
+                        .then_some(id)
+                    })
+                    .collect();
+                victims.sort_unstable();
+                for key in victims {
+                    let u = &mut self.s.units[key];
+                    let end = t + at(r.stat("fear", rank));
+                    self.s.effects.fear(key, u, a.id, t, end, center);
+                    u.swing = None;
+                    self.s
+                        .effects
+                        .slow(key, u, a.id, t, r.stat("slow", rank), end - t, 0, false);
                 }
                 self.might(i)
             }

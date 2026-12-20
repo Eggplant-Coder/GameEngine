@@ -361,6 +361,10 @@ pub enum EventKind {
     Objective,
     Herald,
     CampReset,
+    /// A champion completed its basic attack windup. Damage may arrive later.
+    BasicRelease,
+    /// Lane CS confirmation. The value mirrors the Gold event, not extra income.
+    LastHit,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Event {
@@ -399,6 +403,15 @@ pub struct Frame {
     pub winner: Option<Team>,
     pub truncated: bool,
 }
+/// Render timing for visible casts, including attacks with a delayed area hit.
+/// Only a facing vector is shared, never the aimed world point or target ID.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct CastPose {
+    pub slot: Slot,
+    pub start: u32,
+    pub finish: u32,
+    pub facing: Option<Point>,
+}
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct UnitView {
     pub score: Option<ScoreView>,
@@ -412,6 +425,11 @@ pub struct UnitView {
     pub release: u32,
     pub spin: bool,
     pub dash: bool,
+    pub garen_q_active: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cast_pose: Option<CastPose>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub attack_buff: Option<Slot>,
     pub marked: u8,
     pub id: EntityId,
     pub seat: Option<u8>,

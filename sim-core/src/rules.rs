@@ -18,6 +18,7 @@ pub struct Rules {
     pub objectives: ObjectiveRules,
     pub kits: [Option<Kit>; SEATS],
     pub items: std::collections::BTreeMap<u16, Item>,
+    pub(crate) carve: effects::SharedStackRule,
     pub hash: [u8; 32],
     pub volley: crate::ldb::Spell,
 }
@@ -75,6 +76,7 @@ pub fn shared_rules() -> Arc<Rules> {
             }
             Arc::new(Rules {
                 kits: by_champ,
+                carve: effects::SharedStackRule::carve(&items),
                 items: items.into_iter().map(|item| (item.id, item)).collect(),
                 champions,
                 general,

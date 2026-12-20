@@ -85,6 +85,7 @@ impl State {
                 || u.hp > u.max_hp + 1e-5
                 || u.radius < 0.
                 || u.path_radius < 0.
+                || !self.effects.valid_carve(id, u, r.carve)
                 || [
                     u.hp,
                     u.max_hp,
@@ -131,7 +132,7 @@ impl State {
             ![v.center.x, v.center.y, v.radius]
                 .iter()
                 .all(|n| n.is_finite())
-        }) || self.periodic.iter().any(|v| !v.valid())
+        }) || !self.effects.valid(self.tick)
         {
             return false;
         }

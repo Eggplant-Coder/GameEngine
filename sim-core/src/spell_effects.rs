@@ -17,7 +17,6 @@ pub(crate) struct Runtime {
     pub recast_ready: u32,
     pub pending: Option<(Invocation, u32)>,
     pub guard: u32,
-    pub haste_start: Option<u32>,
     pub expires: u32,
     pub charge: Option<(Invocation, u32)>,
     pub grab: Option<(Invocation, EntityId, u32, u32)>,
@@ -53,8 +52,9 @@ impl World {
             let v = |name| inv.stat(&self.rules, name);
             let until = t + at(v("duration"));
             let u = &mut self.s.units[inv.owner];
-            u.haste = v("haste");
-            u.haste_until = until;
+            self.s
+                .effects
+                .apply(inv.owner, u, inv.owner, t, Status::Haste, until, v("haste"));
             for h in &self.s.heroes {
                 let b = &self.s.units[h.id];
                 if b.alive()
@@ -80,10 +80,16 @@ impl World {
                     let r = &mut self.s.heroes[i].runtime;
                     r.pending = Some((inv, t + at(inv.stat(&self.rules, "delay"))));
                     r.expires = t + at(inv.stat(&self.rules, "orbit"));
-                    r.haste_start = Some(t);
                     let a = &mut self.s.units[inv.owner];
-                    a.haste = inv.stat(&self.rules, "haste");
-                    a.haste_until = t + at(inv.stat(&self.rules, "duration"));
+                    self.s.effects.decaying(
+                        inv.owner,
+                        a,
+                        inv.owner,
+                        t,
+                        Status::Haste,
+                        inv.stat(&self.rules, "haste"),
+                        at(inv.stat(&self.rules, "duration")),
+                    );
                 }
                 Slot::R => self.spirit_rush(i, inv),
                 _ => {}
@@ -130,11 +136,14 @@ impl World {
         let t = self.s.tick;
         self.blood_ticks(hits);
         let units = &mut self.s.units;
-        self.s.magic.marks.retain(|m| {
-            m.until > t
-                && units
-                    .get(m.target)
-                    .is_some_and(|u| u.alive() && u.life == m.life)
+        self.s.effects.marks.retain(|&target, list| {
+            list.retain(|m| {
+                m.until > t
+                    && units
+                        .get(target)
+                        .is_some_and(|u| u.alive() && u.life == m.life)
+            });
+            !list.is_empty()
         });
         self.s.magic.links.retain(|link| {
             let Some(source) = units.get(link.owner) else {
@@ -161,7 +170,9 @@ impl World {
             }
             v.revealed_until[inv.team.side()] = t + 1;
             if v.magic_until <= t || v.magic_shield == 0. {
-                v.apply_slow(t, d("slow"), 2)
+                self.s
+                    .effects
+                    .slow(link.victim, v, link.owner, t, d("slow"), 2, 0, false)
             }
             true
         });
@@ -172,7 +183,7 @@ impl World {
         target: EntityId,
         kind: MarkKind,
     ) -> Option<usize> {
-        self.s.magic.marks.iter().position(|m| {
+        self.s.effects.marks_on(target).iter().position(|m| {
             m.target == target
                 && m.owner == owner
                 && m.kind == kind
@@ -192,6 +203,8 @@ impl World {
             return;
         }
         let value = Mark {
+            id: 0,
+            start: self.s.tick,
             owner,
             target,
             kind,
@@ -201,11 +214,8 @@ impl World {
             amount,
             next: 0,
         };
-        if let Some(i) = self.mark_index(owner, target, kind) {
-            self.s.magic.marks[i] = value
-        } else {
-            self.s.magic.marks.push(value)
-        }
+        let index = self.mark_index(owner, target, kind);
+        self.s.effects.write_mark(value, index);
     }
     pub(crate) fn proc(h: &Impact, amount: f64, school: DamageType) -> Impact {
         let mut p = Impact::spell(h.owner, h.target, amount, school);
@@ -255,23 +265,55 @@ impl World {
                 && !v.monster.is_some_and(|m| m.epic())
             {
                 if d.has(Modifier::Root) {
-                    v.root = v.root.max(t + v.control(t, at(value("root"))))
+                    self.s.effects.apply(
+                        target,
+                        v,
+                        h.owner,
+                        t,
+                        Status::Root,
+                        t + v.control(t, at(value("root"))),
+                        0.,
+                    )
                 }
                 if d.has(Modifier::Stun) {
-                    v.stunned = v.stunned.max(t + v.control(t, at(value("stun"))));
-                    v.swing = None;
+                    self.s.effects.apply(
+                        target,
+                        v,
+                        h.owner,
+                        t,
+                        Status::Stun,
+                        t + v.control(t, at(value("stun"))),
+                        0.,
+                    );
+                    v.interrupt_basic();
                 }
                 if d.has(Modifier::Slow) {
                     let duration = d
                         .value("slow_time", key.rank)
                         .or(d.value("linger", key.rank))
                         .unwrap_or_else(|| value("duration"));
-                    v.apply_slow(t, value("slow"), at(duration));
+                    self.s.effects.slow(
+                        target,
+                        v,
+                        h.owner,
+                        t,
+                        value("slow"),
+                        at(duration),
+                        0,
+                        false,
+                    );
                 }
                 if d.has(Modifier::Charm) {
-                    v.charm = Some((h.owner, t + v.control(t, at(value("duration")))));
-                    v.swing = None;
-                    v.stunned = v.stunned.max(t + v.control(t, at(value("duration"))));
+                    v.interrupt_basic();
+                    self.s.effects.apply(
+                        target,
+                        v,
+                        h.owner,
+                        t,
+                        Status::Charm,
+                        t + v.control(t, at(value("duration"))),
+                        0.,
+                    );
                     if let Some(s) = v.seat {
                         self.s.heroes[s as usize].cast = None;
                     }
@@ -284,15 +326,16 @@ impl World {
             }
         }
         if e.loss > 0.
-            && let Some(index) = self.s.magic.marks.iter().position(|m| {
+            && let Some(index) = self.s.effects.marks_on(target).iter().position(|m| {
                 m.target == target
+                    && m.life == self.s.units[target].life
                     && m.owner != h.owner
                     && m.kind == MarkKind::Sunlight
                     && m.until > t
                     && self.s.units.get(m.owner).is_some_and(|a| a.team == team)
             })
         {
-            let mark = self.s.magic.marks.remove(index);
+            let mark = self.s.effects.take_mark(target, index);
             bonus.push(Self::proc(h, mark.amount, DamageType::Magic));
         }
         match champ {
@@ -303,7 +346,7 @@ impl World {
                 if (basic || spell == Some(Slot::R))
                     && let Some(index) = self.mark_index(h.owner, target, MarkKind::Illumination)
                 {
-                    let mark = self.s.magic.marks.remove(index);
+                    let mark = self.s.effects.take_mark(target, index);
                     bonus.push(Self::proc(h, mark.amount, DamageType::Magic));
                 }
                 if spell.is_some() {
@@ -349,7 +392,7 @@ impl World {
                     }
                 }
                 if let Some(index) = self.mark_index(h.owner, target, MarkKind::Flux) {
-                    let mark = self.s.magic.marks.remove(index);
+                    let mark = self.s.effects.take_mark(target, index);
                     bonus.push(Self::proc(h, mark.amount, DamageType::Magic));
                     if let Some(slot) = spell {
                         let a = &mut self.s.heroes[i];

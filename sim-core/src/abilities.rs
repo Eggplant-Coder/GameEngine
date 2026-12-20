@@ -21,6 +21,9 @@ impl World {
         if rank == 0 {
             return Err(Reject::Unlearned);
         }
+        if matches!(slot, Slot::E | Slot::R) && u.swing.is_some_and(|s| s.garen_q_rank.is_some()) {
+            return Err(Reject::Disabled);
+        }
         if champion == Champion::Vi {
             if slot == Slot::Q && h.runtime.charge.is_some() {
                 return self.release_charge(i, point);
@@ -188,6 +191,9 @@ impl World {
                 self.end_spin(i)
             }
         }
+        if self.s.heroes[i].runtime.meditation.is_some() {
+            self.end_meditation(i);
+        }
         if c.finish > t {
             self.s.heroes[i].cast = Some(c)
         } else {
@@ -237,34 +243,6 @@ impl World {
                 u.attack_speed += base.as_ratio * v("attack_speed");
                 u.windup = base.windup / u.attack_speed
             }
-            (Champion::Ashe, Slot::W) => {
-                let angle = v("angle").to_radians();
-                let n = v("count") as usize;
-                for k in 0..n {
-                    let mid = k as f64 - (n - 1) as f64 / 2.;
-                    let a = angle * mid / (n - 1) as f64;
-                    let dir2 = dir * a.cos() + dir.perp() * a.sin();
-                    let offset = if n.is_multiple_of(2) {
-                        let j = mid.abs() - 0.5;
-                        mid.signum()
-                            * (10. + 15. * j.min(1.) + 12.5 * (j - 1.).max(0.))
-                                .min(v("origin_width") / 2.)
-                    } else {
-                        mid.signum() * (mid.abs() * 12.5).min(v("origin_width") / 2.)
-                    };
-                    self.s.shots.push(Shot {
-                        owner: id,
-                        team,
-                        pos: pos + dir * v("origin") + dir.perp() * offset,
-                        dir: dir2,
-                        speed: v("speed"),
-                        radius: v("width") * 0.5,
-                        damage: v("base") + hero.bonus_ad * v("bad"),
-                        left: v("range"),
-                        kind: Payload::Volley { cast: c.cast },
-                    });
-                }
-            }
             (Champion::Ashe, Slot::E) => self.s.shots.push(Shot {
                 owner: id,
                 team,
@@ -290,21 +268,43 @@ impl World {
             (Champion::Garen, Slot::Q) => {
                 self.s.heroes[i].q_until = t + at(v("window"));
                 let u = &mut self.s.units[id];
-                u.haste_until = t + at(v("duration"));
-                u.haste = v("haste");
-                u.slow_until = 0;
-                u.slow_decay = 0;
+                self.s.effects.apply(
+                    id,
+                    u,
+                    id,
+                    t,
+                    Status::Haste,
+                    t + at(v("duration")),
+                    v("haste"),
+                );
+                self.s.effects.clear(id, u, Status::Slow, None);
                 u.attacks_at = t;
                 u.swing = None;
             }
             (Champion::Garen, Slot::W) => {
                 let u = &mut self.s.units[id];
-                u.shield = v("shield") + v("bonus_hp") * hero.bonus_hp;
-                u.shield_until = t + at(v("shield_duration"));
-                u.tenacity_until = u.shield_until;
-                u.tenacity = v("tenacity");
-                u.reduced_until = t + at(v("duration"));
-                u.reduction = v("reduce");
+                let end = t + at(v("shield_duration"));
+                self.s.effects.apply(
+                    id,
+                    u,
+                    id,
+                    t,
+                    Status::Shield,
+                    end,
+                    v("shield") + v("bonus_hp") * hero.bonus_hp,
+                );
+                self.s
+                    .effects
+                    .apply(id, u, id, t, Status::Tenacity, end, v("tenacity"));
+                self.s.effects.apply(
+                    id,
+                    u,
+                    id,
+                    t,
+                    Status::Reduction,
+                    t + at(v("duration")),
+                    v("reduce"),
+                );
             }
             (Champion::Garen, Slot::E) => {
                 let extra = self.rules.general.growth(hero.level)
@@ -409,14 +409,6 @@ impl World {
     }
     pub(crate) fn upkeep_kits(&mut self) {
         let t = self.s.tick;
-        for (_, u) in self.s.units.iter_mut() {
-            if u.decay_until > t && u.decay > 0. {
-                u.shield = (u.shield - u.decay).max(0.)
-            }
-            if u.shield_until <= t {
-                u.shield = 0.
-            }
-        }
         for i in 0..SEATS {
             let h = &mut self.s.heroes[i];
             let u = &mut self.s.units[h.id];

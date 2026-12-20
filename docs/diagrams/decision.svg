@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 480" width="1200" height="480" role="img" aria-labelledby="title"><title id="title">對練時，兩邊各讀一次、一起送出</title>
+<rect x="0" y="0" width="1200" height="480" rx="16" fill="#F3F7F9" stroke="none" stroke-width="1.25"/>
+<rect x="20" y="19" width="244" height="73" rx="9" fill="#FFFFFF" stroke="#C7D5DC" stroke-width="1.25"/>
+<text x="142" y="49" text-anchor="middle" font-family="'Microsoft JhengHei', 'Noto Sans TC', 'PingFang TC', sans-serif" font-size="22" font-weight="700" fill="#1658A1">藍方</text>
+<text x="142" y="76" text-anchor="middle" font-family="'Microsoft JhengHei', 'Noto Sans TC', 'PingFang TC', sans-serif" font-size="17" font-weight="400" fill="#445F72">藍隊觀測</text>
+<polyline points="142.00,92.00 142.00,387.00" fill="none" stroke="#A4B8C4" stroke-width="1.6" stroke-dasharray="6 6"/>
+<rect x="322" y="19" width="244" height="73" rx="9" fill="#FFFFFF" stroke="#C7D5DC" stroke-width="1.25"/>
+<text x="444" y="49" text-anchor="middle" font-family="'Microsoft JhengHei', 'Noto Sans TC', 'PingFang TC', sans-serif" font-size="22" font-weight="700" fill="#AC4638">紅方</text>
+<text x="444" y="76" text-anchor="middle" font-family="'Microsoft JhengHei', 'Noto Sans TC', 'PingFang TC', sans-serif" font-size="17" font-weight="400" fill="#445F72">紅隊觀測</text>
+<polyline points="444.00,92.00 444.00,387.00" fill="none" stroke="#A4B8C4" stroke-width="1.6" stroke-dasharray="6 6"/>
+<rect x="630" y="19" width="244" height="73" rx="9" fill="#FFFFFF" stroke="#C7D5DC" stroke-width="1.25"/>
+<text x="752" y="49" text-anchor="middle" font-family="'Microsoft JhengHei', 'Noto Sans TC', 'PingFang TC', sans-serif" font-size="22" font-weight="700" fill="#006D65">MirrorAdapter</text>
+<text x="752" y="76" text-anchor="middle" font-family="'Microsoft JhengHei', 'Noto Sans TC', 'PingFang TC', sans-serif" font-size="17" font-weight="400" fill="#445F72">可信任的協調端</text>
+<polyline points="752.00,92.00 752.00,387.00" fill="none" stroke="#A4B8C4" stroke-width="1.6" stroke-dasharray="6 6"/>
+<rect x="932" y="19" width="244" height="73" rx="9" fill="#FFFFFF" stroke="#C7D5DC" stroke-width="1.25"/>
+<text x="1054" y="49" text-anchor="middle" font-family="'Microsoft JhengHei', 'Noto Sans TC', 'PingFang TC', sans-serif" font-size="22" font-weight="700" fill="#102C42">Rust World</text>
+<text x="1054" y="76" text-anchor="middle" font-family="'Microsoft JhengHei', 'Noto Sans TC', 'PingFang TC', sans-serif" font-size="17" font-weight="400" fill="#445F72">透過 Python Host</text>
+<polyline points="1054.00,92.00 1054.00,387.00" fill="none" stroke="#A4B8C4" stroke-width="1.6" stroke-dasharray="6 6"/>
+<polyline points="142.00,130.00 752.00,130.00" fill="none" stroke="#1658A1" stroke-width="2.6" stroke-dasharray="none"/>
+<polygon points="752.00,130.00 741.00,136.16 741.00,123.84" fill="#1658A1" stroke="none" stroke-width="1" stroke-dasharray="none"/>
+<rect x="371.87919921875" y="103" width="150.2416015625" height="22" rx="1" fill="#F3F7F9" stroke="none" stroke-width="1.25"/>
+<text x="447.0" y="120" text-anchor="middle" font-family="Consolas, 'Liberation Mono', monospace" font-size="17.7" font-weight="700" fill="#1658A1">observe_blue()</text>
+<polyline points="752.00,150.00 1054.00,150.00" fill="none" stroke="#102C42" stroke-width="2.6" stroke-dasharray="none"/>
+<polygon points="1054.00,150.00 1043.00,156.16 1043.00,143.84" fill="#102C42" stroke="none" stroke-width="1" stroke-dasharray="none"/>
+<rect x="798.6845703125" y="123" width="208.630859375" height="22" rx="1" fill="#F3F7F9" stroke="none" stroke-width="1.25"/>
+<text x="903.0" y="140" text-anchor="middle" font-family="Consolas, 'Liberation Mono', monospace" font-size="17.7" font-weight="700" fill="#102C42">observe()  /  Tick 0</text>
+<polyline points="1054.00,192.00 752.00,192.00" fill="none" stroke="#006D65" stroke-width="2.6" stroke-dasharray="6 6"/>
+<polygon points="752.00,192.00 763.00,185.84 763.00,198.16" fill="#006D65" stroke="none" stroke-width="1" stroke-dasharray="none"/>
+<rect x="861.939599609375" y="165" width="82.12080078125" height="22" rx="1" fill="#F3F7F9" stroke="none" stroke-width="1.25"/>
+<text x="903.0" y="182" text-anchor="middle" font-family="Consolas, 'Liberation Mono', monospace" font-size="17.7" font-weight="700" fill="#006D65">Batch 0</text>
+<polyline points="752.00,202.00 142.00,202.00" fill="none" stroke="#1658A1" stroke-width="2.6" stroke-dasharray="6 6"/>
+<polygon points="142.00,202.00 153.00,195.84 153.00,208.16" fill="#1658A1" stroke="none" stroke-width="1" stroke-dasharray="none"/>
+<rect x="401.073828125" y="175" width="91.85234375" height="22" rx="1" fill="#F3F7F9" stroke="none" stroke-width="1.25"/>
+<text x="447.0" y="192" text-anchor="middle" font-family="Consolas, 'Liberation Mono', monospace" font-size="17.7" font-weight="700" fill="#1658A1">blue_obs</text>
+<polyline points="444.00,244.00 752.00,244.00" fill="none" stroke="#AC4638" stroke-width="2.6" stroke-dasharray="none"/>
+<polygon points="752.00,244.00 741.00,250.16 741.00,237.84" fill="#AC4638" stroke="none" stroke-width="1" stroke-dasharray="none"/>
+<rect x="527.744970703125" y="217" width="140.51005859375" height="22" rx="1" fill="#F3F7F9" stroke="none" stroke-width="1.25"/>
+<text x="598.0" y="234" text-anchor="middle" font-family="Consolas, 'Liberation Mono', monospace" font-size="17.7" font-weight="700" fill="#AC4638">observe_red()</text>
+<polyline points="752.00,285.00 444.00,285.00" fill="none" stroke="#AC4638" stroke-width="2.6" stroke-dasharray="6 6"/>
+<polygon points="444.00,285.00 455.00,278.84 455.00,291.16" fill="#AC4638" stroke="none" stroke-width="1" stroke-dasharray="none"/>
+<rect x="556.939599609375" y="258" width="82.12080078125" height="22" rx="1" fill="#F3F7F9" stroke="none" stroke-width="1.25"/>
+<text x="598.0" y="275" text-anchor="middle" font-family="Consolas, 'Liberation Mono', monospace" font-size="17.7" font-weight="700" fill="#AC4638">red_obs</text>
+<rect x="811" y="215" width="344" height="69" rx="8" fill="#E1F3EE" stroke="none" stroke-width="1.25"/>
+<text x="983" y="243" text-anchor="middle" font-family="'Microsoft JhengHei', 'Noto Sans TC', 'PingFang TC', sans-serif" font-size="18" font-weight="700" fill="#006D65">第二次讀取沿用 Batch 0</text>
+<text x="983" y="268" text-anchor="middle" font-family="'Microsoft JhengHei', 'Noto Sans TC', 'PingFang TC', sans-serif" font-size="17" font-weight="400" fill="#006D65">World 仍停在 Tick 0</text>
+<polyline points="142.00,321.00 752.00,321.00" fill="none" stroke="#1658A1" stroke-width="2.6" stroke-dasharray="none"/>
+<polygon points="752.00,321.00 741.00,327.16 741.00,314.84" fill="#1658A1" stroke="none" stroke-width="1" stroke-dasharray="none"/>
+<rect x="381.6107421875" y="294" width="130.778515625" height="22" rx="1" fill="#F3F7F9" stroke="none" stroke-width="1.25"/>
+<text x="447.0" y="311" text-anchor="middle" font-family="Consolas, 'Liberation Mono', monospace" font-size="17.7" font-weight="700" fill="#1658A1">blue_actions</text>
+<polyline points="444.00,354.00 752.00,354.00" fill="none" stroke="#AC4638" stroke-width="2.6" stroke-dasharray="none"/>
+<polygon points="752.00,354.00 741.00,360.16 741.00,347.84" fill="#AC4638" stroke="none" stroke-width="1" stroke-dasharray="none"/>
+<rect x="537.476513671875" y="327" width="121.04697265625" height="22" rx="1" fill="#F3F7F9" stroke="none" stroke-width="1.25"/>
+<text x="598.0" y="344" text-anchor="middle" font-family="Consolas, 'Liberation Mono', monospace" font-size="17.7" font-weight="700" fill="#AC4638">red_actions</text>
+<polyline points="752.00,355.00 1054.00,355.00" fill="none" stroke="#102C42" stroke-width="2.6" stroke-dasharray="none"/>
+<polygon points="1054.00,355.00 1043.00,361.16 1043.00,348.84" fill="#102C42" stroke="none" stroke-width="1" stroke-dasharray="none"/>
+<rect x="823.013427734375" y="328" width="159.97314453125" height="22" rx="1" fill="#F3F7F9" stroke="none" stroke-width="1.25"/>
+<text x="903.0" y="345" text-anchor="middle" font-family="Consolas, 'Liberation Mono', monospace" font-size="17.7" font-weight="700" fill="#102C42">step_decision()</text>
+<polyline points="1054.00,390.00 752.00,390.00" fill="none" stroke="#006D65" stroke-width="2.6" stroke-dasharray="6 6"/>
+<polygon points="752.00,390.00 763.00,383.84 763.00,396.16" fill="#006D65" stroke="none" stroke-width="1" stroke-dasharray="none"/>
+<rect x="861.939599609375" y="363" width="82.12080078125" height="22" rx="1" fill="#F3F7F9" stroke="none" stroke-width="1.25"/>
+<text x="903.0" y="380" text-anchor="middle" font-family="Consolas, 'Liberation Mono', monospace" font-size="17.7" font-weight="700" fill="#006D65">Batch 8</text>
+<rect x="24" y="401" width="1152" height="61" rx="9" fill="#0E3046" stroke="none" stroke-width="1.25"/>
+<text x="48" y="439" text-anchor="start" font-family="'Microsoft JhengHei', 'Noto Sans TC', 'PingFang TC', sans-serif" font-size="20" font-weight="700" fill="#FFFFFF">60 Hz 模擬</text>
+<text x="245" y="439" text-anchor="middle" font-family="Consolas, 'Liberation Mono', monospace" font-size="21" font-weight="700" fill="#E7FEFB">0</text>
+<polyline points="268.00,432.00 303.00,432.00" fill="none" stroke="#88C9C6" stroke-width="2.6" stroke-dasharray="none"/>
+<polygon points="303.00,432.00 292.00,438.16 292.00,425.84" fill="#88C9C6" stroke="none" stroke-width="1" stroke-dasharray="none"/>
+<text x="328" y="439" text-anchor="middle" font-family="Consolas, 'Liberation Mono', monospace" font-size="21" font-weight="700" fill="#E7FEFB">8</text>
+<polyline points="351.00,432.00 386.00,432.00" fill="none" stroke="#88C9C6" stroke-width="2.6" stroke-dasharray="none"/>
+<polygon points="386.00,432.00 375.00,438.16 375.00,425.84" fill="#88C9C6" stroke="none" stroke-width="1" stroke-dasharray="none"/>
+<text x="411" y="439" text-anchor="middle" font-family="Consolas, 'Liberation Mono', monospace" font-size="21" font-weight="700" fill="#E7FEFB">15</text>
+<polyline points="434.00,432.00 469.00,432.00" fill="none" stroke="#88C9C6" stroke-width="2.6" stroke-dasharray="none"/>
+<polygon points="469.00,432.00 458.00,438.16 458.00,425.84" fill="#88C9C6" stroke="none" stroke-width="1" stroke-dasharray="none"/>
+<text x="494" y="439" text-anchor="middle" font-family="Consolas, 'Liberation Mono', monospace" font-size="21" font-weight="700" fill="#E7FEFB">23</text>
+<polyline points="517.00,432.00 552.00,432.00" fill="none" stroke="#88C9C6" stroke-width="2.6" stroke-dasharray="none"/>
+<polygon points="552.00,432.00 541.00,438.16 541.00,425.84" fill="#88C9C6" stroke="none" stroke-width="1" stroke-dasharray="none"/>
+<text x="577" y="439" text-anchor="middle" font-family="Consolas, 'Liberation Mono', monospace" font-size="21" font-weight="700" fill="#E7FEFB">30</text>
+<polyline points="600.00,432.00 635.00,432.00" fill="none" stroke="#88C9C6" stroke-width="2.6" stroke-dasharray="none"/>
+<polygon points="635.00,432.00 624.00,438.16 624.00,425.84" fill="#88C9C6" stroke="none" stroke-width="1" stroke-dasharray="none"/>
+<text x="660" y="439" text-anchor="middle" font-family="Consolas, 'Liberation Mono', monospace" font-size="21" font-weight="700" fill="#E7FEFB">38</text>
+<polyline points="683.00,432.00 718.00,432.00" fill="none" stroke="#88C9C6" stroke-width="2.6" stroke-dasharray="none"/>
+<polygon points="718.00,432.00 707.00,438.16 707.00,425.84" fill="#88C9C6" stroke="none" stroke-width="1" stroke-dasharray="none"/>
+<text x="743" y="439" text-anchor="middle" font-family="Consolas, 'Liberation Mono', monospace" font-size="21" font-weight="700" fill="#E7FEFB">45</text>
+<polyline points="766.00,432.00 801.00,432.00" fill="none" stroke="#88C9C6" stroke-width="2.6" stroke-dasharray="none"/>
+<polygon points="801.00,432.00 790.00,438.16 790.00,425.84" fill="#88C9C6" stroke="none" stroke-width="1" stroke-dasharray="none"/>
+<text x="826" y="439" text-anchor="middle" font-family="Consolas, 'Liberation Mono', monospace" font-size="21" font-weight="700" fill="#E7FEFB">53</text>
+<polyline points="849.00,432.00 884.00,432.00" fill="none" stroke="#88C9C6" stroke-width="2.6" stroke-dasharray="none"/>
+<polygon points="884.00,432.00 873.00,438.16 873.00,425.84" fill="#88C9C6" stroke="none" stroke-width="1" stroke-dasharray="none"/>
+<text x="909" y="439" text-anchor="middle" font-family="Consolas, 'Liberation Mono', monospace" font-size="21" font-weight="700" fill="#E7FEFB">60</text>
+<text x="1154" y="438" text-anchor="end" font-family="'Microsoft JhengHei', 'Noto Sans TC', 'PingFang TC', sans-serif" font-size="20" font-weight="700" fill="#FFFFFF">8 次決策</text>
+</svg>

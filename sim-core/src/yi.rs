@@ -25,7 +25,9 @@ impl World {
             Slot::Q => {
                 let primary = c.target.unwrap();
                 let until = t + at(v("bounces") * v("interval"));
-                u.untargetable = until;
+                self.s
+                    .effects
+                    .apply(h.id, u, h.id, t, Status::Untargetable, until, 0.);
                 u.ghost = until + 1;
                 u.swing = None;
                 h.runtime.lock = until + at(v("lock"));
@@ -41,19 +43,29 @@ impl World {
             Slot::W => {
                 u.swing = None;
                 u.attacks_at = t;
-                u.reduction = v("first");
-                u.reduced_until = t + at(v("period"));
+                self.s.effects.apply(
+                    h.id,
+                    u,
+                    h.id,
+                    t,
+                    Status::Reduction,
+                    t + at(v("period")),
+                    v("first"),
+                );
                 h.runtime.meditation = Some((inv, t));
             }
             Slot::E => h.runtime.wuju = t + at(v("duration")),
             Slot::R => {
                 let until = t + at(v("duration"));
                 h.runtime.ultimate = until;
-                u.haste = v("haste");
-                u.haste_until = until;
-                u.slow_until = 0;
+                self.s
+                    .effects
+                    .apply(h.id, u, h.id, t, Status::Haste, until, v("haste"));
+                self.s.effects.clear(h.id, u, Status::Slow, None);
                 u.ghost = u.ghost.max(until);
-                u.slow_immune = until;
+                self.s
+                    .effects
+                    .apply(h.id, u, h.id, t, Status::SlowImmune, until, 0.);
                 self.refresh_stats(i);
             }
         }
@@ -62,8 +74,15 @@ impl World {
         let h = &mut self.s.heroes[i];
         if let Some((inv, _)) = h.runtime.meditation.take() {
             let u = &mut self.s.units[h.id];
-            u.reduction = inv.stat(&self.rules, "reduction");
-            u.reduced_until = self.s.tick + at(inv.stat(&self.rules, "linger"));
+            self.s.effects.apply(
+                h.id,
+                u,
+                h.id,
+                self.s.tick,
+                Status::Reduction,
+                self.s.tick + at(inv.stat(&self.rules, "linger")),
+                inv.stat(&self.rules, "reduction"),
+            );
         }
     }
     pub(crate) fn yi_clock(&mut self, i: usize, hits: &mut Vec<Impact>) {
@@ -106,12 +125,20 @@ impl World {
                         r.expires = t + at(p.stat("duration", 1))
                     }
                 }
-                u.reduction = if elapsed < at(v("period")) {
+                let reduction = if elapsed < at(v("period")) {
                     v("first")
                 } else {
                     v("reduction")
                 };
-                u.reduced_until = t + at(v("linger"));
+                self.s.effects.apply(
+                    h.id,
+                    u,
+                    h.id,
+                    t,
+                    Status::Reduction,
+                    t + at(v("linger")),
+                    reduction,
+                );
                 if elapsed >= at(v("duration")) {
                     self.end_meditation(i)
                 }
@@ -248,7 +275,9 @@ impl World {
             end
         };
         u.previous = u.pos;
-        u.untargetable = 0;
+        self.s
+            .effects
+            .clear(inv.owner, u, Status::Untargetable, Some(inv.owner));
         u.path = Default::default();
         self.rebuild_index();
     }

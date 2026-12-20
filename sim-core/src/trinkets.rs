@@ -126,8 +126,9 @@ impl World {
                         + u.healing(t) * amount * if h.buffs.healed > t { 0.5 } else { 1. })
                     .min(u.max_hp);
                     h.buffs.healed = t + 35 * HZ;
-                    u.haste = 0.3;
-                    u.haste_until = t + HZ
+                    self.s
+                        .effects
+                        .apply(h.id, u, id, t, Status::Haste, t + HZ, 0.3)
                 }
                 (EventKind::Heal, ally.map(|k| self.s.heroes[k].id))
             }
@@ -237,7 +238,9 @@ impl World {
             let v = &mut self.s.units[target];
             let dmg = if matches!(v.kind, Kind::Hero | Kind::Summon) {
                 if treats >= 15 && v.magic_until <= self.s.tick {
-                    v.apply_slow(self.s.tick, 0.2, 2 * HZ)
+                    self.s
+                        .effects
+                        .slow(target, v, id, self.s.tick, 0.2, 2 * HZ, 0, false)
                 }
                 40.
             } else if treats >= 35 {

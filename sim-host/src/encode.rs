@@ -45,6 +45,8 @@ fn event(b: &mut Buffer, e: &Event) {
         CampReset => (21, 0),
         Herald => (22, 0),
         Item => (23, 0),
+        BasicRelease => (24, 0),
+        LastHit => (25, 0),
     };
     b.extend(e.id.to_le_bytes());
     b.extend(e.seq.unwrap_or(0).to_le_bytes());
@@ -359,9 +361,23 @@ impl Output {
                     }
                 }
                 self[TEAMS].extend(u32::from(f.ally_ultimate_ready).to_le_bytes());
+                // Only actors in this team's current frame contribute. Never
+                // copy the GUI clock, target handles or aim points into the cue.
+                let mut slots = [0u32; SEATS];
+                let mut facing = [0.; 2 * SEATS];
                 for (u, range) in f.units.iter().zip(masks) {
+                    if let (Some(seat), Some(pose)) = (u.seat, u.cast_pose) {
+                        let i = seat as usize;
+                        slots[i] = pose.slot as u32 + 1;
+                        if let Some(d) = pose.facing {
+                            facing[2 * i] = d.x;
+                            facing[2 * i + 1] = d.y;
+                        }
+                    }
                     unit(&mut self[UNITS], u, range)
                 }
+                words(&mut self[TEAMS], slots);
+                scalars(&mut self[TEAMS], facing);
                 for p in &f.projectiles {
                     missile(&mut self[MISSILES], p)
                 }

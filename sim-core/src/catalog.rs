@@ -131,16 +131,7 @@ pub struct Catalog {
 impl Catalog {
     pub fn valid(&self) -> bool {
         let mut keys = std::collections::BTreeSet::new();
-        self.kits
-            .iter()
-            .find(|kit| kit.key == "ashe")
-            .is_some_and(|kit| {
-                kit.spells[2]
-                    .stats
-                    .get("count")
-                    .is_some_and(|n| n.iter().all(|k| *k >= 2. && *k <= 256. && k.fract() == 0.))
-            })
-            && self.general.passive_every > 0
+        self.general.passive_every > 0
             && self.objectives.sources.values().all(Source::verified)
             && self.jungle.sources.values().all(Source::verified)
             && self.jungle.monsters.len() == MonsterKind::Baron as usize + 1
@@ -198,6 +189,10 @@ impl Catalog {
                                 })
                     })
             })
+            && self
+                .items
+                .iter()
+                .any(|i| i.id == BLACK_CLEAVER && i.valid_carve())
             && self.items.iter().all(|i| {
                 i.id != 0
                     && i.cost > 0.
@@ -420,6 +415,25 @@ pub struct Item {
     pub source: Source,
 }
 
+pub const BLACK_CLEAVER: u16 = 3071;
+impl Item {
+    fn valid_carve(&self) -> bool {
+        let (Some(&stacks), Some(&duration), Some(&per_stack)) = (
+            self.stats.get("carve_stacks"),
+            self.stats.get("carve_duration"),
+            self.stats.get("carve_armor"),
+        ) else {
+            return false;
+        };
+        (1.0..=u8::MAX as f64).contains(&stacks)
+            && stacks.fract() == 0.
+            && duration > 0.
+            && duration <= 4. * 3600.
+            && per_stack > 0.
+            && per_stack * stacks <= 1.
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum MonsterKind {
     Blue,
@@ -584,6 +598,7 @@ pub enum Delivery {
     Zone,
     Ray,
     Barrier,
+    Fan,
 }
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub enum School {
@@ -618,6 +633,7 @@ pub enum Modifier {
     Recast,
     Pulse,
     MagicShield,
+    OncePerCast,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -639,6 +655,16 @@ impl Ability {
         };
         let required: &[&str] = match self.program.delivery {
             Delivery::Custom => &[],
+            Delivery::Fan => &[
+                "range",
+                "speed",
+                "width",
+                "count",
+                "angle",
+                "base",
+                "origin",
+                "origin_width",
+            ],
             Delivery::Line | Delivery::Return => &["range", "speed", "radius", "base"],
             Delivery::Zone | Delivery::Circle => &["range", "radius", "base"],
             Delivery::Ray => &["range", "radius", "base"],
@@ -647,6 +673,30 @@ impl Ability {
             Delivery::Empower => &["duration", "range_bonus"],
         };
         let targeted = matches!(self.target, Aim::Enemy | Aim::Ally | Aim::Any);
+        // A fan consists of independent single-contact missiles. Never apply
+        // the shared damage limit implicitly to pulses, shields or procs.
+        if self.program.delivery == Delivery::Fan
+            && (self.target != Aim::Direction
+                || self.program.school == School::None
+                || self.program.applies != Applies::Enemies
+                || self.has(Modifier::Shield)
+                || self.stats.get("count").is_none_or(|counts| {
+                    counts
+                        .iter()
+                        .any(|&n| !(2.0..=256.0).contains(&n) || n.fract() != 0.)
+                })
+                || self.stats.contains_key("contacts"))
+        {
+            return false;
+        }
+        if self.has(Modifier::OncePerCast)
+            && (!matches!(
+                self.program.delivery,
+                Delivery::Fan | Delivery::Line | Delivery::Return
+            ) || self.has(Modifier::Shield))
+        {
+            return false;
+        }
         if targeted {
             if self.target_kinds.is_empty() || !valid("range") {
                 return false;

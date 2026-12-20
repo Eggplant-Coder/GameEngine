@@ -86,7 +86,9 @@ impl World {
         h.recall_until = 0;
         let u = &mut self.s.units[id];
         u.order = Order::Idle;
-        u.root = u.root.max(t + at(cfg.eye_cast));
+        self.s
+            .effects
+            .apply(id, u, id, t, Status::Root, t + at(cfg.eye_cast), 0.);
         b.jungle.pets.pending.push(Pending {
             owner: id,
             kind: PetKind::Mercenary,

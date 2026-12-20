@@ -128,6 +128,22 @@ fn last_hit_and_shared_experience() {
     assert_eq!(w.s.heroes[0].cs, 1);
     assert_eq!(w.s.heroes[0].gold, before + 20.);
     assert_eq!(w.s.heroes[1].gold, before);
+    let earned = w.observe(0).unwrap();
+    let last_hits: Vec<_> = earned
+        .events
+        .iter()
+        .filter(|e| e.kind == EventKind::LastHit)
+        .collect();
+    assert_eq!(last_hits.len(), 1);
+    assert_eq!(last_hits[0].source, Some(w.actor(0)));
+    assert_eq!(last_hits[0].value, 20.);
+    assert!(
+        !w.observe(5)
+            .unwrap()
+            .events
+            .iter()
+            .any(|e| e.kind == EventKind::LastHit)
+    );
     for hero in &w.s.heroes[..2] {
         assert_eq!(hero.xp, 62. * 1.3 / 2.)
     }
@@ -467,6 +483,86 @@ fn lane_target_fixture() -> (World, EntityId, EntityId, EntityId) {
     w.rebuild_index();
     (w, a, b, hero)
 }
+#[test]
+fn lane_spacing_over_three_minutes() {
+    let mut w = game();
+    let mut overlaps = 0;
+    let mut worst = 0.;
+    let mut frozen = 0;
+    let mut flips = 0;
+    let mut prior = std::collections::HashMap::new();
+    let mut sequences = std::collections::HashMap::new();
+    let mut longest = 0;
+    for _ in 0..180 * HZ {
+        w.step_ticks(1).unwrap();
+        let units: Vec<_> =
+            w.s.units
+                .iter()
+                .filter(|(_, u)| u.alive() && u.kind.minion() && u.ghost < w.tick())
+                .collect();
+        for (i, &(id, a)) in units.iter().enumerate() {
+            let delta = a.pos - a.previous;
+            if let Some(v) = prior.insert(id, delta)
+                && delta.len() > 0.5
+                && v.len() > 0.5
+                && delta.unit().dot(v.unit()) < -0.8
+            {
+                flips += 1;
+            }
+            for &(other, b) in &units[i + 1..] {
+                let overlap = a.path_radius + b.path_radius - a.pos.distance(b.pos);
+                if overlap > 1. {
+                    overlaps += 1;
+                    if a.pos == a.previous && b.pos == b.previous {
+                        frozen += 1
+                    }
+                    let v = sequences.entry((id, other)).or_insert((0, 0));
+                    v.1 = if v.0 + 1 == w.tick() { v.1 + 1 } else { 1 };
+                    v.0 = w.tick();
+                    if v.1 > longest {
+                        longest = v.1;
+                    }
+                    if overlap > worst {
+                        worst = overlap;
+                    }
+                }
+            }
+        }
+    }
+    println!(
+        "overlaps={overlaps} worst={worst:.2} frozen={frozen} longest={longest} reversals={flips}"
+    );
+    // A brief overlap is expected as first-wave ghosting expires. It must
+    // resolve within a quarter second, without persistent oscillation.
+    assert!(longest <= HZ / 4, "overlap lasted {longest} ticks");
+    assert!(flips < 180, "{flips} consecutive-tick reversals");
+    assert!(w.summary().minion_kills > 0);
+}
+
+#[test]
+fn ghost_expiry_separates_stationary_minion_from_idle_champion() {
+    let (mut w, a, _, hero) = opening_lane();
+    w.s.units[hero].pos = Point::ZERO;
+    w.s.units[hero].previous = Point::ZERO;
+    w.s.units[a].previous = Point::ZERO;
+    w.rebuild_index();
+    w.separate();
+    assert_eq!(w.s.units[a].pos, Point::ZERO);
+    w.s.units[a].ghost = w.tick();
+    let separation = w.s.units[a].path_radius + w.s.units[hero].path_radius;
+    for _ in 0..20 {
+        let m = &mut w.s.units[a];
+        m.previous = m.pos;
+        w.separate();
+        let m = &w.s.units[a];
+        assert!(m.pos.distance(m.previous) <= m.moving_speed(w.tick()) * DT + 1e-6);
+        assert!(rift().walkable(m.pos, m.path_radius, m.team));
+        w.rebuild_index();
+    }
+    assert_eq!(w.s.units[hero].pos, Point::ZERO);
+    assert!(w.s.units[a].pos.len() >= separation - 1e-3);
+}
+
 #[test]
 fn first_wave_stops_for_a_close_hero_on_all_lanes() {
     for team in [Team::Blue, Team::Red] {

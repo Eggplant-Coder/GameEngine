@@ -1,6 +1,42 @@
 //! Per-team visibility and last known hero positions. Visible references use arena handles.
 use crate::{state::*, *};
 impl World {
+    pub(crate) fn cast_pose(&self, team: Team, u: &Unit, h: &Hero) -> Option<CastPose> {
+        if !u.alive() {
+            return None;
+        }
+        if let Some(c) = h.cast {
+            let def = self.rules.spell(h.champion, c.slot)?;
+            let facing = match def.target {
+                Aim::Direction | Aim::Ground => Some((c.point - u.pos).unit()),
+                Aim::Enemy | Aim::Ally | Aim::Any => c
+                    .target
+                    .and_then(|id| self.visible_id(team, id))
+                    .map(|id| (self.s.units[id].pos - u.pos).unit()),
+                _ => None,
+            };
+            return Some(CastPose {
+                slot: c.slot,
+                start: c.finish.saturating_sub(at(def.cast)),
+                finish: c.finish,
+                facing,
+            });
+        }
+        // Decimate is mobile while winding up, so it has no blocking CastState.
+        if h.champion == Champion::Darius
+            && let Some((inv, finish)) = h.runtime.pending
+            && inv.key.slot == Slot::Q
+        {
+            return Some(CastPose {
+                slot: Slot::Q,
+                start: finish.saturating_sub(at(inv.stat(&self.rules, "delay"))),
+                finish,
+                facing: None,
+            });
+        }
+        None
+    }
+
     pub(crate) fn ally_ultimate_ready(&self, team: Team) -> u16 {
         let mut mask = 0;
         let tick = self.tick();
@@ -181,14 +217,15 @@ impl World {
                 let (kind, target) = match p.kind {
                     Payload::Spell(key) => {
                         let f = self.s.magic.flights.get(key)?;
-                        (
-                            ProjectileKind::Spell(f.spell.key.champion, f.spell.key.slot),
-                            f.homing.map(|t| t.0),
-                        )
+                        let kind = if f.spell.read(&self.rules).program.delivery == Delivery::Fan {
+                            ProjectileKind::Volley
+                        } else {
+                            ProjectileKind::Spell(f.spell.key.champion, f.spell.key.slot)
+                        };
+                        (kind, f.homing.map(|t| t.0))
                     }
                     Payload::Basic { target, .. } => (ProjectileKind::Attack, Some(target)),
                     Payload::Flurry { target, .. } => (ProjectileKind::Flurry, Some(target)),
-                    Payload::Volley { .. } => (ProjectileKind::Volley, None),
                     Payload::Hawk { .. } => (ProjectileKind::Hawk, None),
                     Payload::Crystal { .. } => (ProjectileKind::Crystal, None),
                 };

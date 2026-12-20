@@ -177,7 +177,7 @@
    }
    if(d.target==='Direction'){
      const c=v.ctx,angle=Math.atan2(b.y-a.y,b.x-a.x),half=val('angle')*Math.PI/360;
-     const length=Math.min(3500,Math.max(80,range)),width=Math.max(6,radius||val('width')*.5);
+     const length=Math.min(3500,Math.max(80,range)),width=Math.max(6,val('width')*.5||radius);
      let count=0;
      const vertex=(forward,side)=>{
         const x=clamp(a.x+Math.cos(angle)*forward-Math.sin(angle)*side);

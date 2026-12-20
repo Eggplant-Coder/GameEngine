@@ -297,7 +297,11 @@ impl World {
             }
             if matches!(
                 kind,
-                EventKind::Purchase | EventKind::Sale | EventKind::Learned(_) | EventKind::Gold
+                EventKind::Purchase
+                    | EventKind::Sale
+                    | EventKind::Learned(_)
+                    | EventKind::Gold
+                    | EventKind::LastHit
             ) && self.s.units.get(src).is_none_or(|u| u.team != team)
             {
                 continue;
@@ -476,8 +480,8 @@ impl World {
             let attackable = v.team != team && vulnerable;
             let marked = self
                 .s
-                .magic
-                .marks
+                .effects
+                .marks_on(id)
                 .iter()
                 .filter(|m| {
                     m.target == id
@@ -506,9 +510,17 @@ impl World {
                     0.
                 },
                 casting: h.and_then(|h| h.cast.map(|c| c.slot)),
+                cast_pose: h.and_then(|h| self.cast_pose(team, v, h)),
+                attack_buff: h
+                    .and_then(|h| h.runtime.empowered)
+                    .filter(|(_, until)| *until > self.tick())
+                    .map(|(inv, _)| inv.key.slot),
                 release: h.and_then(|h| h.cast.map(|c| c.finish)).unwrap_or(0),
                 spin: h.is_some_and(|h| h.spin.is_some()),
                 dash: h.is_some_and(|h| h.runtime.dash.is_some()),
+                garen_q_active: h
+                    .is_some_and(|h| h.champion == Champion::Garen && h.q_until > self.tick())
+                    || v.swing.is_some_and(|s| s.garen_q_rank.is_some()),
                 marked,
                 id,
                 monster: v.monster,
@@ -604,9 +616,51 @@ impl World {
         }
         Ok(self.tick() - before)
     }
+    // Only arbitrate seats that simultaneously target each other. Keep all
+    // commands of a seat in sequence, including learn + cast in the same tick.
+    // This changes neither future tickets nor the RNG used by combat.
+    fn arbitrate_casts(&mut self) {
+        let t = self.s.tick;
+        if self.s.pending.get(1).is_none_or(|c| c.tick != t) {
+            return;
+        }
+        let mut aims = [0u16; SEATS];
+        let mut conflict = 0u16;
+        let mut n = 0;
+        for c in self.s.pending.iter().take_while(|c| c.tick == t) {
+            n += 1;
+            if let CommandKind::Cast {
+                target: Some(id), ..
+            } = c.kind
+                && let Some(other) = self.s.units.get(id).and_then(|u| u.seat)
+                && other != c.seat
+            {
+                aims[c.seat as usize] |= 1 << other;
+                if aims[other as usize] & (1 << c.seat) != 0 {
+                    conflict |= (1 << other) | (1 << c.seat);
+                }
+            }
+        }
+        if conflict == 0 {
+            return;
+        }
+        let salt = crate::settle::permute(self.s.cfg.seed ^ u64::from(t).rotate_left(32));
+        let mut seats: Vec<u8> = (0..SEATS as u8)
+            .filter(|s| conflict & (1 << s) != 0)
+            .collect();
+        let mut rank = std::array::from_fn::<_, SEATS, _>(|i| i as u8);
+        let positions = seats.clone();
+        seats.sort_unstable_by_key(|s| crate::settle::permute(salt ^ u64::from(*s)));
+        for (seat, pos) in seats.into_iter().zip(positions) {
+            rank[seat as usize] = pos;
+        }
+        self.s.pending.make_contiguous()[..n]
+            .sort_unstable_by_key(|c| (rank[c.seat as usize], c.seq));
+    }
     fn advance(&mut self) -> Result<(), Reject> {
         let tick = self.tick();
         self.trace.clear();
+        self.s.effects.upkeep(tick, &mut self.s.units);
         self.s
             .barriers
             .retain(|b| b.expires > tick && b.capacity > 0.);
@@ -619,6 +673,7 @@ impl World {
         if matches!(self.s.cfg.map, MapKind::Teamfight | MapKind::Barrage) {
             self.load_case_orders()
         }
+        self.arbitrate_casts();
         while self.s.pending.front().is_some_and(|c| c.tick == tick) {
             let c = self.s.pending.pop_front().unwrap();
             let result = self.apply(c);

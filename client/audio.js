@@ -106,14 +106,31 @@ const RiftSounds={
 const LocalSound=(()=>{
   const playing=new Set(),root='./client/assets/audio/';let enabled=false;
   const ahri={Q:'orb',W:'fox-fire',E:'charm',R:'spirit-rush'};
+  let chime=null;
+  function lastHit(){
+    if(!chime||chime.state!=='running')return;
+    const t=chime.currentTime,osc=chime.createOscillator(),gain=chime.createGain();
+    osc.frequency.setValueAtTime(1360,t);
+    osc.frequency.exponentialRampToValueAtTime(1860,t+.075);
+    gain.gain.setValueAtTime(0,t);
+    gain.gain.linearRampToValueAtTime(.032,t+.005);
+    gain.gain.exponentialRampToValueAtTime(.0001,t+.15);
+    osc.connect(gain);gain.connect(chime.destination);osc.start(t);osc.stop(t+.16)
+  }
   function toggle(button){
     enabled=!enabled;
+    if(enabled&&globalThis.AudioContext){
+      chime??=new AudioContext();
+      chime.resume().catch(()=>{})
+    }else if(chime)chime.suspend().catch(()=>{});
     button.textContent=enabled?'音效開':'音效關';
     button.setAttribute('aria-pressed',enabled);
     if(!enabled){for(const a of playing)a.pause();playing.clear()}
   }
   function frame(f,focus){
     if(!enabled)return;
+    if(f.events.some(e=>e.kind==='LastHit'&&f.tick-e.tick<=10&&
+      e.source?.slot===f.me.id.slot&&e.source.generation===f.me.id.generation))lastHit();
     for(const e of f.events){
       if(f.tick-e.tick>3||!e.source||playing.size>=6)continue;
       const u=f.units.find(v=>v.id.slot===e.source.slot&&v.id.generation===e.source.generation);
@@ -122,7 +139,7 @@ const LocalSound=(()=>{
       if(d>2050)continue;
       const name=u.champion?.toLowerCase(),slot=e.kind?.Release;
       let family='';
-      if(e.kind==='Basic')family=name==='ahri'?'ahri-attack':u.monster==='Baron'?'baron-basic':name+'-aa';
+      if(e.kind===(u.champion?'BasicRelease':'Basic'))family=name==='ahri'?'ahri-attack':u.monster==='Baron'?'baron-basic':name+'-aa';
       if(slot)family=name==='ahri'?'ahri-'+ahri[slot]:name==='lux'&&slot==='Q'?'lux-binding':name==='ashe'&&slot==='E'?'hawkshot-cast':name+'-'+slot.toLowerCase();
       const files=RiftSounds[family];if(!files)continue;
       const a=new Audio(root+files[e.id%files.length]);a.volume=.16*(1-d/2050);

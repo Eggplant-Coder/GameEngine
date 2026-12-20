@@ -52,7 +52,22 @@ with Host.published(threads=1) as host:
 
 ## 封包
 
-LSB1 1.3 的 `teams` 每列為 284 bytes。每隊的 `tab_champions` 包含十位英雄的類型，未見過的敵人使用 u32 最大值。`tab_items` 依絕對席位排列十組六格 u16 裝備編號，0 表示空格。Python 用 `batch.teams[row, seat // 5]["tab_items"].reshape(10, 6)` 讀取。WASM 與原生前台的對應欄位為 `frame.tab[i].items`。
+### 普攻與尾刀事件
+
+| 事件 | 時機 | 用途 |
+| --- | --- | --- |
+| `Basic` | 普攻前搖開始 | 起手動畫。這時還可能取消普攻 |
+| `BasicRelease` | 英雄普攻完成前搖 | 出手音效。遠程彈道可繼續飛行，近戰在同刻進入結算 |
+| `Hit` | 傷害結算 | 判讀實際傷害。遠程普攻的目標可能在命中前死亡 |
+| `LastHit` | 英雄取得兵線小兵的補兵歸屬 | 只發給獲獎一方，`source` 是獲獎者，`value` 是金額。金錢統計仍使用 `Gold`，不可重複加總 |
+
+### 隊伍觀測
+
+LSB1 1.5 的 `teams` 每列為 404 bytes。每隊的 `tab_champions` 包含十位英雄的類型，未見過的敵人使用 u32 最大值。`tab_items` 依絕對席位排列十組六格 u16 裝備編號，0 表示空格。Python 用 `batch.teams[row, seat // 5]["tab_items"].reshape(10, 6)` 讀取。WASM 與原生前台的對應欄位為 `frame.tab[i].items`。
+
+每隊的 `cast_slot` 有 10 個 u32，按絕對席位排列。0 表示未見施法動作，1 至 4 對應 QWER。`cast_facing` 有 20 個 f32，每席一組 x、y 朝向，無方向或不可見時為零。這兩欄取自隊伍當前畫面中的 `cast_pose`，不帶時間。前端與 Adapter 共用 [abilities.json](../content/abilities.json) 的 `indicator` 顯示設定。
+
+`units.casting` 反映引擎的 CastState，原始資料用 0 至 3 表示 QWER，未施法用 u32 最大值。達瑞斯 Q 允許移動，會有 `cast_pose` 而無阻擋移動的 CastState。請勿將管理管線的原始 `casting`、`release` 或施法計時直接提供給模型。
 
 `ally_ultimate_ready` 是 u32 遮罩，位元 i 表示己方席位 i 已學習 R 且冷卻完成，包含可再次施放的狀態。敵方位元固定為零。這個燈號不檢查魔力、控制效果或目標。前台只顯示隊友的燈號。可信任協調端若請求多席資料，須依觀看角色分開傳遞個人冷卻資訊。
 
