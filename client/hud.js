@@ -83,7 +83,7 @@ const RiftHUD=(()=>{
      this.view=view;this.send=input;this.switch=seat;
      this.f=null;this.ready=0;this.name='';this.prevShop='';this.chosen=1055;this.sale=-1;this.filter=0;this.selected=null;
      this.portraits=champs.map(v=>{const p=new Image();p.src=v.skin;return p});
-     this.map=new Image();this.map.src='data:image/webp;base64,'+RiftSource.data.mini;
+     this.map=new Image();this.map.src='./client/assets/maps/rift-minimap.webp';
      this.mapCanvas=$('mini');this.mapCtx=this.mapCanvas.getContext('2d');
      this.mapCanvas.width=this.mapCanvas.height=540;
      $('gold').onclick=()=>this.shop();$('sell').onclick=()=>{if(this.sale>=0)this.send({Sell:this.sale})};

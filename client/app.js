@@ -89,9 +89,8 @@
        event(m)
      };
      worker.onerror=e=>{const ex=new Error('對局核心載入失敗　'+e.message);reject(ex);error(ex)};
-     const wasm=decode(RiftRuntime.wasm),grid=decode(RiftSource.data.nav).buffer;
-     const data={grid,layout:RiftSource.data.layout,meta:RiftSource.data.meta,heroes:RiftContent.champions,items:RiftContent.items};
-     worker.postMessage({op:'init',data,wasm},[wasm.buffer,grid]);
+     const wasm=decode(RiftRuntime.wasm);
+     worker.postMessage({op:'init',data:playerConfig(),wasm},[wasm.buffer]);
    })
  }
  function choose(i){

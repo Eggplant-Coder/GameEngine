@@ -23,7 +23,7 @@ Windows 本機 5v5 模擬器。Rust 負責對局規則，瀏覽器以 Three.js �
 
 | 想做什麼 | 開啟檔案 |
 | --- | --- |
-| 用鍵鼠玩一局 | [啟動峽谷對戰.cmd](啟動峽谷對戰.cmd) 會以獨立 Chrome 或 Edge 設定檔開啟選角頁。進場後其餘九席由內建控制器操作 |
+| 用鍵鼠玩一局 | [啟動峽谷對戰.cmd](啟動峽谷對戰.cmd) 會以獨立 Chrome 或 Edge 設定檔開啟選角頁。進場後其餘九席由[本機規則控制器](client/controller.js)操作 |
 | 直接在瀏覽器玩 | [峽谷對戰.html](峽谷對戰.html) 使用 Web Worker 和 WebAssembly，每個視窗獨立執行一局。需要 WebGL 2、S3TC 與 Worker 支援 |
 | 查閱目前打包的數值 | [引擎數值.html](引擎數值.html) 可查英雄成長、各級技能、道具配方、野怪與建築 |
 | 邊玩邊跑背景對局 | [前台對戰與20場背景.cmd](前台對戰與20場背景.cmd) 由一個原生主機管理前台 1 局和背景 20 局 |
@@ -57,7 +57,7 @@ Windows 本機 5v5 模擬器。Rust 負責對局規則，瀏覽器以 Three.js �
 | 建築、塔射程、塔皮、泉水 | [lane.json](content/lane.json) | `forts`、`turret_range`、`turret_as`、`plate_gold`、`fountain_range` |
 | 野怪數值、拉脫、增益效果 | [jungle.json](content/jungle.json) | `monsters`、`soft_time`、`soft_heal`、`reset_grace`、`baron_time` |
 | 龍魂、遠古龍、巴龍強化、召喚物 | [objectives.json](content/objectives.json) | `souls`、`elder_execute`、`baron_`、`merc_`、`mite_` |
-| 出生點、路線、建築與營地座標 | [geometry.json](content/geometry.json) | `spawns`、`paths`、`forts`、`camps`。重新執行 [geometry.py](content/geometry.py) 會從地圖來源覆寫這份檔案 |
+| 出生點、路線、建築與營地座標 | [geometry.json](content/geometry.json) | `spawns`、`paths`、`forts`、`camps`。依 [rift-layout.json](client/assets/maps/rift-layout.json) 和 [rift-camps.json](client/assets/maps/rift-camps.json) 執行 [geometry.py](content/geometry.py) 重建 |
 | 導航網格、場景、模型和圖示 | [地圖資源](client/assets/maps/) · [素材清單](client/ASSETS.md) | `rift-layout.json`、`rift-nav.bin`、`rift-nav.json`、`scene/`、`client/assets/models/` |
 
 ### 鏡頭、介面與啟動參數
@@ -66,6 +66,7 @@ Windows 本機 5v5 模擬器。Rust 負責對局規則，瀏覽器以 Three.js �
 | --- | --- | --- |
 | 遊戲鏡頭 | [client/view.js](client/view.js) 的 `PerspectiveCamera`、`cam()` | 垂直 FOV 40°、俯角 56°、距離 2306、瞄準高度固定為 0。選角預覽使用另一組數值 |
 | 畫面解析度、移動插值 | [client/view.js](client/view.js) 的 `resize()`、[client/interpolate.js](client/interpolate.js) | 像素比例隨視窗調整。一般遊玩保留 5 份位置樣本，插值延遲 1.25 Tick |
+| 電腦玩家 | [controller.js](client/controller.js) · [player-input.js](client/player-input.js) | 分路、出裝、尾刀、施法、打野與撤退。每秒決策 8 次，輸出 2D 玩家動作 |
 | 鍵盤、滑鼠、點選範圍 | [client/app.js](client/app.js) · [client/view.js](client/view.js) | `inputs()` 綁定鍵鼠，`issue()` 和 `order()` 送出指令，`hit()` 判定螢幕點選 |
 | HUD、小地圖、商店、音效 | [hud.js](client/hud.js) · [rift.css](client/rift.css) · [audio.js](client/audio.js) | HUD 元件和資料顯示、樣式、音效事件 |
 | 單局種子與瀏覽器 | [client/app.js](client/app.js) · [python/launch.py](python/launch.py) | 選角頁按進場預設隨機取種子，可在網址附加 `?seed=7001` |
@@ -119,15 +120,16 @@ with Host.published(threads=1) as host:
 
 ## 從 Git 建置
 
-使用 Windows x64、Rust stable MSVC、Windows SDK、Node.js 24 以上及 Python 3.12 以上。在倉庫根目錄開啟 PowerShell。首次下載依賴需要網路，建置完成後可離線遊玩。
+只需這個倉庫。Windows x64 請先安裝 Rust stable MSVC、Windows SDK、Node.js 24 以上與 Python 3.12 以上。從倉庫根目錄執行下列 PowerShell 命令。第一次需要網路下載 Cargo 套件、TypeScript 和 Three.js 附加模組。建置完成後可離線遊玩。
 
 ```powershell
 rustup target add wasm32-unknown-unknown
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\run.ps1 release
+.\run.ps1 package
+.\啟動峽谷對戰.cmd
 ```
 
-[run.ps1](run.ps1) 的 `release` 會打包原生版和瀏覽器版。可用 `ENGINE_PYTHON` 指定 Python 執行檔。請保留 `play/`、`client/` 和入口檔的相對路徑。舊存檔或回放需要相符的規則版本。
+[run.ps1](run.ps1) 的 `package` 會建置 Windows 原生主機、WASM 和本機瀏覽器資料包，核對版本、地圖與玩家輸入。`release` 另執行完整回歸套件。以 `ENGINE_PYTHON` 指定其他 Python 執行檔。若只需 Rust 核心，可用 `cargo build --release --locked -p sim-host` 和 `cargo build --release --locked -p sim-web --target wasm32-unknown-unknown`。
 
-地圖、模型、圖示、動作和內建控制器來自專案提供的 Web-LOL。玩法數值依據英文版 League of Legends Wiki 的召喚峽谷條目，修訂與來源記錄在[內容資料表](content/README.md)。
+[地圖與美術資源](client/ASSETS.md) 已存放在 `client/assets`，沿用工作區提供的 Web-LOL 素材。建置和遊戲都不需要下載 Web-LOL。原始碼倉庫不含 `play/` 建置產物。請保留 `play/`、`client/` 和入口 HTML 的相對路徑。舊存檔或回放需要相符的規則版本。

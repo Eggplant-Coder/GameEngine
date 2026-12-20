@@ -18,19 +18,20 @@ def verify():
     for name in v['content']:
         assert tables[Path(name).stem]==load(ENGINE/'content'/name),name
     assert tables['kernel_sha256']==v['wasm']
-    assert tables['reference_sha256']==v['controller']
+    assert tables['controller_sha256']==v['controller']
     assert sha((ENGINE/'protocol/schema.json').read_bytes())==v['schema']
     assert sha((PLAY/'sim-host.exe').read_bytes())==v['binary']
-    assert sha((ENGINE/'client/reference-adapter.js').read_bytes())==v['controller_adapter']
+    assert sha((ENGINE/'client/player-input.js').read_bytes())==v['controller_adapter']
     api=json.loads((PLAY/'runtime.js').read_text('utf8').split('=',1)[1].strip().removesuffix(';'))
     assert sha(base64.b64decode(api['wasm']))==v['wasm']
-    for name in ('reference-adapter.js','core.js','worker.js'):
+    for name in ('controller.js','player-input.js','core.js','worker.js'):
         assert (ENGINE/'client'/name).read_text('utf8') in api['worker'],name
-    assert (PLAY/'reference.js').read_text('utf8') in api['worker']
-    digest=hashlib.sha256()
-    for name in load(PLAY/'modules.json')['paths']:
-        digest.update(name.replace('client/vendor/web-lol/', 'practice/web-lol-main/').encode());digest.update((ROOT/name).read_bytes())
-    assert digest.hexdigest()==v['controller']
+    assert sha((ENGINE/'client/controller.js').read_bytes())==v['controller']
+    terrain=json.loads((PLAY/'terrain.js').read_text('utf8').split('=',1)[1].strip().removesuffix(';'))
+    assert terrain['layout']==load(ASSETS/'maps/rift-layout.json')
+    assert terrain['meta']==load(ASSETS/'maps/rift-nav.json')
+    start,size=terrain['meta']['sections']['heights']
+    assert base64.b64decode(terrain['heights'])==(ASSETS/'maps/rift-nav.bin').read_bytes()[start:start+size]
     assert sha((ASSETS/'maps/rift-nav.bin').read_bytes())==v['nav']
     models=load(PLAY/'models.json')
     for key,stamp in models.items():

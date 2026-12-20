@@ -1,44 +1,95 @@
-// Adapter invariants against the unmodified controller's public world reads.
-const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
-const root=path.resolve(__dirname,'..');
-require('../play/reference.js');require('../client/reference-adapter.js');require('../client/core.js');
-const load=p=>fs.readFileSync(path.resolve(root,p)),json=p=>JSON.parse(load(p));
-const read=name=>load('client/assets/maps/'+name);
-const wasm=load('target/wasm32-unknown-unknown/release/sim_web.wasm');
-const config={heroes:json('content/champions.json'),items:json('content/items.json'),seed:7001,
-  layout:JSON.parse(read('rift-layout.json')),meta:JSON.parse(read('rift-nav.json')),grid:Uint8Array.from(read('rift-nav.bin')).buffer};
-const w=new WasmRift(wasm);w.start(config.seed,null);
-const blue=new ReferenceSeats(config,'blue',1023);
-const observation=w.team('Blue',1023);
-const own=observation.shared.units.find(q=>q.kind==='Turret'&&q.site===10);
-assert(own&&!own.vulnerable);
-blue.update(observation);
-assert.equal(blue.ref.targetable(blue.sites[10]),false);
-// Simulated network delta: the hidden outer tower is gone; the authoritative
-// visible next tower now reports itself as vulnerable.
-observation.shared.units=observation.shared.units.filter(q=>q.site!==13||q.kind!=='Turret');
-own.vulnerable=true;
-blue.update(observation);
-assert.equal(blue.ref.targetable(blue.sites[10]),true);
-// Reusing a slot must not turn the previous controller target into a different unit.
-const sample={...own,id:{slot:45,generation:1},kind:'Melee',site:null,seat:null};
-observation.shared.units.push(sample);
-blue.update(observation);
-const prior=blue.entities.get(blue.entityKey(sample.id));
-sample.id={slot:45,generation:2};sample.kind='Caster';
-blue.update(observation);
-assert.equal(blue.handles.has(prior.id),false);
-assert.equal(blue.entities.get(blue.entityKey(sample.id)).kind,'caster');
-for(const team of ['blue','red']){
- for(let seat=0;seat<10;seat++){
-   const adapter=new ReferenceSeats(config,team,1023^(1<<seat));
-   const frame=w.team(team==='blue'?'Blue':'Red',adapter.mask);
-   const actions=adapter.update(frame);
-   assert(actions.every(c=>c.seat!==seat&&(c.seat<5)===(team==='blue')));
-   assert(actions.some(c=>c.kind.Move));
- }
+// Offline verification of the player's action boundary using the packaged game.
+const assert=require('node:assert/strict');
+require('../play/data.js');
+require('../play/runtime.js');
+require('../client/core.js');
+require('../client/controller.js');
+require('../client/player-input.js');
+const w=new WasmRift(Buffer.from(RiftRuntime.wasm,'base64')),data=RiftContent;
+w.start(7001,null);
+const blue=new PlayerSeats(data,'Blue',31);
+const observation=w.team('Blue',31);
+const actor=observation.actors[0], pos={x:200,y:400},id={slot:45,generation:1};
+const creep={...observation.shared.units[0],champion:null,seat:null,kind:'Melee',team:'Red',attackable:true,
+  id,pos,radius:48,hp:340,max_hp:450};
+const rival={...creep,kind:'Hero',champion:'Darius',id:{slot:7,generation:2},pos:{x:380,y:400}};
+const resolve=(op,x=300,units=[creep,rival],name='MasterYi')=>
+  blue.resolve({op,point:[x,400]},actor,name,units,true);
+assert.deepEqual(resolve('RightClick',315,[creep]),{Attack:id});
+assert.deepEqual(resolve('RightClick',316,[creep]),{Move:{x:316,y:400}});
+assert.deepEqual(resolve('RightClick',285),{Attack:id});
+assert.deepEqual(resolve('RightClick',300),{Attack:rival.id});
+assert.deepEqual(resolve('RightClick',300,[rival,creep]),{Attack:rival.id});
+assert.deepEqual(resolve('Q',285).Cast.target,id);
+assert.deepEqual(resolve('R',285,[creep,rival],'Garen').Cast.target,rival.id);
+assert.equal(resolve('R',285,[creep],'Garen'),'Hold');
+assert.equal(resolve('W',285,[creep],'Ashe').Cast.target,null);
+assert.deepEqual(resolve('E',285,[creep],'Morgana').Cast.target,actor.id);
+assert.deepEqual(resolve('AttackMove'),{AttackMove:{x:300,y:400}});
+assert.deepEqual(resolve('D',305,[creep]),{Smite:id});
+assert.equal(resolve('Smite',320,[creep]),'Hold');
+assert.deepEqual(resolve('F'),{Flash:{x:300,y:400}});
+for(const bad of [{op:'Attack',target:id},{op:'RightClick',point:[0,0],target:id},
+  {op:'Move',point:[NaN,2]},{op:'Q',point:[9000,1]},{op:'Hold',seat:3},{op:'Learn',slot:'QQ'}]){
+  assert.throws(()=>blue.resolve(bad,actor,'Ashe',[],false))
 }
-console.log('Topology delta and all ten human seat masks passed');
+const fort={...creep,kind:'Turret',attackable:false};
+assert.ok(resolve('RightClick',300,[fort]).Move);
+fort.attackable=true;
+assert.deepEqual(resolve('RightClick',300,[fort]),{Attack:id});
+const replacement={...creep,id:{...id,generation:2}};
+assert.deepEqual(resolve('RightClick',300,[replacement]),{Attack:replacement.id});
+assert.ok(resolve('RightClick',300,[]).Move);
+const clock=[];
+const recorder=new PlayerSeats(data,'Blue',1,()=>({decide(obs){
+  assert.doesNotMatch(JSON.stringify(obs),/"(id|target|seat|owner|generation|route|order|last_seq)":/);
+  clock.push(obs.tick);
+  return {op:'Hold'}
+}}));
+w.start(7001,[recorder]);
+w.run(60);
+assert.deepEqual(clock,[0,8,15,23,30,38,45,53]);
+w.start(7001,null);
+for(const team of ['Blue','Red'])for(let seat=0;seat<10;seat++){
+  const adapter=new PlayerSeats(data,team,1023^(1<<seat));
+  const frame=w.team(team,adapter.mask),first=team==='Blue'?0:5;
+  const actions=adapter.update(frame);
+  assert.equal(actions.length,5-Number(seat>=first&&seat<first+5));
+  assert(actions.every(c=>c.seat!==seat&&c.seat>=first&&c.seat<first+5&&c.kind.Buy));
+  adapter.mask=0;
+  assert.deepEqual(adapter.update(frame),[]);
+}
+// Full bags cannot use slots reserved for a sibling ingredient.
+const bot=new LanePlayer(data,'Blue','bot');
+assert.equal(bot.shop({champion:'Ashe',gold:350,items:[1055,3006,6672,3153,6670,3035]}),null);
+assert.deepEqual(bot.shop({champion:'Ashe',gold:3500,items:[1055,3006,6672,3153,6670,3035]}),{op:'Buy',item:3036});
+assert.equal(bot.shop({champion:'Ashe',gold:350,items:[1055,3006,6672,3153,6670,1036]}),null);
+// Same masked inputs and coordinate actions used by the actual player worker.
+const me={champion:'Ashe',x:0,y:0,hp:600,max_hp:600,range:600,radius:65,ad:60,
+  level:6,items:[],mana:0,max_mana:300,attackWait:0,charging:null,gold:0,
+  can:{locomotion:true,attack:true,cast:[false,false,false,false],learn:[],recall:true}};
+const ctx={me,tick:3000,units:[],projectiles:[]};
+const foe={kind:'Caster',team:'Red',x:290,y:-290,lane:2,attackable:true,armor:0,radius:48,shield:0,hp:30};
+const mid=new LanePlayer(data,'Blue','mid');
+const minions=[foe,{...foe,hp:150,x:90,y:-90}];
+assert.deepEqual(mid.decide({...ctx,units:minions}),{op:'RightClick',point:[290,-290]});
+assert.deepEqual(mid.decide({...ctx,me:{...me,windup:true},units:minions}),{op:'Hold'});
+assert.deepEqual(mid.decide({...ctx,me:{...me,hp:80}}).op,'Move');
+assert.deepEqual(mid.decide({...ctx,tick:3200,me:{...me,hp:80}}).op,'Recall');
+const incoming={x:-270,y:0,dx:1,dy:0,speed:1200,radius:60};
+const dodge=mid.decide({...ctx,tick:3600,projectiles:[incoming]});
+assert.equal(dodge.op,'Move');assert.equal(dodge.point[0],0);
+assert(Math.abs(dodge.point[1])>incoming.radius+me.radius);
+const nearTower={...foe,kind:'Turret',x:450,y:-450,range:750,radius:88};
+const escape=mid.decide({...ctx,tick:3800,units:[nearTower]});
+assert.equal(escape.op,'Move');assert(escape.point[0]<0&&escape.point[1]>0);
+const escort={...foe,team:'Blue',attackable:false,lane:1};
+assert.deepEqual(mid.decide({...ctx,tick:3808,units:[nearTower,escort]}),{op:'RightClick',point:[450,-450]});
+const jungler=new LanePlayer(data,'Blue','jungle');
+const start=jungler.route[0];
+const setup={...me,...start,champion:'MasterYi',treats:0,can:{...me.can,smite:true}};
+assert.equal(jungler.decide({...ctx,tick:3400,me:setup,units:[{...foe,...start,monster:'Blue',kind:'Monster',max_hp:2000,hp:560}]}).op,'D');
+console.log('Verified 2D actions, slot reuse, target filters, masked HUD, 8 Hz, seat takeover and purchases');
 // No frames are read during contact. Both teams get the Rust TAB history.
 assert.equal(w.submit(5,{Buy:1036}),null);
 w.run(1);

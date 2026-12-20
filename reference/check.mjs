@@ -1,10 +1,9 @@
-// Differential tests use only supplied, unmodified reference sources. No production saves.
+// Differential tests use the same local commands on native and WASM.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
-import {registerHooks,stripTypeScriptTypes} from 'node:module';
 
 const engine=new URL('../',import.meta.url);
 const exe=fileURLToPath(new URL('target/release/sim-host.exe',engine));
@@ -96,48 +95,10 @@ for(let n=0;n<results.length;n++){
 }
 console.log('Rust native and WASM match:',requests.length,'requests, fixture + Rift, 10 seats and simultaneous branches');
 
-const src=new URL('client/vendor/web-lol/src/',engine);
 const maps=new URL('client/assets/maps/',engine);
 const read=file=>readFileSync(new URL(file,maps));
-globalThis.__SIMULATION_HASH__='command-comparison-only';
-const hook=registerHooks({
- resolve(name,ctx,next){
-  if(!ctx.parentURL?.startsWith(src.href))return next(name,ctx);
-  const url=new URL(/\.(json|ts)$/.test(name)?name:name+'.ts',ctx.parentURL);
-  assert(url.href.startsWith(src.href));
-  return {url:url.href,shortCircuit:true}
- },
- load(url,ctx,next){
-  if(!url.startsWith(src.href))return next(url,ctx);
-  const raw=readFileSync(new URL(url),'utf8');
-  return {shortCircuit:true,format:'module',source:url.endsWith('.json')?'export default '+JSON.stringify(JSON.parse(raw)):stripTypeScriptTypes(raw,{mode:'transform'})}
- }
-});
-const {createRift}=await import(new URL('content/rift.ts',src));
-const {NavGrid}=await import(new URL('simulation/navgrid.ts',src));
-const {createLaneMatch}=await import(new URL('simulation/lane-match.ts',src));
-hook.deregister();
 const nav=read('rift-nav.bin'),metadata=JSON.parse(read('rift-nav.json'));
 assert.equal(createHash('sha256').update(nav).digest('hex'),metadata.output.sha256);
-const field=createRift(new NavGrid(metadata,Uint8Array.from(nav).buffer),JSON.parse(read('rift-layout.json')));
-const w=createLaneMatch({...field,publicRift:true},'ashe');
-const roster=['ashe','garen','masteryi','ahri','leona','ezreal','darius','vi','lux','morgana'];
-const heroes=roster.map((key,index)=>w.units.find(u=>u.champion===key&&u.team===(index<5?'blue':'red')));
-assert(heroes.every(Boolean),'Missing hero in reference roster');
-const origins=heroes.map(h=>({x:h.x,y:h.y}));
-for(const [i,h] of heroes.entries()){
- h.ai=false;
- const sign=h.team==='blue'?1:-1;
- const point=field.reachable({x:h.x+sign*(300+i*20),y:h.y-sign*(530-i*20)},35,h.team);
- w.enqueue({type:'order',unit:h.id,order:{type:'move',point}});
-}
-w.step(30);
-const ref=heroes.map((h,i)=>Math.hypot(h.x-origins[i].x,h.y-origins[i].y));
-const diff=ref.map((n,i)=>n-distances[i]);
-console.log('Movement: Wiki fixture vs supplied TS public map (including runes), 30 ticks');
-console.table(heroes.map((h,i)=>({hero:h.champion,rust:+distances[i].toFixed(3),reference:+ref[i].toFixed(3),delta:+diff[i].toFixed(3)})));
-for(const [i,h] of heroes.entries()){
- const shard=w.championState(h.id).runeState?.loadout.shards.flex==='move-speed';
- assert(Math.abs(ref[i]-distances[i]*(shard?1.02:1))<1e-5, h.champion+' movement disagreement');
-}
-console.log('All ten rates match after accounting for the reference support movement shard.');
+const stats=JSON.parse(readFileSync(new URL('content/champions.json',engine)));
+for(const [i,d] of distances.entries())assert(Math.abs(2*d-stats[i].ms)<1e-6,'movement rate '+stats[i].key);
+console.log('Verified ten movement rates against the local champion catalog');

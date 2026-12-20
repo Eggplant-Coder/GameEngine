@@ -36,13 +36,13 @@ def main():
             if src['url']in sources:assert sources[src['url']]==entry
             sources[src['url']]=entry
     browser=[REPO/'峽谷對戰.html',REPO/'引擎數值.html',
-           *(p for p in (ENG/'client/assets').rglob('*') if p.is_file()),
+           *(p for p in (ENG/'client/assets').rglob('*') if p.is_file() and p!=ENG/'client/assets/maps/scene/nav.js'),
            *(ENG/'client').glob('*.js'),*(ENG/'client').glob('*.css'),
-           *(ENG/'play'/file for file in ('three.js','data.js','runtime.js','models.json','reference.js'))]
+           *(ENG/'play'/file for file in ('three.js','data.js','runtime.js','models.json','terrain.js'))]
     browser_files={p.relative_to(REPO).as_posix():sha(p) for p in browser}
     manifest=dict(**info,browser_files=browser_files,rules=native,schema=STAMP.hex(),wire=[SCHEMA['major'],SCHEMA['minor']],
-        binary=sha(dest),wasm=sha(wasm),ldb=sha(pack),controller=json.loads((ENG/'play/modules.json').read_bytes())['reference'],
-        controller_adapter=sha(ENG/'client/reference-adapter.js'),
+        binary=sha(dest),wasm=sha(wasm),ldb=sha(pack),controller=sha(ENG/'client/controller.js'),
+        controller_adapter=sha(ENG/'client/player-input.js'),
         nav=sha(REPO/'client/assets/maps/rift-nav.bin'),
         content={p.name:sha(p)for p in sorted(root.glob('*.json'))},wiki=sources)
     (ENG/'play/version.json').write_text(json.dumps(manifest,indent=2,sort_keys=True,ensure_ascii=False)+'\n',encoding='utf8')

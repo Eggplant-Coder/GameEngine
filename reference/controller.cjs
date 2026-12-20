@@ -1,22 +1,35 @@
-// Test only the ABI of the supplied decision code. No training, optimization or weight I/O.
+// Test only the ABI of the local rule controller. No training, optimization or weight I/O.
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const root=path.resolve(__dirname,'..');
-require('../play/reference.js');require('../client/reference-adapter.js');require('../client/core.js');
-const load=p=>fs.readFileSync(path.resolve(root,p)),json=p=>JSON.parse(load(p));
-const read=name=>load('client/assets/maps/'+name);
+require('../play/data.js');require('../client/controller.js');require('../client/player-input.js');require('../client/core.js');
+const load=p=>fs.readFileSync(path.resolve(root,p));
 const wasm=load('target/wasm32-unknown-unknown/release/sim_web.wasm');
-const config={heroes:json('content/champions.json'),items:json('content/items.json'),seed:Number(process.argv[5]||7001),
-  layout:JSON.parse(read('rift-layout.json')),meta:JSON.parse(read('rift-nav.json')),grid:Uint8Array.from(read('rift-nav.bin')).buffer};
+const config=RiftContent,seed=Number(process.argv[5]||7001);
 const w=new WasmRift(wasm);
 const seconds=Number(process.argv[2]||120),human=Number(process.argv[3]||-1);
 const mask=human<0?1023:1023^(1<<human);
-const refs=['blue','red'].map(t=>new ReferenceSeats(config,t,mask));
-w.start(config.seed,refs,{record:true});
+const refs=['Blue','Red'].map(t=>new PlayerSeats(config,t,mask));
+w.start(seed,refs,{record:true});
 const start=performance.now();
-const results=[],checks=[];
+const results=[],checks=[],failed={},failureExamples=[];
+function auditCommands(){
+  for(const seat of [0,5]){
+    const f=w.delta(seat);
+    assert.equal(f.dropped,0,'controller audit missed events');
+    for(const e of f.events)if(e.kind?.Rejected){
+      const name=e.kind.Rejected;
+      failed[name]=(failed[name]||0)+1;
+      if(failureExamples.length<12)failureExamples.push([e.tick,e.source?.slot,e.seq,name]);
+    }
+  }
+}
 try{
   while(!w.terminal&&w.tick<seconds*60){
-    w.run(Math.min(30*60,seconds*60-w.tick));
+    const until=Math.min(w.tick+30*60,seconds*60);
+    while(w.tick<until&&!w.terminal){
+      w.run(Math.min(180,until-w.tick));
+      auditCommands();
+    }
     checks.push({tick:w.tick,hash:w.hash()});
     const seats=w.description.roster.map((key,i)=>{
       const v=w.observe(i,Number.MAX_SAFE_INTEGER).me;
@@ -39,4 +52,4 @@ for(const c of tape.commands){
 }
 fork.run(tape.until-fork.tick);assert.equal(fork.hash(),tape.hash);
 console.log('replay verified',w.tick,tape.commands.length,tape.hash);
-if(process.argv[4])fs.writeFileSync(process.argv[4],JSON.stringify({results,submitted:w.submitted,rejected:w.rejected,hash:tape.hash,winner:w.winner},null,2));
+if(process.argv[4])fs.writeFileSync(process.argv[4],JSON.stringify({results,submitted:w.submitted,rejected:w.rejected,failed,failureExamples,hash:tape.hash,winner:w.winner},null,2));

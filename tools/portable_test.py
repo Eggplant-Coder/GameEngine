@@ -35,7 +35,10 @@ def test_offline_client():
             assert not page.evaluate("RiftTest.stats.errors.length")
             assert not errors, errors
             for asset in (ENGINE / "client/assets/maps/scene").glob("*.js"):
-                assert asset in files, asset
+                if asset.name != "nav.js":
+                    assert asset in files, asset
+            assert ENGINE / "play/terrain.js" in files
+            assert ENGINE / "client/assets/maps/scene/nav.js" not in files
             assert len([f for f in files if f.parent == ENGINE / "play/models"]) == 37
             print(len(files), "unique local files, 37 models, no external resources")
         finally:

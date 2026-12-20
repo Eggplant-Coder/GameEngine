@@ -17,7 +17,6 @@ ENGINE=Path(__file__).resolve().parents[1]
 REPO=ENGINE
 VENDOR=ENGINE/'client/vendor'
 CACHE=ENGINE/'.dev-deps'
-TS=json.loads((VENDOR/'web-lol/package-lock.json').read_bytes())['packages']['node_modules/typescript']
 THREE=json.loads((VENDOR/'three-release.json').read_bytes())
 def prepare(name,meta,files):
     target=CACHE/(name+'-'+meta['version'])
@@ -45,6 +44,7 @@ def prepare(name,meta,files):
     print(name,meta['version'],'sha512 OK')
 if __name__=='__main__':
     subprocess.run([sys.executable,'-B',str(REPO/'tools/storage.py'),'--check-gb','0.25'],check=True)
+    TS=json.loads((VENDOR/'typescript-release.json').read_bytes())
     prepare('typescript',TS,['lib/typescript.js','LICENSE.txt'])
     prepare('three',THREE,['examples/jsm/loaders/GLTFLoader.js','examples/jsm/utils/SkeletonUtils.js',
         'examples/jsm/utils/BufferGeometryUtils.js','LICENSE'])

@@ -49,7 +49,7 @@ def main():
     if '--models' in sys.argv:return
     wasm=(ENG/'target/wasm32-unknown-unknown/release/sim_web.wasm').read_bytes()
     runtime='\n'.join((p.read_text(encoding='utf8') for p in [
-        PLAY/'reference.js',CLIENT/'reference-adapter.js',CLIENT/'core.js',CLIENT/'worker.js']))
+        CLIENT/'controller.js',CLIENT/'player-input.js',CLIENT/'core.js',CLIENT/'worker.js']))
     tables={f:load(ENG/('content/'+f+'.json')) for f in ('champions','abilities','items','geometry','lane','jungle','general','objectives','coverage','selection')}
     if '--groups' in sys.argv:
         groups=Path(sys.argv[sys.argv.index('--groups')+1])
@@ -61,7 +61,15 @@ def main():
     tables['models']=records
     tables['icons']=[p.stem for p in sorted((SOURCE/'icons').glob('*.png'))]
     tables['kernel_sha256']=hashlib.sha256(wasm).hexdigest()
-    tables['reference_sha256']=load(PLAY/'modules.json')['reference']
+    tables['controller_sha256']=hashlib.sha256((CLIENT/'controller.js').read_bytes()).hexdigest()
+    maps=SOURCE/'maps'
+    meta=load(maps/'rift-nav.json')
+    nav=(maps/'rift-nav.bin').read_bytes()
+    if hashlib.sha256(nav).hexdigest()!=meta['output']['sha256']:
+        raise ValueError("Invalid height grid")
+    offset,size=meta['sections']['heights']
+    terrain=dict(meta=meta,heights=encode(nav[offset:offset+size]),layout=load(maps/'rift-layout.json'))
+    store_text(PLAY/'terrain.js','globalThis.RiftTerrainData='+compact(terrain)+';\n')
     store_text(PLAY/'data.js','globalThis.RiftContent='+compact(tables)+';\n')
     store_text(PLAY/'runtime.js','globalThis.RiftRuntime='+compact(dict(wasm=encode(wasm),worker=runtime))+';\n')
     print('offline runtime',len(wasm),'WASM bytes',len(runtime),'JS characters',tables['kernel_sha256'][:16])

@@ -77,8 +77,7 @@ function start(msg){
   }else{
     controlled=msg.mask??(1023^(1<<seat));
     const seed=msg.seed;
-    const data={...config,seed};
-    const sides=['blue','red'].map(team=>new ReferenceSeats(data,team,controlled));
+    const sides=['Blue','Red'].map(team=>new PlayerSeats(config,team,controlled));
     const pressure=['Barrage','Teamfight'].includes(msg.scenario);
     if(pressure)controlled=0;
     game.start(seed,pressure?null:sides,{record:true,map:pressure?msg.scenario:'Rift'})

@@ -33,6 +33,8 @@ enum Request {
         seat: u8,
         mask: u16,
         period: u32,
+        #[serde(default)]
+        decision_clock: bool,
     },
     Action {
         kind: CommandKind,
@@ -235,6 +237,7 @@ fn run(
     let mut costs = vec![];
     let mut lateness = vec![];
     let mut next_control = w.tick();
+    let mut use_decision_clock = false;
     let mut final_sent = false;
     while !stop.load(Ordering::Acquire) {
         let mut first = false;
@@ -245,11 +248,13 @@ fn run(
                     seat: index,
                     mask: m,
                     period: p,
+                    decision_clock,
                 } if index < 10 && m < 1024 && (1..=3600).contains(&p) => {
                     if generation == 0 {
                         seat = index;
                         mask = m;
                         period = p;
+                        use_decision_clock = decision_clock;
                         generation = 1;
                         origin = Instant::now();
                         w.pause(false);
@@ -382,7 +387,12 @@ fn run(
                     &tx,
                     json!({"type":"control","generation":generation,"mask":mask,"groups":[blue,red]}),
                 ) {
-                    next_control = w.tick() + period
+                    next_control = w.tick()
+                        + if use_decision_clock {
+                            interval(w.tick())
+                        } else {
+                            period
+                        }
                 }
             }
         }

@@ -6,6 +6,9 @@
 /tmp/
 /.dev-deps/
 /play/
+# Local Web-LOL inputs and the generated browser navigation adapter.
+/client/vendor/web-lol/
+/client/assets/maps/scene/nav.js
 /reports/*
 !/reports/*.md
 *.writing

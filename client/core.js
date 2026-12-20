@@ -27,7 +27,6 @@ globalThis.WasmRift=class WasmRift {
     this.seq=Array(10).fill(0);this.commands=[];this.record=!!options.record;
     this.route=this.check({op:'create',seed,map:options.map||'Rift',roster:options.roster}).route;
     this.control=control;
-    this.period=control?.[0].period||1;
     this.next=this.tick;
     this.submitted=Array(10).fill(0);this.rejected={};
     this.cursors=Array(10).fill(0);
@@ -50,10 +49,11 @@ globalThis.WasmRift=class WasmRift {
   }
   decisions(){
     if(!this.control||this.tick<this.next)return;
-    this.next=this.tick+this.period;
+    const {hz,sample_hz}=this.description;
+    this.next=Math.ceil((Math.floor(this.tick*sample_hz/hz)+1)*hz/sample_hz);
     for(const side of this.control){
-      const name=side.team==='blue'?'Blue':'Red';
-      if(!(side.mask&(side.team==='blue'?31:992)))continue;
+      const name=side.team;
+      if(!(side.mask&(name==='Blue'?31:992)))continue;
       const state=this.team(name,side.mask);
       for(const input of side.update(state)){
         this.submit(input.seat,input.kind)

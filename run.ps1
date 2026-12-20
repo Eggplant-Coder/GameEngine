@@ -1,4 +1,4 @@
-param([ValidateSet('test','build','check','verify','bench','fmt','release')][string]$Task='verify',
+param([ValidateSet('test','build','check','verify','bench','fmt','release','package')][string]$Task='verify',
       [string]$Python=$env:ENGINE_PYTHON)
 $ErrorActionPreference='Stop'
 $env:PATH = "$env:USERPROFILE\.cargo\bin;$env:PATH"
@@ -25,7 +25,8 @@ try {
         Invoke-EngineTool cargo.exe fmt --all
         return
     }
-    if ($Task -eq 'release') {
+    if ($Task -in 'release','package') {
+        Invoke-EnginePython content/geometry.py '--check'
         Invoke-EngineTool cargo.exe fetch --locked --target x86_64-pc-windows-msvc --target wasm32-unknown-unknown
     }
     if ($Task -in 'check','verify','release') {
@@ -39,24 +40,31 @@ try {
     if ($Task -in 'test','verify','release') {
         Invoke-EngineTool cargo.exe test --locked --offline --workspace
     }
-    if ($Task -in 'build','verify','bench','release') {
+    if ($Task -in 'build','verify','bench','release','package') {
         Invoke-EngineTool cargo.exe build --locked --offline --release -p sim-host
         Invoke-EngineTool cargo.exe build --locked --offline --release -p sim-web --target wasm32-unknown-unknown
     }
-    if ($Task -eq 'release') {
+    if ($Task -in 'release','package') {
         Invoke-EnginePython tools/prepare.py
         Invoke-EngineTool node.exe tools/bundle.mjs
+        Invoke-EnginePython tools/release.py
+        Invoke-EnginePython tools/verify_content.py
+        Invoke-EngineTool node.exe reference/adapter-test.cjs
+        Invoke-EngineTool node.exe reference/terrain.cjs
+    }
+    if ($Task -eq 'release') {
         Invoke-EngineTool cargo.exe test --locked --offline -p sim-core --test rift '--' --ignored
     }
     if ($Task -in 'verify','release') {
         Invoke-EngineTool node.exe --disable-warning=ExperimentalWarning reference/check.mjs
-        Invoke-EngineTool node.exe reference/adapter-test.cjs
+        if ($Task -eq 'verify') {
+            Invoke-EngineTool node.exe reference/adapter-test.cjs
+            Invoke-EngineTool node.exe reference/terrain.cjs
+        }
         Invoke-EnginePython python/test_batch.py
         Invoke-EnginePython python/test_front.py
     }
     if ($Task -eq 'release') {
-        Invoke-EnginePython tools/release.py
-        Invoke-EnginePython tools/verify_content.py
         Invoke-EnginePython python/test_install.py
     }
     if ($Task -eq 'bench') {
