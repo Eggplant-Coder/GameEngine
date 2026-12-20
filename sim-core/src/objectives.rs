@@ -468,6 +468,82 @@ fn lane_target_fixture() -> (World, EntityId, EntityId, EntityId) {
     (w, a, b, hero)
 }
 #[test]
+fn first_wave_stops_for_a_close_hero_on_all_lanes() {
+    for team in [Team::Blue, Team::Red] {
+        for lane in 0..3 {
+            let mut w = game();
+            w.s.tick = at(w.rules.lane.first_wave);
+            w.map_upkeep();
+            let id =
+                w.s.units
+                    .iter()
+                    .find(|(_, u)| u.team == team && u.lane == Some(lane) && u.kind == Kind::Melee)
+                    .unwrap()
+                    .0;
+            let hero = w.actor(if team == Team::Blue { 5 } else { 0 });
+            w.s.units[id].pos = Point::ZERO;
+            w.s.units[hero].pos = Point::new(150., 0.);
+            w.rebuild_index();
+            w.step_ticks(1).unwrap();
+            assert!(w.s.units[id].ghost > w.tick());
+            assert_eq!(
+                w.s.units[id].swing.map(|s| s.target),
+                Some(hero),
+                "{team:?} {lane}"
+            );
+            let hp = w.s.units[hero].hp;
+            w.step_ticks(30).unwrap();
+            assert!(w.s.units[hero].hp < hp);
+        }
+    }
+}
+
+fn opening_lane() -> (World, EntityId, EntityId, EntityId) {
+    let mut w = game();
+    w.s.tick = at(w.rules.lane.first_wave);
+    w.map_upkeep();
+    let [a, b] = [Team::Blue, Team::Red].map(|team| {
+        w.s.units
+            .iter()
+            .find(|(_, u)| u.team == team && u.lane == Some(1) && u.kind == Kind::Melee)
+            .unwrap()
+            .0
+    });
+    let hero = w.actor(5);
+    w.s.units[a].pos = Point::ZERO;
+    w.s.units[hero].pos = Point::new(350., 0.);
+    w.rebuild_index();
+    (w, a, b, hero)
+}
+
+#[test]
+fn opening_help_survives_the_next_march() {
+    let (mut w, a, _, hero) = opening_lane();
+    let ally = w.actor(0);
+    w.s.units[ally].pos = Point::new(-120., 0.);
+    w.rebuild_index();
+    w.march();
+    assert!(matches!(w.s.units[a].order, Order::Move(_)));
+    w.settle(vec![Impact::basic(hero, ally, 50.)]).unwrap();
+    assert_eq!(w.s.units[a].order, Order::Attack(hero));
+    w.march();
+    assert_eq!(w.s.units[a].order, Order::Attack(hero));
+}
+
+#[test]
+fn opening_contact_ends_reduced_hero_acquisition_even_while_ghosted() {
+    let (mut w, a, b, hero) = opening_lane();
+    w.s.units[b].pos = Point::new(300., 0.);
+    w.rebuild_index();
+    w.march();
+    assert_eq!(w.s.units[a].order, Order::Attack(b));
+    w.s.units[b].hp = 0.;
+    w.step_ticks(7).unwrap();
+    assert!(w.s.units[a].ghost > w.tick());
+    assert_eq!(w.s.units[a].order, Order::Attack(hero));
+}
+
+#[test]
 fn minion_acquisition_respects_priority_and_sticky_equal_ranks() {
     let (mut w, a, b, hero) = lane_target_fixture();
     w.march();

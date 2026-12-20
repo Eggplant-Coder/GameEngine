@@ -26,8 +26,8 @@ pub fn read_catalog(bytes: &[u8]) -> Result<Catalog, Reject> {
     use bincode::Options;
     if bytes.len() < 48
         || bytes.len() > 64 * 1024 * 1024
-        || &bytes[..4] != b"LDB3"
-        || bytes[4..8] != 3u32.to_le_bytes()
+        || &bytes[..4] != b"LDB4"
+        || bytes[4..8] != 4u32.to_le_bytes()
         || bytes[8..12] != HZ.to_le_bytes()
     {
         return Err(Reject::WrongVersion);
@@ -63,7 +63,7 @@ pub fn shared_rules() -> Arc<Rules> {
             } = read_catalog(PACK).expect("validated tables");
             let sample = Ldb::open(ASHE_SAMPLE, ASHE_SOURCE).expect("Ashe reference data");
             let volley = sample.spell(1, 2).expect("Ashe W").clone();
-            // LDB1 is an audit fixture. Published skills and their revisions come from LDB3.
+            // LDB1 is an audit fixture. Published skills and their revisions come from LDB4.
             let hash = *include_bytes!(concat!(env!("OUT_DIR"), "/rules.hash"));
             for (c, def) in Champion::ALL.iter().zip(&champions) {
                 assert_eq!(c.key(), def.key)

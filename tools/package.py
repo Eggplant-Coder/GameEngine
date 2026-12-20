@@ -51,6 +51,13 @@ def main():
     runtime='\n'.join((p.read_text(encoding='utf8') for p in [
         PLAY/'reference.js',CLIENT/'reference-adapter.js',CLIENT/'core.js',CLIENT/'worker.js']))
     tables={f:load(ENG/('content/'+f+'.json')) for f in ('champions','abilities','items','geometry','lane','jungle','general','objectives','coverage')}
+    if '--groups' in sys.argv:
+        groups=Path(sys.argv[sys.argv.index('--groups')+1])
+    else:
+        candidates=list((ENG/'target/wasm32-unknown-unknown/release/build').rglob('unit_groups.json'))
+        if len(candidates)!=1:raise RuntimeError('Use tools/release.py to select matching unit groups')
+        groups=candidates[0]
+    tables['unit_groups']=load(groups)
     tables['models']=records
     tables['icons']=[p.stem for p in sorted((SOURCE/'icons').glob('*.png'))]
     tables['kernel_sha256']=hashlib.sha256(wasm).hexdigest()

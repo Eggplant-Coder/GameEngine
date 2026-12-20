@@ -3,7 +3,7 @@
 Each request owns one immutable bytes buffer. Numpy views obtained from a
 Batch keep that buffer alive even if the host receives another frame.
 One coordinator may multiplex N worlds. Do not share the admin pipe with a
-remote controller: give it only the selected team's arrays and seat token.
+remote controller: give it only a filtered, ID-free player view.
 """
 from __future__ import annotations
 import dataclasses
@@ -20,6 +20,7 @@ import numpy as np
 ROOT=Path(__file__).resolve().parents[1]
 SCHEMA_BYTES=(ROOT/'protocol'/'schema.json').read_bytes()
 SCHEMA=json.loads(SCHEMA_BYTES)
+VERSION=(SCHEMA['major'],SCHEMA['minor'])
 STAMP=hashlib.sha256(SCHEMA_BYTES).digest()
 HEADER=struct.Struct(SCHEMA['header'])
 DIR=struct.Struct('<4I')
@@ -65,7 +66,7 @@ class World:
         return (self.owner,self.match_id,self.generation)
 
     def command(self,seat,op,*,slot=0,point=(0.,0.),target=None,item=0,tick=None):
-        """Build one order. Use the team-local id/generation from entities()."""
+        """Build one order. Use (slot, generation) from this world and seat's visible entities()."""
         if not 0<=seat<10:raise ValueError("seat must be 0..9")
         if isinstance(slot,str):slot='QWER'.index(slot.upper())
         self.seq[seat]+=1
@@ -161,7 +162,7 @@ class Host:
             size+=len(data)
         if size>LIMIT:raise EngineError("Capacity")
         stamp=STAMP if op!='hello' else bytes(32)
-        header=HEADER.pack(b'LSB1',1,1,stamp,self.rules,self._id,size,count,OPS[op],len(table),0)
+        header=HEADER.pack(b'LSB1',*VERSION,stamp,self.rules,self._id,size,count,OPS[op],len(table),0)
         packet=b''.join([header,*table,*sections.values()])
         proc=self._proc
         proc.stdin.write(packet)
@@ -175,7 +176,7 @@ class Host:
         read=perf_counter_ns()
         self.last_transport_ns=read-start
         self.bytes_received+=len(raw)+len(data)
-        if len(data)!=n or magic!=b'LSB1' or major!=1 or minor!=1 or ident!=self._id or operation!=OPS[op]:
+        if len(data)!=n or magic!=b'LSB1' or (major,minor)!=VERSION or ident!=self._id or operation!=OPS[op]:
             raise EngineError("wrong or incomplete response")
         if schema!=STAMP or (op!='hello' and rules!=self.rules):raise EngineError("Rebuild sim-host for this protocol and rules")
         if status:raise EngineError(reason(status))

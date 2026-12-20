@@ -19,11 +19,6 @@ fn place(w: &mut World, i: u8, p: Point) {
     w.record_sight()
 }
 fn act(w: &mut World, seat: u8, seq: u64, kind: CommandKind) {
-    let kind = if let CommandKind::Smite(id) = kind {
-        CommandKind::Smite(w.public_id(Team::of(seat), id).unwrap())
-    } else {
-        kind
-    };
     let c = Command {
         route: w.route(),
         seat,

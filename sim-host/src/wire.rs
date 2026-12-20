@@ -14,6 +14,7 @@ pub const HEADER: usize = 96;
 pub const MAX_BYTES: usize = 64 * 1024 * 1024;
 const MAX_WORLDS: usize = 256;
 const SCHEMA: &[u8] = include_bytes!("../../protocol/schema.json");
+const VERSION: [u8; 4] = [1, 0, 3, 0];
 pub const TASKS: u32 = 1;
 pub const CONFIG: u32 = 2;
 pub const COMMANDS: u32 = 3;
@@ -33,7 +34,7 @@ pub const RECEIPTS: u32 = 13;
 pub const HASHES: u32 = 14;
 pub const HEALTH: u32 = 15;
 const STRIDES: [usize; 16] = [
-    0, 48, 24, 48, 1, 56, 320, 120, 244, 56, 24, 56, 24, 24, 32, 240,
+    0, 48, 24, 48, 1, 56, 320, 284, 244, 56, 24, 56, 24, 24, 32, 240,
 ];
 pub(crate) fn code(r: Reject) -> u32 {
     match r {
@@ -106,7 +107,7 @@ pub fn decode(b: &[u8]) -> Result<Packet<'_>, u32> {
     if b.len() < HEADER || b.len() > MAX_BYTES + HEADER || &b[..4] != b"LSB1" {
         return Err(29);
     }
-    if u16_at(b, 4) != 1 || u16_at(b, 6) != 1 {
+    if b[4..8] != VERSION {
         return Err(code(Reject::WrongVersion));
     }
     let op = u16_at(b, 88);
@@ -183,7 +184,7 @@ pub fn build(
     }
     let mut out = Vec::with_capacity(HEADER + bytes);
     out.extend(b"LSB1");
-    out.extend([1, 0, 1, 0]);
+    out.extend(VERSION);
     out.extend(schema_hash());
     out.extend(shared_rules().hash);
     out.extend(id.to_le_bytes());

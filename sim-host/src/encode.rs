@@ -347,6 +347,18 @@ impl Output {
                 self[TEAMS].extend(f.first_event.to_le_bytes());
                 self[TEAMS].extend(f.next_event.to_le_bytes());
                 words(&mut self[TEAMS], f.kills);
+                words(
+                    &mut self[TEAMS],
+                    f.tab
+                        .iter()
+                        .map(|row| row.champion.map_or(NA, |c| c as u32)),
+                );
+                for row in f.tab {
+                    for item in row.items {
+                        self[TEAMS].extend(item.to_le_bytes());
+                    }
+                }
+                self[TEAMS].extend(u32::from(f.ally_ultimate_ready).to_le_bytes());
                 for (u, range) in f.units.iter().zip(masks) {
                     unit(&mut self[UNITS], u, range)
                 }

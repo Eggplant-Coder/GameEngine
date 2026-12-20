@@ -1,7 +1,8 @@
 {
  "name": "Rift local pipe",
+ "entity_identity": "world_slot_generation",
  "major": 1,
- "minor": 1,
+ "minor": 3,
  "header": "<4sHH32s32sQIIHHI",
  "max_bytes": 67108864,
  "op": [
@@ -330,7 +331,7 @@
   },
   "teams": {
    "id": 7,
-   "format": "<IIIIIIIIII12I2IQQ2I",
+   "format": "<IIIIIIIIII12I2IQQ2I10I60HI",
    "fields": [
     ["unit_start","I",1],
     ["unit_count","I",1],
@@ -346,9 +347,12 @@
     ["grubs","I",2],
     ["first_event","Q",1],
     ["next_event","Q",1],
-    ["kills","I",2]
+    ["kills","I",2],
+    ["tab_champions","I",10],
+    ["tab_items","H",60],
+    ["ally_ultimate_ready","I",1]
    ],
-   "stride": 120
+   "stride": 284
   },
   "units": {
    "id": 8,

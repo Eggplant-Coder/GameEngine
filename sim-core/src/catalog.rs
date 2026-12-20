@@ -307,11 +307,102 @@ pub enum Aim {
     Ally,
     Any,
 }
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum UnitGroup {
+    Hero,
+    Minion,
+    Structure,
+    Monster,
+    Ward,
+    Summon,
+}
+
+// Keep the wire order. Every new kind must declare its group here.
+macro_rules! unit_kinds {
+    ($($kind:ident => $group:ident),+ $(,)?) => {
+        #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+        pub enum Kind { $($kind),+ }
+        impl Kind {
+            pub const ALL: &'static [Kind] = &[$(Self::$kind),+];
+            pub const fn group(self) -> UnitGroup {
+                match self { $(Self::$kind => UnitGroup::$group),+ }
+            }
+        }
+    };
+}
+unit_kinds! {
+    Hero => Hero,
+    Melee => Minion,
+    Caster => Minion,
+    Siege => Minion,
+    Super => Minion,
+    Turret => Structure,
+    Inhibitor => Structure,
+    Nexus => Structure,
+    Monster => Monster,
+    Ward => Ward,
+    Summon => Summon,
+}
+
+/// JSON accepts groups and individual kinds. LDB4 stores concrete kinds only.
+#[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]
+pub struct TargetKinds(u32);
+const _: () = assert!(Kind::ALL.len() <= u32::BITS as usize);
+impl TargetKinds {
+    pub fn contains(self, kind: Kind) -> bool {
+        self.0 & (1 << kind as u32) != 0
+    }
+    pub fn is_empty(self) -> bool {
+        self.0 == 0
+    }
+}
+impl FromIterator<Kind> for TargetKinds {
+    fn from_iter<I: IntoIterator<Item = Kind>>(kinds: I) -> Self {
+        Self(kinds.into_iter().fold(0, |bits, k| bits | (1 << k as u32)))
+    }
+}
+impl Serialize for TargetKinds {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let kinds: Vec<_> = Kind::ALL
+            .iter()
+            .copied()
+            .filter(|&k| self.contains(k))
+            .collect();
+        kinds.serialize(serializer)
+    }
+}
+impl<'de> Deserialize<'de> for TargetKinds {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        if !d.is_human_readable() {
+            return Ok(Vec::<Kind>::deserialize(d)?.into_iter().collect());
+        }
+        #[derive(Deserialize)]
+        #[serde(untagged)]
+        enum Selector {
+            Group(UnitGroup),
+            Exact(Kind),
+        }
+        let selectors = Vec::<Selector>::deserialize(d)?;
+        Ok(Kind::ALL
+            .iter()
+            .copied()
+            .filter(|&k| {
+                selectors.iter().any(|s| match s {
+                    Selector::Group(g) => k.group() == *g,
+                    Selector::Exact(kind) => k == *kind,
+                })
+            })
+            .collect())
+    }
+}
 #[derive(Debug, Serialize, Deserialize)]
 pub struct Ability {
     pub program: Program,
     pub name: String,
     pub target: Aim,
+    /// Allowed primary units for a targeted cast. Area and projectile hits are separate.
+    #[serde(default)]
+    pub target_kinds: TargetKinds,
     pub cast: f64,
     pub cost: Vec<f64>,
     pub cd: Vec<f64>,
@@ -555,6 +646,14 @@ impl Ability {
             Delivery::Barrier => &["duration", "base", "range"],
             Delivery::Empower => &["duration", "range_bonus"],
         };
+        let targeted = matches!(self.target, Aim::Enemy | Aim::Ally | Aim::Any);
+        if targeted {
+            if self.target_kinds.is_empty() || !valid("range") {
+                return false;
+            }
+        } else if !self.target_kinds.is_empty() {
+            return false;
+        }
         required.iter().all(|s| valid(s))
             && (!self.has(Modifier::Recast) || valid("speed"))
             && (!self.has(Modifier::Pulse) || valid("period"))

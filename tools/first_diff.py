@@ -72,7 +72,7 @@ class Stream:
     def __exit__(self,*args):self.close()
 
 def explain(x,y):
-    # Compare appeared, vanished or changed entities by team-local generational ID.
+    # Compare visible entities by their world slot and generation.
     first_event=None
     for seat in (0,5):
         a=x.call('observe',seat=seat);b=y.call('observe',seat=seat)

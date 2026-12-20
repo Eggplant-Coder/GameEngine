@@ -110,11 +110,7 @@ impl World {
                 let victim = &self.s.units[b];
                 if (def.target == Aim::Enemy && victim.team == u.team)
                     || (def.target == Aim::Ally && victim.team != u.team)
-                    || victim.kind != Kind::Hero
-                        && !(champion == Champion::MasterYi
-                            && slot == Slot::Q
-                            && !victim.kind.structure()
-                            && victim.kind != Kind::Ward)
+                    || !def.target_kinds.contains(victim.kind)
                 {
                     return Err(Reject::InvalidTarget);
                 }

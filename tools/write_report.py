@@ -40,7 +40,7 @@ def main():
     line()
     line(f"- {machine['os']}，{machine['cpu']}，{machine['physical']} 實體核心、{machine['logical']} 邏輯處理器，{machine['memory']/2**30:.1f} GiB RAM。原生執行 Windows x64。")
     line(f"- 瀏覽器量測採 Chrome 無頭模式，獨立暫存設定檔，WebGL 2，1920 × 1080，DPR 1。渲染器為 {native['graphics']['gpu']}。依遊戲鏡頭採俯角 56°、垂直 FOV 40°、距離 2,306，瞄準高度固定 0。")
-    line(f"- 資料包 LDB3，{data['champions']} 名英雄、{data['abilities']} 筆被動與技能、{data['items']} 件裝備和材料、22 種野怪或形態，{data['sources']} 組英文 PC 召喚峽谷 Wiki 頁面修訂。Web-LOL 的 `{manifest['map']}` 是地圖素材版本。")
+    line(f"- 資料包 LDB4，{data['champions']} 名英雄、{data['abilities']} 筆被動與技能、{data['items']} 件裝備和材料、22 種野怪或形態，{data['sources']} 組英文 PC 召喚峽谷 Wiki 頁面修訂。Web-LOL 的 `{manifest['map']}` 是地圖素材版本。")
     line(f"- 專案邏輯檔案大小 {doc['storage_bytes']/1e9:.3f} GB，包括建置產物、快取和測試紀錄。在 15 GB 上限中保留 1 GB 後，仍可用 {doc['available_after_reserve']/1e9:.3f} GB。")
     line()
     line('## 完整對局與回放')
@@ -238,8 +238,8 @@ def main():
     def catalog(kind,name):
         a=tab[kind]
         return [name,f"{a[0][0]:,}",f"{a[0][4]/1e6:.3f}"]+[f"{median(x[k]for x in a)/1e6:.3f}" for k in [1,2,3,4]]
-    table(['格式','bytes','首輪總計 ms','開檔中位 ms','驗證和解碼 ms','建索引 ms','總計中位 ms'],[catalog('json','7 份 JSON'),catalog('ldb','LDB3')])
-    line('在同一台機器交替讀取 [101 輪](catalog-bench.json)。首輪是程序第一次請求，保留系統磁碟快取。兩套資料都做欄位驗證並建立英雄與道具索引。LDB3 另含 SHA-256 核對。發布版直接內嵌這份表，程序啟動後共享一份規則。')
+    table(['格式','bytes','首輪總計 ms','開檔中位 ms','驗證和解碼 ms','建索引 ms','總計中位 ms'],[catalog('json','7 份 JSON'),catalog('ldb','LDB4')])
+    line('在同一台機器交替讀取 [101 輪](catalog-bench.json)。首輪是程序第一次請求，保留系統磁碟快取。兩套資料都做欄位驗證並建立英雄與道具索引。LDB4 另含 SHA-256 核對。發布版直接內嵌這份表，程序啟動後共享一份規則。')
     line()
     line('## 範圍與未核實項目')
     line()

@@ -326,26 +326,13 @@ pub enum Order {
     AttackMove(Point),
     Attack(EntityId),
 }
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum Kind {
-    Hero,
-    Melee,
-    Caster,
-    Siege,
-    Super,
-    Turret,
-    Inhibitor,
-    Nexus,
-    Monster,
-    Ward,
-    Summon,
-}
+pub use crate::catalog::{Kind, TargetKinds, UnitGroup};
 impl Kind {
     pub fn structure(self) -> bool {
-        matches!(self, Self::Turret | Self::Inhibitor | Self::Nexus)
+        self.group() == UnitGroup::Structure
     }
     pub fn minion(self) -> bool {
-        matches!(self, Self::Melee | Self::Caster | Self::Siege | Self::Super)
+        self.group() == UnitGroup::Minion
     }
 }
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -385,14 +372,22 @@ pub struct Event {
     pub target: Option<EntityId>,
     pub value: f64,
 }
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TabInventory {
+    pub champion: Option<Champion>,
+    pub items: [u16; 6],
+}
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Frame {
     pub kills: [u32; 2],
+    /// Absolute seat bits for this team's learned, cooldown-ready ultimates only.
+    pub ally_ultimate_ready: u16,
     pub route: Route,
     pub tick: u32,
     pub seat: u8,
     pub me: HeroView,
     pub units: Vec<UnitView>,
+    pub tab: [TabInventory; SEATS],
     pub last_seen: Vec<LastSeen>,
     pub projectiles: Vec<ProjectileView>,
     pub areas: Vec<AreaView>,

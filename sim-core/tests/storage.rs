@@ -131,11 +131,36 @@ fn grid_equals_exhaustive_swept_aabb_filter() {
 }
 
 #[test]
+fn groups_expand_to_exact_kinds_and_keep_the_ldb4_layout() {
+    use Kind::*;
+    let minions: TargetKinds = serde_json::from_str(r#"["Minion"]"#).unwrap();
+    let structures: TargetKinds = serde_json::from_str(r#"["Structure"]"#).unwrap();
+    let mixed: TargetKinds = serde_json::from_str(r#"["Siege","Structure","Turret"]"#).unwrap();
+    for &kind in Kind::ALL {
+        assert_eq!(minions.contains(kind), kind.minion());
+        assert_eq!(structures.contains(kind), kind.structure());
+        assert_eq!(mixed.contains(kind), kind == Siege || kind.structure());
+    }
+    assert!(serde_json::from_str::<TargetKinds>(r#"["Hero","Minoin"]"#).is_err());
+    let expected = vec![Melee, Caster, Siege, Super];
+    let bytes = bincode::serialize(&minions).unwrap();
+    assert_eq!(bytes, bincode::serialize(&expected).unwrap());
+    assert_eq!(
+        bincode::deserialize::<TargetKinds>(&bytes).unwrap(),
+        minions
+    );
+    assert_eq!(
+        serde_json::to_value(structures).unwrap(),
+        serde_json::json!(["Turret", "Inhibitor", "Nexus"])
+    );
+}
+
+#[test]
 fn lane_catalog_rejects_legacy_or_invalid_curve_parameters() {
-    assert_eq!(&PACK[..4], b"LDB3");
+    assert_eq!(&PACK[..4], b"LDB4");
     let mut old = PACK.to_vec();
-    old[0..4].copy_from_slice(b"LDB2");
-    old[4..8].copy_from_slice(&2_u32.to_le_bytes());
+    old[0..4].copy_from_slice(b"LDB3");
+    old[4..8].copy_from_slice(&3_u32.to_le_bytes());
     assert!(matches!(read_catalog(&old), Err(Reject::WrongVersion)));
     let mut table = read_catalog(PACK).unwrap();
     let valid = table.lane.super_hp5_last_upgrade;

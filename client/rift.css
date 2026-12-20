@@ -109,6 +109,8 @@ h1{font-size:clamp(20px,1.72vw,32px)}.heading small{font:700 10px Beaufort;lette
 .party{position:absolute;bottom:calc(var(--map) + 15px);right:8px;display:flex;gap:6px;pointer-events:auto}
 .party button{width:clamp(35px,2.6vw,52px);position:relative;border:2px solid #bda365;border-radius:50%;box-shadow:0 2px 4px #0008}
 .party img{width:100%;aspect-ratio:1;border-radius:50%;display:block}
+.party button::after{content:"";position:absolute;top:-7px;left:50%;transform:translateX(-50%);width:9px;height:9px;border-radius:50%;background:#182528;border:1px solid #bda365;box-shadow:0 0 0 1px #061c28}
+.party button.ult-ready::after{background:#84ef79;box-shadow:0 0 0 1px #061c28,0 0 5px #86ed6c99}
 .party i{display:block;height:4px;background:#64d789;border:1px solid #0005}
 .party span{position:absolute;right:-3px;bottom:0;font-size:11px;background:#061c28;color:#dec79b;border-radius:50%;padding:2px 3px}
 .target{position:absolute;left:5px;top:5px;min-width:200px;padding:12px;background:#06151ce5;}

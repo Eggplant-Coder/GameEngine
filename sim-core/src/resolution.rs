@@ -1,6 +1,6 @@
 //! Deterministic many-to-many effect arbitration. No dependency on rendering or control policy.
 //! Changes in this module are made to a local ledger. The world only commits successful batches.
-use super::{EntityId, Kind};
+use super::{EntityId, Kind, UnitGroup};
 use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Copy, Clone, PartialEq, Eq, Debug, Default)]
@@ -16,18 +16,12 @@ impl Capabilities {
     pub const BODY: Self =
         Self(Self::TARGET | Self::COLLISION | Self::DAMAGE | Self::CC | Self::ON_HIT);
     pub fn of(kind: Kind) -> Self {
-        match kind {
-            Kind::Hero
-            | Kind::Melee
-            | Kind::Caster
-            | Kind::Siege
-            | Kind::Super
-            | Kind::Summon
-            | Kind::Monster => Self::BODY,
-            Kind::Turret | Kind::Nexus | Kind::Inhibitor => {
-                Self(Self::TARGET | Self::DAMAGE | Self::COLLISION)
+        match kind.group() {
+            UnitGroup::Hero | UnitGroup::Minion | UnitGroup::Summon | UnitGroup::Monster => {
+                Self::BODY
             }
-            Kind::Ward => Self(Self::TARGET | Self::DAMAGE),
+            UnitGroup::Structure => Self(Self::TARGET | Self::DAMAGE | Self::COLLISION),
+            UnitGroup::Ward => Self(Self::TARGET | Self::DAMAGE),
         }
     }
     pub fn without(self, mask: u16) -> Self {

@@ -23,13 +23,34 @@ fn main() {
     assert!(tables.valid(), "missing sources or invalid catalog values");
     let bytes = bincode::serialize(&tables).unwrap();
     let mut out = Vec::new();
-    out.extend(b"LDB3");
-    out.extend(3u32.to_le_bytes());
+    out.extend(b"LDB4");
+    out.extend(4u32.to_le_bytes());
     out.extend(60u32.to_le_bytes());
     out.extend((bytes.len() as u32).to_le_bytes());
     out.extend(Sha256::digest(&bytes));
     out.extend(bytes);
     let dir = PathBuf::from(env::var_os("OUT_DIR").unwrap());
+    let protocol: serde_json::Value =
+        serde_json::from_slice(&content("../protocol/schema.json")).unwrap();
+    assert_eq!(
+        serde_json::to_value(catalog::Kind::ALL).unwrap(),
+        protocol["units"],
+        "unit kind order must match the binary protocol"
+    );
+    let groups: serde_json::Map<_, _> = catalog::Kind::ALL
+        .iter()
+        .map(|kind| {
+            (
+                format!("{kind:?}"),
+                serde_json::to_value(kind.group()).unwrap(),
+            )
+        })
+        .collect();
+    fs::write(
+        dir.join("unit_groups.json"),
+        serde_json::to_vec(&groups).unwrap(),
+    )
+    .unwrap();
     fs::write(dir.join("rules.ldb"), out).unwrap();
     // Any change to the simulation, numeric inputs or embedded terrain invalidates old snapshots.
     // A change to a unit-test-only module cannot change a normal match.

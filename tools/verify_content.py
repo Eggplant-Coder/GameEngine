@@ -14,6 +14,7 @@ def verify():
     for name,digest in v['browser_files'].items():
         assert sha((ROOT/name).read_bytes())==digest,name
     tables=json.loads((PLAY/'data.js').read_text('utf8').split('=',1)[1].strip().removesuffix(';'))
+    assert set(tables['unit_groups'])==set(load(ENGINE/'protocol/schema.json')['units'])
     for name in v['content']:
         assert tables[Path(name).stem]==load(ENGINE/'content'/name),name
     assert tables['kernel_sha256']==v['wasm']
@@ -40,7 +41,7 @@ def verify():
         assert sha(unpacked)==stamp['sha256']==sha(src.read_bytes()),key
     ldb=(PLAY/'rules.ldb').read_bytes()
     magic,ver,tickrate,n,digest=struct.unpack_from('<4sIII32s',ldb)
-    assert (magic,ver,tickrate,n)==(b'LDB3',3,60,len(ldb)-48)
+    assert (magic,ver,tickrate,n)==(b'LDB4',4,60,len(ldb)-48)
     assert hashlib.sha256(ldb[48:]).digest()==digest and sha(ldb)==v['ldb']
     wiki=v['wiki']
     for url,meta in wiki.items():

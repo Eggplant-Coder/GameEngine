@@ -23,7 +23,7 @@
 | 不同 World、同一席位、指令序號、控制權世代、時間窗口 | [two_worlds.rs](../sim-core/tests/two_worlds.rs)、[host.rs](../sim-core/tests/host.rs) | 過期、重送、越界、越權和跨局目標必須被拒絕。觀測前後狀態雜湊需一致 |
 | 批次的局部失敗、未選席清零、失效把手、舊 NumPy 檢視 | [test_batch.py](../python/test_batch.py)、[wire.rs](../sim-host/tests/wire.rs) | 同一局一批中有壞命令時整批拒收。另一局仍會推進。截短或壞欄位回傳錯誤 |
 | 單一主機、前台獨立時鐘、重連和背景不停 | [test_front.py](../python/test_front.py)、[reconnect_play.py](../tools/reconnect_play.py)、[watch_bench.py](../tools/watch_bench.py) | 前台移交後不可由背景再推進。暫停重載時席位、刻度與雜湊相同，20 個背景時鐘要繼續推進 |
-| 舊版和視野 | [legacy.py](../tools/legacy.py)、[fog_tests.rs](../sim-core/src/fog_tests.rs) | 牆體、草叢、隱形守衛、失去視野和最後可見位置各自核對。隊內編號、失效目標、事件及施法者不得洩漏隱藏資訊 |
+| 舊版和視野 | [legacy.py](../tools/legacy.py)、[fog_tests.rs](../sim-core/src/fog_tests.rs) | 牆體、草叢、隱形守衛、失去視野和最後可見位置各自核對。兩隊共用局內編號，過期或隱藏目標不可指定。原始編號只供可信任端使用 |
 | 觀戰切換與控制分離 | [seat_test.py](../tools/seat_test.py)、[roster_ui.py](../tools/roster_ui.py) | 換隊從當前畫面開始訂閱，同隊沿用該隊的事件游標。切換席位後仍能按鍵操作。回放不能送出指令 |
 | 重播切分和實體排列 | [adapter.rs](../sim-core/tests/adapter.rs)、[stress.rs](../sim-core/src/stress.rs)、[verify_trace.py](../tools/verify_trace.py) | 1 次推 720 刻和 90 次推 8 刻的逐刻摘要相同。復原後反轉記憶體列序，核對命中、公開畫面和狀態雜湊 |
 

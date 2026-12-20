@@ -1,95 +1,36 @@
-//! Team-local handles prevent hidden spawns or arena recycling from leaking
-//! through slot numbers. Only simulation boundaries and event publication
-//! mutate this book. Reading a frame is side-effect free.
+//! Per-team visibility and last known hero positions. Visible references use arena handles.
 use crate::{state::*, *};
-use serde::{Deserialize, Serialize};
-const FIRST_DYNAMIC: u32 = 40;
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
-pub(crate) struct Knowledge {
-    pub heroes: [Option<LastSeen>; SEATS],
-    slots: Vec<Option<(u32, u32)>>,
-    next: u32,
-}
-impl Knowledge {
-    pub fn name(&mut self, id: EntityId) -> EntityId {
-        if id.slot < FIRST_DYNAMIC {
-            return id;
-        }
-        let slot = (id.slot - FIRST_DYNAMIC) as usize;
-        if self.slots.len() <= slot {
-            self.slots.resize(slot + 1, None)
-        }
-        if self.slots[slot].is_none_or(|(g, _)| g != id.generation) {
-            self.slots[slot] = Some((id.generation, FIRST_DYNAMIC + self.next));
-            self.next += 1;
-        }
-        self.lookup(id).unwrap()
-    }
-    fn lookup(&self, id: EntityId) -> Option<EntityId> {
-        if id.slot < FIRST_DYNAMIC {
-            return Some(id);
-        }
-        let &(g, slot) = self
-            .slots
-            .get((id.slot - FIRST_DYNAMIC) as usize)?
-            .as_ref()?;
-        (g == id.generation).then_some(EntityId {
-            slot,
-            generation: 1,
-        })
-    }
-    fn resolve(&self, id: EntityId) -> Option<EntityId> {
-        if id.slot < FIRST_DYNAMIC {
-            return Some(id);
-        }
-        if id.generation != 1 {
-            return None;
-        }
-        self.slots.iter().enumerate().find_map(|(i, s)| {
-            let (generation, key) = (*s)?;
-            (key == id.slot).then_some(EntityId {
-                generation,
-                slot: FIRST_DYNAMIC + i as u32,
-            })
-        })
-    }
-}
 impl World {
-    pub(crate) fn public_id(&self, team: Team, id: EntityId) -> Option<EntityId> {
-        if self.s.battle.is_none() {
-            Some(id)
-        } else {
-            self.s.knowledge[team.side()].lookup(id)
+    pub(crate) fn ally_ultimate_ready(&self, team: Team) -> u16 {
+        let mut mask = 0;
+        let tick = self.tick();
+        for (seat, h) in self.s.heroes.iter().enumerate() {
+            if Team::of(seat as u8) != team || h.rank[3] == 0 {
+                continue;
+            }
+            // A ready recast replaces the initial cooldown during the recast window.
+            // Mana, crowd control and valid targets are not part of the cooldown signal.
+            let runtime = &h.runtime;
+            let ready_at = if runtime.recasts > 0 && runtime.recast_until > tick {
+                runtime.recast_ready
+            } else {
+                h.ready[3]
+            };
+            if ready_at <= tick {
+                mask |= 1 << seat;
+            }
         }
+        mask
     }
-    pub(crate) fn decode_kind(
-        &self,
-        seat: u8,
-        mut cmd: CommandKind,
-    ) -> Result<CommandKind, Reject> {
-        if self.s.battle.is_none() {
-            return Ok(cmd);
-        }
-        if let CommandKind::Attack(target)
-        | CommandKind::Smite(target)
-        | CommandKind::Cast {
-            target: Some(target),
-            ..
-        } = &mut cmd
-        {
-            *target = self.s.knowledge[Team::of(seat).side()]
-                .resolve(*target)
-                .ok_or(Reject::InvalidTarget)?;
-        }
-        Ok(cmd)
-    }
+
     pub(crate) fn record_sight(&mut self) {
         for team in [Team::Blue, Team::Red] {
             let side = team.side();
             for (seat, h) in self.s.heroes.iter().enumerate() {
                 let u = &self.s.units[h.id];
                 if u.team != team && self.visible(team, u) {
-                    self.s.knowledge[side].heroes[seat] = Some(LastSeen {
+                    self.s.enemy_inventory[seat] = Some(h.items);
+                    self.s.last_seen[side][seat] = Some(LastSeen {
                         seat: seat as u8,
                         pos: u.pos,
                         hp: u.hp,
@@ -98,27 +39,10 @@ impl World {
                     });
                 }
             }
-            if self.s.battle.is_none() {
-                continue;
-            }
-            let mut new = Vec::new();
-            for (id, u) in self.s.units.iter() {
-                if id.slot >= FIRST_DYNAMIC
-                    && self.s.knowledge[side].lookup(id).is_none()
-                    && self.visible(team, u)
-                {
-                    new.push((u.serial, id))
-                }
-            }
-            new.sort_unstable();
-            for (_, id) in new {
-                self.s.knowledge[side].name(id);
-            }
         }
     }
     pub(crate) fn seen_positions(&self, team: Team) -> Vec<LastSeen> {
-        self.s.knowledge[team.side()]
-            .heroes
+        self.s.last_seen[team.side()]
             .iter()
             .flatten()
             .filter(|h| !self.visible(team, &self.s.units[self.actor(h.seat)]))
@@ -239,11 +163,7 @@ impl World {
     }
     pub(crate) fn visible_id(&self, team: Team, id: EntityId) -> Option<EntityId> {
         let u = self.s.units.get(id)?;
-        if self.visible(team, u) {
-            self.public_id(team, id)
-        } else {
-            None
-        }
+        self.visible(team, u).then_some(id)
     }
     fn point_shown(&self, team: Team, p: Point) -> bool {
         let mut marker = Unit::blank(Kind::Ward, Team::Neutral, p, 0);
@@ -272,7 +192,7 @@ impl World {
                     Payload::Hawk { .. } => (ProjectileKind::Hawk, None),
                     Payload::Crystal { .. } => (ProjectileKind::Crystal, None),
                 };
-                let target = target.filter(|&id| self.visible_id(team, id).is_some());
+                let target = target.and_then(|id| self.visible_id(team, id));
                 Some(ProjectileView {
                     pos: p.pos,
                     speed: p.speed,
@@ -281,7 +201,7 @@ impl World {
                     dir: target.map_or(p.dir, |id| (self.s.units[id].pos - p.pos).unit()),
                     radius: p.radius,
                     kind,
-                    target: target.and_then(|id| self.public_id(team, id)),
+                    target,
                 })
             })
             .collect()

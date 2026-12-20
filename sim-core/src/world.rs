@@ -135,7 +135,7 @@ impl World {
         self.s.pending.retain(|c| c.seat != seat);
         self.seat(seat)
     }
-    pub fn submit(&mut self, p: Permit, mut c: Command) -> Result<Receipt, Reject> {
+    pub fn submit(&mut self, p: Permit, c: Command) -> Result<Receipt, Reject> {
         if c.route != self.key || p.route != self.key {
             return Err(Reject::StaleWorld);
         }
@@ -160,7 +160,6 @@ impl World {
         if c.kind.point().is_some_and(|q| !q.valid()) {
             return Err(Reject::InvalidPoint);
         }
-        c.kind = self.decode_kind(c.seat, c.kind)?;
         if let Some(id) = c.kind.target() {
             self.validate_target(c.seat, id, matches!(c.kind, CommandKind::Attack(_)))?;
         }
@@ -303,17 +302,12 @@ impl World {
             {
                 continue;
             }
-            let (source, t) = if self.s.battle.is_some() {
-                let names = &mut self.s.knowledge[team.side()];
-                if kind == EventKind::Death
-                    && let Some(i) = t.and_then(|id| self.s.units[id].seat)
-                {
-                    names.heroes[i as usize] = None;
-                }
-                (source.map(|i| names.name(i)), t.map(|i| names.name(i)))
-            } else {
-                (source, t)
-            };
+            if self.s.battle.is_some()
+                && kind == EventKind::Death
+                && let Some(i) = t.and_then(|id| self.s.units[id].seat)
+            {
+                self.s.last_seen[team.side()][i as usize] = None;
+            }
             self.s.events[team.side()].push(Event {
                 id: 0,
                 tick: self.s.tick,
@@ -370,11 +364,9 @@ impl World {
     }
     fn hero_view(&self, seat: u8) -> Result<HeroView, Reject> {
         let hero = self.s.heroes.get(seat as usize).ok_or(Reject::BadSeat)?;
-        let team = Team::of(seat);
         let u = &self.s.units[hero.id];
         let order = match u.order {
             Order::Attack(id) if self.validate_target(seat, id, true).is_err() => Order::Idle,
-            Order::Attack(id) => self.public_id(team, id).map_or(Order::Idle, Order::Attack),
             other => other,
         };
         let runtime = &hero.runtime;
@@ -453,15 +445,32 @@ impl World {
         let me = self.hero_view(seat)?;
         let team = Team::of(seat);
         let u = &self.s.units[me.id];
+        // Start with the opposing roster's last observed equipment. The visible
+        // rows below supply live data for allies and currently revealed enemies.
+        let mut tab = [TabInventory::default(); SEATS];
+        for (i, row) in tab.iter_mut().enumerate() {
+            if Team::of(i as u8) != team
+                && let Some(items) = self.s.enemy_inventory[i]
+            {
+                *row = TabInventory {
+                    champion: Some(self.s.heroes[i].champion),
+                    items,
+                };
+            }
+        }
         let mut units = Vec::with_capacity(self.s.units.len());
         for (id, v) in self.s.units.iter() {
             if !self.visible(team, v) {
                 continue;
             }
-            let h = v.seat.map(|s| &self.s.heroes[s as usize]);
-            let Some(name) = self.public_id(team, id) else {
-                continue;
-            };
+            let h = v.seat.map(|s| {
+                let hero = &self.s.heroes[s as usize];
+                tab[s as usize] = TabInventory {
+                    champion: Some(hero.champion),
+                    items: hero.items,
+                };
+                hero
+            });
             let vulnerable =
                 v.alive() && self.exposed(v) && resolution::Capabilities::of(v.kind).target();
             let attackable = v.team != team && vulnerable;
@@ -501,7 +510,7 @@ impl World {
                 spin: h.is_some_and(|h| h.spin.is_some()),
                 dash: h.is_some_and(|h| h.runtime.dash.is_some()),
                 marked,
-                id: name,
+                id,
                 monster: v.monster,
                 pet: v.pet,
                 empowered: v.empowered,
@@ -556,11 +565,13 @@ impl World {
         });
         Ok(Frame {
             kills,
+            ally_ultimate_ready: self.ally_ultimate_ready(team),
             route: self.key,
             tick: self.tick(),
             seat,
             me,
             units,
+            tab,
             last_seen: self.seen_positions(team),
             projectiles: self.projectile_view(team),
             areas: self.area_view(team),

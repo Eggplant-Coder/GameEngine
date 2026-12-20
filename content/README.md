@@ -1,4 +1,4 @@
-# 內容編輯與證據
+# 遊戲數值與技能設定
 
 [本機數值查閱](../引擎數值.html) 可依英雄和技能階級查看目前資料包，包含艾希 W 的扇形角度圖。調整後重新建置才會影響後續新局。
 
@@ -14,34 +14,50 @@
 | [jungle.json](jungle.json) | 22 種野怪或形態，各 18 級資料，重生、牽引、守衛和召喚師技能 | 初生和重生為秒。按出生時計算全場平均等級並套用最低級別。provisional 另記估算欄位 |
 | [objectives.json](objectives.json) | 大型資源、召喚物、紅藍增益與龍魂 | 數值依效果名稱使用。基礎傷害或治療量後接額外物攻、魔攻、額外生命值三個係數 |
 | [geometry.json](geometry.json) | 由 [geometry.py](geometry.py) 從使用者提供的 Web-LOL 讀取出生點、路徑、建築與營地位置 | X 向右，Y 向下，地圖中心為 0。地形高度另讀原導航資料。座標和模型來源與平衡資料分離 |
-| [coverage.json](coverage.json) | 每個技能的測試重點和已知差異 | A 表示有主要效果的獨立案例。B 表示有主流程，仍有明確近似。兩者都不代表與正式遊戲所有細節一致 |
+| [coverage.json](coverage.json) | 技能實作範圍和已知差異 | 供查閱各技能的簡化項目，技能數值請改 abilities.json |
 
-原始數值採用英文 [LoL Wiki](https://wiki.leagueoflegends.com/en-us/Ashe) 的 PC 召喚峽谷資料。來源欄位保留 URL、頁面 ID、修訂、擷取日、模式與區段。[版本清單](../play/version.json) 彙整頁面修訂與每份 JSON 的 SHA-256。跨頁修訂並非 Riot 單一伺服器版本。模型、地形的版本號只代表素材。
+原始數值採用英文 [LoL Wiki](https://wiki.leagueoflegends.com/en-us/Ashe) 的 PC 召喚峽谷資料。來源欄位保留 URL、頁面 ID、修訂、擷取日、模式與區段。建置產生的 `play/version.json` 彙整頁面修訂與每份 JSON 的 SHA-256。跨頁修訂並非 Riot 單一伺服器版本。模型、地形的版本號只代表素材。
+
+## 指定技的目標
+
+在 [abilities.json](abilities.json) 的同一筆技能資料設定陣營 `target` 和允許的物件類型 `target_kinds`。滑鼠點選先篩掉不合格的物件，再比較點擊位置。Rust 執行指令時會重新判定。
+
+| 技能 | target | target_kinds |
+| --- | --- | --- |
+| 魔甘娜 E | Ally | Hero |
+| 蓋倫 R、達瑞斯 R、菲艾 R | Enemy | Hero |
+| 易大師 Q | Enemy | Hero、Minion、Monster、Summon |
+
+`Ally` 包含自己。`Enemy` 表示非己方，只有清單包含 `Monster` 時才能指定中立野怪。`Any` 允許任一陣營。這三種指定技都需要非空的類型清單和正值的 `stats.range`，其他技能省略清單。
+
+一般規則請使用分組。`Minion` 包含 Melee、Caster、Siege、Super，`Structure` 包含 Turret、Inhibitor、Nexus。要限縮到特定物件時可以直接寫子類。例如 `["Siege", "Structure"]` 只涵蓋砲車與所有建築。各項取聯集。
+
+在 [catalog.rs](../sim-core/src/catalog.rs) 的 `unit_kinds!` 為每種物件指定一個分組。新增成員後，使用該分組的技能會自動納入它，單獨列舉子類的規則則維持原範圍。建置會核對 [通訊協定](../protocol/schema.json) 的類型順序，並匯出相同的分組給前端。LDB4 儲存展開後的子類清單，載入時轉成位元遮罩。
+
+清單只管施法時點選的主要目標。投射物碰撞、範圍效果、彈跳及普攻各自保留原有判定。LDB4 加入這份清單，舊資料包需重新建置。
 
 ## 編輯與打包
 
 1. 核對資料頁、公式提示和模式，更新對應欄位與 source。沒有明確值時，使用有說明的估算欄或暫不提供該機制。
-2. 新增或調整既有效果組合時更新對照測試。直線、去回、光束、區域、定時圓形、護盾、強化普攻及瞬移可沿用既有處理。被動、特殊狀態、位移和指定英雄特例可能需要新增 Rust 程式。
-3. 在工作區根目錄執行 `.\run.ps1 release`。資料編譯器會拒絕不合法的 ID、修訂、配方、超出階級數量和多種必要效果欄位缺漏。它不會自動上網更改數值。
-4. 執行 `.\.venv\Scripts\python.exe -B tools\verify_content.py`。這會用本機原始檔核對模型、原始模組、導航、數值檔、兩種執行目標及協議版本。
+2. 調整技能效果時先查看 `program`。直線、去回、光束、區域、定時圓形、護盾、強化普攻及瞬移可沿用既有處理。被動、特殊狀態、位移和指定英雄特例可能需要新增 Rust 程式。
+3. 在引擎倉庫根目錄執行 `.\run.ps1 release`。資料編譯器會拒絕不合法的 ID、修訂、配方、超出階級數量和多種必要效果欄位缺漏。它不會自動上網更改數值。
 
-目前 [rules.ldb](../play/rules.ldb) 使用 LDB3。起始 4 bytes 為 LDB3，後接版本、Hz、payloadBytes 三個 u32，再接 32 bytes 的內容 SHA-256。負載使用 [Rust 型別定義](../sim-core/src/catalog.rs) 經 bincode 1 的固定寬度小端序格式儲存。主機啟動時只反序列化一次並建立索引。英雄、技能和野怪用陣列，道具用有序索引。沒有把 Rust 指標或 struct padding 寫入檔案。較早的 [LDB1 艾希樣本](ashe.ldb) 仍有讀取驗證，正式 W 的數值來自 LDB3。
+目前 `play/rules.ldb` 使用 LDB4。起始 4 bytes 為 LDB4，後接版本、Hz、payloadBytes 三個 u32，再接 32 bytes 的內容 SHA-256。負載使用 [Rust 型別定義](../sim-core/src/catalog.rs) 經 bincode 1 的固定寬度小端序格式儲存。主機啟動時只反序列化一次並建立索引。英雄、技能和野怪用陣列，道具用有序索引。沒有把 Rust 指標或 struct padding 寫入檔案。較早的 [LDB1 艾希樣本](ashe.ldb) 仍有讀取驗證，正式 W 的數值來自 LDB4。
 
 ## 明確差異
 
+- **首波兵仇恨** 依 [Minion 行為說明](https://wiki.leagueoflegends.com/en-us/Minion) 將穿越單位與選敵分開。穿越碰撞維持中路 18 秒、上下路 28 秒。資料沒有給出首波主動鎖定英雄的確切近距離門檻，首次接敵前採近戰兵射程加雙方半徑估算。已接受的求援可直接生效。各兵首次接敵後改用一般選敵規則。
 - **地圖** 使用提供的基本地圖、導航和高度網格。資料夾沒有每一種元素峽谷的替換碰撞網格，故沒有依龍種增刪牆體、地形、傳送門或植物。戰爭迷霧的畫面邊緣為漸層，能否看見和指定單位由引擎另行判定。
 - **計時與路徑** 採 60 Hz。技能延遲向上量化到可執行刻度。小兵、野怪仇恨、局部避讓、泉水加速邊界、部分投射物起點、碰撞與脫戰耐心是近似。暴擊採每百次不放回抽取，沒有聲稱使用官方未公開的演算法。
 - **裝備與資源** 收錄 76 件裝備和材料，並非完整商店。存在被動、每次施法去重、治療／護盾、符文、任務、賞金和成長曲線的簡化。限時護盾會共用一個到期時鐘。部分首領特殊攻擊、野區夥伴、預示者乘騎和龍魂連鎖細節沒有完整還原。
 - **顯示** 使用提供的 37 個 GLB 和本機圖示。伊澤瑞爾、達瑞斯、菲艾、魔甘娜原檔為簡化骨架與圖示。找不到個別道具圖示時顯示縮寫。動作混合、技能特效、鏡頭外特效、命中回饋和音效選片屬本機顯示近似。沒有替換正式客戶端，也沒有連線到 Riot 服務。
 - **控制** 沿用原始資料夾所附控制器的指令輸出。轉接物件只提供觀測、狀態對照與操作入口。部分 Web-LOL 專有的角色任務、出裝記憶、施法視覺歷史沒有一對一對照。外部席位 API 的 8 Hz 與內建控制器的原有思考週期分開。
 
-## 兵線與建築數值的覆核
+## 兵線與建築規則
 
-這次以[內容表的來源區段](lane.json)固定修訂。封包加入兵線成長和建築傷害係數後，資料包從 LDB2 改為 LDB3。舊的數值表不會被新版誤讀。外部 LSB1 控制協議仍相容，權威快照和回放須通過新的規則雜湊。
+生成間隔、兵種成長與建築傷害係數集中在 [lane.json](lane.json)。小兵選敵與行軍由 [lanes.rs](../sim-core/src/lanes.rs) 處理，防禦塔鎖定及求援由 [forts.rs](../sim-core/src/forts.rs) 處理。
 
 - [Minion，修訂 4094439](https://wiki.leagueoflegends.com/en-us/Minion) 於 14:00 和 30:00 改變兵線階段。判斷下一波間隔與當前波兵種組成分開。29:50 的波仍含三名遠程兵，下一波 30:10 才減為兩名。
 - [Super minion，修訂 4068820](https://wiki.leagueoflegends.com/en-us/Super_minion) 使用頁面標為估算的每 5 秒回血曲線。前八個升級階段為 67.5，其後每階增加 0.775，依資料表至第 25 階為止。兵種升級欄位從首波第一階起算。
 - [Turret，修訂 4080007](https://wiki.leagueoflegends.com/en-us/Turret)、[Inhibitor，修訂 4070357](https://wiki.leagueoflegends.com/en-us/Inhibitor) 和 [Nexus，修訂 4070358](https://wiki.leagueoflegends.com/en-us/Nexus) 的一般建築普攻先加總物理攻擊與 60% 魔法攻擊，傷害類型再依額外物攻和魔攻貢獻判定。相等時沿用物理傷害，這項平手選擇是引擎假設。
 - [小兵目標優先順序與求援](https://wiki.leagueoflegends.com/en-us/Minion)使用出手中的攻擊、尚未恢復的攻擊以及當前的同陣營受擊者。攻擊間隔才重評，現有目標同順位時不切換。一般波正在攻擊敵塔時忽略求援。求援需要受擊友方英雄在 1,000 內且攻擊來源在索敵距離和視野內。技能的例外、第一波分散以及非攻擊中建物與召喚物順位仍屬近似。
-
-以上是地圖物件的規則。沒有修改英雄控制器。案例在 [objectives.rs](../sim-core/src/objectives.rs) 和[修正前](../reports/lane-cases-before.log)、[修正後](../reports/lane-cases-after.log)的結果。

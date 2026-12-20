@@ -2,9 +2,13 @@
 // Rendering uses X / terrain height / Y. The playing camera always aims at Y=0.
 const RiftView=(()=>{
  const T=THREE,half=7425,span=14850;
- const isStructure=u=>['Inhibitor','Nexus','Turret'].includes(u.kind);
- const key=id=>id?.slot;
+ const isStructure=u=>RiftContent.unit_groups[u.kind]==='Structure';
+ const key=id=>id==null?undefined:id.generation===1?id.slot:id.slot+":"+id.generation;
  const ground=(x,y)=>Ridge.grid.heightAt({x,y});
+ const circle=Array.from({length:44},(_,i)=>{
+   const angle=i*2*Math.PI/44;
+   return [Math.cos(angle),Math.sin(angle)]
+ });
  const color=(a,b)=>a===b?'#51d5dc':'#f17468';
  const randColor=[0x79b4fd,0xf0cb7c,0x8cf3ae,0xf299e8,0xffc549,0x70ddfc,0xec785a,0xf378b9,0xfff7b3,0xc589ed];
  const monsterLabel={Wolf:'暗影狼首領',Blue:'蒼藍雕紋魔像',Red:'赤焰紋章樹怪',Raptor:'巨喙鳥',Gromp:'啾吉',Baron:'巴龍納什',Herald:'預示者',Grub:'虛空幼蟲',AncientKrug:'遠古石甲蟲',Krug:'石甲蟲',Scuttle:'河蟹',FirstScuttle:'河蟹'};
@@ -55,6 +59,7 @@ const RiftView=(()=>{
   }
  }
  class View{
+  static entityKey(id){return key(id)}
   constructor(){
     this.scene=new T.Scene();this.scene.background=new T.Color(0x061921);
     this.world=document.getElementById('world');
@@ -63,6 +68,8 @@ const RiftView=(()=>{
     this.renderer=new T.WebGLRenderer({canvas:this.world,antialias:true,powerPreference:'high-performance',alpha:false,depth:true,stencil:false,preserveDrawingBuffer:false});
     this.renderer.autoClear=true;
     this.camera=new T.PerspectiveCamera(40,1,15,12000);
+    this.clipMatrix=new T.Matrix4();this.frustum=new T.Frustum();this.effectBounds=new T.Sphere();
+    this.vertices=[];this.crossing=new T.Vector4();
     this.ray=new T.Raycaster();this.ndc=new T.Vector2();this.vec=new T.Vector3();
     this.fog=new FloorFog();
     this.projectiles=[];this.actors=new Map();this.fallen=[];this.effects=[];this.triggers=new Map();
@@ -122,7 +129,9 @@ const RiftView=(()=>{
     const pitch=(preview?32:56)*Math.PI/180,d=preview?755:2306;
     const a=preview?ground(x,y)+([32,26,20,35,32,32,28,28,32,32][this.previewIndex]||28):0;
     this.camera.position.set(x,a+d*Math.sin(pitch),y+d*Math.cos(pitch));
-    this.camera.lookAt(x,a,y);this.camera.updateMatrixWorld(true)
+    this.camera.lookAt(x,a,y);this.camera.updateMatrixWorld(true);
+    this.clipMatrix.multiplyMatrices(this.camera.projectionMatrix,this.camera.matrixWorldInverse);
+    this.frustum.setFromProjectionMatrix(this.clipMatrix)
   }
   ground(px,py){
     this.ndc.set(px/this.w*2-1,1-2*py/this.h);
@@ -215,27 +224,55 @@ const RiftView=(()=>{
     if(fortChanged)RiftScene.draw(this,{forts:this.forts});
     this.fog.update(f,this.team)
   }
-  hit(x,y,mode='any'){
+  hit(x,y,mode='any',kinds=null){
     let chosen=null,nearest=Infinity;
     for(const {u,p,r,h} of this.records){
-      if(!u.hp||mode==='enemy'&&!u.attackable||mode==='ally'&&(u.team!==this.team||!u.champion))continue;
+      if(!u.hp||mode==='enemy'&&!u.attackable||mode==='ally'&&u.team!==this.team)continue;
+      if(kinds&&!kinds.includes(u.kind)&&!kinds.includes(RiftContent.unit_groups[u.kind]))continue;
       const dx=x-p.x,dy=y-(p.y-h*.35);
       const d=(dx/r)**2+(dy/Math.max(h*.62,r))**2;
       if(d<=1&&d<nearest){chosen=u;nearest=d}
     }
     return chosen
   }
-  ring(p,r,stroke,width=2,fill=''){
-    const c=this.ctx,h=ground(p.x,p.y)+7;
-    c.beginPath();
-    for(let i=0;i<=44;i++){
-      const a=i*.1427996661;
-      const q=this.project(p.x+r*Math.cos(a),p.y+r*Math.sin(a),h);
-      if(i)c.lineTo(q.x,q.y);else c.moveTo(q.x,q.y);
+  effectVisible(p,h,r){
+    this.effectBounds.center.set(p.x,h,p.y);
+    this.effectBounds.radius=r;
+    return this.frustum.intersectsSphere(this.effectBounds)
+  }
+  overlayVertex(i,x,y,h=ground(x,y)+16){
+    const v=this.vertices[i]??=new T.Vector4();
+    v.set(x,h,y,1).applyMatrix4(this.clipMatrix)
+  }
+  overlayPolygon(count,stroke,width,fill){
+    // Canvas doesn't clip 3D paths. Clip at the WebGL near plane before dividing
+    // by w, or edges behind the camera can flip across the entire viewport.
+    const c=this.ctx;
+    let a=this.vertices[count-1],da=a.z+a.w,started=false;
+    const emit=v=>{
+      const x=(1+v.x/v.w)*this.w*.5,y=(1-v.y/v.w)*this.h*.5;
+      if(started)c.lineTo(x,y);
+      else{c.beginPath();c.moveTo(x,y);started=true}
+    };
+    for(let i=0;i<count;i++){
+      const b=this.vertices[i],db=b.z+b.w;
+      if((da>=0)!==(db>=0))emit(this.crossing.lerpVectors(a,b,da/(da-db)));
+      if(db>=0)emit(b);
+      a=b;da=db
     }
+    if(!started)return;
     c.closePath();
     if(fill){c.fillStyle=fill;c.fill()}
     c.strokeStyle=stroke;c.lineWidth=width;c.stroke()
+  }
+  ring(p,r,stroke,width=2,fill=''){
+    const h=ground(p.x,p.y)+7;
+    if(!this.effectVisible(p,h,r))return;
+    for(let i=0;i<circle.length;i++){
+      const [dx,dy]=circle[i];
+      this.overlayVertex(i,p.x+r*dx,p.y+r*dy,h)
+    }
+    this.overlayPolygon(circle.length,stroke,width,fill)
   }
   marker(p,attack=false){this.effects.push({kind:attack?'attack':'move',p,start:performance.now()})}
   drawBar(rec,now){
@@ -294,7 +331,7 @@ missiles(now,f,alpha){
       const dir=v.dir;
       const h=ground(v.pos.x,v.pos.y)+(v.kind==='Hawk'?330:75);
       const travel=v.speed/60*(1-alpha),p={x:v.pos.x-dir.x*travel,y:v.pos.y-dir.y*travel};
-      const end=this.project(p.x,p.y,h);if(end.x< -170||end.y< -170||end.x>this.w+170||end.y>this.h+170)continue;
+      const end=this.project(p.x,p.y,h);if(end.z< -1||end.z>1||end.x< -170||end.y< -170||end.x>this.w+170||end.y>this.h+170)continue;
       const d=arrow?280:spell?126:v.kind==='Volley'?99:67;
       const start=this.project(p.x-dir.x*d,p.y-dir.y*d,h);
       const radius=arrow?13:spell?8:v.kind==='Volley'?4:3;
@@ -313,6 +350,7 @@ missiles(now,f,alpha){
     this.effects=this.effects.filter(fx=>{
       const k=(now-fx.start)/(fx.kind==='damage'?720:fx.kind==='death'?520:365);
       if(k>1)return false;
+      if(!this.effectVisible(fx.p,ground(fx.p.x,fx.p.y)+215,300))return true;
       c.save();c.globalAlpha=1-k;
       if(fx.kind==='damage'){
         const p=this.actorPoint(fx.p.x,fx.p.y,160);

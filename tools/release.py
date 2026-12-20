@@ -17,11 +17,12 @@ def main():
     console.log(Buffer.from(new WasmRift(wasm).description.rules).toString('hex'));"""
     wc=subprocess.check_output(['node.exe','-e',probe],cwd=ENG,text=True).strip()
     if native!=wc:raise RuntimeError('inconsistent native and WASM rules')
-    subprocess.run([sys.executable,'-B','tools/package.py'],cwd=ENG,check=True)
-    dest=ENG/'play/sim-host.exe'
-    if not dest.exists() or sha(dest)!=sha(exe):shutil.copyfile(exe,dest)
     data=next(p.with_name('rules.ldb')for p in (ENG/'target/release/build').rglob('rules.hash') if p.read_bytes().hex()==native)
     if data.stat().st_size!=info['rules_bytes']:raise RuntimeError('content pack length differs')
+    subprocess.run([sys.executable,'-B','tools/package.py','--groups',str(data.with_name('unit_groups.json'))],cwd=ENG,check=True)
+    subprocess.run(['node.exe','reference/targeting.cjs'],cwd=ENG,check=True)
+    dest=ENG/'play/sim-host.exe'
+    if not dest.exists() or sha(dest)!=sha(exe):shutil.copyfile(exe,dest)
     pack=ENG/'play/rules.ldb'
     if not pack.exists() or sha(data)!=sha(pack):shutil.copyfile(data,pack)
     root=ENG/'content'

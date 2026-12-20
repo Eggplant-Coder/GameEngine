@@ -36,6 +36,7 @@ impl State {
                 || h.rank[..3].iter().any(|v| *v > 5)
                 || h.items
                     .iter()
+                    .chain(self.enemy_inventory[i].iter().flatten())
                     .any(|&id| id != 0 && !r.items.contains_key(&id))
                 || h.buffs.baron_level >= r.jungle.baron_ad.len()
                 || h.buffs.wards > r.jungle.ward_uses

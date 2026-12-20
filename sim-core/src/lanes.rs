@@ -45,6 +45,7 @@ pub(crate) struct March {
     lane: u8,
     born: u32,
     pub(crate) wave: u32,
+    opening_approach: bool,
     wp: usize,
     pub(crate) upgrade: u32,
 }
@@ -254,6 +255,7 @@ impl State {
             lane,
             born,
             wave: b.waves,
+            opening_approach: b.waves == 1,
             wp: 1,
             upgrade,
         });
@@ -369,7 +371,6 @@ impl World {
             let pos = u.pos;
             let lane = m.lane;
             let age = t - m.born;
-            let ignore_heroes = m.wave == 1 && age < if lane == 1 { 18 * HZ } else { 28 * HZ };
             let boosted = if lane != 1 && m.wave > 1 && age < 25 * HZ {
                 (111. - 4.5 * (m.wave - 2) as f64 - 15. * (age / (7 * HZ)) as f64).max(0.)
             } else {
@@ -380,7 +381,6 @@ impl World {
                 v.team == team.opp()
                     && v.alive()
                     && v.kind != Kind::Ward
-                    && !(ignore_heroes && v.kind == Kind::Hero)
                     && (pos - v.pos).len2() <= (range + v.radius + u.radius).powi(2)
                     && this.exposed(v)
                     && this.visible(team, v)
@@ -411,8 +411,20 @@ impl World {
                         if !valid(self, v) || (at_tower && v.kind == Kind::Hero) {
                             return None;
                         }
+                        // Opening ghosting governs collision only. Approximate "much closer"
+                        // with melee reach, and never discard an existing call for help.
+                        let distance2 = (v.pos - pos).len2();
+                        if m.opening_approach
+                            && pick.is_none()
+                            && v.kind == Kind::Hero
+                            && distance2
+                                > (cfg.minions[index(Kind::Melee)].range + u.radius + v.radius)
+                                    .powi(2)
+                        {
+                            return None;
+                        }
                         let priority = self.lane_priority(u, v);
-                        (priority < limit).then_some((priority, (v.pos - pos).len2(), v.serial, k))
+                        (priority < limit).then_some((priority, distance2, v.serial, k))
                     })
                     .min_by(|a, b| a.partial_cmp(b).unwrap())
                     .map(|v| v.3);
@@ -435,6 +447,9 @@ impl World {
             let pos = u.pos;
             u.ms = plan.speed;
             if let Some(target) = plan.target {
+                if m.opening_approach {
+                    self.s.battle.as_mut().unwrap().march[i].opening_approach = false;
+                }
                 self.s.units[id].order = Order::Attack(target);
                 plan.destination = self.engage(id, target);
                 continue;

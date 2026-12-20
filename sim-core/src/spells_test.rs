@@ -3,7 +3,10 @@ use crate::{
     *,
 };
 fn game() -> World {
-    let mut w = World::new(Route::new(1, 1), Config::fixture(27)).unwrap();
+    game_with_config(Config::fixture(27))
+}
+fn game_with_config(cfg: Config) -> World {
+    let mut w = World::new(Route::new(1, 1), cfg).unwrap();
     for i in 0..SEATS {
         let h = &mut w.s.heroes[i];
         h.rank = [1; 4];
@@ -728,3 +731,5 @@ fn a_composed_projectile_uses_the_existing_command_and_event_schema() {
     assert!(w.s.units[first].stunned <= w.tick());
     assert!(w.s.units[first].root > w.tick());
 }
+
+mod single_match;

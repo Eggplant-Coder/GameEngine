@@ -22,22 +22,66 @@ fn send(w: &mut World, i: u8, n: u64, kind: CommandKind) -> Result<Receipt, Reje
     )
 }
 #[test]
-fn hidden_ward_never_changes_opponent_ids_or_counts() {
+fn hidden_ward_is_filtered_even_when_the_raw_handle_is_known() {
     let mut w = start();
-    let mut b = w.clone();
     let p = w.s.heroes[5].home;
     send(&mut w, 5, 1, CommandKind::Ward(p)).unwrap();
-    for a in [&mut w, &mut b] {
-        a.step_ticks(60 * 36).unwrap();
-    }
-    assert_eq!(w.summary().wards, 1);
-    assert_ne!(b.hash(), w.hash());
+    w.step_ticks(60 * 36).unwrap();
+    let (ward, _) =
+        w.s.units
+            .iter()
+            .find(|(_, u)| u.kind == Kind::Ward)
+            .unwrap();
+    assert!(w.observe(5).unwrap().units.iter().any(|u| u.id == ward));
     for i in 0..5 {
-        assert_eq!(w.observe(i), b.observe(i))
+        let f = w.observe(i).unwrap();
+        assert!(
+            !f.units
+                .iter()
+                .any(|u| u.id == ward || u.owner == Some(ward) || u.target == Some(ward))
+        );
+        assert!(
+            !f.events
+                .iter()
+                .any(|e| e.source == Some(ward) || e.target == Some(ward))
+        );
+        assert_eq!(
+            send(&mut w, i, 1, CommandKind::Attack(ward)),
+            Err(Reject::InvalidTarget)
+        );
     }
     let saved = w.snapshot().unwrap();
     let z = World::restore(w.route(), &saved).unwrap();
     assert_eq!(w.observe(0), z.observe(0));
+}
+
+#[test]
+fn rift_both_teams_observe_the_same_recycled_handle() {
+    let mut w = start();
+    position(&mut w, 0, Point::ZERO);
+    position(&mut w, 5, Point::new(40., -40.));
+    let mut unit = Unit::blank(Kind::Melee, Team::Red, Point::new(90., -90.), 1000);
+    unit.hp = 500.;
+    unit.max_hp = 500.;
+    let old = w.s.units.insert(unit.clone());
+    w.s.units.remove(old).unwrap();
+    let current = w.s.units.insert(unit);
+    w.rebuild_index();
+    assert_eq!(old.slot, current.slot);
+    assert_ne!(old.generation, current.generation);
+    w.emit(EventKind::Hit, w.actor(0), Some(current), 10.);
+    for seat in [0, 5] {
+        let frame = w.observe(seat).unwrap();
+        assert!(frame.units.iter().any(|u| u.id == current));
+        assert_eq!(frame.events.last().unwrap().target, Some(current));
+    }
+    assert_eq!(
+        send(&mut w, 0, 1, CommandKind::Attack(old)),
+        Err(Reject::InvalidTarget)
+    );
+    send(&mut w, 0, 1, CommandKind::Attack(current)).unwrap();
+    w.step_ticks(1).unwrap();
+    assert_eq!(w.observe(0).unwrap().me.order, Order::Attack(current));
 }
 #[test]
 fn last_seen_does_not_follow_hidden_units() {
@@ -217,6 +261,82 @@ fn opening_bottleneck_two_bound_for_top_and_blue() {
             u.path.next
         );
     }
+}
+
+#[test]
+fn ultimate_light_only_reports_allied_cooldowns() {
+    let mut w = start();
+    assert_eq!(w.observe(0).unwrap().ally_ultimate_ready, 0);
+    for i in [0, 3, 5, 9] {
+        w.s.heroes[i].rank[3] = 1;
+    }
+    w.s.heroes[0].mana = 0.;
+    w.s.heroes[5].ready[3] = 1;
+    w.s.heroes[3].ready[3] = 100;
+    w.s.heroes[3].runtime.recasts = 1;
+    w.s.heroes[3].runtime.recast_ready = 1;
+    w.s.heroes[3].runtime.recast_until = 2;
+    assert_eq!(w.observe(1).unwrap().ally_ultimate_ready, 1);
+    assert_eq!(w.observe(7).unwrap().ally_ultimate_ready, 1 << 9);
+    w.step_ticks(1).unwrap();
+    assert_eq!(w.observe(1).unwrap().ally_ultimate_ready, 1 | (1 << 3));
+    assert_eq!(
+        w.observe(7).unwrap().ally_ultimate_ready,
+        (1 << 5) | (1 << 9)
+    );
+    w.step_ticks(1).unwrap();
+    assert_eq!(w.observe(1).unwrap().ally_ultimate_ready, 1);
+}
+
+#[test]
+fn tab_remembers_a_single_visible_tick_without_observer_reads() {
+    let mut w = start();
+    send(&mut w, 5, 1, CommandKind::Buy(1036)).unwrap();
+    w.step_ticks(1).unwrap();
+    assert_eq!(w.observe(0).unwrap().tab[5], TabInventory::default());
+    assert_eq!(w.observe(9).unwrap().tab[5].items[0], 1036);
+    position(&mut w, 0, Point::ZERO);
+    position(&mut w, 5, Point::new(100., 0.));
+    w.step_ticks(1).unwrap();
+    // No observation was requested during this one tick of shared vision.
+    position(&mut w, 5, rift().geo.spawns[1]);
+    send(&mut w, 5, 2, CommandKind::Sell(0)).unwrap();
+    w.step_ticks(1).unwrap();
+    let hash = w.hash();
+    let tab = w.observe(4).unwrap().tab;
+    assert_eq!(tab[5].champion, Some(Champion::Ezreal));
+    assert_eq!(tab[5].items, [1036, 0, 0, 0, 0, 0]);
+    assert_eq!(w.observe(0).unwrap().tab, tab);
+    assert_eq!(w.observe(5).unwrap().tab[5].items, [0; 6]);
+    assert_eq!(hash, w.hash());
+    let saved = w.snapshot().unwrap();
+    w = World::restore(w.route(), &saved).unwrap();
+    assert_eq!(w.observe(0).unwrap().tab, tab);
+    position(&mut w, 5, Point::new(100., 0.));
+    w.step_ticks(1).unwrap();
+    assert_eq!(w.observe(0).unwrap().tab[5].items, [0; 6]);
+    w.reset(Config::rift(586)).unwrap();
+    assert_eq!(w.observe(0).unwrap().tab[5], TabInventory::default());
+}
+
+#[test]
+fn visible_death_clears_position_but_keeps_tab_inventory() {
+    let mut w = start();
+    send(&mut w, 5, 1, CommandKind::Buy(1036)).unwrap();
+    w.step_ticks(1).unwrap();
+    position(&mut w, 0, Point::ZERO);
+    position(&mut w, 5, Point::new(100., 0.));
+    w.step_ticks(1).unwrap();
+    w.settle(vec![crate::combat::Impact::basic(
+        w.actor(0),
+        w.actor(5),
+        10000.,
+    )])
+    .unwrap();
+    let view = w.observe(0).unwrap();
+    assert!(!w.s.units[w.actor(5)].alive());
+    assert!(!view.last_seen.iter().any(|g| g.seat == 5));
+    assert_eq!(view.tab[5].items[0], 1036);
 }
 
 #[test]

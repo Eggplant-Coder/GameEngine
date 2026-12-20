@@ -235,6 +235,9 @@ bind(i){
      $('lock').classList.toggle('active',this.view.locked);
      for(const a of this.mates){
        const u=this.bySeat[a.seat];if(!u)continue;
+       const ready=!!(f.ally_ultimate_ready&(1<<a.seat));
+       a.el.classList.toggle('ult-ready',ready);
+       a.el.title=names[a.seat]+(ready?' · 大絕已就緒':' · 大絕未就緒');
        a.el.children[1].style.width=Math.round(100*u.hp/u.max_hp)+'%';
        a.el.firstElementChild.style.filter=u.hp===0?'grayscale(1)':'';
        txt(a.el.lastElementChild,u.level);
@@ -298,7 +301,7 @@ drawMap(){
          const i=idx+5*team,u=this.bySeat[i],isMe=i===this.seat;
          const h=isMe?f.me:u?.score||null;
          const shown=f.units.some(v=>v.seat===i);
-         const items=h?h.items.map(v=>v?icon(v):'').join(''):'';
+         const items=f.tab[i].items.map(v=>v?icon(v):'').join('');
          s+=`<div class="scoreline ${isMe?'is-me':''}">${icon(champs[i].key)}<b>${names[i]}　${u?.level||''}</b><span class="equipment">${items}</span><span>${h?([h.kills,h.deaths,h.assists].join(' / ')):shown?'視野內':'未顯示'}</span><small>${h?h.cs+' CS':roles[i%5]}</small>${isMe?'<small>目前席位</small>':'<button data-i="'+i+'">'+(this.readOnly?'觀看':'接手')+'</button>'}</div>`
        }
      }

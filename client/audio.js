@@ -116,7 +116,7 @@ const LocalSound=(()=>{
     if(!enabled)return;
     for(const e of f.events){
       if(f.tick-e.tick>3||!e.source||playing.size>=6)continue;
-      const u=f.units.find(v=>v.id.slot===e.source.slot);
+      const u=f.units.find(v=>v.id.slot===e.source.slot&&v.id.generation===e.source.generation);
       if(!u)continue;
       const d=Math.hypot(u.pos.x-focus.x,u.pos.y-focus.y);
       if(d>2050)continue;

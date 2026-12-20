@@ -71,10 +71,17 @@ globalThis.ReferenceSeats = class ReferenceSeats {
     else if(cmd.type==='use-item')kind={UseItem:{slot:cmd.slot,point:point(cmd.point)}};
     if(kind)this.emitted.push({seat,kind});
   }
+  // The reference controller uses numeric keys. Include generation so a new
+  // occupant cannot inherit the previous unit's kind, state or queued order.
+  entityKey(id){
+    const key=id.slot+1+(id.generation-1)*2**32;
+    if(!Number.isSafeInteger(key))throw Error('Entity key exceeds exact JS integer range');
+    return key
+  }
   fixture(unit){
     const f=this.ref;
     const kind=unit.kind==='Monster'?'monster':unit.kind==='Ward'?'ward':unit.kind==='Summon'?'melee':unit.kind.toLowerCase();
-    const common={id:unit.id.slot+1,kind,team:unit.team.toLowerCase(),x:unit.pos.x,y:unit.pos.y,previous:{...unit.pos},
+    const common={id:this.entityKey(unit.id),kind,team:unit.team.toLowerCase(),x:unit.pos.x,y:unit.pos.y,previous:{...unit.pos},
       name:unit.monster||kind,lane:unit.lane,laneWaypoint:0,ai:false,hp:unit.hp,maxHp:unit.max_hp,
       mana:0,maxMana:0,radius:unit.radius,order:{type:'idle'},alive:true,path:[],nextThink:0,releaseTick:null,deadAt:null,
       attackTarget:null,attackCycle:null,attackPeriod:0,missileSpeed:0,
@@ -101,11 +108,11 @@ globalThis.ReferenceSeats = class ReferenceSeats {
       if(q.seat!==null)u=this.seats[q.seat];
       else if(q.kind==='Inhibitor'||q.kind==='Nexus'||q.kind==='Turret')u=this.sites[q.site];
       else{
-        u=this.entities.get(q.id.slot)||this.fixture(q);
-        dynamic.set(q.id.slot,u);
+        u=this.entities.get(this.entityKey(q.id))||this.fixture(q);
+        dynamic.set(this.entityKey(q.id),u);
       }
       if(u.structure)this.exposed.set(u.id,q.vulnerable);
-      this.visible.add(u.id);this.ids.set(q.id.slot,u.id);this.handles.set(u.id,q.id);
+      this.visible.add(u.id);this.ids.set(this.entityKey(q.id),u.id);this.handles.set(u.id,q.id);
       const x=q.effects;
       Object.assign(u,{x:q.pos.x,y:q.pos.y,previous:{x:q.pos.x-q.moving.x,y:q.pos.y-q.moving.y},
         damage:q.ad,armor:q.armor,magicResist:q.mr,speed:q.ms,range:q.range,attackPeriod:q.attack_speed?Math.ceil(60/q.attack_speed):0,
@@ -128,8 +135,8 @@ globalThis.ReferenceSeats = class ReferenceSeats {
       [w.riftObjectives.voidgrubs.stacks.blue,w.riftObjectives.voidgrubs.stacks.red]=frame.shared.grubs;
     }
     for(const q of frame.shared.units){
-      const u=w.unit(this.ids.get(q.id.slot));
-      if(q.target)u.attackTarget=this.ids.get(q.target.slot)??null;
+      const u=w.unit(this.ids.get(this.entityKey(q.id)));
+      if(q.target)u.attackTarget=this.ids.get(this.entityKey(q.target))??null;
       if(u.monster){
         const camp=w.jungleCamps.find(c=>c.id===sites[q.site]);
         if(camp)camp.unitIds.push(u.id);
@@ -150,7 +157,7 @@ globalThis.ReferenceSeats = class ReferenceSeats {
       if(v.order==='Idle')u.order={type:'idle'};
       else if(v.order.Move)u.order={type:'move',point:v.order.Move};
       else if(v.order.AttackMove)u.order={type:'attackMove',point:v.order.AttackMove};
-      else if(v.order.Attack&&this.ids.has(v.order.Attack.slot))u.order={type:'attack',target:this.ids.get(v.order.Attack.slot)};
+      else if(v.order.Attack&&this.ids.has(this.entityKey(v.order.Attack)))u.order={type:'attack',target:this.ids.get(this.entityKey(v.order.Attack))};
       if(this.cold)for(const item of this.initial[i])this.purchase(i,item);
       Object.assign(state,{gold:v.gold,level:v.level,xp:v.xp,cs:v.cs,kills:v.kills,deaths:v.deaths,assists:v.assists,
         skillPoints:v.skill_points,qStacks:v.focus,qUntil:v.stance,eCharges:v.e_charges,recallEnd:v.recall_until||null,
