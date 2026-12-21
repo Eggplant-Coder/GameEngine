@@ -1,13 +1,13 @@
 {
   "referenceVersion": "26.18-authored-milestone6",
-  "provenance": "authored-local-milestone6",
-  "status": "Authored skeletal GLB 2.0 rig and atomic animations for Milestone 6 offline compatibility; native Riot WAD skin/pose calibration documented as a deviation.",
+  "provenance": "local refinement of authored-local-milestone6",
+  "status": "Local vertex-painted rig and clips. Regenerate with tools/hero_art.py.",
   "output": {
     "path": "/assets/models/morgana-base.glb",
-    "bytes": 34512,
-    "sha256": "0f35473cefff4b76212dbc29bc662d44f976cc540a968fac3a5f1636d8cdffea"
+    "bytes": 341884,
+    "sha256": "8af70eff81920a842bf3a0a07eb3e9d54c78064fc3a7ac9f98920a049aad0192"
   },
-  "triangles": 176,
+  "triangles": 9156,
   "clips": [
     {
       "name": "idle1",
@@ -53,5 +53,77 @@
       "name": "death",
       "durationSeconds": 1.8
     }
-  ]
+  ],
+  "sourceRig": {
+    "sha256": "0f35473cefff4b76212dbc29bc662d44f976cc540a968fac3a5f1636d8cdffea",
+    "joints": [
+      {
+        "name": "Root",
+        "children": [
+          1
+        ]
+      },
+      {
+        "name": "Pelvis",
+        "translation": [
+          0,
+          0.9,
+          0
+        ],
+        "children": [
+          2
+        ]
+      },
+      {
+        "name": "Torso",
+        "translation": [
+          0,
+          0.35,
+          0
+        ],
+        "children": [
+          3,
+          4,
+          5
+        ]
+      },
+      {
+        "name": "Head",
+        "translation": [
+          0,
+          0.52,
+          0
+        ]
+      },
+      {
+        "name": "ArmL",
+        "translation": [
+          -0.42,
+          0.32,
+          0
+        ]
+      },
+      {
+        "name": "ArmR",
+        "translation": [
+          0.42,
+          0.32,
+          0
+        ]
+      }
+    ],
+    "colors": [
+      [
+        0.24,
+        0.11,
+        0.36
+      ],
+      [
+        0.52,
+        0.22,
+        0.78
+      ]
+    ]
+  },
+  "joints": 18
 }

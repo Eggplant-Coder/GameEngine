@@ -23,8 +23,8 @@ const RiftView=(()=>{
    return (dx+t*d.x)**2+(dz+t*d.z)**2<=pick.selection_radius**2+1e-7
  }
  const skill=(u,slot)=>kits.get(u.champion.toLowerCase())?.[1+'QWER'.indexOf(slot)];
- // These four lightweight rigs share the same authored keyframe times (seconds).
- const simpleRig=new Set(['Darius','Ezreal','Morgana','Vi']);
+ // These four vertex-painted rigs share the same authored keyframe times (seconds).
+ const paintedRig=new Set(['Darius','Ezreal','Morgana','Vi']);
  const contactFrame={Q:.70,W:.30,E:.55,R:.70};
  const circle=Array.from({length:44},(_,i)=>{
    const angle=i*2*Math.PI/44;
@@ -100,6 +100,7 @@ const RiftView=(()=>{
     this.preview=null;this.aim=null;this.dim=0;
     this.scene.add(new T.HemisphereLight(0xeaffff,0xaab9d0,1.95));const light=new T.DirectionalLight(0xfff0ce,2.15);
     light.position.set(-600,1400,750);this.scene.add(light);
+    this.handPoint=new T.Vector3();
     this.overlay=new T.Group();this.scene.add(this.overlay);
     const shade=document.createElement('canvas');shade.width=shade.height=96;
     const pen=shade.getContext('2d'),brush=pen.createRadialGradient(48,48,0,48,48,48);
@@ -247,7 +248,7 @@ const RiftView=(()=>{
           attack.ms=ticks*1000/60+330;attack.until=now+attack.ms;
         }else if(actor?.windup){
           if(actor.attack_buff)attack.clip=actor.attack_buff;
-          if(simpleRig.has(actor.champion)){
+          if(paintedRig.has(actor.champion)){
             attack.speed=(contactFrame[attack.clip]??.45)*60/ticks;
             attack.ms=ticks*1000/60+280;attack.until=now+attack.ms;
           }
@@ -263,6 +264,13 @@ const RiftView=(()=>{
         if(!actor?.champion)continue;
         const slot=e.kind.Release,def=skill(actor,slot);
         if(def?.cast>0||actor.cast_pose?.slot===slot)continue;
+        // Vi emits Q both on arming (zero) and on the actual dash (positive).
+        if(actor.champion==='Vi'&&slot==='Q'&&!e.value){
+          this.triggers.set(id,{anim:'charge',until:Infinity,end:e.tick+Math.round(def.stats.duration[0]*60)});
+          const model=this.actors.get(id);
+          if(model)model.lock=0;
+          continue
+        }
         if((actor.champion==='Garen'&&slot==='Q')||def?.program.delivery==='Empower'){
           // Arming an attack resets the previous pose. The swing starts on Basic.
           this.triggers.delete(id);
@@ -296,9 +304,14 @@ const RiftView=(()=>{
       if(cast){
         if(attack?.cast?.finish!==cast.finish||attack?.anim!==cast.slot){
           this.triggers.set(id,{anim:cast.slot,cast,until:Infinity,recovery:15,
-            contact:simpleRig.has(u.champion)?contactFrame[cast.slot]:null});
+            contact:paintedRig.has(u.champion)?contactFrame[cast.slot]:null});
         }
         continue;
+      }
+      if(attack?.anim==='charge'){
+        const fx=u.effects;
+        if(f.tick>=attack.end||fx.stunned>f.tick||fx.silenced>f.tick||fx.slowed<=f.tick)this.triggers.delete(id);
+        continue
       }
       if(attack?.cast){
         if(f.tick<=attack.cast.finish||
@@ -443,6 +456,46 @@ const RiftView=(()=>{
     }else if(fort||big){c.font='600 12px Spiegel, sans-serif';c.textAlign='center';c.fillStyle='#f5eeda';c.fillText(Math.ceil(u.hp),p.x,y-6)}
   }
 
+  handEffect(u,actor,tick){
+    // Draw after the skeleton matrices have been updated. Keep a short trail
+    // in world space so camera pans and stationary replays cannot smear it.
+    const action=actor.current,t=actor.trigger;
+    if(!action)return;
+    const charge=action.getClip()===actor.clips.charge;
+    const slot=charge?'charge':t?.clip||t?.anim;
+    if(!charge&&(!contactFrame[slot]||actor.clips[slot]!==action.getClip()))return;
+    const axe=u.champion==='Darius',vi=u.champion==='Vi',arcane=u.champion==='Ezreal';
+    const left=arcane||(vi&&slot==='E')||(u.champion==='Morgana'&&slot==='E');
+    const grip=actor.grips[left?'L':'R'];
+    if(!grip)return;
+    const contact=vi&&slot==='Q' ? .115 : contactFrame[slot];
+    const power=charge ? .6 : Math.max(0,1-Math.abs(action.time-contact)/(axe ? .24 : .32));
+    if(!power)return;
+    const pos=this.handPoint.set(0,axe ? -.38 : vi ? -.185 : -.11,axe ? 1.04 : .05).applyMatrix4(grip.matrixWorld);
+    const p=this.project(pos.x,pos.z,pos.y);
+    if(p.z< -1||p.z>1)return;
+    const ink=axe?'#ff5530':vi?'#4eeaff':arcane?'#ffcc48':'#cf6aff';
+    const c=this.ctx;
+    c.save();c.globalCompositeOperation='lighter';c.globalAlpha=power;
+    if(!charge&&(axe||vi)){
+      if(actor.trail?.trigger!==t)actor.trail={trigger:t,samples:[]};
+      const line=actor.trail.samples;
+      if(line.length&&(tick<line.at(-1).tick||tick-line.at(-1).tick>5))line.length=0;
+      while(line.length&&tick-line[0].tick>5)line.shift();
+      if(line.at(-1)?.tick!==tick)line.push({tick,x:pos.x,y:pos.z,h:pos.y});
+      c.lineCap='round';
+      for(let i=1;i<line.length;i++){
+        const a=line[i-1],b=line[i],q=this.project(a.x,a.y,a.h),r=this.project(b.x,b.y,b.h);
+        c.strokeStyle=ink+'77';c.lineWidth=Math.max(1,this.h*.009*i/line.length);
+        c.beginPath();c.moveTo(q.x,q.y);c.lineTo(r.x,r.y);c.stroke()
+      }
+    }
+    const radius=this.h*(axe ? .016 : vi ? .022 : .026);
+    const halo=c.createRadialGradient(p.x,p.y,0,p.x,p.y,radius);
+    halo.addColorStop(0,'#ffffe6ed');halo.addColorStop(.23,ink+'be');halo.addColorStop(1,ink+'00');
+    c.fillStyle=halo;c.fillRect(p.x-radius,p.y-radius,2*radius,2*radius);
+    c.restore()
+  }
   castEffect(u,center){
     const {x,y}=center,cast=u.cast_pose;
     const def=skill(u,cast.slot),stats=def.stats;
@@ -622,9 +675,10 @@ const RiftView=(()=>{
         else if(target&&(trigger?.until>now||u.target))a.lastHeading=Math.atan2(target.pos.x-x,target.pos.y-y);
         else if(move)a.lastHeading=Math.atan2(u.moving.x,u.moving.y);
         else if(a.first)a.lastHeading=u.team==='Red'?-.75:2.35;
-        const anim=self&&f.me.recall_until>f.tick?'recall':move?(u.garen_q_active?'qRun':'walk'):'idle';
+        const charging=u.champion==='Vi'&&(self?f.me.charge_start!=null:trigger?.anim==='charge');
+        const anim=charging?'charge':self&&f.me.recall_until>f.tick?'recall':move?(u.garen_q_active?'qRun':'walk'):'idle';
         a.seen=this.frameNo;
-        a.place(x,height,y,a.lastHeading||0,anim,dt,now,1,trigger?.until>now?trigger:null,u.empowered?1.23:1,f.tick);
+        a.place(x,height,y,a.lastHeading||0,anim,dt,now,1,trigger?.anim!=='charge'&&trigger?.until>now?trigger:null,u.empowered?1.23:1,f.tick);
         this.contact(x,y,height,hero?radius*1.48:radius*1.19);
       }
     }
@@ -647,6 +701,10 @@ const RiftView=(()=>{
       this.ring(area.center,area.radius*(.71+.15*Math.sin(now/285)),ink+'7a',1);
     }
     for(const u of f.units)if(u.cast_pose)this.castEffect(u,interp(u));
+    for(const {u} of this.records)if(paintedRig.has(u.champion)){
+      const a=this.actors.get(key(u.id));
+      if(a?.root.visible)this.handEffect(u,a,f.tick)
+    }
     this.missiles(now,f,alpha);
     if(this.pickDebug)RiftSelection.draw(this,rightClick);
     for(const rec of this.records){

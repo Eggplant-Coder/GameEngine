@@ -15,6 +15,8 @@
 | `vendor/typescript-release.json`、`vendor/three-release.json` | 打包 Three.js 附加模組的版本與完整性檢查值 |
 | `vendor/three.cjs` | Three.js 核心及[授權](vendor/LICENSE.three.txt)，附加載入器版本由 `three-release.json` 固定 |
 
+達瑞斯、菲艾、伊澤瑞爾和魔甘娜使用本機改製的頂點上色模型。各自的 `*-base.json` 保存原始骨架、配色與動畫長度。需要調整造型或關鍵影格時，編輯 [hero_art.py](../tools/hero_art.py)，在倉庫根目錄執行 `python tools/hero_art.py`（需要 NumPy），再執行 `.\run.ps1 package`。一般建置會直接使用現成 GLB。
+
 原始參考專案為 [Sir-Teo/web-lol](https://github.com/Sir-Teo/web-lol)，地圖版本為 `16.18.8175716`。檔案來自使用者提供的工作區。遊戲素材及原始碼的權利歸各自權利人所有。若要公開發佈，請先確認各項授權。
 
 `play/` 是本機衍生輸出。`tools/package.py` 從本機網格取出高度資料與建築位置，產生 `play/terrain.js`。瀏覽器僅做地形取樣和座標投影，尋路、碰撞和視野由 Rust 模擬。執行 `.\run.ps1 package` 後，`tools/verify_content.py` 可核對載入路徑、素材、規則表與執行檔。歷史報告的控制器及工具指紋屬於當時的版本。

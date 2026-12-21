@@ -10,8 +10,8 @@ def verify(page):
       const w=new WasmRift(Uint8Array.from(atob(RiftRuntime.wasm), c=>c.charCodeAt(0)));
       const v=RiftTest.view, check=(ok,msg)=>{if(!ok)throw Error(msg)};
       const pose=()=>v.actors.get(6).current;
-      function paint(initial=false){
-        const f=w.delta(0),now=f.tick*1000/60;
+      function paint(initial=false,seat=0){
+        const f=w.delta(seat),now=f.tick*1000/60;
         v.frameIn(f,now,initial);v.render(now,1/60,null);
         return f
       }
@@ -70,6 +70,19 @@ def verify(page):
       check(Math.abs(pose().time-.45)<.001,'Darius axe did not reach the contact frame');
       w.run(1);
       check(paint().me.hp<lane.me.hp,'basic hit missing');
+      // Both stages of Vi Q emit Release. Do not punch while holding the key.
+      w.start(42,null);
+      w.submit(7,{Learn:'Q'});w.run(1);paint(true,7);
+      const punch={Cast:{slot:'Q',point:{x:0,y:0},target:null}};
+      w.submit(7,punch);w.run(3);
+      const charging=paint(false,7);
+      const vi=v.actors.get(7);
+      check(charging.me.charge_start!=null&&vi.current.getClip()===vi.clips.charge,'Vi Q charge');
+      w.run(35);paint(false,7);
+      check(vi.current.getClip()===vi.clips.charge,'Vi Q did not hold');
+      w.submit(7,punch);w.run(1);
+      const dash=paint(false,7);
+      check(dash.me.charge_start==null&&vi.current.getClip()===vi.clips.Q,'Vi Q release');
       // At tick 60 several different champions have simultaneous non-instant casts.
       w.start(42,null,{map:'Teamfight'});
       w.run(60);paint(true);w.run(1);

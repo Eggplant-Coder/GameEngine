@@ -43,6 +43,7 @@ const RiftModels=(()=>{
       attack:find('attack1','attack1_base','attack','attack2','attack2_base','crit'),
       death:find('death','death_base','death1'),
       recall:find('recall_loop','recall','recall_base','channel','spell2_loop'),
+      charge:find('charge'),
       Q:find('spell1','spell1_base','spell1_in','spell1_north'),
       W:find('spell2','spell2_in','spell2_base','spell2_loop'),
       E:find('spell3','spell3_0','spell3_north','spell3_south','spell3_base'),
@@ -61,7 +62,7 @@ const RiftModels=(()=>{
           const mat=o.material;
           if(!used.has(mat)){
             const base=mat.map?new T.MeshBasicMaterial({map:mat.map,color:mat.color,side:T.DoubleSide,alphaTest:mat.transparent?.22:0}):
-              new T.MeshLambertMaterial({color:mat.color,side:T.DoubleSide});
+              new T.MeshLambertMaterial({color:mat.color,vertexColors:!!o.geometry.attributes.color,side:T.DoubleSide});
             if(base.map){base.map.anisotropy=2;view.renderer.initTexture(base.map)}
             if(!o.geometry.attributes.normal&&!base.map)o.geometry.computeVertexNormals();
             used.set(mat,base)
@@ -80,6 +81,7 @@ const RiftModels=(()=>{
       this.key=key;this.root=ThreeRift.skeleton.clone(src.model);
       this.root.scale.setScalar(100);
       this.mixer=new T.AnimationMixer(this.root);this.clips=src.clips;
+      this.grips={L:this.root.getObjectByName('GripL'),R:this.root.getObjectByName('GripR')};
       this.actions=new Map();this.current=null;this.lock=0;this.seen=0;this.first=true;
       this.root.traverse(o=>{if(o.isMesh){o.frustumCulled=false;o.renderOrder=1}});
     }
@@ -135,7 +137,7 @@ const RiftModels=(()=>{
     }
   }
   function take(key,scene){
-    const v=pool.get(key)?.pop()||new Actor(key);v.first=true;v.lock=0;v.trigger=null;
+    const v=pool.get(key)?.pop()||new Actor(key);v.first=true;v.lock=0;v.trigger=null;v.trail=null;
     scene.add(v.root);return v
   }
   function drop(actor){

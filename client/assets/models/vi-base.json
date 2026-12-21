@@ -1,13 +1,13 @@
 {
   "referenceVersion": "26.18-authored-milestone6",
-  "provenance": "authored-local-milestone6",
-  "status": "Authored skeletal GLB 2.0 rig and atomic animations for Milestone 6 offline compatibility; native Riot WAD skin/pose calibration documented as a deviation.",
+  "provenance": "local refinement of authored-local-milestone6",
+  "status": "Local vertex-painted rig and clips. Regenerate with tools/hero_art.py.",
   "output": {
     "path": "/assets/models/vi-base.glb",
-    "bytes": 29048,
-    "sha256": "4bf93e7e2cd713425a9822f0bb2dfd9d7c0bc0881ad8b08b05f8f94b11d0c40a"
+    "bytes": 337384,
+    "sha256": "05b01c3190ce8561b8ec391569b91dc8cbdaf3674914fb0e263a88c207807ac7"
   },
-  "triangles": 124,
+  "triangles": 8788,
   "clips": [
     {
       "name": "idle1",
@@ -52,6 +52,87 @@
     {
       "name": "death",
       "durationSeconds": 1.8
+    },
+    {
+      "name": "charge",
+      "durationSeconds": 0.55
     }
-  ]
+  ],
+  "sourceRig": {
+    "sha256": "4bf93e7e2cd713425a9822f0bb2dfd9d7c0bc0881ad8b08b05f8f94b11d0c40a",
+    "joints": [
+      {
+        "name": "Root",
+        "children": [
+          1
+        ]
+      },
+      {
+        "name": "Pelvis",
+        "translation": [
+          0,
+          0.9,
+          0
+        ],
+        "children": [
+          2
+        ]
+      },
+      {
+        "name": "Torso",
+        "translation": [
+          0,
+          0.35,
+          0
+        ],
+        "children": [
+          3,
+          4,
+          5
+        ]
+      },
+      {
+        "name": "Head",
+        "translation": [
+          0,
+          0.52,
+          0
+        ]
+      },
+      {
+        "name": "ArmL",
+        "translation": [
+          -0.42,
+          0.32,
+          0
+        ]
+      },
+      {
+        "name": "ArmR",
+        "translation": [
+          0.42,
+          0.32,
+          0
+        ]
+      }
+    ],
+    "colors": [
+      [
+        0.25,
+        0.18,
+        0.28
+      ],
+      [
+        0.88,
+        0.24,
+        0.48
+      ],
+      [
+        0.82,
+        0.58,
+        0.22
+      ]
+    ]
+  },
+  "joints": 18
 }
