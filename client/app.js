@@ -36,6 +36,7 @@
    if(!playing)return;
    const now=performance.now();paused=m.paused??paused;
    const first=m.initial||!game||f.route.match_id!==game.route.match_id||f.seat!==game.seat||f.tick<game.tick;
+   if(game&&f.seat!==game.seat)setAim('');
    game=f;
    if(first){
      counter=0;stamp=now;$('perf').textContent='';latest=f.tick;lastSample=now;baseTick=f.tick;view.sceneReset();
@@ -240,6 +241,11 @@ function inputs(){
    view.world.addEventListener('pointerenter',cursor);
    view.world.addEventListener('pointerleave',()=>{pointer.onWorld=false;scrollEdge=false});
    document.addEventListener('contextmenu',e=>e.preventDefault());
+   // During play, keyboard input belongs to the game or the shop search.
+   // Delegation also covers buttons rebuilt on seat and inventory changes.
+   document.addEventListener('focusin',e=>{
+     if(playing&&e.target instanceof HTMLButtonElement)e.target.blur()
+   });
    window.addEventListener('pointermove',e=>{
      cursor(e);
      if(miniDrag&&playing){view.locked=false;view.focus=ui.mapPos(e);return}
@@ -319,7 +325,15 @@ function inputs(){
        e.preventDefault();if(!e.repeat&&$('menu').hidden&&$('help').hidden)ui.board();
        return
      }
-     if(e.target===$('search')||e.repeat||e.altKey||e.metaKey)return;
+     if(e.target===$('search')||e.altKey||e.metaKey)return;
+     // Consume repeats too. Otherwise Chrome activates the focused HUD
+     // button on Space release, even after a click on the level-up plus.
+     if(e.code==='Space'&&game&&!paused&&$('help').hidden&&$('shop').hidden){
+       e.preventDefault();
+       if(!e.repeat){view.focus={...game.me.pos};view.locked=true}
+       return
+     }
+     if(e.repeat)return;
      if(e.code==='KeyV'&&!e.ctrlKey&&!e.shiftKey&&$('help').hidden&&$('shop').hidden){
        e.preventDefault();$('pickDebug').click();return
      }
@@ -327,7 +341,6 @@ function inputs(){
      if(!paused&&label==='P'){e.preventDefault();ui.shop();return}
      if(!game||paused||!$('help').hidden||!$('shop').hidden)return;
      if(label==='Y'){view.locked=!view.locked;return}
-     if(e.code==='Space'){e.preventDefault();view.focus={...game.me.pos};view.locked=true;return}
      if(!active())return;
      if('QWER'.split('').includes(label)){
        e.preventDefault();
