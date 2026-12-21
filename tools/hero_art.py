@@ -324,12 +324,17 @@ def outfit(r):
         for s,k in SIDES:
             j='Mantle'+k
             r.rod(j,(s*.16,1.55,-.124),(s*.673,1.965,-.28),.095,plum,.082)
+            # Fan five overlapping pairs of primary feathers around the shoulder.
+            # Each pair folds by a different angle, keeping the tips behind the arms.
             for i in range(10):
+                if i%2==0:
+                    feather='Quill'+k+str(i//2)
+                    r.joint(feather,j,r.pos[j])
                 t=i/9
                 p=[(s*.233,1.56,-.16),(s*(.65-.22*t),1.92-.422*t,-.292),
                    (s*(1-.354*t),2.028-.809*t,-.435),(s*(1.45-.72*t),2.06-1.375*t,-.527)]
-                r.lock(j,p,.133,tint(plum,1.26-.59*t),violet)
-                r.lock(j,[(x,y+.021,z+.047) for x,y,z in p],.047,tint(violet,1-.48*t),violet)
+                r.lock(feather,p,.133,tint(plum,1.26-.59*t),violet)
+                r.lock(feather,[(x,y+.021,z+.047) for x,y,z in p],.047,tint(violet,1-.48*t),violet)
             for i in range(5):
                 r.lock(j,[(s*.16,1.53,-.135),(s*.476,1.43,-.12),(s*.586,1.69-i*.092,-.23),
                     (s*.821,1.915-i*.149,-.225)],.092,night,violet)
@@ -378,6 +383,15 @@ def rotation(x,y,z):
     return np.array([a*B*C+A*b*c,A*b*C+a*B*c,A*B*c-a*b*C,A*B*C-a*b*c])
 
 
+def wings(p,spread,breath=0):
+    # Positive yaw sweeps the tips behind the back. Leave enough clearance
+    # above the skirt even at the lowest point in the hover cycle.
+    for s,k in SIDES:
+        p['Mantle'+k]=(4-9*spread,s*(16-21*spread+breath*3),s*(-23+36*spread+breath*3))
+        for i,angle in enumerate((-58,-40,-23,-9,6)):
+            p['Quill'+k+str(i)]=(0,0,s*angle*(1-spread))
+
+
 def stance(r,phase=0):
     z=sin(phase*2*pi)
     p={'lift':.013*z,'Torso':(4+2*z,-10,0),'Head':(-3,10+z*4,0)}
@@ -400,7 +414,7 @@ def stance(r,phase=0):
         for s,k in SIDES:
             p['Arm'+k]=(6,s*12,s*(41+z*5))
             p['Elbow'+k]=(-42-8*z,0,0)
-            p['Mantle'+k]=(0,s*(11+z*13),s*(9*z-6))
+        wings(p,0,z)
     return p
 
 
@@ -423,7 +437,9 @@ def keys(r,clip,duration):
                     if not r.winged:
                         p['Arm'+k]=(-stride*(19 if r.heavy else 34)+12,0,21*s)
                         p['Elbow'+k]=(-69+12*stride,0,0)
-                    p['Mantle'+k]=(16+6*stride,s*26,9*s) if r.winged else (30+7*f,0,s*4)
+                        p['Mantle'+k]=(30+7*f,0,s*4)
+                if r.winged:
+                    wings(p,.07,f)
             if clip=='channel':
                 p.update(lift=.08+.075*f,Head=(-23,0,0),Torso=(-10,0,0),
                          ArmL=(-60,0,-70),ArmR=(-60,0,70),ElbowL=(-55,0,0),ElbowR=(-55,0,0))
@@ -529,9 +545,19 @@ def keys(r,clip,duration):
             hit.update(lift=.316,Torso=(-12,0,0),Head=(-22,0,0),ArmL=(0,0,-108),ArmR=(0,0,108),
                        ElbowL=(-21,0,0),ElbowR=(-21,0,0))
             follow.update(lift=.21,ArmL=(0,0,-89),ArmR=(0,0,89))
-        for s,k in SIDES:
-            wind['Mantle'+k]=(8,s*39,-s*24)
-            hit['Mantle'+k]=(-7,-s*23,s*(27 if clip=='spell4' else 11))
+            # Spread over the whole windup and hold the contact silhouette.
+            wings(wind,.38)
+            wings(hit,1)
+            wings(follow,1)
+            yield 0,rest
+            yield contact*.42,wind
+            yield contact,hit
+            yield contact+.42*(duration-contact),follow
+            yield duration,rest
+            return
+        wings(wind,0,-1)
+        wings(hit,.10)
+        wings(follow,.04)
     yield 0,rest
     yield contact*.22,dict(rest,lift=-.074,KneeR=(34,0,0),HipR=(-22,0,12))
     yield contact*.66,wind

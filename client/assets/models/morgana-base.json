@@ -4,8 +4,8 @@
   "status": "Local vertex-painted rig and clips. Regenerate with tools/hero_art.py.",
   "output": {
     "path": "/assets/models/morgana-base.glb",
-    "bytes": 341884,
-    "sha256": "8af70eff81920a842bf3a0a07eb3e9d54c78064fc3a7ac9f98920a049aad0192"
+    "bytes": 378472,
+    "sha256": "ac60799e7a2de8ec2c1c1f0f3e1a5c7b980d5142067fb75fbc35e6989c2efeda"
   },
   "triangles": 9156,
   "clips": [
@@ -125,5 +125,5 @@
       ]
     ]
   },
-  "joints": 18
+  "joints": 28
 }

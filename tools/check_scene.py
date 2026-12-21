@@ -15,6 +15,9 @@ with sync_playwright() as pw:
             document.querySelector('[data-seat="'+i+'"]').click();
             await new Promise(requestAnimationFrame);
             const a=RiftTest.view.preview;
+            const config=RiftContent.champion_display[RiftContent.champions[i].key];
+            if(Math.abs(a.root.scale.x-100*config.model_scale*config.preview_scale)>1e-6)
+              throw Error('wrong preview scale for '+a.key);
             const v=new THREE.Box3().setFromObject(a.root);
             const points=[];
             for(const x of [v.min.x,v.max.x])for(const y of [v.min.y,v.max.y])for(const z of [v.min.z,v.max.z]){

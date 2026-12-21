@@ -79,11 +79,32 @@ const RiftModels=(()=>{
     constructor(key){
       const src=library.get(key);if(!src)throw Error('模型不存在 '+key);
       this.key=key;this.root=ThreeRift.skeleton.clone(src.model);
-      this.root.scale.setScalar(100);
+      this.display=key.endsWith('-base')?RiftContent.champion_display[key.slice(0,-5)]:null;
+      this.baseScale=100*(this.display?.model_scale??1);
+      this.root.scale.setScalar(this.baseScale);
       this.mixer=new T.AnimationMixer(this.root);this.clips=src.clips;
       this.grips={L:this.root.getObjectByName('GripL'),R:this.root.getObjectByName('GripR')};
       this.actions=new Map();this.current=null;this.lock=0;this.seen=0;this.first=true;
       this.root.traverse(o=>{if(o.isMesh){o.frustumCulled=false;o.renderOrder=1}});
+    }
+    // Retain the R contact pose on the wing joints while the body is free
+    // to walk, attack or cast again. Sample the GLB once, never per frame.
+    spreadWings(contact,weight){
+      this.wings??=this.clips.R.tracks.filter(t=>/^(Mantle|Quill)[LR]\d*\.quaternion$/.test(t.name)).map(track=>{
+        const joint=this.root.getObjectByName(track.name.split('.')[0]);
+        const open=new T.Quaternion().fromArray(track.createInterpolant().evaluate(contact));
+        return {joint,open,normal:new T.Quaternion()}
+      });
+      for(const {joint,open,normal} of this.wings){
+        normal.copy(joint.quaternion);
+        joint.quaternion.slerp(open,weight)
+      }
+      this.wingsHeld=true
+    }
+    restoreWings(){
+      if(!this.wingsHeld)return;
+      for(const {joint,normal} of this.wings)joint.quaternion.copy(normal);
+      this.wingsHeld=false
     }
     pose(label,dx=0,scale=1,force=false){
       const clip=this.clips[label]||this.clips.idle||this.clips.walk;
@@ -104,7 +125,7 @@ const RiftModels=(()=>{
     place(x,y,z,heading,anim,dt,now,rate,trigger,modelScale=1,tick=0){
       this.root.visible=true;
       this.root.position.set(x,y,z);
-      this.root.scale.setScalar(100*modelScale);
+      this.root.scale.setScalar(this.baseScale*modelScale);
       let yaw=this.root.rotation.y;
       if(this.first)yaw=heading;
       else{
@@ -133,6 +154,7 @@ const RiftModels=(()=>{
         }
       }
       if(!timed&&(now>=this.lock||anim==='death'||anim==='recall'))this.pose(anim,0,rate);
+      this.restoreWings();
       this.mixer.update(dt);this.first=false;
     }
   }
@@ -141,7 +163,7 @@ const RiftModels=(()=>{
     scene.add(v.root);return v
   }
   function drop(actor){
-    actor.root.removeFromParent();actor.mixer.stopAllAction();actor.current=null;
+    actor.restoreWings();actor.root.removeFromParent();actor.mixer.stopAllAction();actor.current=null;
     if(!pool.has(actor.key))pool.set(actor.key,[]);
     const list=pool.get(actor.key);
     if(list.length<32)list.push(actor);

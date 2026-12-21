@@ -33,6 +33,11 @@ def verify():
     start,size=terrain['meta']['sections']['heights']
     assert base64.b64decode(terrain['heights'])==(ASSETS/'maps/rift-nav.bin').read_bytes()[start:start+size]
     assert sha((ASSETS/'maps/rift-nav.bin').read_bytes())==v['nav']
+    display=tables['champion_display']
+    assert display==load(ASSETS/'models/champion-display.json')
+    assert set(display)=={h['key'] for h in tables['champions']}
+    for key,settings in display.items():
+        assert all(0<settings[k]<float('inf') for k in ('model_scale','preview_scale','preview_height')),key
     models=load(PLAY/'models.json')
     for key,stamp in models.items():
         src=ASSETS/f'models/{key}.glb'

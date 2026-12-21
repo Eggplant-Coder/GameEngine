@@ -93,6 +93,26 @@ def verify(page):
         check(a?.current?.getClip()===a?.clips?.[u.cast_pose.slot]&&a.current.time>0,
               u.champion+' did not animate during cast');
       }
+      // A visible R holds only the feather joints, including through the
+      // next attack. Changes in visual scale never resize the hitbox.
+      w.start(42,null,{map:'Teamfight'});
+      w.run(59);paint(true,9);
+      const mage=v.actors.get(9),config=RiftContent.champion_display.morgana;
+      const fold=()=>Math.abs(mage.root.getObjectByName('QuillR0').rotation.z);
+      check(mage.root.scale.x===100*config.model_scale&&fold()>.8,'Morgana initial pose');
+      for(let t=60;t<=82;t++){
+        w.run(1);const frame=paint(false,9);
+        check(frame.units.find(u=>u.seat===9).radius===65,'gameplay radius changed');
+        if(t===70)check(fold()>.1&&fold()<.9,'R windup did not unfold gradually');
+      }
+      check(fold()<.01,'R release did not open wings');
+      // Advance the mixer alongside simulation time, including cross-fades.
+      for(let t=83;t<=264;t++){
+        w.run(1);paint(false,9);
+        if(t===106)check(mage.current.getClip()!==mage.clips.R&&fold()<.01,'R lost spread during follow-up');
+        if(t===253)check(fold()>.15&&fold()<.8,'missing feather recovery');
+      }
+      check(fold()>.8,'wings did not fold after R');
       const canvas=document.createElement('canvas');
       canvas.width=v.w;canvas.height=v.h;
       const ctx=canvas.getContext('2d',{willReadFrequently:true});

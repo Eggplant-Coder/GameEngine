@@ -1,0 +1,12 @@
+{
+  "ashe": {"model_scale": 1.0, "preview_scale": 1.03, "preview_height": 32},
+  "garen": {"model_scale": 1.0, "preview_scale": 0.98, "preview_height": 26},
+  "masteryi": {"model_scale": 1.0, "preview_scale": 0.7, "preview_height": 20},
+  "ahri": {"model_scale": 1.0, "preview_scale": 0.96, "preview_height": 35},
+  "leona": {"model_scale": 1.0, "preview_scale": 0.9, "preview_height": 32},
+  "ezreal": {"model_scale": 1.0, "preview_scale": 0.98, "preview_height": 32},
+  "darius": {"model_scale": 1.0, "preview_scale": 0.98, "preview_height": 28},
+  "vi": {"model_scale": 1.0, "preview_scale": 0.95, "preview_height": 28},
+  "lux": {"model_scale": 1.0, "preview_scale": 1, "preview_height": 32},
+  "morgana": {"model_scale": 0.9, "preview_scale": 0.98, "preview_height": 32}
+}

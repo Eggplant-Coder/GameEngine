@@ -67,6 +67,7 @@ Windows 本機 5v5 模擬器。Rust 負責對局規則，瀏覽器以 Three.js �
 
 | 項目 | 位置 | 目前設定 |
 | --- | --- | --- |
+| 英雄模型大小 | [champion-display.json](client/assets/models/champion-display.json) | 依英雄名稱調整 `model_scale`，選角畫面另乘 `preview_scale`。更新後執行 `.\run.ps1 package`，不影響戰鬥判定 |
 | 遊戲鏡頭 | [client/view.js](client/view.js) 的 `PerspectiveCamera`、`cam()` | 垂直 FOV 40°、俯角 56°、距離 2306、瞄準高度固定為 0。選角預覽使用另一組數值 |
 | 畫面解析度、移動插值 | [client/view.js](client/view.js) 的 `resize()`、[client/interpolate.js](client/interpolate.js) | 像素比例隨視窗調整。一般遊玩保留 5 份位置樣本，插值延遲 1.25 Tick |
 | 電腦玩家 | [controller.js](client/controller.js) · [player-input.js](client/player-input.js) | 分路、出裝、尾刀、施法、打野與撤退。每秒決策 8 次，輸出 2D 玩家動作 |

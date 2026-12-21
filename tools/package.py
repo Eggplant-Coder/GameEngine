@@ -59,6 +59,7 @@ def main():
         groups=candidates[0]
     tables['unit_groups']=load(groups)
     tables['models']=records
+    tables['champion_display']=load(SOURCE/'models/champion-display.json')
     tables['icons']=[p.stem for p in sorted((SOURCE/'icons').glob('*.png'))]
     tables['kernel_sha256']=hashlib.sha256(wasm).hexdigest()
     tables['controller_sha256']=hashlib.sha256((CLIENT/'controller.js').read_bytes()).hexdigest()

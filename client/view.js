@@ -97,6 +97,7 @@ const RiftView=(()=>{
     this.records=[];this.shown=new Map();this.forts=Array.from({length:30},(_,site)=>({site,hp:1}));
     this.motion=new RiftMotion();this.frame=null;this.before=new Map();this.frameAt=0;this.gap=1;this.focus={x:0,y:0};
     this.target={x:0,y:0};this.locked=true;this.hover=null;this.frameNo=0;this.pickDebug=false;
+    this.wingUntil=new Map();
     this.preview=null;this.aim=null;this.dim=0;
     this.scene.add(new T.HemisphereLight(0xeaffff,0xaab9d0,1.95));const light=new T.DirectionalLight(0xfff0ce,2.15);
     light.position.set(-600,1400,750);this.scene.add(light);
@@ -149,7 +150,7 @@ const RiftView=(()=>{
   }
   cam(x,y,preview=false){
     const pitch=(preview?32:56)*Math.PI/180,d=preview?755:2306;
-    const a=preview?ground(x,y)+([32,26,20,35,32,32,28,28,32,32][this.previewIndex]||28):0;
+    const a=preview?ground(x,y)+this.preview.display.preview_height:0;
     this.camera.position.set(x,a+d*Math.sin(pitch),y+d*Math.cos(pitch));
     this.camera.lookAt(x,a,y);this.camera.updateMatrixWorld(true);
     this.clipMatrix.multiplyMatrices(this.camera.projectionMatrix,this.camera.matrixWorldInverse);
@@ -177,13 +178,14 @@ const RiftView=(()=>{
   showHero(index){
     if(this.preview)RiftModels.drop(this.preview);
     this.preview=RiftModels.take(RiftContent.champions[index].key+'-base',this.scene);
-    this.fog.reset();this.previewIndex=index;
+    this.fog.reset();
   }
   sceneReset(){
     if(this.preview){RiftModels.drop(this.preview);this.preview=null}
     for(const v of this.actors.values())RiftModels.drop(v);
     for(const body of this.fallen)RiftModels.drop(body.actor);
     this.fallen.length=0;this.actors.clear();this.before.clear();this.triggers.clear();this.shown.clear();
+    this.wingUntil.clear();
     this.motion.reset();this.frame=null;this.effects.length=0;this.projectiles.length=0;this.fog.reset();
     for(const v of this.forts)v.hp=1;
     this.locked=true;this.shadows.count=0;
@@ -193,7 +195,7 @@ const RiftView=(()=>{
     if(!this.preview)return;
     const x=-205,y=224,h=ground(x,y);
     this.cam(x,y,true);
-    const scale=[1.03,.98,.70,.96,.9,.98,.98,.95,1,.98][this.previewIndex];
+    const scale=this.preview.display.preview_scale;
     this.preview.place(x,h,y,-.21+Math.sin(now/4800)*.32,'idle',dt,now,1,null,scale);
     this.shadows.count=0;this.contact(x,y,h,111);this.shadows.instanceMatrix.needsUpdate=true;
     this.ctx.clearRect(0,0,this.w,this.h);
@@ -214,13 +216,14 @@ const RiftView=(()=>{
     this.frame=f;this.team=f.seat<5?'Blue':'Red';this.frameAt=now;
     if(!prev||initial){
       this.focus={...f.me.pos};this.locked=true;this.effects.length=0;this.fog.reset();
-      this.triggers.clear();for(const a of this.actors.values())RiftModels.drop(a);this.actors.clear();
+      this.wingUntil.clear();this.triggers.clear();for(const a of this.actors.values())RiftModels.drop(a);this.actors.clear();
     }
     let fortChanged=false,reward=null;
     for(const u of f.units)if(isStructure(u)&&this.forts[u.site]){
       if((this.forts[u.site].hp<=0)!==(u.hp<=0))fortChanged=true;
       this.forts[u.site].hp=u.hp;
     }
+    for(const [id,end] of this.wingUntil)if(f.tick>=end)this.wingUntil.delete(id);
     for(const [id,trigger] of this.triggers){
       if(trigger.until<now||trigger.cast&&f.tick>trigger.cast.finish+trigger.recovery)this.triggers.delete(id);
     }
@@ -263,6 +266,10 @@ const RiftView=(()=>{
         const actor=f.units.find(u=>key(u.id)===id);
         if(!actor?.champion)continue;
         const slot=e.kind.Release,def=skill(actor,slot);
+        // Only a visible, successful release can start the sustained pose.
+        if(actor.champion==='Morgana'&&slot==='R'){
+          this.wingUntil.set(id,e.tick+Math.round(def.stats.duration[0]*60))
+        }
         if(def?.cast>0||actor.cast_pose?.slot===slot)continue;
         // Vi emits Q both on arming (zero) and on the actual dash (positive).
         if(actor.champion==='Vi'&&slot==='Q'&&!e.value){
@@ -290,10 +297,11 @@ const RiftView=(()=>{
         const actor=this.actors.get(target);
         if(actor?.clips.death&&actor.root.visible){
           this.actors.delete(target);
+          actor.restoreWings();
           actor.pose('death',0,1,true);
           this.fallen.push({actor,until:now+Math.min(u?.champion?2200:1050,actor.clips.death.duration*1000)})
         }
-        this.triggers.delete(target);
+        this.triggers.delete(target);this.wingUntil.delete(target);
       }
     }
     // Stop the pose on a canceled windup. After release, walking may replace
@@ -735,6 +743,10 @@ const RiftView=(()=>{
         const anim=charging?'charge':self&&f.me.recall_until>f.tick?'recall':move?(u.garen_q_active?'qRun':'walk'):'idle';
         a.seen=this.frameNo;
         a.place(x,height,y,a.lastHeading||0,anim,dt,now,1,trigger?.anim!=='charge'&&trigger?.until>now?trigger:null,u.empowered?1.23:1,f.tick);
+        if(u.champion==='Morgana'){
+          const remaining=(this.wingUntil.get(id)??0)-f.tick;
+          if(remaining>0)a.spreadWings(contactFrame.R,Math.min(1,remaining/15))
+        }
         this.contact(x,y,height,hero?radius*1.48:radius*1.19);
       }
     }

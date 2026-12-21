@@ -6,6 +6,7 @@
 | --- | --- |
 | `assets/maps/scene/` | 17 個地圖分塊和場景索引，包含地形、貼圖與建築 |
 | `assets/maps/` | 地圖布局、16 個營地資料、`rift-nav.bin/json` 導航與高度網格，以及 `rift-minimap.webp` 小地圖。地圖資料版本 16.18.8175716 |
+| [champion-display.json](assets/models/champion-display.json) | 每位英雄的 `model_scale` 控制對戰與選角模型大小。選角另乘 `preview_scale`，`preview_height` 設定預覽鏡頭瞄準高度。三者均不調整遊戲、選取或尋路半徑 |
 | `assets/models/` | 打包器使用的 37 個 GLB 及可用的同名動畫資訊 |
 | `assets/cursors/command.png` | 使用者指定的 [THTH 游標](https://www.rw-designer.com/cursor-detail/205494)，作者頁標示 Release to Public Domain。[原始 PNG](https://www.rw-designer.com/cursor-image/205494-48x48.png) 保留 95 × 95 透明畫布。以 80% 顯示為 76 × 76 CSS 像素，箭尖熱點由 (47, 47) 縮放至 (38, 38) |
 | `assets/cursors/command.svg`、`attack.svg` | 本專案繪製的備用移動箭頭與攻擊劍，熱點均為 (2, 2) |
