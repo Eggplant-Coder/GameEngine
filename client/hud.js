@@ -8,6 +8,8 @@ const RiftHUD=(()=>{
  const names=['艾希','蓋倫','易大師','阿璃','雷歐娜','伊澤瑞爾','達瑞斯','菲艾','拉克絲','魔甘娜'];
  const en=['ASHE','GAREN','MASTER YI','AHRI','LEONA','EZREAL','DARIUS','VI','LUX','MORGANA'];
  const roles=['下路','上路','打野','中路','輔助'];
+ const passiveIcons=['AshePassive','GarenPassive','MasterYi_Passive1','AhriPassive','LeonaPassive',
+   'EzrealPassive','DariusPassive','ViPassive','LuxPassive','MorganaPassive'];
  const skills=[
   ['AsheQ','Volley','AsheSpiritOfTheHawk','EnchantedCrystalArrow'],
   ['GarenQ','GarenW','GarenE','GarenR'],['AlphaStrike','Meditate','WujuStyle','Highlander'],
@@ -36,7 +38,7 @@ const RiftHUD=(()=>{
  ];
  const itemNames=['長劍','速度之靴','匕首','布甲','紅水晶','暴風之劍','十字鎬','狂戰士護脛','吸血鬼權杖','增幅典籍','爆裂魔杖','巨型魔棒','藍水晶','仙女護符','抗魔斗篷','鎖子甲','巨人腰帶','生命藥水','多蘭之劍','反曲弓','控制守衛','多蘭之戒','多蘭之盾','靈巧披風','無盡之刃','死亡之帽','黑色切割者','步履破壞者','殞落王者之劍','荊棘之甲','日炎聖盾','中婭沙漏','盧登回音','日輪的加冕','法師之靴','鍍板鋼蓋','水星之靴','愛歐尼亞之靴','嗜血者','海妖殺手','幻影之舞','星蝕','閃耀劍','疾風雛幼','踏苔蜥幼苗','焰爪小狼','淨蝕','燃燒寶石','海神之斧','荊棘之背心','斑比的熔渣','探索者護腕','失落之章','海克斯科技發電機','發光微粒','縛爐之斧','狂熱','考菲爾德的戰錘','三相之力','迅捷之羽','負極斗篷','惡魔法典','殘暴之力','多明尼克的問候','妖夢鬼刀','史特拉克手套','虛空之杖','黎安卓的折磨','自然之力','最後耳語','正午箭袋','掘道者','枯萎珠寶','幽魂面具','命定灰燼','翼月甲板'];
  const gear=new Map(RiftContent.items.map((it,i)=>[it.id,{...it,cn:itemNames[i]||it.name}]));
- const champs=RiftContent.champions.map((h,i)=>({...h,index:i,skin:url(h.key),cn:names[i],title:en[i],role:roles[i%5],icons:skills[i],skills:labels[i],kit:RiftContent.abilities[i].spells.slice(1)}));
+ const champs=RiftContent.champions.map((h,i)=>({...h,index:i,skin:url(h.key),cn:names[i],title:en[i],role:roles[i%5],passiveIcon:passiveIcons[i],icons:skills[i],skills:labels[i],kit:RiftContent.abilities[i].spells.slice(1)}));
  const stats={hp:'生命',hp5:'生命回復',ad:'攻擊',ap:'魔攻',mr:'魔防',armor:'物防',mana:'魔力',haste:'技能加速',ms:'跑速',
    attack_speed:'攻速',lifesteal:'吸血',omnivamp:'全能吸血',on_hit:'命中傷害',crit:'暴擊',crit_bonus:'暴擊傷害',
    magic_pen:'魔法穿透',armor_pen:'物理穿透',pct_magic_pen:'魔法穿透',lethality:'物理致命',tenacity:'韌性',ms_percent:'跑速',mana_regen:'魔力回復',ap_ratio:'魔攻增幅'};

@@ -55,7 +55,7 @@
    const ev=tables.coverage[v.key][ability];
    const isP=ability===0,cap=isP?1:ability===4?3:5;
    rank=Math.min(rank,cap);
-   const slotBar=moves.map((s,j)=>`<button data-j="${j}" class="${j===ability?'active':''}">${icon(j?v.icons[j-1]:v.key)} <b>${'PQWER'[j]}</b>${j?v.skills[j-1]:'被動'}</button>`).join('');
+   const slotBar=moves.map((s,j)=>`<button data-j="${j}" class="${j===ability?'active':''}">${icon(j?v.icons[j-1]:v.passiveIcon)} <b>${'PQWER'[j]}</b>${j?v.skills[j-1]:'被動'}</button>`).join('');
    let panel=cards(metrics)+selectionInfo(v.selection_radius,tables.selection.champion_heights[v.key],v.key)+`<small>不含裝備、開場加速和臨時增益。英雄等級和技能階級可獨立查閱。</small><div id="slots">${slotBar}</div>
      <div class="description"><span class="tag">${ev.grade==='A'?'規則案例':'部分近似'}</span>${ev.note}</div><h3>${d.name}</h3>`;
    if(!isP)panel+='<div id="ranks">技能階級 '+Array.from({length:cap},(_,j)=>`<button data-r="${j+1}" class="${j===rank-1?'active':''}">${j+1}</button>`).join('')+'</div>';

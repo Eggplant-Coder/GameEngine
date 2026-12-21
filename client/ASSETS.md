@@ -15,6 +15,8 @@
 | `vendor/typescript-release.json`、`vendor/three-release.json` | 打包 Three.js 附加模組的版本與完整性檢查值 |
 | `vendor/three.cjs` | Three.js 核心及[授權](vendor/LICENSE.three.txt)，附加載入器版本由 `three-release.json` 固定 |
 
+頭像為 128 × 128 PNG，技能和裝備為 64 × 64 PNG。英雄、被動與 QWER 圖示對應在 [hud.js](hud.js)，裝備檔名沿用物品編號。達瑞斯、菲艾、伊澤瑞爾與魔甘娜的頭像和技能，以及部分裝備、被動和飾品圖示以 ImageGen 繪製，使用專案內的模型作造型參考。
+
 達瑞斯、菲艾、伊澤瑞爾和魔甘娜使用本機改製的頂點上色模型。各自的 `*-base.json` 保存原始骨架、配色與動畫長度。需要調整造型或關鍵影格時，編輯 [hero_art.py](../tools/hero_art.py)，在倉庫根目錄執行 `python tools/hero_art.py`（需要 NumPy），再執行 `.\run.ps1 package`。一般建置會直接使用現成 GLB。
 
 原始參考專案為 [Sir-Teo/web-lol](https://github.com/Sir-Teo/web-lol)，地圖版本為 `16.18.8175716`。檔案來自使用者提供的工作區。遊戲素材及原始碼的權利歸各自權利人所有。若要公開發佈，請先確認各項授權。
