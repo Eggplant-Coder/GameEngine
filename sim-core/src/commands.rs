@@ -141,6 +141,7 @@ impl World {
         self.soul_timers();
         let t = self.s.tick;
         for i in 0..SEATS {
+            let fountain_pulse = t.is_multiple_of(15) && self.in_fountain(i);
             let h = &mut self.s.heroes[i];
             let u = &mut self.s.units[h.id];
             if t >= self.rules.general.passive_from
@@ -212,9 +213,7 @@ impl World {
                 h.mana =
                     (h.mana + (k.mp5 + k.mp5_up * g) * (1. + h.mana_regen) / 10.).min(h.max_mana);
             }
-            if t.is_multiple_of(15)
-                && u.pos.distance(h.home) < self.rules.lane.assumptions.shop_radius
-            {
+            if fountain_pulse {
                 u.hp = (u.hp + u.max_hp * 0.02).min(u.max_hp);
                 h.mana = (h.mana + h.max_mana * 0.025).min(h.max_mana)
             }

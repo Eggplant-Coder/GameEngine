@@ -159,7 +159,7 @@ impl World {
                 && h.runtime.dash.is_none()
                 && h.runtime.lock <= t
                 && u.attacks_at <= t,
-            shop: !u.alive() || u.pos.distance(h.home) <= self.rules.lane.assumptions.shop_radius,
+            shop: self.can_trade(i),
             recall: free && h.recall_until == 0,
             learn,
             cast,

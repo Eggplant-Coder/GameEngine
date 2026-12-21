@@ -133,13 +133,30 @@ impl World {
         u.windup =
             def.windup * ((1. - def.windup_mod) / def.base_as + def.windup_mod / u.attack_speed);
     }
-    pub(crate) fn trade(&mut self, i: usize, buy: Option<u16>, slot: u8) -> Result<(), Reject> {
+    // The stairs belong to the team platform, independent of the offset
+    // used to spread teammates out when they spawn or recall.
+    pub(crate) fn in_fountain(&self, i: usize) -> bool {
         let hero = &self.s.heroes[i];
-        let id = hero.id;
-        let u = &self.s.units[id];
-        if u.alive() && u.pos.distance(hero.home) > self.rules.lane.assumptions.shop_radius {
+        let unit = &self.s.units[hero.id];
+        let center = if self.s.cfg.map == MapKind::Fixture {
+            hero.home
+        } else {
+            rift().geo.spawns[unit.team.side()]
+        };
+        let radius = self.rules.lane.assumptions.shop_radius;
+        (unit.pos - center).len2() <= radius * radius
+    }
+
+    pub(crate) fn can_trade(&self, i: usize) -> bool {
+        !self.s.units[self.s.heroes[i].id].alive() || self.in_fountain(i)
+    }
+
+    pub(crate) fn trade(&mut self, i: usize, buy: Option<u16>, slot: u8) -> Result<(), Reject> {
+        if !self.can_trade(i) {
             return Err(Reject::OutOfRange);
         }
+        let hero = &self.s.heroes[i];
+        let id = hero.id;
         let mut items = hero.items;
         let r = &self.rules;
         let (item, change, kind) = if let Some(number) = buy {

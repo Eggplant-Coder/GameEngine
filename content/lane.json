@@ -226,7 +226,7 @@
     "inhib_radius": 214,
     "nexus_radius": 304,
     "reinforced_radius": 900,
-    "shop_radius": 400,
+    "shop_radius": 1150,
     "super_aura": 600
   },
   "wave_intervals": [

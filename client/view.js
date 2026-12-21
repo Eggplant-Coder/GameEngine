@@ -537,14 +537,70 @@ const RiftView=(()=>{
     }
     c.restore()
   }
+  turretBolt(v,tower,p,tick){
+    // Project the descent from the tower crystal to the target. The engine
+    // still controls the horizontal trajectory, release and impact tick.
+    const target=this.shown.get(key(v.target));
+    const from=tower.pos;
+    const flown=Math.hypot(p.x-from.x,p.y-from.y);
+    const left=target?Math.hypot(target.pos.x-p.x,target.pos.y-p.y):Math.max(0,tower.range-flown);
+    const span=Math.max(1,flown+left);
+    const base=ground(from.x,from.y)+325;
+    const low=target?ground(target.pos.x,target.pos.y)+(target.champion?92:58):ground(p.x,p.y)+75;
+    const head=this.project(p.x,p.y,base+(low-base)*flown/span);
+    if(head.z< -1||head.z>1||head.x< -240||head.x>this.w+240||head.y< -240||head.y>this.h+240)return;
+    const d=Math.min(190,flown);
+    const tail=this.project(p.x-v.dir.x*d,p.y-v.dir.y*d,base+(low-base)*(flown-d)/span);
+    if(tail.z< -1||tail.z>1)return;
+    const c=this.ctx,dx=head.x-tail.x,dy=head.y-tail.y;
+    const scale=Math.max(.75,this.h/1080),length=Math.hypot(dx,dy)/scale;
+    const blue=v.team==='Blue',rim=blue?'#147fff':'#ff3224',hot=blue?'#6cfaff':'#ffb249';
+    const phase=tick*.33+tower.site;
+    c.save();c.globalAlpha=1;c.translate(head.x,head.y);c.rotate(Math.atan2(dy,dx));c.scale(scale,scale);
+    if(length>2){
+      const wake=c.createLinearGradient(-length,0,0,0);
+      wake.addColorStop(0,rim+'00');wake.addColorStop(.48,rim+'a0');wake.addColorStop(1,hot);
+      c.fillStyle=wake;
+      c.beginPath();c.moveTo(-length,0);c.quadraticCurveTo(-length*.32,-6,0,-11);
+      c.lineTo(0,11);c.quadraticCurveTo(-length*.32,6,-length,0);c.fill();
+      c.strokeStyle=hot;c.lineWidth=1.6;
+      for(const s of [-1,1]){
+        c.globalAlpha=.78;c.beginPath();c.moveTo(-length*.85,0);
+        c.quadraticCurveTo(-length*.42,s*(12+4*Math.sin(phase)),0,0);c.stroke();
+        for(let i=0;i<3;i++){
+          const k=(tick*.042+i/3+(s+1)*.09)%1;
+          c.globalAlpha=(1-k)*.95;c.fillStyle=hot;
+          c.beginPath();c.arc(-length*k,s*(5+13*k+3*Math.sin(i+phase)),2.1-k,0,Math.PI*2);c.fill()
+        }
+      }
+      c.globalAlpha=.95;c.fillStyle='#fffbee';c.beginPath();c.moveTo(-length*.78,0);
+      c.lineTo(0,-3);c.lineTo(0,3);c.fill()
+    }
+    c.globalAlpha=1;
+    const glow=c.createRadialGradient(0,0,1,0,0,30);
+    glow.addColorStop(0,'#ffffff');glow.addColorStop(.28,hot);glow.addColorStop(.49,rim+'b5');glow.addColorStop(1,rim+'00');
+    c.fillStyle=glow;c.fillRect(-30,-30,60,60);
+    c.rotate(phase*.4);c.fillStyle='#ffffef';
+    c.beginPath();
+    for(let i=0;i<8;i++){
+      const radius=i%2?5:15+1.6*Math.sin(phase);
+      c.lineTo(radius*Math.cos(i*Math.PI/4),radius*Math.sin(i*Math.PI/4))
+    }
+    c.closePath();c.fill();c.restore()
+  }
   missiles(now,f,alpha){
     const c=this.ctx;
     c.save();c.lineCap='round';
     for(const v of f.projectiles){
       const arrow=v.kind==='Crystal',spell=v.kind?.Spell;
       const dir=v.dir;
-      const h=ground(v.pos.x,v.pos.y)+(v.kind==='Hawk'?330:75);
       const travel=v.speed/60*(1-alpha),p={x:v.pos.x-dir.x*travel,y:v.pos.y-dir.y*travel};
+      const owner=v.kind==='Attack'&&this.shown.get(key(v.owner));
+      if(owner?.kind==='Turret'){
+        this.turretBolt(v,owner,p,f.tick+alpha-1);
+        continue
+      }
+      const h=ground(v.pos.x,v.pos.y)+(v.kind==='Hawk'?330:75);
       const end=this.project(p.x,p.y,h);if(end.z< -1||end.z>1||end.x< -170||end.y< -170||end.x>this.w+170||end.y>this.h+170)continue;
       const basic=v.kind==='Attack'||v.kind==='Flurry';
       const d=basic?32:arrow?280:spell?155:v.kind==='Volley'?99:86;

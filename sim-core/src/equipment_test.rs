@@ -10,6 +10,71 @@ fn arena() -> World {
     w
 }
 #[test]
+fn shop_and_regeneration_share_both_staircases() {
+    let mut w = World::new(Route::new(1, 1), Config::rift(42)).unwrap();
+    let radius = w.rules.lane.assumptions.shop_radius;
+    for i in 0..SEATS {
+        let id = w.actor(i as u8);
+        let side = w.s.units[id].team.side();
+        let center = rift().geo.spawns[side];
+        let direction = if side == 0 { 1. } else { -1. };
+        let inward = Point::new(direction, 0.);
+        for point in [
+            center + inward * radius,
+            center + Point::new(0., -direction * 1100.),
+            center + Point::new(760., -760.) * direction,
+        ] {
+            w.s.units[id].pos = point;
+            assert!(w.actions(i).shop);
+        }
+        w.trade(i, Some(2003), 0).unwrap();
+        for point in [center + inward * (radius + 1.), rift().geo.spawns[1 - side]] {
+            w.s.units[id].pos = point;
+            assert!(!w.actions(i).shop);
+            assert_eq!(w.trade(i, Some(2003), 0), Err(Reject::OutOfRange));
+            assert_eq!(w.trade(i, None, 0), Err(Reject::OutOfRange));
+        }
+        w.s.units[id].pos = center + inward * radius;
+        w.trade(i, None, 0).unwrap();
+    }
+
+    // All ten seats are on the boundary. Skip regular 30-tick regeneration.
+    for i in 0..SEATS {
+        let id = w.actor(i as u8);
+        w.s.units[id].hp = 100.;
+        w.s.heroes[i].mana = 0.;
+    }
+    w.s.tick = 15;
+    w.upkeep();
+    for i in 0..SEATS {
+        let id = w.actor(i as u8);
+        let u = &mut w.s.units[id];
+        assert_eq!(u.hp, 100. + u.max_hp * 0.02);
+        let h = &mut w.s.heroes[i];
+        assert_eq!(h.mana, h.max_mana * 0.025);
+        u.pos = Point::ZERO;
+        u.hp = 100.;
+        h.mana = 0.;
+    }
+    w.s.tick = 45;
+    w.upkeep();
+    let id = w.actor(0);
+    assert_eq!(w.s.units[id].hp, 100.);
+    assert_eq!(w.s.heroes[0].mana, 0.);
+    // Active Homeguard restores missing resources on the same steps.
+    w.s.tick = 60;
+    w.s.heroes[0].travel.buff = true;
+    w.s.units[id].pos = rift().geo.spawns[0] + Point::new(760., -760.);
+    w.travel_upkeep();
+    assert!(w.s.units[id].hp > 100.);
+    assert!(w.s.heroes[0].mana > 0.);
+    w.s.units[id].pos = Point::ZERO;
+    w.s.units[id].hp = 0.;
+    assert!(w.actions(0).shop);
+    w.trade(0, Some(2003), 0).unwrap();
+}
+
+#[test]
 fn component_tree_and_atomic_purchase() {
     let mut w = arena();
     let start = w.s.heroes[0].gold;

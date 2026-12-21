@@ -59,6 +59,7 @@ Windows 本機 5v5 模擬器。Rust 負責對局規則，瀏覽器以 Three.js �
 | 建築、塔射程、塔皮、泉水 | [lane.json](content/lane.json) | `forts`、`turret_range`、`turret_as`、`plate_gold`、`fountain_range` |
 | 野怪數值、拉脫、增益效果 | [jungle.json](content/jungle.json) | `monsters`、`soft_time`、`soft_heal`、`reset_grace`、`baron_time` |
 | 龍魂、遠古龍、巴龍強化、召喚物 | [objectives.json](content/objectives.json) | `souls`、`elder_execute`、`baron_`、`merc_`、`mite_` |
+| 召喚平台 | [lane.json](content/lane.json) 的 `assumptions.shop_radius` | 回血、回魔與交易共用隊伍出生點為圓心，半徑 1,150，依地圖樓梯估算。家園衛士移速效果另由 [general.json](content/general.json) 設定 |
 | 出生點、路線、建築與營地座標 | [geometry.json](content/geometry.json) | `spawns`、`paths`、`forts`、`camps`。依 [rift-layout.json](client/assets/maps/rift-layout.json) 和 [rift-camps.json](client/assets/maps/rift-camps.json) 執行 [geometry.py](content/geometry.py) 重建 |
 | 導航網格、場景、模型和圖示 | [地圖資源](client/assets/maps/) · [素材清單](client/ASSETS.md) | `rift-layout.json`、`rift-nav.bin`、`rift-nav.json`、`scene/`、`client/assets/models/` |
 
@@ -99,7 +100,7 @@ Windows 本機 5v5 模擬器。Rust 負責對局規則，瀏覽器以 Three.js �
 | 升級與施法 | Ctrl 加 Q、W、E、R。直接按技能鍵朝游標施放。指定技先把游標移到目標。Shift 加技能鍵預覽 |
 | 蓄力、再施放 | 菲艾 Q 按住蓄力並放開。拉克絲 E、阿璃 R 等可再按一次 |
 | 召喚師技能 | 一般為 D 閃現、F 治癒。打野為 D 重擊、F 閃現 |
-| 守衛與道具 | 4 放置守衛或使用預示者之眼。1、2、3、5、6、7 使用背包欄位。P 購買與出售 |
+| 守衛與道具 | 4 放置守衛或使用預示者之眼。1、2、3、5、6、7 使用背包欄位。P 開啟商店，左鍵雙擊或右鍵單擊裝備與合成材料即可購買 |
 | 鏡頭 | Y 切換鎖定，空白鍵回到英雄，中鍵拖曳。小地圖左鍵看位置、右鍵移動 |
 | 回城、暫停、接手 | B 回城，Esc 開啟選單，按住 Tab 點選其他席位 |
 | 儲存與載入 | 單局選單儲存 `.rift`，回選角頁後載入。回放可換視角和速度。版本不符時拒絕播放 |

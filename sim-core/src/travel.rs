@@ -171,9 +171,11 @@ impl World {
                     }
                 }
             }
+            // Homeguard's departure timer is separate from the healing area.
+            let restore = tr.buff && t.is_multiple_of(HZ / 2) && self.in_fountain(i);
             let h = &mut self.s.heroes[i];
             let u = &mut self.s.units[id];
-            if home && tr.buff && t.is_multiple_of(HZ / 2) {
+            if restore {
                 u.hp += (u.max_hp - u.hp) * d.regen;
                 h.mana += (h.max_mana - h.mana) * d.regen;
             }

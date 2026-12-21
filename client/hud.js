@@ -94,6 +94,7 @@ const RiftHUD=(()=>{
      this.reset()
    }
    reset(){
+     clearTimeout(this.recipeClick);
      this.seat=-1;this.f=null;this.selected=null;this.sale=-1;
      this.scores=[0,0];this.bySeat=Array(10).fill(null);this.prevShop='';
      this.rows=[];this.lastMini=-Infinity;this.nextHUD=0;this.lastBoard=0;
@@ -334,16 +335,35 @@ drawMap(){
      });
      list.sort((a,b)=>a.cost-b.cost);
      const offer=v=>price(v.id,h.items.slice());
-     const line=v=>`<button class="${v.id===this.chosen?'chosen':''} ${offer(v)>h.gold?'costly':''}" data-id="${v.id}" aria-label="${v.cn}">${icon(v.id)}<span>${offer(v)}</span></button>`;
+     // Preserve button nodes across selection and gold ticks for native dblclick.
+     const line=v=>`<button data-id="${v.id}" aria-label="${v.cn}">${icon(v.id)}<span>${offer(v)}</span></button>`;
      html($('catalog'),list.map(line).join(''));
      const v=gear.get(this.chosen);
      html($('build'),icon(v.id)+`<h3>${v.cn}</h3><small>${v.name}</small><p>${statsText(v)}</p><small>${details[v.id]||''}</small><div id="recipe">${v.recipe.map(n=>line(gear.get(n))).join('')}</div><button id="buy" class="outline">購買　◈ ${offer(v)}</button>`);
      $('buy').disabled=offer(v)>h.gold||!h.actions.shop;
-     $('buy').onclick=()=>this.send({Buy:this.chosen});
+     const buy=id=>{
+       clearTimeout(this.recipeClick);
+       if(!this.f.me.actions.shop)return this.notify('請回到我方召喚平台購買');
+       if(price(id,this.f.me.items.slice())>this.f.me.gold)return this.notify('InsufficientGold');
+       this.send({Buy:id})
+     };
+     $('buy').onclick=()=>buy(this.chosen);
      for(const el of $('shop').querySelectorAll('[data-id]')){
        const id=+el.dataset.id;
-       el.onclick=()=>{this.chosen=id;this.refreshShop()};
-       el.oncontextmenu=e=>{e.preventDefault();this.send({Buy:id})};
+       el.classList.toggle('chosen',id===this.chosen);
+       el.classList.toggle('costly',offer(gear.get(id))>h.gold);
+       const select=()=>{
+         if(!el.isConnected||$('shop').hidden)return;
+         this.chosen=id;this.refreshShop()
+       };
+       el.onclick=e=>{
+         clearTimeout(this.recipeClick);
+         // Opening a component replaces the recipe under the pointer.
+         if(el.parentElement.id==='recipe'&&e.detail)this.recipeClick=setTimeout(select,400);
+         else select()
+       };
+       el.ondblclick=()=>buy(id);
+       el.oncontextmenu=e=>{e.preventDefault();buy(id)};
        tooltip(el,()=>itemTip(id))
      }
      html($('inventory'),h.items.map((id,j)=>`<button class="${this.sale===j?'chosen':''}" aria-label="裝備欄 ${j+1}">${id?icon(id):''}</button>`).join(''));
@@ -353,7 +373,7 @@ drawMap(){
      const sold=gear.get(h.items[this.sale]);
      $('sell').disabled=!sold||!sold.sell||!h.actions.shop;
      txt($('sell'),sold?'出售　'+sold.sell:'出售');
-     txt($('shopNote'),h.actions.shop?'右鍵點擊道具可直接購買':'回到基地或死亡時才能交易')
+     txt($('shopNote'),h.actions.shop?'左鍵雙擊或右鍵單擊道具即可購買':'回到我方召喚平台或死亡時才能交易')
    }
  }
  return {HUD,champions:champs,gear,failed,clock};
