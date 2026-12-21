@@ -8,7 +8,7 @@ def run(page):
     page.on('requestfailed',lambda r:logs.append((r.url[:180],r.failure)))
     page.set_default_timeout(30000)
     uri=(ROOT/'峽谷對戰.html').as_uri()
-    page.goto(uri+'?measure=1&seed=7001')
+    page.goto(uri+'?measure=1&seed=7001&teams=fixed')
     page.wait_for_function("window.RiftTest?.ready || !document.getElementById('error').hidden")
     if logs or not page.locator('#error').is_hidden():raise AssertionError((logs,page.locator('#error p').text_content()))
     shot=lambda name:page.screenshot(path=str(ENGINE/'reports'/(name+'.png')))

@@ -6,7 +6,7 @@ const bin=fs.readFileSync(path.resolve(__dirname,'../target/wasm32-unknown-unkno
 const w=new WasmRift(bin);
 const tape=JSON.parse(fs.readFileSync(process.argv[2]));
 assert.deepEqual(tape.rules,w.description.rules);
-w.start(tape.seed,null);
+w.start(tape.seed,null,{roster:tape.roster});
 const proof=()=>w.check({op:'trace',route:w.route});
 assert.equal(proof().ticks,0);
 let cursor=0;

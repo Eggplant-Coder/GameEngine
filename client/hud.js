@@ -36,7 +36,7 @@ const RiftHUD=(()=>{
  ];
  const itemNames=['長劍','速度之靴','匕首','布甲','紅水晶','暴風之劍','十字鎬','狂戰士護脛','吸血鬼權杖','增幅典籍','爆裂魔杖','巨型魔棒','藍水晶','仙女護符','抗魔斗篷','鎖子甲','巨人腰帶','生命藥水','多蘭之劍','反曲弓','控制守衛','多蘭之戒','多蘭之盾','靈巧披風','無盡之刃','死亡之帽','黑色切割者','步履破壞者','殞落王者之劍','荊棘之甲','日炎聖盾','中婭沙漏','盧登回音','日輪的加冕','法師之靴','鍍板鋼蓋','水星之靴','愛歐尼亞之靴','嗜血者','海妖殺手','幻影之舞','星蝕','閃耀劍','疾風雛幼','踏苔蜥幼苗','焰爪小狼','淨蝕','燃燒寶石','海神之斧','荊棘之背心','斑比的熔渣','探索者護腕','失落之章','海克斯科技發電機','發光微粒','縛爐之斧','狂熱','考菲爾德的戰錘','三相之力','迅捷之羽','負極斗篷','惡魔法典','殘暴之力','多明尼克的問候','妖夢鬼刀','史特拉克手套','虛空之杖','黎安卓的折磨','自然之力','最後耳語','正午箭袋','掘道者','枯萎珠寶','幽魂面具','命定灰燼','翼月甲板'];
  const gear=new Map(RiftContent.items.map((it,i)=>[it.id,{...it,cn:itemNames[i]||it.name}]));
- const champs=RiftContent.champions.map((h,i)=>({...h,skin:url(h.key),cn:names[i],title:en[i],role:roles[i%5],icons:skills[i],skills:labels[i],kit:RiftContent.abilities[i].spells.slice(1)}));
+ const champs=RiftContent.champions.map((h,i)=>({...h,index:i,skin:url(h.key),cn:names[i],title:en[i],role:roles[i%5],icons:skills[i],skills:labels[i],kit:RiftContent.abilities[i].spells.slice(1)}));
  const stats={hp:'生命',hp5:'生命回復',ad:'攻擊',ap:'魔攻',mr:'魔防',armor:'物防',mana:'魔力',haste:'技能加速',ms:'跑速',
    attack_speed:'攻速',lifesteal:'吸血',omnivamp:'全能吸血',on_hit:'命中傷害',crit:'暴擊',crit_bonus:'暴擊傷害',
    magic_pen:'魔法穿透',armor_pen:'物理穿透',pct_magic_pen:'魔法穿透',lethality:'物理致命',tenacity:'韌性',ms_percent:'跑速',mana_regen:'魔力回復',ap_ratio:'魔攻增幅'};
@@ -82,6 +82,7 @@ const RiftHUD=(()=>{
    constructor(view,input,seat){
      this.view=view;this.send=input;this.switch=seat;
      this.f=null;this.ready=0;this.name='';this.prevShop='';this.chosen=1055;this.sale=-1;this.filter=0;this.selected=null;
+     this.lineup=champs;
      this.portraits=champs.map(v=>{const p=new Image();p.src=v.skin;return p});
      this.map=new Image();this.map.src='./client/assets/maps/rift-minimap.webp';
      this.mapCanvas=$('mini');this.mapCtx=this.mapCanvas.getContext('2d');
@@ -103,8 +104,8 @@ const RiftHUD=(()=>{
        const team=$(side?'redRoster':'blueRoster');
        team.innerHTML=`<div class="side">${side?'紅隊':'藍隊'}</div>`;
        for(const slot of [1,2,3,0,4]){
-         const i=side*5+slot,h=champs[i],row=document.createElement('button');
-         row.className='row';row.dataset.seat=i;
+         const i=side*5+slot,h=this.lineup[i],row=document.createElement('button');
+         row.className='row';row.dataset.seat=i;row.dataset.champion=h.key;
          row.innerHTML=`<img src="${h.skin}" alt=""><span><b>${h.cn}</b><small>${h.role}</small></span><i>0${team.children.length}</i>`;
          row.onclick=()=>select(i);team.append(row)
        }
@@ -115,13 +116,13 @@ const RiftHUD=(()=>{
        el.classList.toggle('selected',Number(el.dataset.seat)===i);
        el.setAttribute('aria-pressed',el.classList.contains('selected'))
      });
-     const h=champs[i];txt($('role'),h.title);txt($('name'),h.cn);
+     const h=this.lineup[i];txt($('role'),h.title);txt($('name'),h.cn);
      $('abilities').innerHTML=h.icons.map(icon).join('');
-     Array.from($('abilities').children).forEach((el,j)=>tooltip(el,()=>abilityTip(i,j)))
+     Array.from($('abilities').children).forEach((el,j)=>tooltip(el,()=>abilityTip(h.index,j)))
    }
 
 bind(i){
-     this.seat=i;this.ally=i<5?0:1;this.hero=champs[i];this.jungle=i%5===2;
+     this.seat=i;this.ally=i<5?0:1;this.hero=this.lineup[i];this.jungle=i%5===2;
      this.summoners=this.jungle?['Smite','Flash']:['Flash','Heal'];
      $('portrait').firstElementChild.src=this.hero.skin;
      $('skills').replaceChildren();
@@ -133,7 +134,7 @@ bind(i){
        const plus=el.querySelector('.plus');
        plus.onclick=e=>{e.stopPropagation();this.send({Learn:label})};
        el.onclick=e=>{if(j<4&&e.ctrlKey)this.send({Learn:label});else this.arm?.(label)};
-       tooltip(el,()=>j<4?abilityTip(i,j,this.f?.me.rank[j]||1):({Flash:'<b>閃現</b><br>朝游標瞬移，最遠 400。',Heal:'<b>治癒</b><br>治療自己和附近一名友軍。',Smite:'<b>重擊</b><br>指定野怪或小兵，對目標造成真實傷害。'})[this.summoners[j-4]]);
+       tooltip(el,()=>j<4?abilityTip(this.hero.index,j,this.f?.me.rank[j]||1):({Flash:'<b>閃現</b><br>朝游標瞬移，最遠 400。',Heal:'<b>治癒</b><br>治療自己和附近一名友軍。',Smite:'<b>重擊</b><br>指定野怪或小兵，對目標造成真實傷害。'})[this.summoners[j-4]]);
        $('skills').append(el);
        return {el,plus,cd:el.querySelector('strong'),rank:el.querySelector('.lvl')}
      });
@@ -148,11 +149,11 @@ bind(i){
      $('party').replaceChildren();
      this.mates=[];
      for(let n=this.ally*5;n<this.ally*5+5;n++)if(n!==i){
-       const el=document.createElement('button');el.title=names[n];el.innerHTML=icon(champs[n].key)+'<i></i><span></span>';
+       const el=document.createElement('button');el.title=this.lineup[n].cn;el.innerHTML=icon(this.lineup[n].key)+'<i></i><span></span>';
        el.onclick=()=>{const u=this.bySeat[n];if(!u)return;this.view.locked=false;this.view.focus={...u.pos}};
        $('party').append(el);this.mates.push({el,seat:n})
      }
-     this.chosen=this.jungle?1103:[3,8,9].includes(i)?1056:[1,4,6].includes(i)?1054:1055;
+     this.chosen=this.jungle?1103:['ahri','lux','morgana'].includes(this.hero.key)?1056:['garen','leona','darius'].includes(this.hero.key)?1054:1055;
      this.sale=-1;this.prevShop='';
    }
    notify(message,life=1600){
@@ -173,8 +174,8 @@ bind(i){
          // Per-world score arrives on every frame. Never infer it from event gaps.
          if(f.tick-e.tick<50){
            const el=document.createElement('div');
-           const killer=e.source?.slot<10?icon(champs[e.source.slot].key):'';
-           el.innerHTML=killer+' ⚔ '+icon(champs[e.target.slot].key);
+           const killer=e.source?.slot<10?icon(this.lineup[e.source.slot].key):'';
+           el.innerHTML=killer+' ⚔ '+icon(this.lineup[e.target.slot].key);
            $('feed').prepend(el);setTimeout(()=>el.remove(),5100)
          }
        }
@@ -228,8 +229,8 @@ bind(i){
      if(h.charge_start!=null)buffs.push('蓄力  '+Math.round(100*Math.min(1,(t-h.charge_start)/75))+'%');
      if(h.stacks>0)buffs.push('被動  × '+h.stacks);
      if(h.casting)buffs.push('施放中  '+h.casting);
-     if(this.seat===0&&h.rank[0])buffs.push('專注  '+h.focus+' / 4');
-     if([0,7].includes(this.seat)&&h.rank[2])buffs.push('E  × '+h.e_charges);
+     if(this.hero.key==='ashe'&&h.rank[0])buffs.push('專注  '+h.focus+' / 4');
+     if(['ashe','vi'].includes(this.hero.key)&&h.rank[2])buffs.push('E  × '+h.e_charges);
      if(this.jungle)buffs.push('重擊  × '+h.smites+'　夥伴 '+h.treats+' / 35');
      if(self)for(const [id,label] of [['blue','藍'],['red','紅'],['baron','巴龍'],['elder','遠古巨龍']])if(self.effects[id]>t)buffs.push(label+' '+Math.ceil((self.effects[id]-t)/60));
      txt($('status'),buffs.join('　 '));
@@ -240,7 +241,7 @@ bind(i){
        const u=this.bySeat[a.seat];if(!u)continue;
        const ready=!!(f.ally_ultimate_ready&(1<<a.seat));
        a.el.classList.toggle('ult-ready',ready);
-       a.el.title=names[a.seat]+(ready?' · 大絕已就緒':' · 大絕未就緒');
+       a.el.title=this.lineup[a.seat].cn+(ready?' · 大絕已就緒':' · 大絕未就緒');
        a.el.children[1].style.width=Math.round(100*u.hp/u.max_hp)+'%';
        a.el.firstElementChild.style.filter=u.hp===0?'grayscale(1)':'';
        txt(a.el.lastElementChild,u.level);
@@ -248,7 +249,7 @@ bind(i){
      const target=this.selected!==null?this.view.shown.get(this.selected):null;
      $('target').hidden=!target||target.hp<=0;
      if(target){
-       const kind=target.champion?names[target.seat]:target.monster||({Melee:'近戰小兵',Caster:'遠程小兵',Siege:'砲車',Super:'超級士兵',Inhibitor:'兵營',Nexus:'主堡',Turret:'防禦塔',Ward:'守衛',Summon:'召喚物'})[target.kind];
+       const kind=target.champion?this.lineup[target.seat].cn:target.monster||({Melee:'近戰小兵',Caster:'遠程小兵',Siege:'砲車',Super:'超級士兵',Inhibitor:'兵營',Nexus:'主堡',Turret:'防禦塔',Ward:'守衛',Summon:'召喚物'})[target.kind];
        html($('target'),`<b>${kind}</b>　${target.level?'Lv. '+target.level:''}<small>${Math.ceil(target.hp)} / ${Math.ceil(target.max_hp)}　${target.vulnerable?'':'保護中'}</small>`)
      }
      if(!$('shop').hidden){
@@ -280,7 +281,7 @@ drawMap(){
        const x=q(u.pos.x),y=q(u.pos.y),r=f.seat===u.seat?19:16;
        c.save();c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fillStyle='#07141e';c.fill();
        c.strokeStyle=f.seat===u.seat?'#fff7bb':u.team===v.team?'#4bdaf4':'#ff6868';c.lineWidth=5;c.stroke();
-       c.clip();const img=this.portraits[u.seat];if(img.naturalWidth)c.drawImage(img,x-r,y-r,2*r,2*r);c.restore()
+       c.clip();const img=this.portraits[this.lineup[u.seat].index];if(img.naturalWidth)c.drawImage(img,x-r,y-r,2*r,2*r);c.restore()
      }
      c.beginPath();let start=true;
      for(const [x,y]of [[0,0],[v.w,0],[v.w,v.h],[0,v.h]]){
@@ -305,7 +306,7 @@ drawMap(){
          const h=isMe?f.me:u?.score||null;
          const shown=f.units.some(v=>v.seat===i);
          const items=f.tab[i].items.map(v=>v?icon(v):'').join('');
-         s+=`<div class="scoreline ${isMe?'is-me':''}">${icon(champs[i].key)}<b>${names[i]}　${u?.level||''}</b><span class="equipment">${items}</span><span>${h?([h.kills,h.deaths,h.assists].join(' / ')):shown?'視野內':'未顯示'}</span><small>${h?h.cs+' CS':roles[i%5]}</small>${isMe?'<small>目前席位</small>':'<button data-i="'+i+'">'+(this.readOnly?'觀看':'接手')+'</button>'}</div>`
+         s+=`<div class="scoreline ${isMe?'is-me':''}">${icon(this.lineup[i].key)}<b>${this.lineup[i].cn}　${u?.level||''}</b><span class="equipment">${items}</span><span>${h?([h.kills,h.deaths,h.assists].join(' / ')):shown?'視野內':'未顯示'}</span><small>${h?h.cs+' CS':roles[i%5]}</small>${isMe?'<small>目前席位</small>':'<button data-i="'+i+'">'+(this.readOnly?'觀看':'接手')+'</button>'}</div>`
        }
      }
      html(b,s);

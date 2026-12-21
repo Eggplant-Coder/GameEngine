@@ -39,7 +39,7 @@ class Stream:
     def restart(self,tape):
         if self.route:self.call('close')
         self.route=None
-        self.route=self.call('create',seed=tape['seed'],map='Rift')['route']
+        self.route=self.call('create',seed=tape['seed'],map='Rift',roster=tape.get('roster'))['route']
         self.tape=tape
         self.tick=0
         self.cursor=0

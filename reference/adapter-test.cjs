@@ -3,6 +3,7 @@ const assert=require('node:assert/strict');
 require('../play/data.js');
 require('../play/runtime.js');
 require('../client/core.js');
+require('../client/roster.js');
 require('../client/controller.js');
 require('../client/player-input.js');
 const w=new WasmRift(Buffer.from(RiftRuntime.wasm,'base64')),data=RiftContent;
@@ -107,3 +108,26 @@ assert(!remembered.units.some(u=>u.seat===5));
 assert.equal(remembered.tab[5].items[0],1036);
 assert.equal(w.observe(5).tab[5].items[0],0);
 console.log('WASM TAB inventory survives contact between observations');
+
+// Exercise each same-role pairing through the real create/observe path.
+const drafts=new Set();
+for(let seed=0;seed<32;seed++){
+  const indices=pairedRoster(seed);
+  assert.equal(new Set(indices).size,10);
+  assert(indices.every((hero,seat)=>hero%5===seat%5));
+  drafts.add(indices.join(','));
+  const roster=indices.map(i=>w.description.roster[i]);
+  const human=seed%10,mask=1023^(1<<human);
+  w.start(seed,['Blue','Red'].map(t=>new PlayerSeats(data,t,mask)),{roster,record:true});
+  w.run(16);
+  for(let i=0;i<10;i++){
+    assert.equal(w.observe(i).tab[i].champion,roster[i]);
+    assert.equal(w.submitted[i]>0,i!==human);
+  }
+  assert.deepEqual(w.tape().roster,roster);
+}
+assert.equal(drafts.size,32);
+assert.deepEqual(pairedRoster(1234567),[5,1,7,8,4,0,6,2,3,9]);
+w.start(1234567,null);
+assert.deepEqual(w.roster,w.description.roster);
+console.log('All 32 paired lineups, player masks and fixed fallback verified');

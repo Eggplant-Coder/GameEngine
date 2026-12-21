@@ -12,7 +12,7 @@ def measure(file,exe=None,mechanics_check=True):
     fort_data=json.loads((ENGINE/'content/geometry.json').read_bytes())['forts']
     t_freq=60
     with Host(1,exe) as h:
-        w=h.create([tape['seed']])[0]
+        w=h.create([tape['seed']],roster=tape.get('roster'))[0]
         assert list(h.rules)==tape['rules']
         q=0
         expected={r['tick']:r['hash']for r in tape['checks']}

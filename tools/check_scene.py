@@ -6,7 +6,7 @@ with sync_playwright() as pw:
     b=launch(pw)
     try:
         p=create_page(b)
-        errors=opens(p,(ROOT/'峽谷對戰.html').as_uri()+'?measure=1')
+        errors=opens(p,(ROOT/'峽谷對戰.html').as_uri()+'?measure=1&teams=fixed')
         failed=[]
         p.on('requestfailed',lambda r:failed.append(r.url.split('/')[-1]))
         result=p.evaluate("""async()=>{

@@ -36,7 +36,7 @@ def profile(tape):
     pit_areas=np.asarray(list(camps.values()))
     victory=tape['until']
     with Host(4) as h:
-        w=h.create([tape['seed']])[0]
+        w=h.create([tape['seed']],roster=tape.get('roster'))[0]
         if list(h.rules)!=tape['rules']:raise ValueError('rules mismatch')
         while w.tick<victory:
             # Stop at the next 8 Hz observation or an earlier command admission.

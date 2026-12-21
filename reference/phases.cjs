@@ -20,7 +20,7 @@ function percentile(table,field){
 function profile(){
  const w=new WasmRift(wasm);
  assert.deepEqual(w.description.rules,tape.rules);
- w.start(tape.seed,null);
+ w.start(tape.seed,null,{roster:tape.roster});
  const samples=[],after=[0,0];
  let cursor=0,verified=0,checksum=0;
  const near=(pos,c,r)=> (pos.x-c.x)**2+(pos.y-c.y)**2<=r*r;

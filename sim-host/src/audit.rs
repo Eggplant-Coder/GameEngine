@@ -14,6 +14,7 @@ pub struct Check {
 #[derive(Deserialize)]
 pub struct Tape {
     pub seed: u64,
+    pub roster: Option<[Champion; SEATS]>,
     pub version: u32,
     pub rules: Option<[u8; 32]>,
     pub commands: Vec<Input>,
@@ -87,9 +88,10 @@ fn trace(w: &World, hasher: &mut Sha256) {
 pub fn verify(w: &mut World, tape: &Tape) -> Result<Value, String> {
     if tape.version != 1
         || tape.seed != w.config().seed
+        || tape.roster.is_some_and(|r| r != w.config().roster)
         || tape.rules.is_some_and(|h| h != shared_rules().hash)
     {
-        return Err("wrong version or seed".into());
+        return Err("wrong version, seed or roster".into());
     }
     if tape.until > w.config().limit
         || tape.commands.len() > 500000
@@ -225,10 +227,11 @@ pub fn files(threads: usize, files: &[String]) -> Result<Value, String> {
         }
         let tape: Tape = serde_json::from_slice(&fs::read(path).map_err(|e| e.to_string())?)
             .map_err(|e| format!("{name}: {e}"))?;
-        service
-            .host
-            .create(Config::rift(tape.seed))
-            .map_err(|e| e.to_string())?;
+        let mut config = Config::rift(tape.seed);
+        if let Some(roster) = tape.roster {
+            config.roster = roster;
+        }
+        service.host.create(config).map_err(|e| e.to_string())?;
         inputs.push(tape);
     }
     let reports = service.for_each(|w| {

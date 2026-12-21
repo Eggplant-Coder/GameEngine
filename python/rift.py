@@ -99,9 +99,22 @@ class Batch:
     def since(self,row,seat):return self._slice(row,seat,'events','event')
     def last_seen(self,row,seat):return self._slice(row,seat,'ghosts','ghost')
 
+CHAMPION_INDEX={alias:i for i,name in enumerate(SCHEMA['champions']) for alias in (name,name.replace('_',''))}
+
+def paired_roster(seed):
+    """Same five independent red/blue swaps as client/roster.js."""
+    x=int(seed)&0xffffffff
+    x^=x>>16
+    x^=x>>8
+    x^=x>>5
+    mask=(x*13)&31
+    return [(i+5)%10 if mask & (1<<(i%5)) else i for i in range(10)]
+
 def _config(seed,limit,map_name,roster):
-    names=SCHEMA['champions']
-    champions=range(10) if roster is None else [names.index(v) if isinstance(v,str) else v for v in roster]
+    if isinstance(roster,str) and roster=='paired':
+        roster=paired_roster(seed)
+    # JSON replays use Rust enum names (MasterYi), wire schema uses Master_Yi.
+    champions=range(10) if roster is None else [CHAMPION_INDEX[v] if isinstance(v,str) else v for v in roster]
     return PACK['config'].pack(seed,limit,{'Rift':1,'Fixture':0,'Teamfight':2,'Barrage':3}[map_name],*champions,0)
 
 class Host:

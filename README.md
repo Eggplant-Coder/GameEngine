@@ -29,6 +29,8 @@ Windows 本機 5v5 模擬器。Rust 負責對局規則，瀏覽器以 Three.js �
 | 邊玩邊跑背景對局 | [前台對戰與20場背景.cmd](前台對戰與20場背景.cmd) 由一個原生主機管理前台 1 局和背景 20 局 |
 | 觀戰及切換場次 | [觀戰32場.cmd](觀戰32場.cmd) 在左下角選擇場次，用 Tab 切換觀察席 |
 
+單局選角頁會把上路、打野、中路、下路和輔助的兩位英雄分別抽到紅藍方，十位英雄不重複，共有 32 種分隊。左下角「重新分隊」會保留選中的英雄，可能改變你的陣營。分隊規則在 [client/roster.js](client/roster.js)。
+
 ## 設定位置
 
 遊戲數值放在 `content/`。改完後在倉庫根目錄執行 `.\run.ps1 release`，重新開啟遊戲。建置會產生 `play/` 下的執行檔與資料包，直接修改這些產物會在下次打包時被覆蓋。
@@ -69,7 +71,7 @@ Windows 本機 5v5 模擬器。Rust 負責對局規則，瀏覽器以 Three.js �
 | 電腦玩家 | [controller.js](client/controller.js) · [player-input.js](client/player-input.js) | 分路、出裝、尾刀、施法、打野與撤退。每秒決策 8 次，輸出 2D 玩家動作 |
 | 鍵盤、滑鼠、點選範圍 | [client/app.js](client/app.js) · [client/view.js](client/view.js) | `inputs()` 綁定鍵鼠，`issue()` 和 `order()` 送出指令，`hit()` 判定螢幕點選 |
 | HUD、小地圖、商店、音效 | [hud.js](client/hud.js) · [rift.css](client/rift.css) · [audio.js](client/audio.js) | HUD 元件和資料顯示、樣式、音效事件 |
-| 單局種子與瀏覽器 | [client/app.js](client/app.js) · [python/launch.py](python/launch.py) | 選角頁按進場預設隨機取種子，可在網址附加 `?seed=7001` |
+| 單局種子與瀏覽器 | [client/app.js](client/app.js) · [python/launch.py](python/launch.py) | 選角時按位置隨機分紅藍隊。用 `?seed=7001` 重現陣容，或 `?teams=fixed` 使用原始分隊 |
 | 原生多局 | [python/multiplay.py](python/multiplay.py) 和對應的 CMD | `--worlds` 背景局數、`--threads` 背景執行緒數、`--seat` 初始席位、`--seed` 種子、`--rate` 背景速度 |
 
 ## 遊戲規則
@@ -117,6 +119,8 @@ with Host.published(threads=1) as host:
     frame = host.step_decision([world], [[move]], mask=1, required=1)
     print(world.tick, frame.seats[0, 0]["hp"])
 ```
+
+原生 API 預設沿用固定陣容。使用 `host.create([7001], roster="paired")` 或 `host.reset(world, 7001, roster="paired")` 可依各局種子的低 32 位分隊，結果與瀏覽器相同。也能直接傳入十席英雄清單。命令列規則對戰可在 `node reference/controller.cjs` 的參數後加 `--paired`。
 
 ## 從 Git 建置
 

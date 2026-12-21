@@ -9,7 +9,7 @@ with sync_playwright() as pw:
     try:
         page=create_page(browser)
         errors=opens(page,(ROOT/'峽谷對戰.html').as_uri()+'?measure=1&seed=7020')
-        page.locator('[data-seat="3"]').click()
+        page.locator('[data-champion="ahri"]').click()
         enter(page)
         page.keyboard.press('Control+q')
         page.wait_for_function('RiftTest.frame.me.rank[0]===1')

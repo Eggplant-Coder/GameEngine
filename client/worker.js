@@ -72,7 +72,7 @@ function start(msg){
       !Array.isArray(tape.commands)||!Number.isInteger(tape.until)||tape.until>216000||
       tape.until<0||tape.commands.length>500000)throw Error('無法讀取這份回放，版本或檔案格式不符');
     controlled=0;
-    game.start(tape.seed,null);
+    game.start(tape.seed,null,{roster:tape.roster});
     replayTo(0)
   }else{
     controlled=msg.mask??(1023^(1<<seat));
@@ -80,7 +80,8 @@ function start(msg){
     const sides=['Blue','Red'].map(team=>new PlayerSeats(config,team,controlled));
     const pressure=['Barrage','Teamfight'].includes(msg.scenario);
     if(pressure)controlled=0;
-    game.start(seed,pressure?null:sides,{record:true,map:pressure?msg.scenario:'Rift'})
+    const roster=msg.lineup?.map(i=>game.description.roster[i]);
+    game.start(seed,pressure?null:sides,{record:true,roster,map:pressure?msg.scenario:'Rift'})
   }
   paused=!!msg.paused;
   timing();publish({initial:true});arm()

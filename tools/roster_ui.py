@@ -2,18 +2,24 @@
 from browser import *
 from display_bench import opens
 from multiplay import atomic_report
+from rift import paired_roster
 
 def run(page):
-    errors=opens(page,(ROOT/'峽谷對戰.html').as_uri()+'?measure=1&seed=7004')
+    errors=opens(page,(ROOT/'峽谷對戰.html').as_uri()+'?measure=1&seed=27')
     heroes=json.loads((ENGINE/'content'/'champions.json').read_bytes())
     report={'rules':json.loads((ENGINE/'play'/'version.json').read_bytes())['rules'],'seats':[]}
-    for i,key in enumerate(('w','q','e','q','w','q','q','e','q','q')):
+    # Seed 27 moves all ten champions to the opposite side.
+    lineup=paired_roster(27)
+    for i,champion in enumerate(lineup):
+        key=('w','q','e','q','w','q','q','e','q','q')[champion]
         page.locator(f'button[data-seat="{i}"]').click()
         page.locator('#enter').click()
         page.wait_for_function('i=>RiftTest.frame?.tick>=15 && RiftTest.frame.seat===i',arg=i)
         initial=page.evaluate('RiftTest.frame.me.pos')
         name=page.evaluate("RiftTest.frame.units.find(v=>v.seat===RiftTest.frame.seat).champion")
-        assert name.lower()==heroes[i]['key'],(i,name,heroes[i]['key'])
+        assert name.lower()==heroes[champion]['key'],(i,name,heroes[champion]['key'])
+        assert page.evaluate('RiftTest.ui.hero.key')==name.lower()
+        assert page.locator('#portrait img').get_attribute('src').endswith('/'+name.lower()+'.png')
         page.keyboard.press('Control+'+key)
         k='qwer'.index(key)
         page.wait_for_function('k=>RiftTest.frame.me.rank[k]===1',arg=k,timeout=4500)
@@ -43,6 +49,21 @@ def run(page):
         page.wait_for_function('RiftTest.paused')
         page.locator('#roster').click()
         page.wait_for_function('!RiftTest.playing')
+    # A manual reroll always changes the draft but keeps the selected hero.
+    before=page.locator('.row').evaluate_all('rows=>rows.map(r=>r.dataset.champion)')
+    page.locator('[data-champion="garen"]').click()
+    page.locator('#shuffle').click()
+    after=page.locator('.row').evaluate_all('rows=>rows.map(r=>r.dataset.champion)')
+    assert before!=after and sorted(before)==sorted(after)
+    assert page.locator('.row.selected').get_attribute('data-champion')=='garen'
+    page.locator('#enter').click()
+    page.wait_for_function('RiftTest.frame?.tick>=15')
+    page.keyboard.down('Tab')
+    page.wait_for_selector('#scoreboard .scoreline')
+    board=page.locator('.scoreline > img').evaluate_all("imgs=>imgs.map(i=>i.src.split('/').pop().split('.')[0])")
+    assert board==after,(board,after)
+    page.keyboard.up('Tab')
+    assert not errors,errors
     report['errors']=errors
     atomic_report(ENGINE/'reports'/'roster.json',report)
 if __name__=='__main__':

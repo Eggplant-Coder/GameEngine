@@ -5,6 +5,10 @@
  const query=new URLSearchParams(location.search),live=query.has('live');
  const instrumentation=query.has('measure');
  const start=performance.now();
+ const fixedTeams=live||query.get('teams')==='fixed'||(instrumentation&&['Barrage','Teamfight'].includes(query.get('scenario')));
+ const randomSeed=()=>crypto.getRandomValues(new Uint32Array(1))[0];
+ const nextSeed=()=>query.has('seed')?Number(query.get('seed'))>>>0:randomSeed();
+ let matchSeed;
  let game=null,view,ui,worker,chosen=0,prepared=false,viewReady=false,playing=false,readOnly=false,paused=false,finished=false;
  let viCharge=false,aim='',drag=null,miniDrag=false,held=false,timer=-1,latest=0,previous=null,entered=0;
  let fov=40,counter=0,stamp=performance.now(),fps=0,frames=0,baseTick=0,lastSample=0,tickHz=0;
@@ -93,12 +97,35 @@
      worker.postMessage({op:'init',data:playerConfig(),wasm},[wasm.buffer]);
    })
  }
+ function draft(seed,reroll=false){
+   const hero=ui.lineup[chosen];
+   const previous=ui.lineup;
+   do{
+     matchSeed=seed;
+     ui.lineup=fixedTeams?RiftHUD.champions:pairedRoster(seed).map(i=>RiftHUD.champions[i]);
+     if(!reroll||fixedTeams||ui.lineup.some((h,i)=>h!==previous[i]))break;
+     seed=randomSeed();
+   }while(true);
+   chosen=ui.lineup.indexOf(hero);
+ }
+ function lobby(seed,reroll=false){
+   draft(seed,reroll);
+   ui.lobby(choose);choose(chosen)
+ }
  function choose(i){
    if(playing||i<0||i>=10)return;chosen=i;
-   ui.choose(i);if(viewReady)view.showHero(i)
+   ui.choose(i);if(viewReady)view.showHero(ui.lineup[i].index)
  }
- function startMatch(tape=null,seed=7001){
+ function startMatch(tape=null,seed=matchSeed){
    if(!prepared||live)return;
+   if(tape){
+     // Older recordings predate drafts and always used the original seats.
+     const roster=tape.roster?.map(key=>RiftHUD.champions.find(h=>h.key===key.toLowerCase()))??RiftHUD.champions;
+     if(roster.length!==10||roster.some(h=>!h))throw Error('回放陣容無效');
+     const seat=roster.indexOf(ui.lineup[chosen]);
+     if(seat>=0)chosen=seat;
+     ui.lineup=roster;
+   }else if(seed!==matchSeed)draft(seed);
    ui.reset();view.sceneReset();view.motion.speed=1;view.motion.buffer=1.25;entered=performance.now();
    game=null;playing=true;finished=false;paused=false;readOnly=!!tape;viCharge=false;held=false;setAim('');lastMove=null;
    stats.frames.length=stats.inputs.length=stats.ticks.length=stats.receipts.length=stats.applied.length=0;stats.lost=0;stats.firstFrame=0;stats.final=null;
@@ -107,14 +134,14 @@
    $('menu').hidden=true;
    $('enter').disabled=true;
    $('loadState').textContent='正在建立對局';
-   tell({op:'start',seed,seat:chosen,tape,scenario:instrumentation?query.get('scenario'):null});
+   tell({op:'start',seed,seat:chosen,lineup:ui.lineup.map(h=>h.index),tape,scenario:instrumentation?query.get('scenario'):null});
  }
  function returnLobby(){
     if(live)return;
     playing=false;game=null;paused=false;finished=false;
     tell({op:'stop'});ui.reset();view.sceneReset();$('hud').hidden=true;
     $('lobby').hidden=false;$('enter').disabled=false;
-    $('loadState').textContent='右鍵移動或攻擊　·　? 操作說明';choose(chosen)
+    $('loadState').textContent='右鍵移動或攻擊　·　? 操作說明';lobby(nextSeed())
  }
  function pause(value){
    if(!playing||finished)return;
@@ -270,10 +297,12 @@ function inputs(){
       const speeds=[1,2,4,8,16,.5];const i=speeds.indexOf(parseFloat($('toggleSpeed').textContent));
       const speed=speeds[(i+1)%speeds.length];view.motion.speed=speed;view.motion.buffer=Math.max(1,speed*1.25);view.motion.reset();$('toggleSpeed').textContent=speed+'×';tell({op:'speed',value:speed})
    };
-   $('restart').onclick=()=>startMatch();
+   $('restart').onclick=()=>{draft(nextSeed());startMatch()};
+   $('shuffle').hidden=fixedTeams;
+   $('shuffle').onclick=()=>lobby(randomSeed(),true);
    $('roster').onclick=returnLobby;
    $('saveTape').onclick=()=>tell({op:'tape'});
-   $('enter').onclick=()=>startMatch(null,query.has('seed')?Number(query.get('seed'))>>>0:crypto.getRandomValues(new Uint32Array(1))[0]);
+   $('enter').onclick=()=>startMatch();
    document.querySelectorAll('[data-close]').forEach(btn=>btn.onclick=()=>{$(btn.dataset.close).hidden=true;$('tip').hidden=true});
    document.querySelectorAll('.helpBtn').forEach(el=>el.onclick=()=>{$('help').hidden=!$('help').hidden});
    document.querySelectorAll('.fullBtn').forEach(el=>el.onclick=()=>{
@@ -304,7 +333,7 @@ function inputs(){
        e.preventDefault();
        if(e.ctrlKey){action({Learn:label});return}
        if(e.shiftKey){setAim(label);return}
-       if(game.seat===7&&label==='Q'&&game.me.rank[0]&&game.me.actions.cast[0])viCharge=true;
+       if(ui.hero.key==='vi'&&label==='Q'&&game.me.rank[0]&&game.me.actions.cast[0])viCharge=true;
        issue(label);setAim('');return
      }
      if(e.ctrlKey)return;
@@ -339,7 +368,7 @@ function inputs(){
  }
  async function boot(){
     view=new RiftView();ui=new RiftHUD.HUD(view,action,switchSeat);ui.arm=setAim;
-    ui.lobby(choose);choose(chosen);inputs();
+    lobby(nextSeed());inputs();
     const show=(k)=>{
        $('progress').style.width=Math.round(100*k)+'%';
        $('loadState').textContent=(k<.9?'正在載入地形與模型':'正在準備畫面')+'　'+Math.round(k*100)+'%'
@@ -349,7 +378,7 @@ function inputs(){
     prepared=true;viewReady=true;stats.loaded=performance.now()-start;
     $('lobby').classList.add('ready');$('enter').disabled=false;
     $('loadState').textContent='右鍵移動或攻擊　·　? 操作說明';
-    view.showHero(chosen);
+    view.showHero(ui.lineup[chosen].index);
     last=performance.now();requestAnimationFrame(animate);
     if(live){
        $('lobby').hidden=true;playing=true;entered=performance.now();readOnly=query.get('live')==='watch';ui.readOnly=readOnly;

@@ -25,7 +25,8 @@ globalThis.WasmRift=class WasmRift {
     if(this.route)this.check({op:'close',route:this.route});
     this.tick=0;this.winner=null;this.terminal=false;this.seed=seed;
     this.seq=Array(10).fill(0);this.commands=[];this.record=!!options.record;
-    this.route=this.check({op:'create',seed,map:options.map||'Rift',roster:options.roster}).route;
+    this.roster=(options.roster??this.description.roster).slice();
+    this.route=this.check({op:'create',seed,map:options.map||'Rift',roster:this.roster}).route;
     this.control=control;
     this.next=this.tick;
     this.submitted=Array(10).fill(0);this.rejected={};
@@ -72,5 +73,5 @@ globalThis.WasmRift=class WasmRift {
     return this.tick
   }
   hash(){return this.check({op:'hash',route:this.route}).hash.map(n=>n.toString(16).padStart(2,'0')).join('')}
-  tape(){return {version:1,seed:this.seed,rules:this.description.rules,until:this.tick,commands:this.commands,hash:this.hash()}}
+  tape(){return {version:1,seed:this.seed,roster:this.roster,rules:this.description.rules,until:this.tick,commands:this.commands,hash:this.hash()}}
 };

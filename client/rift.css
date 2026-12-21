@@ -63,7 +63,7 @@ h1{font-size:clamp(20px,1.72vw,32px)}.heading small{font:700 10px Beaufort;lette
 #rail{width:232px;height:2px;margin:7px auto;background:#19313a;opacity:.9}
 #rail i{display:block;height:100%;width:0;background:#60dfe5;transition:width .2s}
 #lobby.ready #rail{visibility:hidden}
-#lobby>footer{position:absolute;left:4.5%;right:4.5%;bottom:4%;display:flex;justify-content:space-between;font:600 13px Spiegel,sans-serif;letter-spacing:.18em;color:#8da5ac}
+#lobby>footer{position:absolute;align-items:center;left:4.5%;right:4.5%;bottom:4%;display:flex;justify-content:space-between;font:600 13px Spiegel,sans-serif;letter-spacing:.18em;color:#8da5ac}
 .panel{background:linear-gradient(150deg,#122632fc,#031019fc 67%);border:1px solid #927749;box-shadow:0 2px 9px #0008,inset 0 0 0 2px #081821;pointer-events:auto}
 #hud{color:#f1e5ce;font-size:14px;text-shadow:0 1px 2px #000}
 .topbar{position:absolute;top:-2px;right:0;display:flex;align-items:center;gap:15px;font-variant-numeric:tabular-nums;padding:6px 10px 5px 20px;border-left:2px solid #c2a15d;border-bottom-left-radius:16px}

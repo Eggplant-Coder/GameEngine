@@ -41,7 +41,7 @@ def probe(p,old,new):
     def trial(limit,single_from):
         with Host(1,old) as x,Host(1,new) as y:
             assert list(x.rules)==tape['rules'] and x.rules!=y.rules
-            a=x.create([seed])[0]; b=y.create([seed])[0]
+            a=x.create([seed],roster=tape.get('roster'))[0]; b=y.create([seed],roster=tape.get('roster'))[0]
             info=dict(before=x.rules.hex(),after=y.rules.hex(),fingerprint=hashlib.sha256(raw).hexdigest(),seed=seed)
             cursor=0
             while a.tick<limit:
