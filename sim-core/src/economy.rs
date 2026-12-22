@@ -19,7 +19,10 @@ impl World {
         h.ap = stat(r, h, "ap");
         h.bonus_ad = stat(r, h, "ad");
         if h.champion == Champion::Darius && h.runtime.expires > t {
-            h.bonus_ad += r.passive(h.champion).stat("might", h.level)
+            h.bonus_ad += r
+                .passive(h.champion)
+                .effect(Trigger::OnFullBleedOrExecution)
+                .stat(h.level)
         }
         if h.buffs.baron > t {
             h.ap += r.jungle.baron_ap[h.buffs.baron_level];
@@ -70,7 +73,12 @@ impl World {
         u.ad = def.ad + def.ad_up * growth + h.bonus_ad;
         u.ms = (def.ms + stat(r, h, "ms")) * (1. + stat(r, h, "ms_percent"));
         let passive = if h.champion == Champion::Garen {
-            h.courage as f64 * r.spell(h.champion, Slot::W).unwrap().stat("resist", 1)
+            h.courage as f64
+                * r.spell(h.champion, Slot::W)
+                    .unwrap()
+                    .effect(Trigger::OnKill)
+                    .gained_resists()
+                    .1
         } else {
             0.
         };
@@ -103,23 +111,23 @@ impl World {
             u.attack_speed += def.as_ratio
                 * r.spell(h.champion, Slot::R)
                     .unwrap()
-                    .stat("attack_speed", h.rank[3]);
+                    .modifier(StatChange::AttackSpeed, h.rank[3]);
         }
         if h.champion == Champion::Vi && h.runtime.expires > t {
             u.attack_speed += def.as_ratio
                 * r.spell(h.champion, Slot::W)
                     .unwrap()
-                    .stat("attack_speed", h.rank[1])
+                    .modifier(StatChange::AttackSpeed, h.rank[1])
         }
         if h.champion == Champion::Ezreal {
             u.attack_speed += def.as_ratio
                 * h.runtime.stacks as f64
-                * r.passive(h.champion).stat("attack_speed", 1)
+                * r.passive(h.champion).modifier(StatChange::AttackSpeed, 1)
         }
         if h.champion == Champion::Leona && h.runtime.guard > t {
             let w = r.spell(h.champion, Slot::W).unwrap();
-            let base = w.stat("resist", h.rank[1]);
-            let ratio = w.stat("ratio", 1);
+            let base = w.modifier(StatChange::Resistances, h.rank[1]);
+            let ratio = w.modifier(StatChange::BonusResistRatio, 1);
             u.armor += base + ratio * (u.armor - def.armor - def.armor_up * growth);
             u.mr += base + ratio * (u.mr - def.mr - def.mr_up * growth);
         }
@@ -127,7 +135,7 @@ impl World {
             u.attack_speed += def.as_ratio
                 * r.spell(h.champion, Slot::Q)
                     .unwrap()
-                    .stat("attack_speed", h.rank[0])
+                    .modifier(StatChange::AttackSpeed, h.rank[0])
         }
         u.attack_speed = u.attack_speed.min(3.003);
         u.windup =

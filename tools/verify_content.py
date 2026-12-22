@@ -48,7 +48,7 @@ def verify():
         assert sha(unpacked)==stamp['sha256']==sha(src.read_bytes()),key
     ldb=(PLAY/'rules.ldb').read_bytes()
     magic,ver,tick_ms,n,digest=struct.unpack_from('<4sIII32s',ldb)
-    assert (magic,ver,tick_ms,n)==(b'LDB5',5,v['tick_ms'],len(ldb)-48)
+    assert (magic,ver,tick_ms,n)==(b'LDB7',7,v['tick_ms'],len(ldb)-48)
     assert hashlib.sha256(ldb[48:]).digest()==digest and sha(ldb)==v['ldb']
     wiki=v['wiki']
     for url,meta in wiki.items():
@@ -58,12 +58,24 @@ def verify():
     abilities,items,heroes=(load(content/(key+'.json')) for key in ('abilities','items','champions'))
     assert len(heroes)==10 and [h['key']for h in heroes]==[c['key']for c in abilities]
     assert all(len(c['spells'])==5 for c in abilities)
+    effects=0
+    for kit in abilities:
+        for slot,spell in zip("PQWER", kit['spells']):
+            where=(kit['key'],slot)
+            assert 'school' not in spell['program'],where
+            bindings=spell['effects']
+            assert bindings and len({e['key'] for e in bindings})==len(bindings),where
+            for effect in bindings:
+                assert effect['basic_effects'],(where,effect['key'])
+                if effect['trigger']=='OnAreaPulse':
+                    assert spell['area']['interval_ms']>0 and effect['timing']=='Once',where
+            effects+=len(bindings)
     by_id={i['id']:i for i in items}
     assert len(items)==len(by_id)
     for item in items:
         assert all(k in by_id and by_id[k]['cost']<item['cost'] for k in item['recipe'])
         assert sum(by_id[k]['cost']for k in item['recipe'])<=item['cost']
     result=dict(models=len(models),champions=len(heroes),items=len(items),abilities=sum(len(c['spells']) for c in abilities),
-         sources=len(wiki),tables_bytes=len(ldb),map=v['map'],rules=v['rules'],wasm=v['wasm'])
+         spell_effects=effects,sources=len(wiki),tables_bytes=len(ldb),map=v['map'],rules=v['rules'],wasm=v['wasm'])
     return result
 if __name__=='__main__':print(json.dumps(verify(),indent=2))

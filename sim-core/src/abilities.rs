@@ -1,8 +1,4 @@
-use crate::{
-    combat::{DamageType, Impact},
-    state::*,
-    *,
-};
+use crate::{combat::Impact, state::*, *};
 impl World {
     pub(crate) fn cast(
         &mut self,
@@ -40,7 +36,7 @@ impl World {
         if let Some(s) = &h.spin
             && slot == Slot::E
         {
-            if t < s.start + sec(1) {
+            if t < self.rules.spin_recast_tick(s) {
                 return Err(Reject::Cooldown);
             }
             self.end_spin(i);
@@ -124,7 +120,7 @@ impl World {
             _ => {}
         }
         if champion == Champion::Ashe {
-            if slot == Slot::Q && h.focus < 4 {
+            if slot == Slot::Q && h.focus < def.counter().limit() {
                 return Err(Reject::NoResource);
             }
             if slot == Slot::E && h.e_charges == 0 {
@@ -139,12 +135,35 @@ impl World {
             finish: t + at(def.cast),
             cast: self.s.cast_id + 1,
         };
+        if champion == Champion::Lux && slot == Slot::R {
+            let passive = self.rules.passive(champion);
+            let keep = passive.effect(Trigger::OnBeamCast);
+            let radius = keep.radius();
+            let units = &self.s.units;
+            for (&victim, list) in &mut self.s.effects.marks {
+                if units
+                    .get(victim)
+                    .is_some_and(|v| v.alive() && u.pos.distance(v.pos) <= radius)
+                {
+                    for mark in list {
+                        if mark.owner == id
+                            && mark.kind == crate::spellbook::MarkKind::Illumination
+                            && mark.until > t
+                            && mark.until < c.finish
+                            && mark.life == units[victim].life
+                        {
+                            mark.until = t + keep.duration();
+                        }
+                    }
+                }
+            }
+        }
         if champion == Champion::Darius
             && slot == Slot::R
             && let Some(z) = target
         {
             self.s.units[z].revealed_until[Team::of(i as u8).side()] =
-                t + at(def.stat("sight", rank));
+                t + def.effect(Trigger::OnCast).duration_at(rank);
         }
         let h = &mut self.s.heroes[i];
         let u = &mut self.s.units[id];
@@ -171,7 +190,11 @@ impl World {
             haste += 5. * b.jungle.drakes[u.team.side()][4] as f64
         }
         if !recast {
-            h.ready[k] = t + def.cooldown_with_haste(rank, haste);
+            let cooldown = def.cooldown_with_haste(rank, haste);
+            h.ready[k] = t + cooldown;
+            if champion == Champion::Morgana && slot == Slot::W {
+                h.runtime.puddle_cooldown = cooldown;
+            }
         }
         h.recall_until = 0;
         if def.cast > 0. && u.swing.take().is_some() {
@@ -186,7 +209,7 @@ impl World {
         }
         if champion == Champion::Garen && slot == Slot::R {
             self.s.units[target.unwrap()].revealed_until[Team::of(i as u8).side()] =
-                t + at(def.stat("reveal", rank));
+                t + def.effect(Trigger::OnCast).duration_at(rank);
             if h.spin.is_some() {
                 self.end_spin(i)
             }
@@ -222,6 +245,20 @@ impl World {
             return;
         }
         let t = self.s.tick;
+        // Only targeted ultimates with a cancellable windup refund the cast.
+        // Never retarget a replacement occupant. The original mana was paid on cast.
+        if c.slot == Slot::R
+            && matches!(self.s.heroes[i].champion, Champion::Garen | Champion::Vi)
+            && c.target
+                .is_none_or(|victim| self.validate_target(i as u8, victim, false).is_err())
+        {
+            let hero = &mut self.s.heroes[i];
+            let def = self.rules.spell(hero.champion, c.slot).unwrap();
+            hero.mana = (hero.mana + def.mana(c.rank)).min(hero.max_mana);
+            hero.ready[c.slot.index()] = t;
+            self.emit(EventKind::Interrupted, id, None, 0.);
+            return;
+        }
         let team = u.team;
         let pos = u.pos;
         let dir = (c.point - pos).unit();
@@ -238,9 +275,9 @@ impl World {
                 let h = &mut self.s.heroes[i];
                 h.focus = 0;
                 h.focus_decay_ms = 0;
-                h.q_until = t + at(v("duration"));
+                h.q_until = t + def.effect(Trigger::OnRelease).duration_at(r);
                 let base = &self.rules.champions[kind as usize];
-                u.attack_speed += base.as_ratio * v("attack_speed");
+                u.attack_speed += base.as_ratio * def.modifier(StatChange::AttackSpeed, r);
                 u.windup = base.windup / u.attack_speed
             }
             (Champion::Ashe, Slot::E) => self.s.shots.push(Shot {
@@ -261,12 +298,16 @@ impl World {
                 dir,
                 speed: v("speed"),
                 radius: v("width") / 2.,
-                damage: v("base") + v("ap") * hero.ap,
+                damage: def.base_damage(Inputs {
+                    rank: r,
+                    ap: hero.ap,
+                    ..Default::default()
+                }),
                 left: HALF * 3.,
                 kind: Payload::Crystal { traveled: 0. },
             }),
             (Champion::Garen, Slot::Q) => {
-                self.s.heroes[i].q_until = t + at(v("window"));
+                self.s.heroes[i].q_until = t + def.effect(Trigger::OnNextAttack).duration_at(r);
                 let u = &mut self.s.units[id];
                 self.s.effects.apply(
                     id,
@@ -274,16 +315,17 @@ impl World {
                     id,
                     t,
                     Status::Haste,
-                    t + at(v("duration")),
-                    v("haste"),
+                    t + def.effect(Trigger::OnRelease).duration_at(r),
+                    def.modifier(StatChange::MoveSpeed, r),
                 );
-                self.s.effects.clear(id, u, Status::Slow, None);
+                self.s.effects.clear(id, u, Status::Slow, None, t);
                 u.attacks_at = t;
                 u.swing = None;
             }
             (Champion::Garen, Slot::W) => {
                 let u = &mut self.s.units[id];
-                let end = t + at(v("shield_duration"));
+                let shield = def.primary();
+                let end = t + shield.duration_at(r);
                 self.s.effects.apply(
                     id,
                     u,
@@ -291,22 +333,33 @@ impl World {
                     t,
                     Status::Shield,
                     end,
-                    v("shield") + v("bonus_hp") * hero.bonus_hp,
+                    shield.amount().eval(Inputs {
+                        rank: r,
+                        bonus_hp: hero.bonus_hp,
+                        ..Default::default()
+                    }),
                 );
-                self.s
-                    .effects
-                    .apply(id, u, id, t, Status::Tenacity, end, v("tenacity"));
+                self.s.effects.apply(
+                    id,
+                    u,
+                    id,
+                    t,
+                    Status::Tenacity,
+                    end,
+                    shield.modifier(StatChange::Tenacity, r),
+                );
                 self.s.effects.apply(
                     id,
                     u,
                     id,
                     t,
                     Status::Reduction,
-                    t + at(v("duration")),
-                    v("reduce"),
+                    t + def.stat_rule(StatChange::DamageReduction).duration_at(r),
+                    def.modifier(StatChange::DamageReduction, r),
                 );
             }
             (Champion::Garen, Slot::E) => {
+                let cooldown = hero.ready[Slot::E.index()].saturating_sub(t);
                 let extra = self.rules.general.growth(hero.level)
                     * self.rules.champions[kind as usize].as_up
                     + hero.item_as;
@@ -315,6 +368,7 @@ impl World {
                     start: t,
                     done: 0,
                     count,
+                    cooldown,
                     rank: r,
                     hits: Vec::new(),
                 });
@@ -327,8 +381,12 @@ impl World {
                     hits.push(Impact::spell(
                         id,
                         target,
-                        v("base") + v("missing") * (other.max_hp - other.hp),
-                        DamageType::True,
+                        def.base_damage(Inputs {
+                            rank: r,
+                            missing_hp: other.max_hp - other.hp,
+                            ..Default::default()
+                        }),
+                        def.primary().damage_school().into(),
                     ));
                 }
             }
@@ -339,12 +397,7 @@ impl World {
     fn end_spin(&mut self, i: usize) {
         let h = &mut self.s.heroes[i];
         if let Some(spin) = h.spin.take() {
-            h.ready[2] = self.s.tick
-                + self
-                    .rules
-                    .spell(h.champion, Slot::E)
-                    .unwrap()
-                    .cooldown(spin.rank);
+            h.ready[2] = self.s.tick + spin.cooldown;
             self.s.units[h.id].order = Order::Idle;
         }
     }
@@ -363,7 +416,11 @@ impl World {
         spin.done += 1;
         let u = &self.s.units[id];
         let center = u.pos;
-        let damage = v("base") + u.ad * v("ad");
+        let damage = def.base_damage(Inputs {
+            rank: r,
+            ad: u.ad,
+            ..Default::default()
+        });
         let enemies = u.team.opp();
         let radius = v("radius");
         self.grid
@@ -389,13 +446,20 @@ impl World {
                 id,
                 b,
                 damage * if j == 0 { v("bonus") } else { 1. },
-                DamageType::Physical,
+                def.primary().damage_school().into(),
             );
+            if h.gear.roll(&mut self.s.rng) {
+                impact.damage *= 1.
+                    + v("crit_scale") * (self.rules.general.crit_damage - 1. + h.gear.crit_bonus);
+            }
             if self.s.units[b].kind == Kind::Hero {
                 if let Some(pair) = spin.hits.iter_mut().find(|p| p.0 == b) {
                     pair.1 += 1;
-                    if pair.1 == 7 || pair.1.is_multiple_of(v("threshold") as u8) {
-                        impact.shred = Some((v("shred"), at(v("shred_duration"))))
+                    if pair.1 == v("refresh_hit") as u8
+                        || pair.1.is_multiple_of(v("threshold") as u8)
+                    {
+                        let rule = def.effect(Trigger::OnSpinThreshold);
+                        impact.shred = Some((rule.stat(r), rule.duration_at(r)))
                     }
                 } else {
                     spin.hits.push((b, 1))
@@ -416,12 +480,17 @@ impl World {
                 Champion::Ashe => {
                     if h.focus > 0 && elapsed_ms(t) >= h.focus_decay_ms {
                         h.focus -= 1;
-                        h.focus_decay_ms += 1000
+                        h.focus_decay_ms += millis(
+                            self.rules
+                                .spell(Champion::Ashe, Slot::Q)
+                                .unwrap()
+                                .stat("falloff", 1),
+                        )
                     }
                     if h.e_next_ms > 0 && elapsed_ms(t) >= h.e_next_ms {
                         let e = self.rules.spell(Champion::Ashe, Slot::E).unwrap();
                         h.e_charges += 1;
-                        h.e_next_ms = if h.e_charges >= 2 {
+                        h.e_next_ms = if h.e_charges >= e.stat("charges", 1) as u8 {
                             0
                         } else {
                             h.e_next_ms + millis(e.stat("recharge", h.rank[2]))
@@ -436,18 +505,25 @@ impl World {
                     }
                 }
                 Champion::Garen if u.alive() && t > 0 && due(t, 500) && t >= h.passive_until => {
-                    let hp =
-                        self.rules.passive(h.champion).stat("regen5", h.level) * u.max_hp / 1000.;
+                    let hp = self
+                        .rules
+                        .passive(h.champion)
+                        .effect(Trigger::OnRegenPulse)
+                        .stat(h.level)
+                        * u.max_hp
+                        / 1000.;
                     u.hp = (u.hp + u.healing(t) * hp).min(u.max_hp)
                 }
                 _ => {}
             }
-            if let Some(clock) = &mut h.potion {
+            if let Some(clock) = &mut self.s.effects.potions[i] {
                 if clock.pop(t).is_some() && u.alive() {
-                    u.hp = (u.hp + u.healing(t) * 4.).min(u.max_hp)
+                    u.hp = (u.hp
+                        + u.healing(t) * self.rules.items[&2003].effect(Trigger::OnUse).heal())
+                    .min(u.max_hp)
                 }
                 if t >= clock.end() {
-                    h.potion = None;
+                    self.s.effects.potions[i] = None;
                 }
             }
         }

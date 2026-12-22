@@ -26,8 +26,8 @@ pub fn read_catalog(bytes: &[u8]) -> Result<Catalog, Reject> {
     use bincode::Options;
     if bytes.len() < 48
         || bytes.len() > 64 * 1024 * 1024
-        || &bytes[..4] != b"LDB5"
-        || bytes[4..8] != 5u32.to_le_bytes()
+        || &bytes[..4] != b"LDB7"
+        || bytes[4..8] != 7u32.to_le_bytes()
         || bytes[8..12] != TICK_MS.to_le_bytes()
     {
         return Err(Reject::WrongVersion);
@@ -90,6 +90,10 @@ impl Rules {
             .as_ref()
             .map(|k| &k.spells[slot.index() + 1])
     }
+    pub(crate) fn spin_recast_tick(&self, spin: &state::Spin) -> u32 {
+        let e = self.spell(Champion::Garen, Slot::E).unwrap();
+        spin.start + at(e.stat("recast", spin.rank))
+    }
     pub fn passive(&self, c: Champion) -> &Ability {
         &self.kits[c as usize]
             .as_ref()
@@ -100,7 +104,78 @@ impl Rules {
 fn ranked(values: &[f64], rank: u8) -> f64 {
     values[(rank.saturating_sub(1) as usize).min(values.len() - 1)]
 }
+impl From<School> for crate::combat::DamageType {
+    fn from(value: School) -> Self {
+        match value {
+            School::Magic => Self::Magic,
+            School::Physical => Self::Physical,
+            School::True => Self::True,
+        }
+    }
+}
 impl Ability {
+    // These selectors operate on the small, type-checked definition local to the
+    // spell. A trigger may have multiple outcomes with different lifetimes.
+    pub(crate) fn primary(&self) -> &EffectDefinition {
+        self.effects
+            .iter()
+            .find(|e| {
+                e.trigger != Trigger::OnMinorHit
+                    && matches!(
+                        e.basic_effects.first(),
+                        Some(BasicEffect::Damage { .. } | BasicEffect::Shield { .. })
+                    )
+            })
+            .expect("validated primary hit or shield")
+    }
+    pub(crate) fn modifier(&self, k: StatChange, index: u8) -> f64 {
+        self.stat_rule(k).modifier(k, index)
+    }
+    pub(crate) fn stat_rule(&self, k: StatChange) -> &EffectDefinition {
+        self.effects
+            .iter()
+            .find(|e| {
+                e.basic_effects.iter().any(|op| {
+                    matches!(op,
+            BasicEffect::ModifyStat{stat,..} if *stat==k)
+                })
+            })
+            .expect("validated stat")
+    }
+    pub(crate) fn control_rule(&self, k: ControlKind) -> &EffectDefinition {
+        self.effects
+            .iter()
+            .find(|e| {
+                e.basic_effects.iter().any(|op| {
+                    matches!(op,
+            BasicEffect::Control{kind} if *kind==k)
+                })
+            })
+            .expect("validated control")
+    }
+    pub(crate) fn counter(&self) -> &EffectDefinition {
+        self.effects
+            .iter()
+            .find(|e| matches!(e.basic_effects.first(), Some(BasicEffect::Counter {})))
+            .expect("validated counter")
+    }
+    pub(crate) fn mana_refund(&self, cost: f64) -> f64 {
+        self.effects
+            .iter()
+            .flat_map(|e| &e.basic_effects)
+            .find_map(|op| match op {
+                BasicEffect::RestoreMana {
+                    amount,
+                    refund_cost,
+                } => Some(amount + if *refund_cost { cost } else { 0. }),
+                BasicEffect::RefundManaFraction { fraction } => Some(cost * fraction),
+                _ => None,
+            })
+            .expect("validated mana refund")
+    }
+    pub(crate) fn base_damage(&self, ctx: Inputs) -> f64 {
+        self.primary().damage(ctx)
+    }
     pub fn stat(&self, key: &str, rank: u8) -> f64 {
         ranked(
             self.stats

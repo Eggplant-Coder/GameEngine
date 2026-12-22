@@ -162,10 +162,11 @@ fn a_shared_stack_survives_removal_of_its_last_contributor() {
     basic(&mut w, a, v);
     basic(&mut w, b, v);
     w.s.effects
-        .clear(v, &mut w.s.units[v], Status::Carve, Some(b));
+        .clear(v, &mut w.s.units[v], Status::Carve, Some(b), w.s.tick);
     check_armor(&mut w, v, 2);
     // An explicit target-wide removal must clear both storage and cache.
-    w.s.effects.clear(v, &mut w.s.units[v], Status::Carve, None);
+    w.s.effects
+        .clear(v, &mut w.s.units[v], Status::Carve, None, w.s.tick);
     check_armor(&mut w, v, 0);
     basic(&mut w, a, v);
     check_armor(&mut w, v, 1);
@@ -203,24 +204,24 @@ fn shared_scalar_uses_the_same_cap_and_lifetime_outside_carve() {
 fn carve_parameters_are_validated_and_used_from_the_catalog() {
     let mut catalog = read_catalog(PACK).unwrap();
     let i = catalog.items.iter().position(|x| x.id == 3071).unwrap();
-    for (name, value) in [
-        ("carve_stacks", 0.),
-        ("carve_stacks", 1.5),
-        ("carve_duration", 0.),
-        ("carve_armor", 0.21),
-    ] {
-        let n = catalog.items[i].stats.get_mut(name).unwrap();
-        let old = std::mem::replace(n, value);
+    let set = |c: &mut Catalog, stacks: u8, duration: u32, strength: f64| {
+        let effect = &mut c.items[i].effects[0];
+        effect.stacking.as_mut().unwrap().max = stacks;
+        effect.duration_ms = duration;
+        let BasicEffect::ModifyStat { values, .. } = &mut effect.basic_effects[0] else {
+            panic!()
+        };
+        values[0] = strength;
+    };
+    for (count, ms, value) in [(0, 6000, 0.06), (5, 0, 0.06), (5, 6000, 0.21)] {
+        set(&mut catalog, count, ms, value);
         assert!(!catalog.valid());
-        *catalog.items[i].stats.get_mut(name).unwrap() = old;
     }
-    for (name, value) in [
-        ("carve_stacks", 2.),
-        ("carve_duration", 1.),
-        ("carve_armor", 0.1),
-    ] {
-        *catalog.items[i].stats.get_mut(name).unwrap() = value;
-    }
+    // The JSON decoder rejects non-integral stack limits before validation.
+    let mut raw = serde_json::to_value(&catalog.items[i]).unwrap();
+    raw["effects"][0]["stacking"]["max"] = serde_json::json!(1.5);
+    assert!(serde_json::from_value::<Item>(raw).is_err());
+    set(&mut catalog, 2, 1000, 0.1);
     let mut w = fight();
     crate::duels::install_test_catalog(&mut w, catalog);
     let v = w.actor(5);

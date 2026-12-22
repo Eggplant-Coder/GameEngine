@@ -2,7 +2,7 @@
 
 Windows 本機 5v5 模擬器。Rust 負責對局規則，瀏覽器以 Three.js 和 WebGL 2 顯示戰場。可以用鍵鼠玩一局，也可以用 Python 啟動原生主機，直接讀取狀態並控制英雄。
 
-[架構圖與資料流](docs/ARCHITECTURE.md) · [開始使用](#開始使用) · [設定位置](#設定位置) · [遊戲規則](#遊戲規則) · [鍵鼠操作](#鍵鼠操作) · [Python 介面](#python-介面) · [從 Git 建置](#從-git-建置)
+[架構圖與資料流](docs/ARCHITECTURE.md) · [技能效果與移植結果](docs/EFFECT_MIGRATION.md) · [初期技能審查](docs/SKILL_REVIEW.md) · [開始使用](#開始使用) · [設定位置](#設定位置) · [遊戲規則](#遊戲規則) · [鍵鼠操作](#鍵鼠操作) · [Python 介面](#python-介面) · [從 Git 建置](#從-git-建置)
 
 ## 目前功能
 
@@ -42,12 +42,12 @@ Windows 本機 5v5 模擬器。Rust 負責對局規則，瀏覽器以 Three.js �
 | 基礎血量、物攻、雙防與成長 | [champions.json](content/champions.json) | 用 `key` 找英雄。基礎值為 `hp`、`ad`、`armor`、`mr`，成長值以 `_up` 結尾 |
 | 跑速、射程、攻速與普攻前搖 | [champions.json](content/champions.json) | `ms`、`range`、`base_as`、`as_ratio`、`windup`、`missile` |
 | 滑鼠點選範圍 | [selection.json](content/selection.json) 和 [champions.json](content/champions.json) | 小兵與防禦塔的 `selection_radius`、`selection_height` 以及英雄的 `champion_heights` 在前者，英雄半徑在後者。詳見[點選設定](content/README.md#滑鼠點選範圍) |
-| 技能消耗、冷卻、前搖與每級效果 | [abilities.json](content/abilities.json) | `spells` 依被動、Q、W、E、R 排列。`cost` 為魔力，`cd` 和 `cast` 為秒，各級數值放在 `stats` |
+| 技能消耗、冷卻、前搖與每級效果 | [abilities.json](content/abilities.json) | `spells` 依被動、Q、W、E、R 排列。`cost` 為魔力，`cd` 和 `cast` 為秒，幾何、位移和特殊段數放在 `stats`，傷害類型、各級公式、控制、護盾與疊層放在 `effects`，持續地面區域放在 `area` |
 | 指定技能選得到誰 | [abilities.json](content/abilities.json) | `target` 選陣營，`target_kinds` 選物件類型。可填 `Minion`、`Structure` 等分組，或用 `Siege` 單獨指定砲車 |
-| 價格、賣價、配方與屬性 | [items.json](content/items.json) | 用 `id` 找道具，修改 `cost`、`sell`、`recipe`、`stats`、`group` |
+| 價格、賣價、配方與屬性 | [items.json](content/items.json) | 用 `id` 找道具，修改 `cost`、`sell`、`recipe`、`stats`、`group`。效果觸發與持續時間見 `effects` |
 | 閃現、治癒、重擊、插眼 | [jungle.json](content/jungle.json) | 搜尋 `flash_`、`heal_`、`smite_`、`ward_` 開頭的欄位 |
 
-例如，艾希的基礎跑速是 [champions.json](content/champions.json) 中 `key: ashe` 的 `ms`，目前為 325。出生時的加速由 [general.json](content/general.json) 的 `homeguard` 控制。要改艾希 W 的箭數和角度，找 [abilities.json](content/abilities.json) 的 `Volley`，修改 `stats.count` 和 `stats.angle`。
+例如，艾希的基礎跑速是 [champions.json](content/champions.json) 中 `key: ashe` 的 `ms`，目前為 325。出生時的加速由 [general.json](content/general.json) 的 `homeguard` 控制。要改艾希 W 的箭數和角度，找 [abilities.json](content/abilities.json) 的 `Volley`，修改 `stats.count` 和 `stats.angle`。每箭的傷害類型、基礎傷害和額外物攻係數在 `OnProjectileHit` 的 `Damage`。十位英雄的 50 個欄位皆有[效果定義](content/README.md#效果定義)。
 
 ### 兵線、地圖與資源
 

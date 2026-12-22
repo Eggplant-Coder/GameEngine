@@ -416,7 +416,7 @@ fn overlapping_sources_clear_and_expire_independently() {
     w.settle(vec![hit, other]).unwrap();
     assert_eq!(w.s.units[v].stunned, 30);
     w.s.effects
-        .clear(v, &mut w.s.units[v], Status::Stun, Some(a));
+        .clear(v, &mut w.s.units[v], Status::Stun, Some(a), w.s.tick);
     assert_eq!(w.s.units[v].stunned, 10);
     go(&mut w, 11);
     assert_eq!((w.s.units[v].stunned, w.s.units[v].silence), (0, 20));
@@ -433,7 +433,8 @@ fn shield_capacity_expiry_and_slow_fallback() {
     for (caster, end, amount, slow) in [(a, 30, 80., 0.2), (b, 10, 40., 0.6)] {
         w.s.effects
             .apply(v, u, caster, 0, Status::Shield, end, amount);
-        w.s.effects.slow(v, u, caster, 0, slow, end, 0, false);
+        w.s.effects
+            .slow(v, u, caster, 0, slow, end, SlowCurve::Constant);
     }
     assert_eq!((u.shield, u.slow), (120., 0.6));
     w.settle(vec![Impact::spell(w.actor(8), v, 15., DamageType::Magic)])

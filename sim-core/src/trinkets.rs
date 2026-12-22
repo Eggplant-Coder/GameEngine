@@ -238,9 +238,15 @@ impl World {
             let v = &mut self.s.units[target];
             let dmg = if matches!(v.kind, Kind::Hero | Kind::Summon) {
                 if treats >= 15 && v.magic_until <= self.s.tick {
-                    self.s
-                        .effects
-                        .slow(target, v, id, self.s.tick, 0.2, sec(2), 0, false)
+                    self.s.effects.slow(
+                        target,
+                        v,
+                        id,
+                        self.s.tick,
+                        0.2,
+                        sec(2),
+                        SlowCurve::Constant,
+                    )
                 }
                 40.
             } else if treats >= 35 {

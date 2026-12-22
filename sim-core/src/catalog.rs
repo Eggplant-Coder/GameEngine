@@ -1,4 +1,5 @@
 //! Shared schema used by the content compiler and by native/WASM loaders.
+use crate::definitions::{self, AreaDefinition, EffectDefinition, Trigger};
 #[derive(Debug, Serialize, Deserialize)]
 pub struct LaneRules {
     pub push_start: f64,
@@ -130,7 +131,7 @@ pub struct Catalog {
 }
 // A pulse window can issue at most one hit per target per simulation tick.
 // Reject sub-tick periods at the data boundary instead of silently losing hits.
-fn valid_period(seconds: f64) -> bool {
+pub(crate) fn valid_period(seconds: f64) -> bool {
     seconds.is_finite() && seconds >= crate::clock::DT
 }
 impl Catalog {
@@ -178,32 +179,14 @@ impl Catalog {
             && self.kits.iter().all(|k| {
                 k.source.verified()
                     && self.champions.iter().any(|c| c.key == k.key)
-                    && k.spells.iter().enumerate().all(|(i, s)| {
-                        let max = match i {
-                            0 => 18,
-                            4 => 3,
-                            _ => 5,
-                        };
-                        s.configured()
-                            && s.cast.is_finite()
-                            && s.cast >= 0.
-                            && !s.name.is_empty()
-                            && [&s.cd, &s.cost]
-                                .into_iter()
-                                .chain(s.stats.values())
-                                .all(|v| {
-                                    !v.is_empty()
-                                        && v.len() <= max
-                                        && v.iter().all(|n| n.is_finite())
-                                })
-                    })
+                    && k.spells.iter().enumerate().all(|(i, s)| s.valid(&k.key, i))
             })
-            && self
-                .items
-                .iter()
-                .any(|i| i.id == BLACK_CLEAVER && i.valid_carve())
+            && [BLACK_CLEAVER, 2003, 6653, 2508]
+                .into_iter()
+                .all(|id| self.items.iter().any(|i| i.id == id))
             && self.items.iter().all(|i| {
                 i.id != 0
+                    && i.valid_effects()
                     && i.cost > 0.
                     && i.sell <= i.cost
                     && (i.id != 2055
@@ -352,7 +335,7 @@ unit_kinds! {
     Summon => Summon,
 }
 
-/// JSON accepts groups and individual kinds. LDB5 stores concrete kinds only.
+/// JSON accepts groups and individual kinds. LDB7 stores concrete kinds only.
 #[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]
 pub struct TargetKinds(u32);
 const _: () = assert!(Kind::ALL.len() <= u32::BITS as usize);
@@ -404,7 +387,13 @@ impl<'de> Deserialize<'de> for TargetKinds {
     }
 }
 #[derive(Debug, Serialize, Deserialize)]
-pub struct Ability {
+#[serde(deny_unknown_fields)]
+pub struct SpellDefinition {
+    #[serde(default)]
+    pub indicator: Option<String>,
+    #[serde(default)]
+    pub area: Option<AreaDefinition>,
+    pub effects: Vec<EffectDefinition>,
     pub program: Program,
     pub name: String,
     pub target: Aim,
@@ -417,7 +406,9 @@ pub struct Ability {
     pub stats: BTreeMap<String, Vec<f64>>,
 }
 #[derive(Debug, Serialize, Deserialize)]
-pub struct Item {
+pub struct ItemDefinition {
+    #[serde(default)]
+    pub effects: Vec<EffectDefinition>,
     pub id: u16,
     pub name: String,
     pub cost: f64,
@@ -429,21 +420,45 @@ pub struct Item {
 }
 
 pub const BLACK_CLEAVER: u16 = 3071;
-impl Item {
-    fn valid_carve(&self) -> bool {
-        let (Some(&stacks), Some(&duration), Some(&per_stack)) = (
-            self.stats.get("carve_stacks"),
-            self.stats.get("carve_duration"),
-            self.stats.get("carve_armor"),
-        ) else {
-            return false;
+pub type Ability = SpellDefinition;
+pub type Item = ItemDefinition;
+
+impl ItemDefinition {
+    #[allow(dead_code)] // Runtime lookup; the build script only validates.
+    pub fn effect(&self, event: Trigger) -> &EffectDefinition {
+        definitions::binding(&self.effects, event)
+    }
+    fn valid_effects(&self) -> bool {
+        let expected: &[Trigger] = match self.id {
+            BLACK_CLEAVER => &[Trigger::OnPhysicalDamage],
+            2003 => &[Trigger::OnUse],
+            6653 | 2508 => &[Trigger::OnAbilityDamage],
+            _ => &[],
         };
-        (1.0..=u8::MAX as f64).contains(&stacks)
-            && stacks.fract() == 0.
-            && duration > 0.
-            && duration <= 4. * 3600.
-            && per_stack > 0.
-            && per_stack * stacks <= 1.
+        definitions::valid_bindings(&self.effects, expected)
+    }
+}
+impl SpellDefinition {
+    #[allow(dead_code)] // Runtime lookup; the build script only validates.
+    pub fn effect(&self, event: Trigger) -> &EffectDefinition {
+        definitions::binding(&self.effects, event)
+    }
+
+    pub(crate) fn valid(&self, champ: &str, slot: usize) -> bool {
+        let max = match slot {
+            0 => 18,
+            4 => 3,
+            _ => 5,
+        };
+        self.cost.iter().chain(&self.cd).all(|v| *v >= 0.)
+            && crate::spell_contracts::valid_spell(self, champ, slot, max)
+            && self.cast.is_finite()
+            && self.cast >= 0.
+            && !self.name.is_empty()
+            && [&self.cd, &self.cost]
+                .into_iter()
+                .chain(self.stats.values())
+                .all(|v| !v.is_empty() && v.len() <= max && v.iter().all(|n| n.is_finite()))
     }
 }
 
@@ -604,18 +619,18 @@ pub struct ObjectiveEstimates {
 pub enum Delivery {
     Custom,
     Return,
-    Line,
+    Projectile,
     Empower,
     Circle,
     Blink,
-    Zone,
+    Instant,
     Ray,
     Barrier,
     Fan,
 }
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub enum School {
-    None,
+    True,
     Magic,
     Physical,
 }
@@ -627,110 +642,31 @@ pub enum Applies {
 }
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub enum Modifier {
-    TrueReturn,
-    Charm,
-    Slow,
-    Stun,
     FollowLast,
-    CenterStun,
     Vision,
     OnHit,
-    RefundAll,
     Flux,
-    Reveal,
     SightTrail,
-    SmallDamage,
     Cone,
-    Root,
     Shield,
     Recast,
-    Pulse,
-    MagicShield,
     OncePerCast,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Program {
     pub delivery: Delivery,
-    pub school: School,
     pub applies: Applies,
     pub effects: Vec<Modifier>,
 }
+#[allow(dead_code)] // Shared with the standalone content compiler.
 impl Ability {
+    pub fn controls(&self, kind: definitions::ControlKind) -> bool {
+        self.effects.iter().any(|e|matches!(e.basic_effects.first(),Some(definitions::BasicEffect::Control{kind:k}) if *k==kind))
+    }
     pub fn has(&self, flag: Modifier) -> bool {
         self.program.effects.contains(&flag)
-    }
-    fn configured(&self) -> bool {
-        let valid = |name: &str| {
-            self.stats
-                .get(name)
-                .is_some_and(|a| a.iter().all(|n| *n > 0. && n.is_finite()))
-        };
-        let required: &[&str] = match self.program.delivery {
-            Delivery::Custom => &[],
-            Delivery::Fan => &[
-                "range",
-                "speed",
-                "width",
-                "count",
-                "angle",
-                "base",
-                "origin",
-                "origin_width",
-            ],
-            Delivery::Line | Delivery::Return => &["range", "speed", "radius", "base"],
-            Delivery::Zone | Delivery::Circle => &["range", "radius", "base"],
-            Delivery::Ray => &["range", "radius", "base"],
-            Delivery::Blink => &["range", "radius", "speed", "base"],
-            Delivery::Barrier => &["duration", "base", "range"],
-            Delivery::Empower => &["duration", "range_bonus"],
-        };
-        let targeted = matches!(self.target, Aim::Enemy | Aim::Ally | Aim::Any);
-        // A fan consists of independent single-contact missiles. Never apply
-        // the shared damage limit implicitly to pulses, shields or procs.
-        if self.program.delivery == Delivery::Fan
-            && (self.target != Aim::Direction
-                || self.program.school == School::None
-                || self.program.applies != Applies::Enemies
-                || self.has(Modifier::Shield)
-                || self.stats.get("count").is_none_or(|counts| {
-                    counts
-                        .iter()
-                        .any(|&n| !(2.0..=256.0).contains(&n) || n.fract() != 0.)
-                })
-                || self.stats.contains_key("contacts"))
-        {
-            return false;
-        }
-        if self.has(Modifier::OncePerCast)
-            && (!matches!(
-                self.program.delivery,
-                Delivery::Fan | Delivery::Line | Delivery::Return
-            ) || self.has(Modifier::Shield))
-        {
-            return false;
-        }
-        if targeted {
-            if self.target_kinds.is_empty() || !valid("range") {
-                return false;
-            }
-        } else if !self.target_kinds.is_empty() {
-            return false;
-        }
-        required.iter().all(|s| valid(s))
-            && (!self.has(Modifier::Recast) || valid("speed"))
-            && (!self.has(Modifier::Pulse) || valid("period"))
-            && ["period", "recharge"].into_iter().all(|name| {
-                self.stats
-                    .get(name)
-                    .is_none_or(|values| values.iter().copied().all(valid_period))
-            })
-            && (!self.has(Modifier::Root) || valid("root"))
-            && (!self.has(Modifier::Reveal) || valid("reveal"))
-            && (!self.has(Modifier::Slow) || valid("slow"))
-            && (!self.has(Modifier::Stun) || valid("stun"))
-            && (!self.has(Modifier::Shield) || valid("duration"))
-            && self.cost.iter().chain(self.cd.iter()).all(|v| *v >= 0.)
     }
 }
 

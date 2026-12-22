@@ -139,9 +139,15 @@ impl World {
                 let u = &mut self.s.units[id];
                 let d = at(cfg.hex_duration);
                 if u.magic_shield == 0. || u.magic_until <= t {
-                    self.s
-                        .effects
-                        .slow(id, u, h.owner, t, slow.min(0.99), d, 0, true)
+                    self.s.effects.slow(
+                        id,
+                        u,
+                        h.owner,
+                        t,
+                        slow.min(0.99),
+                        d,
+                        SlowCurve::Fading { start: t },
+                    )
                 }
             }
         }

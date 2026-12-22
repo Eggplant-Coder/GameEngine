@@ -182,6 +182,15 @@ impl World {
                 finish: self.s.tick + windup,
                 garen_q_rank,
             });
+            if let Some(seat) = u.seat {
+                let h = &mut self.s.heroes[seat as usize];
+                if h.champion == Champion::Vi
+                    && let Some((_, end)) = &mut h.runtime.empowered
+                    && *end > self.s.tick
+                {
+                    *end = (*end).max(self.s.tick + windup + 1);
+                }
+            }
             u.attacks_at = self.s.tick + period.max(windup);
             self.emit(EventKind::Basic, id, Some(target), 0.)
         }

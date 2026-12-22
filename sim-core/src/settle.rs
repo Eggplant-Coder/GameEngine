@@ -208,7 +208,7 @@ impl World {
                     .rules
                     .spell(hero.champion, Slot::E)
                     .unwrap()
-                    .stat("pen", hero.rank[2])
+                    .modifier(StatChange::ArmorPenetration, hero.rank[2])
         }
         if let Some(a) = attacker
             && armor > 0.
@@ -313,7 +313,9 @@ impl World {
             && a.champion == Champion::Leona
         {
             let w = self.rules.spell(a.champion, Slot::W).unwrap();
-            raw -= w.stat("flat", a.rank[1]).min(raw * w.stat("cap", 1))
+            raw -= w
+                .modifier(StatChange::FlatReduction, a.rank[1])
+                .min(raw * w.modifier(StatChange::ReductionLimit, 1))
         }
         if kind != DamageType::True {
             if u.monster.is_some_and(|m| !m.epic()) && attacker.is_some_and(|a| a.gear.jungle != 0)
@@ -402,7 +404,7 @@ impl World {
                 self.rules
                     .spell(Champion::MasterYi, Slot::W)
                     .unwrap()
-                    .stat("tower", 1)
+                    .modifier(StatChange::TurretScale, 1)
             } else {
                 1.
             };
@@ -501,15 +503,7 @@ impl World {
             for h in group.iter().filter(|h| h.tag == AttackTag::Shield) {
                 if let Some(u) = self.s.units.get_mut(h.target).filter(|u| u.alive()) {
                     let t = self.s.tick;
-                    self.s.effects.apply(
-                        h.target,
-                        u,
-                        h.owner,
-                        t,
-                        Status::Shield,
-                        t + h.shield_ticks,
-                        h.damage,
-                    );
+                    self.s.effects.grant_flying_shield(h.target, u, t, h);
                 }
             }
             let mut procs = Vec::new();
@@ -559,10 +553,16 @@ impl World {
                 u.overheal = balance.overheal;
                 u.stone = u.stone.min(balance.shield);
                 let ordinary = balance.shield - u.stone;
-                self.s.effects.spend(*id, u, Status::Shield, ordinary);
                 self.s
                     .effects
-                    .spend(*id, u, Status::MagicShield, balance.magic_shield);
+                    .spend(*id, u, Status::Shield, ordinary, self.s.tick);
+                self.s.effects.spend(
+                    *id,
+                    u,
+                    Status::MagicShield,
+                    balance.magic_shield,
+                    self.s.tick,
+                );
                 let remaining = u.shield;
                 u.shield = ordinary;
                 u.magic_shield = balance.magic_shield;
@@ -664,23 +664,23 @@ impl World {
             && u.slow_immune <= t
         {
             let def = self.rules.passive(hero.champion);
-            let min = def.stat("slow", 1);
-            let slow = min + (def.stat("slow", 2) - min) * (hero.level - 1) as f64 / 17.;
-            let boost = if h.critical || h.tag == AttackTag::Volley && u.kind == Kind::Hero {
-                t + at(def.stat("decay", 1))
+            let frost = def.effect(Trigger::OnHit);
+            let min = frost.stat(1);
+            let slow = min + (frost.stat(2) - min) * (hero.level - 1) as f64 / 17.;
+            let curve = if h.critical || h.tag == AttackTag::Volley && u.kind == Kind::Hero {
+                let rule = def.effect(Trigger::OnCriticalHit);
+                let ticks = rule.duration();
+                SlowCurve::Amplified {
+                    until: t + ticks,
+                    ticks,
+                    multiplier: rule.slow_multiplier(),
+                }
             } else {
-                0
+                SlowCurve::Constant
             };
-            self.s.effects.slow(
-                id,
-                u,
-                h.owner,
-                t,
-                slow,
-                at(def.stat("duration", 1)),
-                boost,
-                false,
-            );
+            self.s
+                .effects
+                .slow(id, u, h.owner, t, slow, frost.duration(), curve);
         }
         if let Some((shred, duration)) = h.shred {
             self.s
@@ -723,7 +723,9 @@ impl World {
         }
         let t = self.tick();
         let source = self.s.units.get(e.source);
-        let interrupts = source.is_some_and(|a| matches!(a.kind, Kind::Hero | Kind::Turret));
+        let interrupts = source.is_some_and(|a| {
+            matches!(a.kind, Kind::Hero | Kind::Turret) || a.monster.is_some_and(|m| m.epic())
+        });
         let credit = e
             .credited
             .and_then(|id| self.s.units.get(id))
@@ -776,7 +778,7 @@ impl World {
                 h.spin = None;
                 h.q_until = 0;
                 h.focus = 0;
-                h.potion = None;
+                self.s.effects.potions[v as usize] = None;
                 u.swing = None;
                 u.order = Order::Idle;
                 self.score_champion(v as usize);
@@ -786,7 +788,17 @@ impl World {
             && let Some(i) = credit
         {
             let a = &mut self.s.heroes[i as usize];
-            if a.champion == Champion::Garen && a.rank[1] > 0 && a.courage < 150 {
+            if a.champion == Champion::Garen
+                && a.rank[1] > 0
+                && a.courage
+                    < self
+                        .rules
+                        .spell(a.champion, Slot::W)
+                        .unwrap()
+                        .effect(Trigger::OnKill)
+                        .gained_resists()
+                        .0
+            {
                 a.courage += 1;
                 self.refresh_stats(i as usize)
             }

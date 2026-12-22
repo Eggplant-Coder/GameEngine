@@ -43,13 +43,23 @@ impl World {
         damage: f64,
         times: [f64; 3],
     ) {
+        self.pulse_ms(source, target, effect, damage, times.map(millis))
+    }
+    pub(crate) fn pulse_ms(
+        &mut self,
+        source: EntityId,
+        target: EntityId,
+        effect: Effect,
+        damage: f64,
+        times: [u32; 3],
+    ) {
         let t = self.s.tick;
         let life = self.s.units[target].life;
         let [first, spacing, duration] = times;
         if let Some(v) = self.s.effects.periodic.iter_mut().find(|v| {
             v.owner == source && v.target == target && v.life == life && v.effect == effect
         }) {
-            v.schedule.refresh(t, duration);
+            v.schedule.refresh_ms(t, duration);
             v.damage = damage;
             return;
         }
@@ -62,7 +72,7 @@ impl World {
             target,
             life,
             damage,
-            schedule: PulseSchedule::new(t, first, spacing, duration),
+            schedule: PulseSchedule::from_ms(t, first, spacing, duration),
         });
     }
     pub(crate) fn pulses(&mut self, hits: &mut Vec<Impact>, pass: PulsePass) {

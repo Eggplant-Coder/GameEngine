@@ -8,6 +8,7 @@ use crate::{
 use serde::{Deserialize, Serialize};
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub(crate) struct Runtime {
+    pub puddle_cooldown: u32,
     pub empowered: Option<(Invocation, u32)>,
     pub lock: u32,
     pub stacks: u8,
@@ -50,11 +51,18 @@ impl World {
         }
         if inv.key.champion == Champion::Morgana && c.slot == Slot::R {
             let v = |name| inv.stat(&self.rules, name);
-            let until = t + at(v("duration"));
+            let tether = inv.read(&self.rules).effect(Trigger::OnRelease);
+            let until = t + tether.duration_at(inv.key.rank);
             let u = &mut self.s.units[inv.owner];
-            self.s
-                .effects
-                .apply(inv.owner, u, inv.owner, t, Status::Haste, until, v("haste"));
+            self.s.effects.apply(
+                inv.owner,
+                u,
+                inv.owner,
+                t,
+                Status::Haste,
+                until,
+                tether.modifier(StatChange::MoveSpeed, inv.key.rank),
+            );
             for h in &self.s.heroes {
                 let b = &self.s.units[h.id];
                 if b.alive()
@@ -87,8 +95,11 @@ impl World {
                         inv.owner,
                         t,
                         Status::Haste,
-                        inv.stat(&self.rules, "haste"),
-                        at(inv.stat(&self.rules, "duration")),
+                        inv.read(&self.rules)
+                            .modifier(StatChange::DecayingMoveSpeed, inv.key.rank),
+                        inv.read(&self.rules)
+                            .effect(Trigger::OnRelease)
+                            .duration_at(inv.key.rank),
                     );
                 }
                 Slot::R => self.spirit_rush(i, inv),
@@ -97,7 +108,10 @@ impl World {
         }
         if inv.key.champion == Champion::Leona && c.slot == Slot::W {
             let r = &mut self.s.heroes[i].runtime;
-            r.guard = t + at(inv.stat(&self.rules, "duration"));
+            r.guard = t + inv
+                .read(&self.rules)
+                .effect(Trigger::OnRelease)
+                .duration_at(inv.key.rank);
             r.pending = Some((inv, r.guard));
             self.refresh_stats(i);
         }
@@ -163,16 +177,27 @@ impl World {
             }
             if t >= link.until {
                 let mut h = inv.hit(&self.rules, link.victim);
-                h.stun = at(d("stun"));
+                h.stun = inv
+                    .read(&self.rules)
+                    .effect(Trigger::OnTetherEnd)
+                    .duration_at(inv.key.rank);
                 hits.push(h);
                 v.revealed_until[inv.team.side()] = t + h.stun;
                 return false;
             }
             v.revealed_until[inv.team.side()] = t + 1;
             if v.magic_until <= t || v.magic_shield == 0. {
-                self.s
-                    .effects
-                    .slow(link.victim, v, link.owner, t, d("slow"), 2, 0, false)
+                self.s.effects.slow(
+                    link.victim,
+                    v,
+                    link.owner,
+                    t,
+                    inv.read(&self.rules)
+                        .effect(Trigger::WhileTethered)
+                        .stat(inv.key.rank),
+                    2,
+                    SlowCurve::Constant,
+                )
             }
             true
         });
@@ -196,7 +221,7 @@ impl World {
         owner: EntityId,
         target: EntityId,
         kind: MarkKind,
-        duration: f64,
+        duration: u32,
         amount: f64,
     ) {
         if !self.s.units[target].alive() {
@@ -209,7 +234,7 @@ impl World {
             target,
             kind,
             life: self.s.units[target].life,
-            until: self.s.tick + at(duration),
+            until: self.s.tick + duration,
             stacks: 1,
             amount,
             pulses: None,
@@ -252,76 +277,82 @@ impl World {
         let valid_passive = !vkind.structure() && v.alive();
         if let Some(key) = h.skill {
             let d = self.rules.spell(key.champion, key.slot).unwrap();
-            let value = |name| d.value(name, key.rank).unwrap_or(0.);
-            let v = &mut self.s.units[target];
-            if d.has(Modifier::Reveal) {
-                v.revealed_until[team.side()] =
-                    v.revealed_until[team.side()].max(t + at(value("reveal")))
-            }
-            if !e.cc_blocked
-                && v.alive()
-                && v.immune_until <= t
-                && !v.kind.structure()
-                && !v.monster.is_some_and(|m| m.epic())
-            {
-                if d.has(Modifier::Root) {
-                    self.s.effects.apply(
-                        target,
-                        v,
-                        h.owner,
-                        t,
-                        Status::Root,
-                        t + v.control(t, at(value("root"))),
-                        0.,
-                    )
+            let u = &mut self.s.units[target];
+            let can_control = !e.cc_blocked
+                && u.alive()
+                && u.immune_until <= t
+                && !u.kind.structure()
+                && !u.monster.is_some_and(|m| m.epic());
+            // Contact effects share one resolution point. A blocked control
+            // does not prevent an independent reveal or a caster-side refund.
+            for rule in &d.effects {
+                if !matches!(rule.trigger, Trigger::OnProjectileHit | Trigger::OnSpellHit) {
+                    continue;
                 }
-                if d.has(Modifier::Stun) {
-                    self.s.effects.apply(
-                        target,
-                        v,
-                        h.owner,
-                        t,
-                        Status::Stun,
-                        t + v.control(t, at(value("stun"))),
-                        0.,
-                    );
-                    v.interrupt_basic();
-                }
-                if d.has(Modifier::Slow) {
-                    let duration = d
-                        .value("slow_time", key.rank)
-                        .or(d.value("linger", key.rank))
-                        .unwrap_or_else(|| value("duration"));
-                    self.s.effects.slow(
-                        target,
-                        v,
-                        h.owner,
-                        t,
-                        value("slow"),
-                        at(duration),
-                        0,
-                        false,
-                    );
-                }
-                if d.has(Modifier::Charm) {
-                    v.interrupt_basic();
-                    self.s.effects.apply(
-                        target,
-                        v,
-                        h.owner,
-                        t,
-                        Status::Charm,
-                        t + v.control(t, at(value("duration"))),
-                        0.,
-                    );
-                    if let Some(s) = v.seat {
-                        self.s.heroes[s as usize].cast = None;
+                if rule.target == definitions::Recipient::Owner
+                    && rule.trigger == Trigger::OnSpellHit
+                    && let BasicEffect::CooldownRefund { flat_ms, .. } = rule.basic_effects[0]
+                {
+                    for ready in &mut self.s.heroes[i].ready {
+                        *ready = ready.saturating_sub(ms(flat_ms)).max(t)
                     }
+                    continue;
                 }
-            }
-            if d.has(Modifier::RefundAll) {
-                for ready in &mut self.s.heroes[i].ready {
-                    *ready = ready.saturating_sub(at(value("refund"))).max(t)
+                if rule.target != definitions::Recipient::HitTarget
+                    || rule.timing != Timing::Duration
+                {
+                    continue;
+                }
+                let duration = rule.duration_at(key.rank);
+                for op in &rule.basic_effects {
+                    match *op {
+                        BasicEffect::Control {
+                            kind: ControlKind::Reveal,
+                        } => {
+                            u.revealed_until[team.side()] =
+                                u.revealed_until[team.side()].max(t + duration);
+                        }
+                        BasicEffect::Control { kind } if can_control => {
+                            let status = match kind {
+                                ControlKind::Root => Status::Root,
+                                ControlKind::Stun => Status::Stun,
+                                ControlKind::Charm => Status::Charm,
+                                _ => continue,
+                            };
+                            self.s.effects.apply(
+                                target,
+                                u,
+                                h.owner,
+                                t,
+                                status,
+                                t + u.control(t, duration),
+                                0.,
+                            );
+                            if matches!(status, Status::Stun | Status::Charm) {
+                                u.interrupt_basic();
+                            }
+                            if status == Status::Charm
+                                && let Some(seat) = u.seat
+                            {
+                                self.s.heroes[seat as usize].cast = None;
+                            }
+                        }
+                        BasicEffect::ModifyStat {
+                            stat: StatChange::Slow,
+                            ..
+                        } if can_control => {
+                            self.s.effects.slow(
+                                target,
+                                u,
+                                h.owner,
+                                t,
+                                rule.modifier(StatChange::Slow, key.rank),
+                                duration,
+                                SlowCurve::Constant,
+                            );
+                        }
+                        _ => {}
+                    }
                 }
             }
         }
@@ -336,7 +367,15 @@ impl World {
             })
         {
             let mark = self.s.effects.take_mark(target, index);
-            bonus.push(Self::proc(h, mark.amount, DamageType::Magic));
+            bonus.push(Self::proc(
+                h,
+                mark.amount,
+                self.rules
+                    .passive(Champion::Leona)
+                    .primary()
+                    .damage_school()
+                    .into(),
+            ));
         }
         match champ {
             Champion::Vi => self.vi_contact(i, h, bonus),
@@ -347,7 +386,15 @@ impl World {
                     && let Some(index) = self.mark_index(h.owner, target, MarkKind::Illumination)
                 {
                     let mark = self.s.effects.take_mark(target, index);
-                    bonus.push(Self::proc(h, mark.amount, DamageType::Magic));
+                    bonus.push(Self::proc(
+                        h,
+                        mark.amount,
+                        self.rules
+                            .passive(Champion::Lux)
+                            .primary()
+                            .damage_school()
+                            .into(),
+                    ));
                 }
                 if spell.is_some() {
                     let d = self.rules.passive(champ);
@@ -355,8 +402,12 @@ impl World {
                         h.owner,
                         target,
                         MarkKind::Illumination,
-                        d.stat("duration", 1),
-                        d.stat("base", rank) + d.stat("ap", 1) * ap,
+                        d.effect(Trigger::OnMark).duration(),
+                        d.base_damage(Inputs {
+                            level: rank,
+                            ap,
+                            ..Default::default()
+                        }),
                     )
                 }
             }
@@ -366,34 +417,53 @@ impl World {
                     h.owner,
                     target,
                     MarkKind::Sunlight,
-                    d.stat("duration", 1),
-                    d.stat("base", rank),
+                    d.effect(Trigger::OnMark).duration(),
+                    d.base_damage(Inputs {
+                        level: rank,
+                        ap,
+                        ..Default::default()
+                    }),
                 )
             }
             Champion::Ezreal => {
                 if let Some(slot) = spell {
                     let d = self.rules.passive(champ);
                     let r = &mut self.s.heroes[i].runtime;
-                    r.stacks = (r.stacks + 1).min(d.stat("max", 1) as u8);
-                    r.expires = t + at(d.stat("duration", 1));
+                    let effect = d.effect(Trigger::OnSpellHit);
+                    r.stacks = r.stacks.saturating_add(1).min(effect.limit());
+                    r.expires = t + effect.duration();
                     self.refresh_stats(i);
                     if slot == Slot::W {
                         let rank = h.skill.unwrap().rank;
                         let d = self.rules.spell(champ, slot).unwrap();
-                        let v = |n| d.stat(n, rank);
+                        let def = d.effect(Trigger::OnMark);
                         self.mark(
                             h.owner,
                             target,
                             MarkKind::Flux,
-                            v("duration"),
-                            v("base") + v("bad") * bad + v("ap") * ap,
+                            def.duration_at(rank),
+                            def.damage(Inputs {
+                                rank,
+                                bonus_ad: bad,
+                                ap,
+                                ..Default::default()
+                            }),
                         );
                         return;
                     }
                 }
                 if let Some(index) = self.mark_index(h.owner, target, MarkKind::Flux) {
                     let mark = self.s.effects.take_mark(target, index);
-                    bonus.push(Self::proc(h, mark.amount, DamageType::Magic));
+                    bonus.push(Self::proc(
+                        h,
+                        mark.amount,
+                        self.rules
+                            .spell(Champion::Ezreal, Slot::W)
+                            .unwrap()
+                            .primary()
+                            .damage_school()
+                            .into(),
+                    ));
                     if let Some(slot) = spell {
                         let a = &mut self.s.heroes[i];
                         let cost = self
@@ -402,12 +472,7 @@ impl World {
                             .unwrap()
                             .mana(h.skill.unwrap().rank);
                         a.mana = (a.mana
-                            + cost
-                            + self
-                                .rules
-                                .spell(champ, Slot::W)
-                                .unwrap()
-                                .stat("mana_refund", 1))
+                            + self.rules.spell(champ, Slot::W).unwrap().mana_refund(cost))
                         .min(a.max_mana)
                     }
                 }
@@ -425,14 +490,26 @@ impl World {
             {
                 let u = &mut self.s.units[h.owner];
                 if u.alive() {
-                    u.hp = (u.hp + e.loss * self.rules.passive(champ).stat("drain", rank))
-                        .min(u.max_hp)
+                    u.hp = (u.hp
+                        + u.healing(t)
+                            * self
+                                .rules
+                                .passive(champ)
+                                .effect(Trigger::OnAbilityDamage)
+                                .amount()
+                                .eval(Inputs {
+                                    damage_dealt: e.loss,
+                                    ..Default::default()
+                                }))
+                    .min(u.max_hp)
                 }
                 let a = &mut self.s.heroes[i];
-                let w = self.rules.spell(champ, Slot::W).unwrap();
-                a.ready[1] = a.ready[1].saturating_sub(
-                    (w.cooldown(a.rank[1]) as f64 * w.stat("refund", 1)).round() as u32,
-                )
+                if a.ready[1] > t && a.rank[1] > 0 {
+                    let w = self.rules.spell(champ, Slot::W).unwrap();
+                    let refund = a.runtime.puddle_cooldown as f64
+                        * w.effect(Trigger::OnSiphon).refund_fraction();
+                    a.ready[1] = a.ready[1].saturating_sub(refund.round() as u32).max(t);
+                }
             }
             _ => {}
         }

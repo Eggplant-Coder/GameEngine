@@ -7,7 +7,7 @@
 | 檔案 | 使用方式 | 單位與查核點 |
 | --- | --- | --- |
 | [champions.json](champions.json) | 10 席初始英雄定義，順序需等同 Champion 列舉 | HP、魔力、防禦、普攻傷害、每 5 秒回復。ms 是每秒地圖移動距離，base_as 是每秒攻擊次數，windup 是攻擊週期的比例 |
-| [abilities.json](abilities.json) | 各英雄依被動、Q、W、E、R 儲存。program 指定傳遞方式、傷害屬性、目標群及效果 | cost 為魔力，cd 和 cast 為秒，width 是全寬，radius 是半徑，angle 為度，速度為每秒地圖單位。ad、bad、ap 分別乘總物攻、額外物攻、魔攻 |
+| [abilities.json](abilities.json) | 各英雄依被動、Q、W、E、R 儲存。program 指定傳遞方式與目標群，新增的效果規則見 effects | cost 為魔力，cd 和 cast 為秒，width 是全寬，radius 是半徑，angle 為度，速度為每秒地圖單位。ad、bonus_ad、ap 分別乘總物攻、額外物攻、魔攻 |
 | [items.json](items.json) | 道具 ID、價格、售價、直接材料、互斥群組、數值 | 金錢保留小數。遞迴折抵較低階材料。屬性百分比 0.1 代表 10% |
 | [general.json](general.json) | 升級、回城、被動收益、擊殺、復活與泉水 | `passive_from_ms`、`passive_every_ms`、`recall_ms`、`kill_window_ms` 用毫秒。`death` 與 `homeguard` 內的時間用秒 |
 | [lane.json](lane.json) | 兵種、排程、升級和建物基準，塔皮、推線、結晶、溫泉雷射 | 小兵 HP、物攻為首次出兵值。塔擊比例使用減傷前最大生命值。建物依外、內、兵營塔、兵營、主堡塔、主堡排列 |
@@ -17,6 +17,32 @@
 | [coverage.json](coverage.json) | 技能實作範圍和已知差異 | 供查閱各技能的簡化項目，技能數值請改 abilities.json |
 
 原始數值採用英文 [LoL Wiki](https://wiki.leagueoflegends.com/en-us/Ashe) 的 PC 召喚峽谷資料。來源欄位保留 URL、頁面 ID、修訂、擷取日、模式與區段。建置產生的 `play/version.json` 彙整頁面修訂與每份 JSON 的 SHA-256。跨頁修訂並非 Riot 單一伺服器版本。模型、地形的版本號只代表素材。
+
+## 效果定義
+
+LDB7 將 [SpellDefinition、ItemDefinition](../sim-core/src/catalog.rs) 與 [EffectDefinition、BasicEffect](../sim-core/src/definitions.rs) 編入同一份資料包。可在 [abilities.json](abilities.json) 搜尋 `Tormented Shadow`、`Light Binding`、`Hemorrhage`，或在 [items.json](items.json) 搜尋 `2003`、`3071`、`6653`。編輯後執行 `.\run.ps1 release`，舊快照與舊規則回放不沿用。
+
+| 參數 | 意義 |
+|---|---|
+| `program.delivery` | 已遷移的技能用 `Projectile` 表示飛行，`Instant` 表示釋放後直接建立範圍。既有扇形、回程、衝刺、特殊施法仍保留專用路徑。 |
+| `area` | 半徑是世界單位。`duration_ms` 為存活時間，週期區域另指定 `interval_ms` 與 `first_pulse_ms`。`OldestPerCaster` 在交集只允許同一施法者同技能最早的有效區域命中。 |
+| `effects[]` | 每份有來源內唯一的 `key`、`trigger`、`target`、`timing`、`basic_effects`。`program.effects` 仍保留 OnHit、Recast 等行為旗標。 |
+| `Once` | 每次符合條件的事件執行一次。地面週期傷害由 `OnAreaPulse` 驅動，不加第二份間隔。 |
+| `Duration` | 使用 `duration_ms` 或逐階控制時間 `duration_by_rank_ms`。狀態消失後移除對應的修正。 |
+| `Periodic` | 單位效果用毫秒記錄首跳、間隔和持續時間。每跳取原始數值，治療仍經過重傷及生命上限。 |
+| `stacking` | `scope` 決定共用目標、區分施加者或獨立生效。`max` 是層數上限，`on_reapply` 決定刷新、加層或延長。 |
+| `basic_effects[]` | 每一項使用單一有型別的名稱，例如 `Damage`、`Control`、`Heal`、`ModifyStat`、`ApplyMaxStacks`。名稱對應 Rust enum，減少不適用的欄位。 |
+
+新公式以 `by_rank` 或 `by_level` 提供基礎值，係數 `ad`、`bonus_ad`、`ap` 分別乘總物攻、額外物攻及魔攻。魔甘娜 W 使用釋放時的魔攻，每跳重新讀取目標生命缺口。達瑞斯流血在施加或刷新時計算快照，血怒和滿層套用共用血怒的持續時間。`effect_ref` 必須解析到同一來源內的流血定義。
+
+[英雄技能表](abilities.json) 的 50 個欄位共 110 份效果。裝備中有生命藥水、黑切、黎安卓和命定灰燼四件使用此結構。完整清單、算例和驗證結果見[技能效果遷移報告](../docs/EFFECT_MIGRATION.md)。
+
+### 修改一個技能
+
+1. 依英雄 `key` 和技能欄位定位。P、Q、W、E、R 對應陣列索引 0 至 4。`stats` 保存射程、速度、角度、特殊段數等參數。`cast`、`cd` 和 `stats` 內的時間為秒。帶 `_ms` 的欄位為毫秒。
+2. 在 `effects` 找到觸發時機和作用對象，接著選擇 `basic_effects` 的操作。例如 `Volley` 使用 `OnProjectileHit`，編輯 `Damage.amount.by_rank` 調整各級基礎值，`bonus_ad` 為額外物攻係數。傷害類型只讀取 `Damage.damage_type`，不要再填 `program.school`。同名觸發事件可以有不同操作，`key` 在同一技能內唯一。
+3. [驗證程式](../sim-core/src/spell_contracts.rs)會在建置和讀取資料包時檢查。`valid_route` 對應目標與傳遞，`valid_parameters` 檢查幾何和時序，`formula_inputs` 限定各處理器能讀取的數值。新增傳遞機制或效果類型時，須同步加入 Rust 實作、驗證與測試。
+4. 一般直線彈可同時有傷害、定身與暈眩。魔甘娜 W 的頻率僅取自 `area`，每跳觸發一次 `OnAreaPulse`。附身週期效果如流血則由 `Periodic` 計時，兩者各自只有一個計時來源。
 
 ## 滑鼠點選範圍
 
@@ -49,7 +75,7 @@
 
 一般規則請使用分組。`Minion` 包含 Melee、Caster、Siege、Super，`Structure` 包含 Turret、Inhibitor、Nexus。要限縮到特定物件時可以直接寫子類。例如 `["Siege", "Structure"]` 只涵蓋砲車與所有建築。各項取聯集。
 
-在 [catalog.rs](../sim-core/src/catalog.rs) 的 `unit_kinds!` 為每種物件指定一個分組。新增成員後，使用該分組的技能會自動納入它，單獨列舉子類的規則則維持原範圍。建置會核對 [通訊協定](../protocol/schema.json) 的類型順序，並匯出相同的分組給前端。LDB5 儲存展開後的子類清單，載入時轉成位元遮罩。
+在 [catalog.rs](../sim-core/src/catalog.rs) 的 `unit_kinds!` 為每種物件指定一個分組。新增成員後，使用該分組的技能會自動納入它，單獨列舉子類的規則則維持原範圍。建置會核對 [通訊協定](../protocol/schema.json) 的類型順序，並匯出相同的分組給前端。LDB7 儲存展開後的子類清單，載入時轉成位元遮罩。
 
 清單只管施法時點選的主要目標。投射物碰撞、範圍效果、彈跳及普攻各自保留原有判定。重建資料包後才會套用這份清單。
 
@@ -60,7 +86,6 @@
 ```json
 {
   "delivery": "Fan",
-  "school": "Physical",
   "applies": "Enemies",
   "effects": ["OncePerCast"]
 }
@@ -69,17 +94,17 @@
 | 設定 | 影響 |
 | --- | --- |
 | `Fan` | 依 `count` 和 `angle` 發射扇形彈道，每支在第一個合格目標處停止。`width` 是單支全寬，`origin` 和 `origin_width` 決定起始位置 |
-| `Line` | 每枚投射物對同一目標只接觸一次。`contacts` 限制這枚投射物能碰到幾個不同目標 |
+| `Projectile` | 每枚沿途命中的投射物對同一目標只接觸一次。`contacts` 限制這枚投射物能碰到幾個不同目標 |
 | `Return` | 去程、回程各有一次命中機會。返程時清空這一段的目標紀錄 |
 | `OncePerCast` | 可加在上述三種傷害投射物上，同一次施法對每個目標只處理最早的一次碰撞效果。即使第一次被格擋，後續碰撞也不會再次扣盾、扣血或觸發控制 |
 
-同一發扇形攻擊可命中多個不同目標。即使前排已受過傷，後續箭矢仍會被它擋下。移除 `OncePerCast` 後，各支箭獨立結算。持續區域依 `period` 觸發，護盾依去回程套用，兩者都不使用此傷害限制。
+同一發扇形攻擊可命中多個不同目標。即使前排已受過傷，後續箭矢仍會被它擋下。移除 `OncePerCast` 後，各支箭獨立結算。持續傷害區域依 `area.interval_ms` 觸發，護盾依去回程套用，兩者都不使用此傷害限制。
 
 命中紀錄隨 World 存檔。引擎以施法序號和目標的完整 `(slot, generation)` 區分命中，最後一枚投射物消失且該刻結算完成後即清除。詳見 [命中紀錄](../sim-core/src/hit_history.rs)、[投射物](../sim-core/src/spellbook.rs) 和 [傷害結算](../sim-core/src/settle.rs)。
 
 ## 多位持有者共用的疊層
 
-[黑色切割者](https://wiki.leagueoflegends.com/en-us/Black_Cleaver) 的 Carve 設定在 [items.json](items.json) 的 3071。建置時會檢查層數上限 `carve_stacks`、持續秒數 `carve_duration` 和每層降防比例 `carve_armor`。目前為 5 層、6 秒、每層 0.06。每次符合規則的命中都會刷新整份狀態，包括已滿層時。
+[黑色切割者](https://wiki.leagueoflegends.com/en-us/Black_Cleaver) 的 Carve 設定在 [items.json](items.json) 的 3071。建置時會檢查`effects` 內的層數上限 `stacking.max`、持續毫秒 `duration_ms` 和每層降防比例 `basic_effects[0].ModifyStat.values[0]`。目前為 5 層、6 秒、每層 0.06。每次符合規則的命中都會刷新整份狀態，包括已滿層時。
 
 兩名持有者各打一次同一名英雄，物防 100 會降為 88。第三名沒買黑切的隊友也享有降防，但他的攻擊無法增加層數或延長時間。非普攻物理傷害以引擎的一個 tick 模擬一次觸發窗口，按持有者和目標分別計數。這項限制只影響疊層，所有合法傷害仍會結算。
 
@@ -91,7 +116,7 @@
 2. 調整技能效果時先查看 `program`。直線、去回、光束、區域、定時圓形、護盾、強化普攻及瞬移可沿用既有處理。被動、特殊狀態、位移和指定英雄特例可能需要新增 Rust 程式。
 3. 在引擎倉庫根目錄執行 `.\run.ps1 release`。資料編譯器會拒絕不合法的 ID、修訂、配方、超出階級數量和多種必要效果欄位缺漏。它不會自動上網更改數值。
 
-目前 `play/rules.ldb` 使用 LDB5。起始 4 bytes 為 LDB5，後接版本、tick_ms、payloadBytes 三個 u32，再接 32 bytes 的內容 SHA-256。負載使用 [Rust 型別定義](../sim-core/src/catalog.rs) 經 bincode 1 的固定寬度小端序格式儲存。主機啟動時只反序列化一次並建立索引。英雄、技能和野怪用陣列，道具用有序索引。沒有把 Rust 指標或 struct padding 寫入檔案。較早的 [LDB1 艾希樣本](ashe.ldb) 仍有讀取驗證，正式 W 的數值來自 LDB5。
+目前 `play/rules.ldb` 使用 LDB7。起始 4 bytes 為 LDB7，後接版本、tick_ms、payloadBytes 三個 u32，再接 32 bytes 的內容 SHA-256。負載使用 [Rust 型別定義](../sim-core/src/catalog.rs) 經 bincode 1 的固定寬度小端序格式儲存。主機啟動時只反序列化一次並建立索引。英雄、技能和野怪用陣列，道具用有序索引。沒有把 Rust 指標或 struct padding 寫入檔案。較早的 [LDB1 艾希樣本](ashe.ldb) 仍有讀取驗證，正式 W 的數值來自 LDB7。
 
 ## 明確差異
 
@@ -100,7 +125,7 @@
 - **首波兵仇恨** 依 [Minion 行為說明](https://wiki.leagueoflegends.com/en-us/Minion) 將穿越單位與選敵分開。穿越碰撞維持中路 18 秒、上下路 28 秒。資料沒有給出首波主動鎖定英雄的確切近距離門檻，首次接敵前採近戰兵射程加雙方半徑估算。已接受的求援可直接生效。各兵首次接敵後改用一般選敵規則。
 - **地圖** 使用提供的基本地圖、導航和高度網格。資料夾沒有每一種元素峽谷的替換碰撞網格，故沒有依龍種增刪牆體、地形、傳送門或植物。戰爭迷霧的畫面邊緣為漸層，能否看見和指定單位由引擎另行判定。
 - **計時與路徑** 每刻 33 ms。[時鐘](../sim-core/src/clock.rs) 在技能加速等修正後向上取整，週期事件從預定的毫秒時間換算，不累加已進位的刻數。每個週期效果每 Tick 最多觸發一次，資料表的週期不得短於 33 ms。一般普攻進入出手前最後 33 ms 後，移動不再取消該次出手。小兵、野怪仇恨、局部避讓、泉水加速邊界、部分投射物起點、碰撞與脫戰耐心是近似。暴擊採每百次不放回抽取，沒有聲稱使用官方未公開的演算法。
-- **裝備與資源** 收錄 76 件裝備和材料，並非完整商店。存在被動、每次施法去重、治療／護盾、符文、任務、賞金和成長曲線的簡化。限時護盾會共用一個到期時鐘。部分首領特殊攻擊、野區夥伴、預示者乘騎和龍魂連鎖細節沒有完整還原。
+- **裝備與資源** 收錄 76 件裝備和材料，並非完整商店。存在被動、每次施法去重、治療／護盾、符文、任務、賞金和成長曲線的簡化。限時護盾分別追蹤餘額。拉克絲 W 回程只刷新同一發飛行物的未耗盡護盾。部分首領特殊攻擊、野區夥伴、預示者乘騎和龍魂連鎖細節沒有完整還原。
 - **顯示** 使用提供的 37 個 GLB 和本機圖示。伊澤瑞爾、達瑞斯、菲艾、魔甘娜原檔為簡化骨架與圖示。找不到個別道具圖示時顯示縮寫。動作混合、技能特效、鏡頭外特效、命中回饋和音效選片屬本機顯示近似。沒有替換正式客戶端，也沒有連線到 Riot 服務。
 - **控制** 內建電腦玩家和玩家 Adapter 都使用 2D 座標動作。預設每 4 Tick 推進一次，規則控制器依角色、分路和當前可見資訊決定行為。先前對局統計使用不同的控制器。
 

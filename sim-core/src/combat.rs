@@ -156,17 +156,21 @@ impl World {
                     let q = self.rules.spell(h.champion, Slot::Q).unwrap();
                     if h.q_until > t {
                         flurry = q.stat("arrows", 1) as u32;
-                        damage *= q.stat("ad", h.rank[0]) / flurry as f64
+                        damage *= q.primary().amount().attack_ratio(h.rank[0]) / flurry as f64
                     } else {
-                        h.focus = (h.focus + 1).min(q.stat("stacks", 1) as u8);
-                        h.focus_decay_ms = elapsed_ms(t) + millis(q.stat("focus_duration", 1));
+                        h.focus = h.focus.saturating_add(1).min(q.counter().limit());
+                        h.focus_decay_ms = elapsed_ms(t) + q.counter().duration_ms;
                     }
                 }
                 if let Some(rank) = garen_q_rank {
                     let q = self.rules.spell(h.champion, Slot::Q).unwrap();
                     h.q_until = 0;
-                    damage += q.stat("base", rank) + q.stat("ad", rank) * u.ad;
-                    silence = at(q.stat("silence", rank));
+                    damage += q.base_damage(Inputs {
+                        rank,
+                        ad: u.ad,
+                        ..Default::default()
+                    });
+                    silence = q.control_rule(ControlKind::Silence).duration_at(rank);
                 }
             }
             if u.missile > 0. {
@@ -277,17 +281,17 @@ impl World {
                     let e = self.rules.spell(Champion::Ashe, Slot::E).unwrap();
                     let distance = p.left.min(step);
                     let spacing = e.stat("trail_step", 1);
-                    let mut reveal = |center, duration| {
+                    let mut reveal = |center, rule: &EffectDefinition| {
                         self.s.zones.push(Zone {
                             center,
                             owner: p.owner,
                             kind: ZoneKind::Sight,
-                            until: t + at(duration),
-                            radius: e.stat("radius", 1),
+                            until: t + rule.duration(),
+                            radius: rule.radius(),
                         })
                     };
                     while trail <= distance {
-                        reveal(p.pos + p.dir * trail, e.stat("trail_duration", 1));
+                        reveal(p.pos + p.dir * trail, e.effect(Trigger::OnTrail));
                         trail += spacing
                     }
                     p.kind = Payload::Hawk {
@@ -296,7 +300,7 @@ impl World {
                     p.pos = p.pos + p.dir * distance;
                     p.left -= distance;
                     if p.left <= 0. {
-                        reveal(p.pos, e.stat("duration", 1));
+                        reveal(p.pos, e.effect(Trigger::OnArrival));
                         return false;
                     }
                     true
@@ -326,14 +330,13 @@ impl World {
                     if let Some((frac, id)) = closest {
                         let distance = traveled + frac * dist;
                         let center = units[id].pos;
-                        let stun =
-                            at((v("stun_per_unit") * distance).clamp(v("stun_min"), v("stun_max")));
+                        let stun = r.effect(Trigger::OnProjectileHit).distance_stun(distance);
                         self.s.zones.push(Zone {
                             center,
-                            radius: v("sight"),
+                            radius: r.effect(Trigger::OnImpact).radius(),
                             owner: p.owner,
                             kind: ZoneKind::Sight,
-                            until: t + at(v("sight_duration")),
+                            until: t + r.effect(Trigger::OnImpact).duration(),
                         });
                         for (b, u) in units.iter() {
                             if !u.alive()
@@ -347,7 +350,12 @@ impl World {
                             if u.pos.distance(center) > v("radius") {
                                 continue;
                             }
-                            let mut h = Impact::spell(p.owner, b, p.damage, DamageType::Magic);
+                            let mut h = Impact::spell(
+                                p.owner,
+                                b,
+                                p.damage,
+                                r.primary().damage_school().into(),
+                            );
                             if b == id {
                                 h.stun = stun
                             }

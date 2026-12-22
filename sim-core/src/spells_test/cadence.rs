@@ -187,7 +187,7 @@ fn queued_potions_heal_thirty_times_each_at_their_own_phase() {
     }
     assert_eq!(times, (1..=60).map(|n| ms(n * 500)).collect::<Vec<_>>());
     assert!((delta - 240.).abs() < 1e-6);
-    assert!(w.s.heroes[0].potion.is_none());
+    assert!(w.s.effects.potions[0].is_none());
 }
 
 #[test]
@@ -221,6 +221,6 @@ fn catalog_rejects_periods_shorter_than_a_world_tick() {
     c.objectives.void_tick = DT;
     assert!(c.valid());
     let kit = c.kits.iter().position(|k| k.key == "morgana").unwrap();
-    c.kits[kit].spells[2].stats.get_mut("period").unwrap()[0] = 0.010;
+    c.kits[kit].spells[2].area.as_mut().unwrap().interval_ms = 10;
     assert!(!c.valid());
 }

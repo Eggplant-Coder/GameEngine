@@ -85,6 +85,7 @@ impl State {
                 || u.hp > u.max_hp + 1e-5
                 || u.radius < 0.
                 || u.path_radius < 0.
+                || !u.slow_curve.valid(self.tick)
                 || !self.effects.valid_carve(id, u, r.carve)
                 || [
                     u.hp,

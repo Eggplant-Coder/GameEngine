@@ -82,7 +82,7 @@ pub(crate) struct Unit {
     pub shred: f64,
     pub reduced_until: u32,
     pub reduction: f64,
-    pub slow_decay: u32,
+    pub slow_curve: SlowCurve,
     pub revealed_until: [u32; 2],
     pub slow_until: u32,
     pub slow_immune: u32,
@@ -94,7 +94,6 @@ pub(crate) struct Unit {
     pub passive_speed: f64,
     pub travel_speed: f64,
     pub slow_resist: f64,
-    pub fading_slow: Option<(u32, u32, f64)>,
     pub carve_reduction: f64,
     pub carve_until: u32,
     pub flat_speed: f64,
@@ -167,7 +166,7 @@ impl Unit {
             shred: 0.,
             reduced_until: 0,
             reduction: 0.,
-            slow_decay: 0,
+            slow_curve: SlowCurve::Constant,
             revealed_until: [0; 2],
             slow_until: 0,
             slow_immune: 0,
@@ -179,7 +178,6 @@ impl Unit {
             passive_speed: 0.,
             travel_speed: 0.,
             slow_resist: 0.,
-            fading_slow: None,
             carve_reduction: 0.,
             carve_until: 0,
             flat_speed: 0.,
@@ -206,16 +204,7 @@ impl Unit {
             1.
         };
         let slow = if self.slow_until > t && self.slow_immune <= t {
-            if let Some((start, end, n)) = self.fading_slow
-                && end > t
-                && n == self.slow
-            {
-                n * (end - t) as f64 / (end - start).max(1) as f64
-            } else if self.slow_decay != 0 {
-                self.slow * (1. + seconds(self.slow_decay.saturating_sub(t)))
-            } else {
-                self.slow
-            }
+            self.slow_curve.strength(self.slow, t, self.slow_until)
         } else {
             0.
         };
@@ -256,6 +245,7 @@ impl Unit {
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub(crate) struct Spin {
+    pub cooldown: u32,
     pub start: u32,
     pub count: u32,
     pub done: u32,
@@ -304,7 +294,6 @@ pub(crate) struct Hero {
     pub passive_until: u32,
     pub courage: u16,
     pub spin: Option<Spin>,
-    pub potion: Option<PulseSchedule>,
     pub buffs: crate::trinkets::Buffs,
 }
 impl Hero {
@@ -373,7 +362,6 @@ impl Hero {
             passive_until: 0,
             courage: 0,
             spin: None,
-            potion: None,
             buffs: crate::trinkets::Buffs::new(rules),
         }
     }

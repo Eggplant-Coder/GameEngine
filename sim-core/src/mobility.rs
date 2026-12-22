@@ -1,10 +1,6 @@
 //! Shared movement and active windows. Recasts consume their own charges and
 //! never run initial-cast payment twice.
-use crate::{
-    combat::{DamageType, Impact},
-    spellbook::*,
-    *,
-};
+use crate::{combat::Impact, spellbook::*, *};
 use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub(crate) struct Dash {
@@ -54,7 +50,12 @@ impl World {
                 inv.owner,
                 t,
                 Status::Root,
-                t + v.control(t, at(inv.stat(&self.rules, "root"))),
+                t + v.control(
+                    t,
+                    inv.read(&self.rules)
+                        .effect(Trigger::OnLastChampionHit)
+                        .duration_at(inv.key.rank),
+                ),
                 0.,
             );
         }
@@ -224,7 +225,8 @@ impl World {
                             }
                         }
                         if landed {
-                            self.s.heroes[i].runtime.guard = t + at(inv.stat(&self.rules, "extend"))
+                            self.s.heroes[i].runtime.guard =
+                                t + inv.read(&self.rules).effect(Trigger::OnHit).extension()
                         }
                     }
                     _ => {}
@@ -265,17 +267,28 @@ impl World {
         let heal = if champion {
             let a = self.rules.spell(h.champion, Slot::R).unwrap();
             if r.recast_until > t {
-                r.recast_until = r.recast_until.max(t + at(a.stat("extend", 1)));
+                r.recast_until = r
+                    .recast_until
+                    .max(t + a.effect(Trigger::OnTakedown).extension());
                 r.recasts = (r.recasts + 1).min(a.stat("limit", 1) as u8);
             }
-            p.stat("champion", h.level) + h.ap * p.stat("champion_ap", 1)
+            p.effect(Trigger::OnTakedown).amount().eval(Inputs {
+                level: h.level,
+                ap: h.ap,
+                ..Default::default()
+            })
         } else {
-            r.stacks += 1;
-            if r.stacks < p.stat("stacks", 1) as u8 {
+            let fragment = p.effect(Trigger::OnMinionOrMonsterKill);
+            r.stacks = r.stacks.saturating_add(1);
+            if r.stacks < fragment.threshold() {
                 return;
             }
             r.stacks = 0;
-            p.stat("heal", h.level) + h.ap * p.stat("ap", 1)
+            fragment.amount().eval(Inputs {
+                level: h.level,
+                ap: h.ap,
+                ..Default::default()
+            })
         };
         u.hp = (u.hp + heal * u.healing(t)).min(u.max_hp)
     }
@@ -289,13 +302,12 @@ impl World {
         if self.s.tick >= until {
             return;
         }
-        let mut empowered = inv.hit(&self.rules, h.target);
-        if inv.key.champion == Champion::Vi {
+        let empowered = inv.hit(&self.rules, h.target);
+        if inv.read(&self.rules).has(Modifier::Cone) {
             self.vi_cone(inv, h, hits);
             return;
         }
         if inv.key.champion == Champion::Leona {
-            empowered.damage_type = DamageType::Magic;
             hits.push(empowered)
         } else {
             h.skill = empowered.skill;

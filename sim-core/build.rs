@@ -4,6 +4,12 @@ mod catalog;
 #[allow(dead_code)]
 #[path = "src/clock.rs"]
 mod clock;
+#[allow(dead_code)]
+#[path = "src/definitions.rs"]
+mod definitions;
+#[allow(dead_code)]
+#[path = "src/spell_contracts.rs"]
+mod spell_contracts;
 use sha2::{Digest, Sha256};
 use std::{env, fs, path::PathBuf};
 
@@ -18,16 +24,31 @@ fn main() {
         objectives: serde_json::from_slice(&content("../content/objectives.json")).unwrap(),
         jungle: serde_json::from_slice(&content("../content/jungle.json")).unwrap(),
         lane: serde_json::from_slice(&content("../content/lane.json")).unwrap(),
-        kits: serde_json::from_slice(&content("../content/abilities.json")).unwrap(),
+        kits: serde_json::from_slice(&content("../content/abilities.json"))
+            .expect("invalid content/abilities.json"),
         items: serde_json::from_slice(&content("../content/items.json")).unwrap(),
         champions: serde_json::from_slice(&champions).unwrap(),
         general: serde_json::from_slice(&general).unwrap(),
     };
-    assert!(tables.valid(), "missing sources or invalid catalog values");
+    if !tables.valid() {
+        for kit in &tables.kits {
+            for (slot, spell) in kit.spells.iter().enumerate() {
+                assert!(
+                    spell.valid(&kit.key, slot),
+                    "invalid content/abilities.json rule for {} {} ({}) with effects {:?}",
+                    kit.key,
+                    ["P", "Q", "W", "E", "R"][slot],
+                    spell.name,
+                    spell.effects.iter().map(|e| &e.key).collect::<Vec<_>>()
+                );
+            }
+        }
+        panic!("missing sources or invalid catalog values");
+    }
     let bytes = bincode::serialize(&tables).unwrap();
     let mut out = Vec::new();
-    out.extend(b"LDB5");
-    out.extend(5u32.to_le_bytes());
+    out.extend(b"LDB7");
+    out.extend(7u32.to_le_bytes());
     out.extend(clock::TICK_MS.to_le_bytes());
     out.extend((bytes.len() as u32).to_le_bytes());
     out.extend(Sha256::digest(&bytes));

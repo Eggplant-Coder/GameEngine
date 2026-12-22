@@ -75,7 +75,8 @@ fn fan_policy_is_separate_from_blocking_and_damage_school() {
         let ashe = table.kits.iter().position(|k| k.key == "ashe").unwrap();
         let lux = table.kits.iter().position(|k| k.key == "lux").unwrap();
         let mut data = serde_json::to_value(&table.kits[ashe].spells[2]).unwrap();
-        data["program"]["school"] = serde_json::json!("Magic");
+        data["effects"][0]["basic_effects"][0]["Damage"]["damage_type"] =
+            serde_json::json!("Magic");
         if !once {
             data["program"]["effects"] = serde_json::json!([]);
         }
@@ -923,14 +924,18 @@ fn a_composed_projectile_uses_the_existing_command_and_event_schema() {
         .find(|k| k.key == "leona")
         .unwrap()
         .spells[1]
-        .stats["stun"]
-        .clone();
+        .control_rule(ControlKind::Stun)
+        .duration_ms;
     let kit = catalog.kits.iter().position(|k| k.key == "lux").unwrap();
     let mut row = serde_json::to_value(&catalog.kits[kit].spells[1]).unwrap();
-    row["program"]["effects"] = serde_json::json!(["Root", "Stun"]);
+    let mut control = row["effects"][1].clone();
+    control["key"] = serde_json::json!("extra_stun");
+    control["duration_ms"] = serde_json::json!(0);
+    control["basic_effects"][0]["Control"]["kind"] = serde_json::json!("Stun");
+    row["effects"].as_array_mut().unwrap().push(control);
     catalog.kits[kit].spells[1] = serde_json::from_value(row.clone()).unwrap();
     assert!(!catalog.valid(), "stun must specify its duration");
-    row["stats"]["stun"] = serde_json::json!(stun);
+    row["effects"][2]["duration_ms"] = serde_json::json!(stun);
     catalog.kits[kit].spells[1] = serde_json::from_value(row).unwrap();
     let mut w = game();
     let caster = at_pos(&mut w, 8, 0., 0.);
@@ -985,3 +990,4 @@ mod cadence;
 mod interaction_audit;
 mod shared_stacks;
 mod single_match;
+mod skill_review;

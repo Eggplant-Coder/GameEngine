@@ -139,9 +139,18 @@ impl World {
                 && s == 2
                 && let Some(spin) = &h.spin
             {
-                return t >= spin.start + sec(1);
+                return t >= self.rules.spin_recast_tick(spin);
             }
-            if h.champion == Champion::Ashe && (s == 0 && h.focus < 4 || s == 2 && h.e_charges == 0)
+            if h.champion == Champion::Ashe
+                && (s == 0
+                    && h.focus
+                        < self
+                            .rules
+                            .spell(Champion::Ashe, Slot::Q)
+                            .unwrap()
+                            .counter()
+                            .limit()
+                    || s == 2 && h.e_charges == 0)
             {
                 return false;
             }
@@ -281,7 +290,12 @@ impl World {
                 areas.push(AreaView {
                     team: f.spell.team,
                     center: f.point,
-                    radius: f.spell.stat(&self.rules, "radius"),
+                    radius: f
+                        .spell
+                        .read(&self.rules)
+                        .area
+                        .as_ref()
+                        .map_or_else(|| f.spell.stat(&self.rules, "radius"), |area| area.radius),
                     until: f.until,
                     kind: 10 + key.champion as u16 * 4 + key.slot as u16,
                 })

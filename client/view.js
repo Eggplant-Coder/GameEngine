@@ -270,12 +270,12 @@ const RiftView=(()=>{
         const slot=e.kind.Release,def=skill(actor,slot);
         // Only a visible, successful release can start the sustained pose.
         if(actor.champion==='Morgana'&&slot==='R'){
-          this.wingUntil.set(id,e.tick+ticksFor(def.stats.duration[0]*1000))
+          this.wingUntil.set(id,e.tick+ticksFor(def.effects.find(e=>e.trigger==='OnRelease').duration_ms))
         }
         if(def?.cast>0||actor.cast_pose?.slot===slot)continue;
         // Vi emits Q both on arming (zero) and on the actual dash (positive).
         if(actor.champion==='Vi'&&slot==='Q'&&!e.value){
-          this.triggers.set(id,{anim:'charge',until:Infinity,end:e.tick+ticksFor(def.stats.duration[0]*1000)});
+          this.triggers.set(id,{anim:'charge',until:Infinity,end:e.tick+ticksFor(def.effects.find(e=>e.trigger==='OnChannel').duration_ms)});
           const model=this.actors.get(id);
           if(model)model.lock=0;
           continue

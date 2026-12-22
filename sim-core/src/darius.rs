@@ -1,5 +1,5 @@
 use crate::{
-    combat::{AttackTag, DamageType, Impact},
+    combat::{AttackTag, Impact},
     spellbook::*,
     state::{CastState, Zone, ZoneKind},
     *,
@@ -37,7 +37,10 @@ impl World {
                 self.s.heroes[i].runtime.pending =
                     Some((inv, t + at(inv.stat(&self.rules, "delay"))));
                 let u = &mut self.s.units[inv.owner];
-                u.ghost = t + at(inv.stat(&self.rules, "ghost"));
+                u.ghost = t + inv
+                    .read(&self.rules)
+                    .effect(Trigger::OnRelease)
+                    .duration_at(c.rank);
                 u.swing = None;
             }
             Slot::E => {
@@ -47,9 +50,12 @@ impl World {
                 self.s.zones.push(Zone {
                     kind: ZoneKind::Sight,
                     center: p + dir * (v("radius") * 0.5),
-                    radius: v("radius") * 0.5,
+                    radius: inv.read(&self.rules).effect(Trigger::OnRelease).radius(),
                     owner: inv.owner,
-                    until: t + at(v("sight")),
+                    until: t + inv
+                        .read(&self.rules)
+                        .effect(Trigger::OnRelease)
+                        .duration_at(c.rank),
                 });
                 let mut targets = Vec::new();
                 for (id, u) in self.s.units.iter() {
@@ -60,8 +66,9 @@ impl World {
                     }
                 }
                 let delay = at(v("pull_estimate"));
-                let slow = v("slow");
-                let duration = at(v("duration"));
+                let pull = inv.read(&self.rules).effect(Trigger::OnPull);
+                let slow = pull.stat(c.rank);
+                let duration = pull.duration_at(c.rank);
                 self.s.heroes[i].runtime.lock = t + at(v("lock"));
                 targets.sort_unstable_by_key(|(id, _)| *id);
                 for (id, end) in targets {
@@ -73,8 +80,7 @@ impl World {
                             t,
                             slow,
                             duration + delay,
-                            0,
-                            false,
+                            SlowCurve::Constant,
                         )
                     }
                 }
@@ -95,7 +101,6 @@ impl World {
                     .mark_index(inv.owner, target, MarkKind::Bleed)
                     .map_or(0, |j| self.s.effects.marks_on(target)[j].stacks);
                 let mut hit = inv.hit(&self.rules, target);
-                hit.damage_type = DamageType::True;
                 hit.damage *= 1. + inv.stat(&self.rules, "per_stack") * n as f64;
                 hits.push(hit);
                 let h = &mut self.s.heroes[i];
@@ -127,7 +132,6 @@ impl World {
                 continue;
             }
             let mut h = inv.hit(&self.rules, id);
-            h.damage_type = DamageType::Physical;
             if dist <= v("inner") {
                 h.damage *= v("handle");
                 h.tag = AttackTag::Handle
@@ -147,12 +151,18 @@ impl World {
             hits.push(h)
         }
         let u = &mut self.s.units[inv.owner];
-        u.hp += (u.max_hp - u.hp) * v("heal") * (targets as f64).min(v("heal_cap"));
+        let heal = inv.read(&self.rules).effect(Trigger::OnOuterHit);
+        let amount = heal.amount().eval(Inputs {
+            rank: inv.key.rank,
+            missing_hp: u.max_hp - u.hp,
+            ..Default::default()
+        });
+        u.hp += u.healing(self.s.tick) * amount * f64::from(targets.min(heal.threshold()));
     }
     fn might(&mut self, i: usize) {
         let h = &mut self.s.heroes[i];
         let d = self.rules.passive(Champion::Darius);
-        h.runtime.expires = self.s.tick + at(d.stat("duration", 1));
+        h.runtime.expires = self.s.tick + d.effect(Trigger::OnFullBleedOrExecution).duration();
         self.refresh_stats(i);
     }
     pub(crate) fn darius_contact(&mut self, i: usize, h: &Impact, lethal: bool) {
@@ -163,27 +173,30 @@ impl World {
         if slot == Some(Slot::W) && lethal {
             let actor = &mut self.s.heroes[i];
             let d = self.rules.spell(actor.champion, Slot::W).unwrap();
-            actor.mana = (actor.mana + d.mana(actor.rank[1])).min(actor.max_mana);
+            actor.mana = (actor.mana + d.mana_refund(d.mana(actor.rank[1]))).min(actor.max_mana);
             actor.ready[1] = actor.ready[1].saturating_sub(
-                (d.cooldown(actor.rank[1]) as f64 * d.stat("refund", 1)).round() as u32,
+                (d.cooldown(actor.rank[1]) as f64 * d.effect(Trigger::OnKill).refund_fraction())
+                    .round() as u32,
             );
         }
         if !self.s.units[target].alive()
             || h.tag == AttackTag::Handle
-            || h.tag != AttackTag::Basic && slot != Some(Slot::Q)
+            || h.tag != AttackTag::Basic && !matches!(slot, Some(Slot::Q | Slot::R))
         {
             return;
         }
         let p = self.rules.passive(Champion::Darius);
-        let max = p.stat("stacks", 1) as u8;
-        let duration = p.stat("duration", 1);
-        let period = p.stat("period", 1);
+        let bleed = p.effect(Trigger::OnBleedHit);
+        let max = bleed.limit();
         let idx = self.mark_index(owner, target, MarkKind::Bleed);
         let count = if self.s.heroes[i].runtime.expires > t {
             max
         } else {
             idx.map_or(1, |idx| {
-                (self.s.effects.marks_on(target)[idx].stacks + 1).min(max)
+                self.s.effects.marks_on(target)[idx]
+                    .stacks
+                    .saturating_add(1)
+                    .min(max)
             })
         };
         let v = &self.s.units[target];
@@ -192,18 +205,34 @@ impl World {
         }
         let life = v.life;
         let monster = v.kind == Kind::Monster;
+        let max_hp = v.max_hp;
+        let missing_fraction = 1. - v.hp / max_hp;
         if count == max && v.kind == Kind::Hero {
             self.might(i)
         }
         let actor = &self.s.heroes[i];
-        let p = self.rules.passive(Champion::Darius);
-        let power = (p.stat("base", actor.level) + actor.bonus_ad * p.stat("bad", 1))
-            * count as f64
-            * if monster { p.stat("monster", 1) } else { 1. };
+        // Snapshot after any Might activation. An existing bleed keeps its phase.
+        let def = self
+            .rules
+            .passive(Champion::Darius)
+            .effect(Trigger::OnBleedHit);
+        let power = def.damage(Inputs {
+            level: actor.level,
+            ad: self.s.units[owner].ad,
+            ap: actor.ap,
+            max_hp,
+            missing_fraction,
+            bonus_ad: actor.bonus_ad,
+            stacks: count,
+            monster,
+            ..Default::default()
+        });
         let mut pulses = idx
             .and_then(|j| self.s.effects.marks_on(target)[j].pulses)
-            .unwrap_or_else(|| PulseSchedule::new(t, period, period, duration));
-        pulses.refresh(t, duration);
+            .unwrap_or_else(|| {
+                PulseSchedule::from_ms(t, def.first_pulse_ms, def.interval_ms, def.duration_ms)
+            });
+        pulses.refresh_ms(t, def.duration_ms);
         let mark = Mark {
             id: 0,
             start: t,
@@ -234,7 +263,16 @@ impl World {
                 && u.life == m.life
                 && u.alive()
             {
-                let mut hit = Impact::spell(m.owner, m.target, m.amount, DamageType::Physical);
+                let mut hit = Impact::spell(
+                    m.owner,
+                    m.target,
+                    m.amount,
+                    self.rules
+                        .passive(Champion::Darius)
+                        .primary()
+                        .damage_school()
+                        .into(),
+                );
                 hit.tag = AttackTag::Periodic;
                 hit.window = Some(hit_history::Window::Pulse { id: m.id, due });
                 hits.push(hit);
@@ -277,12 +315,18 @@ impl World {
                 victims.sort_unstable();
                 for key in victims {
                     let u = &mut self.s.units[key];
-                    let end = t + at(r.stat("fear", rank));
+                    let end = t + r.effect(Trigger::OnExecution).duration_at(rank);
                     self.s.effects.fear(key, u, a.id, t, end, center);
                     u.swing = None;
-                    self.s
-                        .effects
-                        .slow(key, u, a.id, t, r.stat("slow", rank), end - t, 0, false);
+                    self.s.effects.slow(
+                        key,
+                        u,
+                        a.id,
+                        t,
+                        r.modifier(StatChange::Slow, rank),
+                        end - t,
+                        SlowCurve::Constant,
+                    );
                 }
                 self.might(i)
             }

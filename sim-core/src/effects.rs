@@ -43,6 +43,67 @@ struct SharedStacks {
     limit: u8,
 }
 
+/// How a slow changes between application and expiry. The unit caches the
+/// current winner. EffectSystem retains the other sources for later fallback.
+#[derive(Debug, Default, Clone, Copy, Serialize, Deserialize, PartialEq)]
+pub(crate) enum SlowCurve {
+    #[default]
+    Constant,
+    Fading {
+        start: u32,
+    },
+    Amplified {
+        until: u32,
+        ticks: u32,
+        multiplier: f64,
+    },
+}
+impl SlowCurve {
+    pub(crate) fn strength(self, amount: f64, now: u32, end: u32) -> f64 {
+        match self {
+            Self::Constant => amount,
+            Self::Fading { start } => {
+                amount * f64::from(end.saturating_sub(now))
+                    / f64::from(end.saturating_sub(start).max(1))
+            }
+            Self::Amplified {
+                until,
+                ticks,
+                multiplier,
+            } => {
+                let remaining = f64::from(until.saturating_sub(now).min(ticks)) / f64::from(ticks);
+                (amount * (1. + (multiplier - 1.) * remaining)).min(1.)
+            }
+        }
+    }
+
+    fn boosted_until(self) -> u32 {
+        if let Self::Amplified { until, .. } = self {
+            until
+        } else {
+            0
+        }
+    }
+
+    pub(crate) fn valid(self, now: u32) -> bool {
+        match self {
+            Self::Constant => true,
+            Self::Fading { start } => start <= now,
+            Self::Amplified {
+                until,
+                ticks,
+                multiplier,
+            } => {
+                ticks > 0
+                    && until >= ticks
+                    && until - ticks <= now
+                    && multiplier.is_finite()
+                    && multiplier >= 1.
+            }
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 pub(crate) struct EffectInstance {
     pub id: u64,
@@ -55,9 +116,10 @@ pub(crate) struct EffectInstance {
     pub until: u32,
     pub amount: f64,
     pub decay: f64,
-    pub boost_until: u32,
-    pub fading: bool,
+    curve: SlowCurve,
     origin: Option<Point>,
+    // Only the two passes of this particular returning shield may refresh each other.
+    flight: Option<EntityId>,
 }
 
 impl EffectInstance {
@@ -72,9 +134,24 @@ pub(crate) struct EffectSystem {
     timed: BTreeMap<EntityId, Vec<EffectInstance>>,
     pub marks: BTreeMap<EntityId, Vec<Mark>>,
     pub periodic: Vec<Periodic>,
+    // At most one queued potion timeline per hero. Indexing by seat avoids
+    // allocating or scanning an entity map during upkeep.
+    pub potions: [Option<PulseSchedule>; SEATS],
 }
 
 impl EffectSystem {
+    pub fn use_regeneration(&mut self, seat: usize, t: u32, def: &EffectDefinition) {
+        if let Some(clock) = &mut self.potions[seat] {
+            clock.extend_ms(def.duration_ms);
+        } else {
+            self.potions[seat] = Some(PulseSchedule::from_ms(
+                t,
+                def.first_pulse_ms,
+                def.interval_ms,
+                def.duration_ms,
+            ));
+        }
+    }
     pub fn allocate(&mut self) -> u64 {
         self.serial += 1;
         self.serial
@@ -101,7 +178,7 @@ impl EffectSystem {
             self.marks.entry(value.target).or_default().push(value);
         }
     }
-    fn refresh(u: &mut Unit, list: &[EffectInstance], kind: Status) {
+    fn refresh(u: &mut Unit, list: &[EffectInstance], kind: Status, t: u32) {
         let entries = list.iter().filter(|e| e.kind == kind && e.life == u.life);
         match kind {
             Root => u.root = entries.map(|e| e.until).max().unwrap_or(0),
@@ -141,9 +218,10 @@ impl EffectSystem {
                 }
             }
             Slow | Reduction | Shred | Haste | Tenacity | Carve => {
+                let strength = |e: &EffectInstance| e.curve.strength(e.magnitude(), t, e.until);
                 let strongest = entries.max_by(|a, b| {
-                    a.magnitude()
-                        .total_cmp(&b.magnitude())
+                    strength(a)
+                        .total_cmp(&strength(b))
                         .then(a.until.cmp(&b.until))
                 });
                 let (value, end) = strongest.map_or((0., 0), |e| (e.magnitude(), e.until));
@@ -155,10 +233,7 @@ impl EffectSystem {
                     Slow => {
                         u.slow = value;
                         u.slow_until = end;
-                        u.slow_decay = strongest.map_or(0, |e| e.boost_until);
-                        u.fading_slow = strongest
-                            .filter(|e| e.fading)
-                            .map(|e| (e.start, e.until, e.amount));
+                        u.slow_curve = strongest.map_or(SlowCurve::Constant, |e| e.curve);
                     }
                     Haste => {
                         u.haste = value;
@@ -194,6 +269,7 @@ impl EffectSystem {
             u,
             EffectInstance {
                 id: 0,
+                flight: None,
                 source,
                 life: u.life,
                 kind: rule.kind,
@@ -205,8 +281,7 @@ impl EffectSystem {
                     limit: rule.limit,
                 }),
                 decay: 0.,
-                boost_until: 0,
-                fading: false,
+                curve: SlowCurve::Constant,
                 origin: None,
             },
         );
@@ -228,6 +303,7 @@ impl EffectSystem {
             u,
             EffectInstance {
                 id: 0,
+                flight: None,
                 shared: None,
                 source,
                 life: u.life,
@@ -236,11 +312,76 @@ impl EffectSystem {
                 until,
                 amount,
                 decay: 0.,
-                boost_until: 0,
-                fading: false,
+                curve: SlowCurve::Constant,
                 origin: None,
             },
         )
+    }
+    pub fn grant_flying_shield(
+        &mut self,
+        target: EntityId,
+        u: &mut Unit,
+        t: u32,
+        hit: &crate::combat::Impact,
+    ) {
+        let until = t + hit.shield_ticks;
+        let flight = match hit.window {
+            Some(crate::hit_history::Window::Flight { projectile, .. }) => Some(projectile),
+            _ => None,
+        };
+        if let Some(id) = flight
+            && let Some(list) = self.timed.get_mut(&target)
+        {
+            for prior in list.iter_mut().filter(|e| {
+                e.kind == Shield
+                    && e.source == hit.owner
+                    && e.flight == Some(id)
+                    && e.life == u.life
+                    && e.until > t
+            }) {
+                prior.until = prior.until.max(until);
+            }
+        }
+        self.add(
+            target,
+            u,
+            EffectInstance {
+                id: 0,
+                source: hit.owner,
+                life: u.life,
+                kind: Shield,
+                start: t,
+                until,
+                amount: hit.damage,
+                shared: None,
+                decay: 0.,
+                curve: SlowCurve::Constant,
+                origin: None,
+                flight,
+            },
+        );
+    }
+    /// Synchronize timed rows and their cache when a skill extends its own buffs.
+    pub fn extend_self(
+        &mut self,
+        id: EntityId,
+        u: &mut Unit,
+        until: u32,
+        kinds: &[Status],
+        t: u32,
+    ) {
+        let Some(list) = self.timed.get_mut(&id) else {
+            return;
+        };
+        for &kind in kinds {
+            for e in list
+                .iter_mut()
+                .filter(|e| e.kind == kind && e.source == id && e.life == u.life)
+            {
+                e.until = e.until.max(until);
+            }
+            Self::refresh(u, list, kind, t);
+        }
     }
     fn add(&mut self, target: EntityId, u: &mut Unit, mut e: EffectInstance) {
         if e.until <= e.start || !u.alive() {
@@ -248,6 +389,7 @@ impl EffectSystem {
         }
         let list = self.timed.entry(target).or_default();
         let kind = e.kind;
+        let t = e.start;
         if let Some(old) = list.iter_mut().find(|v| {
             if v.life != e.life || v.kind != kind || v.until <= e.start {
                 return false;
@@ -274,7 +416,11 @@ impl EffectSystem {
             }
             if matches!(kind, Slow | Haste | Immune | Wounds | SlowImmune) {
                 e.until = e.until.max(old.until);
-                e.boost_until = e.boost_until.max(old.boost_until);
+                if old.curve.boosted_until() > t
+                    && old.curve.boosted_until() > e.curve.boosted_until()
+                {
+                    e.curve = old.curve;
+                }
             }
             *old = e;
         } else {
@@ -282,7 +428,7 @@ impl EffectSystem {
             e.id = self.serial;
             list.push(e);
         }
-        Self::refresh(u, list, kind);
+        Self::refresh(u, list, kind, t);
     }
     #[allow(clippy::too_many_arguments)]
     pub fn slow(
@@ -293,8 +439,7 @@ impl EffectSystem {
         t: u32,
         amount: f64,
         ticks: u32,
-        boost_until: u32,
-        fading: bool,
+        curve: SlowCurve,
     ) {
         if amount <= 0.
             || u.slow_immune > t
@@ -308,6 +453,7 @@ impl EffectSystem {
             u,
             EffectInstance {
                 id: 0,
+                flight: None,
                 shared: None,
                 source,
                 life: u.life,
@@ -316,8 +462,7 @@ impl EffectSystem {
                 until: t + u.control(t, ticks),
                 amount,
                 decay: 0.,
-                boost_until,
-                fading,
+                curve,
                 origin: None,
             },
         )
@@ -336,6 +481,7 @@ impl EffectSystem {
             u,
             EffectInstance {
                 id: 0,
+                flight: None,
                 shared: None,
                 source,
                 life: u.life,
@@ -344,8 +490,7 @@ impl EffectSystem {
                 until,
                 amount: 0.,
                 decay: 0.,
-                boost_until: 0,
-                fading: false,
+                curve: SlowCurve::Constant,
                 origin: Some(center),
             },
         );
@@ -356,6 +501,7 @@ impl EffectSystem {
         u: &mut Unit,
         kind: Status,
         source: Option<EntityId>,
+        t: u32,
     ) {
         let list = self.timed.get_mut(&target);
         if let Some(list) = list {
@@ -363,12 +509,12 @@ impl EffectSystem {
             list.retain(|e| {
                 e.kind != kind || source.is_some_and(|s| e.shared.is_some() || s != e.source)
             });
-            Self::refresh(u, list, kind);
+            Self::refresh(u, list, kind, t);
             if list.is_empty() {
                 self.timed.remove(&target);
             }
         } else {
-            Self::refresh(u, &[], kind);
+            Self::refresh(u, &[], kind, t);
         }
     }
     #[allow(clippy::too_many_arguments)]
@@ -387,6 +533,7 @@ impl EffectSystem {
             u,
             EffectInstance {
                 id: 0,
+                flight: None,
                 shared: None,
                 source,
                 life: u.life,
@@ -395,14 +542,13 @@ impl EffectSystem {
                 until: t + ticks,
                 amount,
                 decay: amount / ticks.max(1) as f64,
-                boost_until: 0,
-                fading: false,
+                curve: SlowCurve::Constant,
                 origin: None,
             },
         )
     }
     // Spend the shortest remaining shield first. Other grants keep their own clocks.
-    pub fn spend(&mut self, target: EntityId, u: &mut Unit, kind: Status, left: f64) {
+    pub fn spend(&mut self, target: EntityId, u: &mut Unit, kind: Status, left: f64, t: u32) {
         let Some(list) = self.timed.get_mut(&target) else {
             return;
         };
@@ -427,7 +573,7 @@ impl EffectSystem {
             cost -= debit;
         }
         list.retain(|e| e.kind != kind || e.amount > 0.);
-        Self::refresh(u, list, kind);
+        Self::refresh(u, list, kind, t);
     }
     pub fn upkeep(&mut self, t: u32, units: &mut Pool<Unit>) {
         self.timed.retain(|&target, list| {
@@ -435,17 +581,31 @@ impl EffectSystem {
                 return false;
             };
             let mut dirty = 0u32;
+            let mut slows = 0;
+            let mut changing = false;
             list.retain_mut(|e| {
                 let mut keep = e.life == u.life && u.alive() && e.until > t;
                 if keep && e.decay > 0. && t > e.start {
                     e.amount = (e.amount - e.decay).max(0.);
                     keep = e.amount > 0.;
                 }
+                if keep && e.kind == Slow {
+                    slows += 1;
+                    changing |= match e.curve {
+                        SlowCurve::Constant => false,
+                        SlowCurve::Fading { .. } => true,
+                        SlowCurve::Amplified { until, .. } => t <= until,
+                    };
+                }
                 if !keep || e.decay > 0. {
                     dirty |= 1 << e.kind as u8;
                 }
                 keep
             });
+            // A fading slow can become weaker than another active source.
+            if changing && slows > 1 {
+                dirty |= 1 << Slow as u8;
+            }
             if dirty != 0 {
                 for kind in [
                     Stun,
@@ -467,7 +627,7 @@ impl EffectSystem {
                     Carve,
                 ] {
                     if dirty & (1 << kind as u8) != 0 {
-                        Self::refresh(u, list, kind);
+                        Self::refresh(u, list, kind, t);
                     }
                 }
             }
@@ -497,23 +657,31 @@ impl EffectSystem {
         let mut valid = |id, start, end| {
             id > 0 && id <= self.serial && ids.insert(id) && start <= t && start <= end
         };
-        self.timed.values().flatten().all(|e| {
-            valid(e.id, e.start, e.until)
-                && e.shared.is_none_or(|s| s.count > 0 && s.count <= s.limit)
-                && e.amount.is_finite()
-                && e.decay.is_finite()
-                && e.amount >= 0.
-                && e.decay >= 0.
-        }) && self.marks.iter().all(|(id, list)| {
-            list.iter().all(|m| {
-                m.target == *id
-                    && valid(m.id, m.start, m.until)
-                    && m.amount.is_finite()
-                    && m.stacks > 0
-            })
-        }) && self
-            .periodic
+        self.potions
             .iter()
-            .all(|p| p.valid() && valid(p.id, p.start, p.schedule.end()))
+            .flatten()
+            .all(|p| p.valid() && p.repeating() && p.end() >= t)
+            && self.timed.values().flatten().all(|e| {
+                valid(e.id, e.start, e.until)
+                    && e.shared.is_none_or(|s| s.count > 0 && s.count <= s.limit)
+                    && e.curve.valid(t)
+                    && (e.kind == Slow || e.curve == SlowCurve::Constant)
+                    && e.amount.is_finite()
+                    && e.decay.is_finite()
+                    && e.amount >= 0.
+                    && e.decay >= 0.
+            })
+            && self.marks.iter().all(|(id, list)| {
+                list.iter().all(|m| {
+                    m.target == *id
+                        && valid(m.id, m.start, m.until)
+                        && m.amount.is_finite()
+                        && m.stacks > 0
+                })
+            })
+            && self
+                .periodic
+                .iter()
+                .all(|p| p.valid() && valid(p.id, p.start, p.schedule.end()))
     }
 }

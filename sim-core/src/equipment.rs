@@ -79,11 +79,12 @@ impl effects::SharedStackRule {
             .iter()
             .find(|item| item.id == catalog::BLACK_CLEAVER)
             .expect("validated Black Cleaver");
+        let def = d.effect(Trigger::OnPhysicalDamage);
         Self {
             kind: Status::Carve,
-            limit: d.stats["carve_stacks"] as u8,
-            duration: at(d.stats["carve_duration"]),
-            per_stack: d.stats["carve_armor"],
+            limit: def.limit(),
+            duration: def.duration(),
+            per_stack: def.stat(1),
         }
     }
 }
@@ -115,14 +116,10 @@ impl World {
         let until = t + at(value("cooldown"));
         match number {
             2003 => {
-                let a = &mut self.s.heroes[i];
-                // Queued potions extend the same timeline, including its last heal.
-                if let Some(clock) = &mut a.potion {
-                    clock.extend(15.);
-                } else {
-                    a.potion = Some(PulseSchedule::new(t, 0.5, 0.5, 15.));
-                }
-                a.items[slot as usize] = 0;
+                self.s
+                    .effects
+                    .use_regeneration(i, t, item.effect(Trigger::OnUse));
+                self.s.heroes[i].items[slot as usize] = 0;
             }
             2055 => {
                 if self.s.battle.is_none() {
@@ -235,7 +232,9 @@ impl World {
                     self.s.magic.immediate.push(h);
                     if number == 6631 {
                         if v.magic_shield <= 0. || v.magic_until <= t {
-                            self.s.effects.slow(key, v, id, t, 0.35, sec(3), 0, false)
+                            self.s
+                                .effects
+                                .slow(key, v, id, t, 0.35, sec(3), SlowCurve::Constant)
                         }
                         if v.kind == Kind::Hero {
                             champs += 1
@@ -526,7 +525,7 @@ impl World {
             if v.magic_shield <= 0. || v.magic_until <= t {
                 self.s
                     .effects
-                    .slow(h.target, v, h.owner, t, 0.3, sec(1), 0, false)
+                    .slow(h.target, v, h.owner, t, 0.3, sec(1), SlowCurve::Constant)
             }
         }
         let held = hero.items;
@@ -565,20 +564,25 @@ impl World {
         }
         if ability && held.iter().any(|i| matches!(i, 6653 | 2508)) {
             let v = &self.s.units[h.target];
-            let large = v.kind == Kind::Monster;
-            let amount = if held.contains(&6653) {
-                let d = &self.rules.items[&6653];
-                let n = d.number("torment") * v.max_hp;
-                if large {
-                    n.min(d.number("torment_cap"))
-                } else {
-                    n
-                }
-            } else {
-                let d = &self.rules.items[&2508];
-                d.number("inflame") + if large { d.number("monster") } else { 0. }
-            };
-            self.pulse(h.owner, h.target, Effect::Torment, amount, [0.5, 0.5, 3.])
+            let key = if held.contains(&6653) { 6653 } else { 2508 };
+            let effect = self.rules.items[&key].effect(Trigger::OnAbilityDamage);
+            let actor = &self.s.heroes[i];
+            let amount = effect.damage(Inputs {
+                level: actor.level,
+                ad: self.s.units[h.owner].ad,
+                ap: actor.ap,
+                bonus_ad: actor.bonus_ad,
+                max_hp: v.max_hp,
+                missing_fraction: 1. - v.hp / v.max_hp,
+                monster: v.kind == Kind::Monster,
+                ..Default::default()
+            });
+            let times = [
+                effect.first_pulse_ms,
+                effect.interval_ms,
+                effect.duration_ms,
+            ];
+            self.pulse_ms(h.owner, h.target, Effect::Torment, amount, times)
         }
         if ignite {
             let mut nearby: Vec<_> = self
@@ -596,9 +600,15 @@ impl World {
             nearby.sort_unstable_by_key(|(id, _)| *id);
             for (id, hp) in nearby {
                 self.pulse(h.owner, id, Effect::Scorch, hp * 0.0125, [1., 1., 4.]);
-                self.s
-                    .effects
-                    .slow(id, &mut self.s.units[id], h.owner, t, 0.3, sec(2), 0, false);
+                self.s.effects.slow(
+                    id,
+                    &mut self.s.units[id],
+                    h.owner,
+                    t,
+                    0.3,
+                    sec(2),
+                    SlowCurve::Constant,
+                );
             }
         }
     }
@@ -772,7 +782,12 @@ impl World {
         let Some(i) = self.s.units[owner].seat else {
             return false;
         };
-        let g = &mut self.s.heroes[i as usize].gear;
+        self.s.heroes[i as usize].gear.roll(&mut self.s.rng)
+    }
+}
+impl Gear {
+    pub(crate) fn roll(&mut self, rng: &mut u64) -> bool {
+        let g = self;
         if g.crit <= 0. {
             return false;
         }
@@ -782,7 +797,7 @@ impl World {
             g.deck = 100;
             g.wins = chance
         }
-        let hit = crate::jungle::sample(&mut self.s.rng, g.deck as usize) < g.wins as usize;
+        let hit = crate::jungle::sample(rng, g.deck as usize) < g.wins as usize;
         g.deck -= 1;
         g.wins -= u8::from(hit);
         hit
@@ -844,7 +859,7 @@ impl World {
                         self.rules
                             .spell(s.champion, s.slot)
                             .unwrap()
-                            .has(Modifier::Root)
+                            .controls(definitions::ControlKind::Root)
                     }))
             {
                 g.spirits = (g.spirits + 2).min(8)

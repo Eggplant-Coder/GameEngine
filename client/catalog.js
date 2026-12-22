@@ -10,6 +10,60 @@
   count:'數量',stacks:'層數',slow:'緩速比例',slow_time:'緩速秒數',stun:'暈眩秒數',root:'定身秒數',mana:'魔力',shield:'護盾',period:'間隔（秒）',delay:'延遲（秒）',sight:'視野',recharge:'充能秒數',duration_estimate:'持續時間估算',charges:'充能上限',cast:'前搖（秒）',cd:'冷卻（秒）',cost:'消耗魔力',
   armor:'物理防禦',mr:'魔法防禦',hp:'生命值',regen:'每秒回復',respawn:'重生（秒）',global_gold:'全隊每人金錢',path_radius:'通行半徑',gold:'金錢',xp:'經驗',tower_fraction:'塔擊比例',pct_hit:'額外目前生命比',haste:'技能加速',ms:'跑速',ms_percent:'跑速百分比',lifesteal:'物理吸血',on_hit:'命中附傷',crit:'暴擊率',crit_bonus:'額外暴擊傷害',omnivamp:'全能吸血',penetration:'穿透',tenacity:'韌性',attack_period:'攻擊週期',leash:'牽引距離',cast_tick:'前搖刻度',bonus_hp:'額外生命係數',armor_pen:'物理穿透',magic_pen:'魔法穿透'}
  const baseLabels={ad:'物攻',ap:'魔攻',attack_speed:'攻速',radius:'戰鬥半徑',turret_radius:'戰鬥半徑'};
+ // Render effect values directly from the definitions shipped with the simulation.
+ // Keep rank/level tables intact for the existing stat table and level picker.
+ function effectFields(def) {
+   const rows={};
+   const effectLabels={
+     by_level:'每級基礎值',by_rank:'基礎值',ad_by_rank:'總物攻係數',bonus_ad:'額外物攻係數',target_max_hp:'目標最大生命係數',
+     monster_cap:'對野怪上限',monster_bonus:'對野怪加值',monster_bonus_by_rank:'對野怪加值',monster_multiplier:'對野怪倍率',
+     missing_hp_multiplier:'已損生命加成',missing_hp_by_rank:'已損生命係數',max_hp_by_rank:'最大生命係數',owner_max_hp:'自身最大生命係數',
+     hp_per_bonus_ad:'每點額外物攻的生命係數',non_hero_cap:'非英雄上限',damage_dealt:'傷害轉治療比例',per_stack:'逐層計算',
+     threshold:'門檻',hits:'命中次數',max:'上限',limit:'上限',fraction:'返還比例',flat_ms:'返還毫秒',ms:'延長毫秒',
+     min_ms:'最短毫秒',ms_per_unit:'每單位距離毫秒',per_stack_resist:'每層雙防',multiplier:'倍率',effect_ref:'作用效果',
+     refund_cost:'退還消耗',amount:'數值'
+   };
+   const statLabels={Slow:'緩速',ArmorReduction:'降防比例',AttackDamageBonus:'額外物攻',AttackSpeed:'攻速加成',MoveSpeed:'移速加成',
+     DecayingMoveSpeed:'遞減移速加成',DamageReduction:'減傷',Tenacity:'韌性',Resistances:'雙防',BonusResistRatio:'額外雙防係數',
+     ArmorPenetration:'物理穿透',FlatReduction:'固定減傷',ReductionLimit:'減傷上限',MaxHealthRegenPercentPer5:'每五秒最大生命回復（%）',
+     InitialReduction:'初始減傷',TurretScale:'塔傷減免倍率'};
+   if(def.area){
+     rows.radius=[def.area.radius];
+     rows.duration=[def.area.duration_ms/1000];
+     if(def.area.interval_ms){rows.period=[def.area.interval_ms/1000];rows['首跳秒數']=[def.area.first_pulse_ms/1000]}
+   }
+   for(const e of def.effects??[]){
+     const add=(key,value)=>{rows[e.key+' · '+key]=Array.isArray(value)?value:[value]};
+     add('觸發',e.trigger);
+     if(e.duration_ms)add('持續秒數',e.duration_ms/1000);
+     if(e.duration_by_rank_ms)add('持續秒數',e.duration_by_rank_ms.map(n=>n/1000));
+     if(e.interval_ms){
+       add('間隔秒數',e.interval_ms/1000);
+       add('首次秒數',e.first_pulse_ms/1000);
+     }
+     if(e.stacking?.max>1)add('最多層數',e.stacking.max);
+     for(const op of e.basic_effects){
+       const [kind,body]=Object.entries(op)[0];
+       if(kind==='ModifyStat'){
+         add(statLabels[body.stat]??body.stat,body.values);
+         continue;
+       }
+       if(body.kind)add(kind==='Shield'?'護盾類型':'控制',body.kind);
+       if(body.damage_type)add('傷害類型',body.damage_type);
+       if(kind==='Heal'&&typeof body.amount==='number'){
+         add('每跳治療',body.amount);
+         continue;
+       }
+       const values=typeof body.amount==='object'?body.amount:body;
+       for(let [key,v] of Object.entries(values)){
+         if(key==='kind'||key==='damage_type')continue;
+         if(key==='per_stack'&&kind==='GainResists')key='per_stack_resist';
+         add(effectLabels[key]??labels[key]??key,typeof v==='boolean'?(v?'是':'否'):v);
+       }
+     }
+   }
+   return rows
+ }
  const field=(k,equip=false)=>(equip&&baseLabels[k])||labels[k]||k.replaceAll('_',' ');
  const num=n=>typeof n==='number'?String(+n.toFixed(4)):n;
  const icon=(k,alt='')=>available.has(String(k))?`<img src="./client/assets/icons/${k}.png" alt="">`:`<span class="number">${alt}</span>`;
@@ -60,8 +114,8 @@
      <div class="description"><span class="tag">${ev.grade==='A'?'規則案例':'部分近似'}</span>${ev.note}</div><h3>${d.name}</h3>`;
    if(!isP)panel+='<div id="ranks">技能階級 '+Array.from({length:cap},(_,j)=>`<button data-r="${j+1}" class="${j===rank-1?'active':''}">${j+1}</button>`).join('')+'</div>';
    const pick=arr=>arr[Math.min((isP?level:rank)-1,arr.length-1)];
-   const fields={cast:[d.cast],cast_tick:[Math.ceil(1000*d.cast/tables.tick_ms-1e-8)||0],cd:d.cd,cost:d.cost,...d.stats};
-   if(selection===0&&ability===2)panel+=arrows(d.stats,pick);
+   const fields={cast:[d.cast],cast_tick:[Math.ceil(1000*d.cast/tables.tick_ms-1e-8)||0],cd:d.cd,cost:d.cost,...d.stats,...effectFields(d)};
+   if(d.program.delivery==='Fan')panel+=arrows(d,pick);
    if(isP){
      panel+=stats(Object.entries(fields).map(([k,a])=>[k,a.length===2?num(a[0])+' – '+num(a[1]):pick(a)]))
    }else{
@@ -73,7 +127,13 @@
    for(const el of document.querySelectorAll('[data-j]'))el.onclick=()=>{ability=+el.dataset.j;rank=1;data()};
    for(const el of document.querySelectorAll('[data-r]'))el.onclick=()=>{rank=+el.dataset.r;data()};
  }
- function arrows(s,pick){
+ function arrows(spell,pick){
+   const s=spell.stats;
+   const hit=spell.effects.find(effect=>effect.trigger==='OnProjectileHit');
+   const amount=hit.basic_effects.find(op=>op.Damage).Damage.amount;
+   const terms=[[amount.by_rank?pick(amount.by_rank):0,'基礎傷害'],
+     [amount.bonus_ad,'額外物攻'],[amount.ad_by_rank?pick(amount.ad_by_rank):amount.ad,'總物攻'],[amount.ap,'魔攻']];
+   const damage=terms.map(([n,label],i)=>i===0?label+' '+num(n):n?num(n*100)+'% '+label:'').filter(Boolean).join('　＋　');
    const n=pick(s.count),angle=pick(s.angle);let lines='';
    for(let i=0;i<n;i++){
      const a=(i/(n-1)-.5)*angle*Math.PI/180;
@@ -81,7 +141,7 @@
      lines+=`<path d="M18 146 L${x} ${y}" marker-end="url(#arrow)" stroke="#91edff" stroke-width="1.6"/>`;
    }
    return `<div class="preview"><svg viewBox="0 0 360 292" role="img" aria-label="${n} 支箭，總夾角 ${angle} 度"><defs><marker id="arrow" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6 L1 3Z" fill="#d6feff"/></marker></defs><path d="M18 146H335" stroke="#406d79" stroke-dasharray="3 4"/>${lines}<circle cx="18" cy="146" r="5" fill="#dfbc7e"/></svg>
-   <div><div class="angle">${n} 支　${angle}°</div>基礎傷害 ${pick(s.base)}　＋　${pick(s.bad)*100}% 額外物攻<br>射程 ${pick(s.range)}　·　速度 ${pick(s.speed)}<p><small>上視方向示意。夾角由最外側兩箭量起，未繪出各箭起點偏移。</small></p></div></div>`
+   <div><div class="angle">${n} 支　${angle}°</div>${damage}<br>射程 ${pick(s.range)}　·　速度 ${pick(s.speed)}<p><small>上視方向示意。夾角由最外側兩箭量起，未繪出各箭起點偏移。</small></p></div></div>`
  }
 
 function item(v){
@@ -89,7 +149,7 @@ function item(v){
    if(v.recipe.length)panel+='<h3>合成材料</h3><section class="parts">'+v.recipe.map(id=>{
      const b=RiftHUD.gear.get(id);return `<button data-item="${id}">${icon(id,id)} ${b.cn}　${b.cost}</button>`
    }).join('')+'</section>';
-   const entries=Object.entries(v.stats);
+   const entries=Object.entries({...v.stats,...effectFields(v)}).map(([k,v])=>[k,Array.isArray(v)?v[0]:v]);
    panel+='<h3>數值欄位</h3>'+(entries.length?stats(entries,true):'<p>此道具的作用由使用事件處理。</p>');
    if(v.group)panel+=`<p class="description">互斥群組　${v.group}</p>`;
    $('data').innerHTML=panel;

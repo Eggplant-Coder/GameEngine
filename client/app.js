@@ -195,7 +195,7 @@
    const rank=m.rank[index]||1;
    const val=k=>{const arr=cfg[k];return arr?arr[Math.min(rank-1,arr.length-1)]:0};
    const range=val('range')||(val('angle')?val('radius'):0);
-   const radius=val('radius');
+   const radius=d.area?.radius??d.effects.find(e=>e.trigger==='OnArrival'&&e.target==='Ground')?.basic_effects[0].Vision?.radius??val('radius');
    if(range>0&&range<4500)v.ring(a,range,paint,1.15);
    if(d.target==='SelfCast'&&radius)v.ring(a,radius,paint,2,'#31dded29');
    if(d.target==='Ground'&&radius){

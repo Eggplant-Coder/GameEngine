@@ -496,7 +496,10 @@ fn live_volley_is_driven_by_typed_json_pack() {
         .spells[2];
     spell.stats.insert("count".into(), vec![8.]);
     spell.stats.insert("angle".into(), vec![36.5]);
-    spell.stats.insert("base".into(), vec![91.5]);
+    let BasicEffect::Damage { amount, .. } = &mut spell.effects[0].basic_effects[0] else {
+        panic!()
+    };
+    amount.by_rank = vec![91.5];
     install_test_catalog(&mut w, catalog);
     cast(&mut w, Slot::W);
     step(&mut w, ms(250) + 1);

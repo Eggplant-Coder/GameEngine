@@ -1,6 +1,6 @@
 //! Vault Breaker, charge interruption, hit stacks and target-following dash.
 use crate::{
-    combat::{AttackTag, DamageType, Impact},
+    combat::{AttackTag, Impact},
     mobility::Dash,
     spellbook::*,
     state::CastState,
@@ -19,10 +19,13 @@ impl World {
                     u,
                     inv.owner,
                     t,
-                    inv.stat(&self.rules, "slow"),
-                    at(inv.stat(&self.rules, "duration")),
-                    0,
-                    false,
+                    inv.read(&self.rules)
+                        .effect(Trigger::OnChannel)
+                        .stat(c.rank),
+                    inv.read(&self.rules)
+                        .effect(Trigger::OnChannel)
+                        .duration_at(c.rank),
+                    SlowCurve::Constant,
                 );
             }
             Slot::R => {
@@ -61,7 +64,12 @@ impl World {
         if u.pos.distance(point) < 1e-6 {
             return Err(Reject::InvalidPoint);
         }
-        if t - start >= at(v("duration")) {
+        if t - start
+            >= inv
+                .read(&self.rules)
+                .effect(Trigger::OnChannel)
+                .duration_at(inv.key.rank)
+        {
             return Err(Reject::Cooldown);
         }
         let fraction = (seconds(t - start) / v("charge")).min(1.);
@@ -69,7 +77,7 @@ impl World {
         let speed = v("speed") + fraction * v("speed_up");
         let gain = 1. + fraction * v("mult");
         let end = u.pos.towards(point, range);
-        self.s.effects.clear(h.id, u, Status::Slow, Some(h.id));
+        self.s.effects.clear(h.id, u, Status::Slow, Some(h.id), t);
         inv.point = point;
         inv.pos = u.pos;
         inv.dir = (point - u.pos).unit();
@@ -87,15 +95,24 @@ impl World {
         if let Some((inv, start)) = h.runtime.charge {
             let cut = u.stunned > t || u.silence > t;
             let v = |n| inv.stat(&self.rules, n);
-            if cut || t - start >= at(v("duration")) {
-                h.mana = (h.mana + inv.read(&self.rules).mana(inv.key.rank) * v("refund"))
-                    .min(h.max_mana);
+            if cut
+                || t - start
+                    >= inv
+                        .read(&self.rules)
+                        .effect(Trigger::OnChannel)
+                        .duration_at(inv.key.rank)
+            {
+                h.mana = (h.mana
+                    + inv
+                        .read(&self.rules)
+                        .mana_refund(inv.read(&self.rules).mana(inv.key.rank)))
+                .min(h.max_mana);
                 h.ready[0] = t + if cut {
                     at(v("interrupt"))
                 } else {
                     h.ready[0].saturating_sub(start)
                 };
-                self.s.effects.clear(h.id, u, Status::Slow, Some(h.id));
+                self.s.effects.clear(h.id, u, Status::Slow, Some(h.id), t);
                 h.runtime.charge = None;
             }
         }
@@ -118,8 +135,7 @@ impl World {
                 .get(target)
                 .is_some_and(|v| v.alive() && v.life == life)
             {
-                let mut impact = inv.hit(&self.rules, target);
-                impact.damage_type = DamageType::Physical;
+                let impact = inv.hit(&self.rules, target);
                 hits.push(impact)
             }
         }
@@ -172,7 +188,6 @@ impl World {
             }
             let mut h = inv.hit(&self.rules, id);
             h.at = (k * 1e6).round() as u32;
-            h.damage_type = DamageType::Physical;
             h.damage *= dash.gain;
             let u = &self.s.units[id];
             let pos = u.pos;
@@ -184,7 +199,10 @@ impl World {
                 };
                 let away = pos + dir.perp() * (sign * inv.stat(&self.rules, "aside"));
                 self.push_unit(inv.owner, id, away, at(inv.stat(&self.rules, "displace")));
-                h.stun = at(inv.stat(&self.rules, "stun"));
+                h.stun = inv
+                    .read(&self.rules)
+                    .effect(Trigger::OnPathHit)
+                    .duration_at(inv.key.rank);
                 hits.push(h)
             } else {
                 let hero = u.kind == Kind::Hero;
@@ -193,7 +211,14 @@ impl World {
                 } else {
                     end
                 };
-                self.push_unit(inv.owner, id, to, at(inv.stat(&self.rules, "knock")));
+                self.push_unit(
+                    inv.owner,
+                    id,
+                    to,
+                    inv.read(&self.rules)
+                        .control_rule(ControlKind::KnockUp)
+                        .duration_at(inv.key.rank),
+                );
                 hits.push(h);
                 if hero {
                     self.s.units[inv.owner].pos = begin + (end - begin) * k;
@@ -234,7 +259,10 @@ impl World {
                     inv.owner,
                     t,
                     Status::Stun,
-                    t + at(inv.stat(&self.rules, "knock")),
+                    t + inv
+                        .read(&self.rules)
+                        .control_rule(ControlKind::KnockUp)
+                        .duration_at(inv.key.rank),
                     0.,
                 );
                 v.interrupt_basic()
@@ -255,8 +283,7 @@ impl World {
                 continue;
             }
             if crate::darius::in_cone(origin, dir, u.pos, range, u.radius, angle) {
-                let mut impact = inv.hit(&self.rules, id);
-                impact.damage_type = DamageType::Physical;
+                let impact = inv.hit(&self.rules, id);
                 hits.push(impact)
             }
         }
@@ -279,8 +306,12 @@ impl World {
                     a.id,
                     t,
                     Status::Shield,
-                    t + at(p.stat("duration", 1)),
-                    p.stat("pct", 1) * u.max_hp,
+                    t + p.effect(Trigger::OnSpellHit).duration(),
+                    p.primary().amount().eval(Inputs {
+                        level: a.level,
+                        owner_max_hp: u.max_hp,
+                        ..Default::default()
+                    }),
                 )
             }
         }
@@ -289,15 +320,15 @@ impl World {
             return;
         }
         let w = self.rules.spell(Champion::Vi, Slot::W).unwrap();
-        let until = t + at(w.stat("duration", k));
+        let until = t + w.counter().duration_at(k);
         if !self.s.units[target].alive() || self.s.units[target].kind.structure() {
             return;
         }
         if let Some(j) = self.mark_index(owner, target, MarkKind::Dent) {
             let m = &mut self.s.effects.marks.get_mut(&target).unwrap()[j];
-            m.stacks += 1;
+            m.stacks = m.stacks.saturating_add(1);
             m.until = until;
-            if m.stacks < w.stat("stacks", k) as u8 {
+            if m.stacks < w.counter().limit() {
                 return;
             }
             self.s.effects.take_mark(target, j);
@@ -308,17 +339,22 @@ impl World {
                 owner,
                 t,
                 Status::Shred,
-                until,
-                w.stat("shred", k),
+                t + w.stat_rule(StatChange::ArmorReduction).duration_at(k),
+                w.modifier(StatChange::ArmorReduction, k),
             );
             let a = &mut self.s.heroes[i];
-            a.passive_until = a.passive_until.saturating_sub(at(p.stat("reduction", 1)));
-            a.runtime.expires = until;
-            let mut n = (w.stat("percent", k) + w.stat("ratio", k) * a.bonus_ad) * u.max_hp;
-            if u.kind != Kind::Hero {
-                n = n.min(w.stat("cap", k))
-            }
-            extra.push(Self::proc(h, n, DamageType::Physical));
+            a.passive_until = a
+                .passive_until
+                .saturating_sub(p.effect(Trigger::OnMaxStacks).refund_ticks());
+            a.runtime.expires = t + w.stat_rule(StatChange::AttackSpeed).duration_at(k);
+            let n = w.base_damage(Inputs {
+                rank: k,
+                bonus_ad: a.bonus_ad,
+                max_hp: u.max_hp,
+                non_hero: u.kind != Kind::Hero,
+                ..Default::default()
+            });
+            extra.push(Self::proc(h, n, w.primary().damage_school().into()));
             self.refresh_stats(i)
         } else {
             self.s.effects.write_mark(

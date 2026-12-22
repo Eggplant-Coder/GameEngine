@@ -16,7 +16,29 @@
   {"id":1033,"name":"Null-Magic Mantle","cost":400,"sell":280,"stats":{"mr":20},"group":"","recipe":[],"source":{"url":"https://wiki.leagueoflegends.com/en-us/Null-Magic_Mantle","page_id":2919,"revision":3981945,"date":"2026-12-18","section":"Stats / Recipe","mode":"SR"}},
   {"id":1031,"name":"Chain Vest","cost":800,"sell":560,"stats":{"armor":40},"group":"","recipe":[1029],"source":{"url":"https://wiki.leagueoflegends.com/en-us/Chain_Vest","page_id":3174,"revision":3981912,"date":"2026-12-18","section":"Stats / Recipe","mode":"SR"}},
   {"id":1011,"name":"Giant's Belt","cost":900,"sell":630,"stats":{"hp":350},"group":"","recipe":[1028],"source":{"url":"https://wiki.leagueoflegends.com/en-us/Giant%27s_Belt","page_id":2960,"revision":3981929,"date":"2026-12-18","section":"Stats / Recipe","mode":"SR"}},
-  {"id":2003,"name":"Health Potion","cost":50,"sell":20,"stats":{},"group":"","recipe":[],"source":{"url":"https://wiki.leagueoflegends.com/en-us/Health_Potion","page_id":2928,"revision":4097050,"date":"2026-12-18","section":"Stats / Recipe","mode":"SR"}},
+  {
+    "id": 2003,
+    "name": "Health Potion",
+    "cost": 50,
+    "sell": 20,
+    "stats": {},
+    "group": "",
+    "recipe": [],
+    "source": {"url":"https://wiki.leagueoflegends.com/en-us/Health_Potion","page_id":2928,"revision":4097050,"date":"2026-12-18","section":"Stats / Recipe","mode":"SR"},
+    "effects": [
+      {
+        "key": "regeneration",
+        "trigger": "OnUse",
+        "target": "Owner",
+        "timing": "Periodic",
+        "duration_ms": 15000,
+        "interval_ms": 500,
+        "first_pulse_ms": 500,
+        "stacking": {"scope":"Target","max":1,"on_reapply":"ExtendDuration"},
+        "basic_effects": [{"Heal":{"amount":4}}]
+      }
+    ]
+  },
   {"id":1055,"name":"Doran's Blade","cost":450,"sell":180,"stats":{"ad":10,"hp":80,"omnivamp":0.025},"group":"starter","recipe":[],"source":{"url":"https://wiki.leagueoflegends.com/en-us/Doran%27s_Blade","page_id":3169,"revision":4015208,"date":"2026-12-18","section":"Stats / Recipe","mode":"SR"}},
   {"id":1043,"name":"Recurve Bow","cost":700,"sell":490,"stats":{"attack_speed":0.15,"on_hit":15},"group":"","recipe":[1042],"source":{"url":"https://wiki.leagueoflegends.com/en-us/Recurve_Bow","page_id":3170,"revision":4015406,"date":"2026-12-18","section":"Stats / Recipe","mode":"SR"}},
   {"id":2055,"name":"Control Ward","cost":75,"sell":30,"stats":{"hp_ward":4,"range":600,"sight":900,"cooldown":0.5,"bounty":30,"regen_interval":3,"regen_delay":6},"group":"","recipe":[],"source":{"url":"https://wiki.leagueoflegends.com/en-us/Control_Ward","page_id":1301769,"revision":4021833,"date":"2026-12-18","section":"Stats / Recipe","mode":"SR"}},
@@ -25,7 +47,27 @@
   {"id":1018,"name":"Cloak of Agility","cost":600,"sell":420,"recipe":[],"stats":{"crit":0.15},"group":"","source":{"url":"https://wiki.leagueoflegends.com/en-us/Cloak_of_Agility","page_id":3171,"revision":3981913,"date":"2026-12-18","section":"Stats / Recipe / Passive / Active","mode":"SR"}},
   {"id":3031,"name":"Infinity Edge","cost":3500,"sell":2450,"recipe":[1038,1037,1018],"stats":{"ad":75,"crit":0.25,"crit_bonus":0.3},"group":"Infinity Edge","source":{"url":"https://wiki.leagueoflegends.com/en-us/Infinity_Edge","page_id":2167,"revision":4025100,"date":"2026-12-18","section":"Stats / Recipe / Passive / Active","mode":"SR"}},
   {"id":3089,"name":"Rabadon's Deathcap","cost":3500,"sell":2450,"recipe":[1058,1058],"stats":{"ap":130,"ap_ratio":0.3},"group":"Rabadon's Deathcap","source":{"url":"https://wiki.leagueoflegends.com/en-us/Rabadon%27s_Deathcap","page_id":43060,"revision":4016877,"date":"2026-12-18","section":"Stats / Recipe / Passive / Active","mode":"SR"}},
-  {"id":3071,"name":"Black Cleaver","cost":3000,"sell":2100,"recipe":[3044,3067,1037],"stats":{"ad":45,"haste":20,"hp":400,"carve_stacks":5,"carve_duration":6,"carve_armor":0.06},"group":"Black Cleaver","source":{"url":"https://wiki.leagueoflegends.com/en-us/Black_Cleaver","page_id":3603,"revision":4092826,"date":"2026-12-18","section":"Stats / Recipe / Passive / Active","mode":"SR"}},
+  {
+    "id": 3071,
+    "name": "Black Cleaver",
+    "cost": 3000,
+    "sell": 2100,
+    "recipe": [3044,3067,1037],
+    "stats": {"ad":45,"haste":20,"hp":400},
+    "group": "Black Cleaver",
+    "source": {"url":"https://wiki.leagueoflegends.com/en-us/Black_Cleaver","page_id":3603,"revision":4092826,"date":"2026-12-18","section":"Stats / Recipe / Passive / Active","mode":"SR"},
+    "effects": [
+      {
+        "key": "carve",
+        "trigger": "OnPhysicalDamage",
+        "target": "EnemyHero",
+        "timing": "Duration",
+        "duration_ms": 6000,
+        "stacking": {"scope":"Target","max":5,"on_reapply":"AddStackAndRefresh"},
+        "basic_effects": [{"ModifyStat":{"stat":"ArmorReduction","values":[0.06]}}]
+      }
+    ]
+  },
   {"id":6631,"name":"Stridebreaker","cost":3300,"sell":2310,"recipe":[3077,3044,1042],"stats":{"ad":40,"attack_speed":0.25,"hp":450,"active":0.8,"cooldown":15},"group":"hydra","source":{"url":"https://wiki.leagueoflegends.com/en-us/Stridebreaker","page_id":1469796,"revision":4015388,"date":"2026-12-18","section":"Stats / Recipe / Passive / Active","mode":"SR"}},
   {"id":3153,"name":"Blade of the Ruined King","cost":3200,"sell":2240,"recipe":[1053,1043,1037],"stats":{"ad":40,"attack_speed":0.25,"lifesteal":0.1,"mist_melee":0.09,"mist_ranged":0.06},"group":"Blade of the Ruined King","source":{"url":"https://wiki.leagueoflegends.com/en-us/Blade_of_the_Ruined_King","page_id":707725,"revision":4070335,"date":"2026-12-18","section":"Stats / Recipe / Passive / Active","mode":"SR"}},
   {"id":3075,"name":"Thornmail","cost":2450,"sell":1715,"recipe":[3076,1031,1028],"stats":{"armor":75,"hp":150,"thorns":20,"thorns_bonus":0.1},"group":"Thornmail","source":{"url":"https://wiki.leagueoflegends.com/en-us/Thornmail","page_id":1362777,"revision":4025130,"date":"2026-12-18","section":"Stats / Recipe / Passive / Active","mode":"SR"}},
@@ -66,13 +108,57 @@
   {"id":3142,"name":"Youmuu's Ghostblade","cost":2800,"sell":1960,"recipe":[3134,6690,1036],"stats":{"ad":55,"lethality":18,"ms_percent":0.04,"cooldown":45},"group":"Youmuu's Ghostblade","source":{"url":"https://wiki.leagueoflegends.com/en-us/Youmuu%27s_Ghostblade","page_id":5467,"revision":4013388,"date":"2026-12-18","section":"Stats / Recipe / Passive / Active","mode":"SR"}},
   {"id":3053,"name":"Sterak's Gage","cost":3200,"sell":2240,"recipe":[1037,2021,1028],"stats":{"hp":400,"tenacity":0.2,"base_ad":0.5,"threshold":0.3,"barrier":0.6,"duration":4.5,"cooldown":90},"group":"lifeline","source":{"url":"https://wiki.leagueoflegends.com/en-us/Sterak%27s_Gage","page_id":1227243,"revision":4052618,"date":"2026-12-18","section":"Stats / Recipe / Passive / Active","mode":"SR"}},
   {"id":3135,"name":"Void Staff","cost":3000,"sell":2100,"recipe":[4630,1026],"stats":{"ap":95,"pct_magic_pen":0.4},"group":"blight","source":{"url":"https://wiki.leagueoflegends.com/en-us/Void_Staff","page_id":3607,"revision":3902959,"date":"2026-12-18","section":"Stats / Recipe / Passive / Active","mode":"SR"}},
-  {"id":6653,"name":"Liandry's Torment","cost":3000,"sell":2100,"recipe":[3147,2508],"stats":{"ap":60,"hp":300,"torment":0.01,"torment_cap":20,"power":0.02},"group":"Liandry's Torment","source":{"url":"https://wiki.leagueoflegends.com/en-us/Liandry%27s_Torment","page_id":747924,"revision":4064069,"date":"2026-12-18","section":"Stats / Recipe / Passive / Active","mode":"SR"}},
+  {
+    "id": 6653,
+    "name": "Liandry's Torment",
+    "cost": 3000,
+    "sell": 2100,
+    "recipe": [3147,2508],
+    "stats": {"ap":60,"hp":300,"power":0.02},
+    "group": "Liandry's Torment",
+    "source": {"url":"https://wiki.leagueoflegends.com/en-us/Liandry%27s_Torment","page_id":747924,"revision":4064069,"date":"2026-12-18","section":"Stats / Recipe / Passive / Active","mode":"SR"},
+    "effects": [
+      {
+        "key": "torment",
+        "trigger": "OnAbilityDamage",
+        "target": "HitTarget",
+        "timing": "Periodic",
+        "duration_ms": 3000,
+        "interval_ms": 500,
+        "first_pulse_ms": 500,
+        "stacking": {"scope":"SourceTarget","max":1,"on_reapply":"Refresh"},
+        "basic_effects": [{"Damage":{"damage_type":"Magic","amount":{"target_max_hp":0.01,"monster_cap":20}}}]
+      }
+    ]
+  },
   {"id":4401,"name":"Force of Nature","cost":2800,"sell":1960,"recipe":[1057,1028,3066],"stats":{"hp":400,"mr":55,"ms_percent":0.04,"steadfast":70,"bonus_ms":0.06},"group":"Force of Nature","source":{"url":"https://wiki.leagueoflegends.com/en-us/Force_of_Nature","page_id":3590,"revision":4064338,"date":"2026-12-18","section":"Stats / Recipe / Passive / Active","mode":"SR"}},
   {"id":3035,"name":"Last Whisper","cost":1450,"sell":1015,"recipe":[1036,1036],"stats":{"ad":20,"armor_pen":0.18},"group":"fatality","source":{"url":"https://wiki.leagueoflegends.com/en-us/Last_Whisper","page_id":3576,"revision":4025101,"date":"2026-12-18","section":"Stats / Recipe / Passive / Active","mode":"SR"}},
   {"id":6670,"name":"Noonquiver","cost":1300,"sell":910,"recipe":[1036,1018],"stats":{"ad":15,"crit":0.2},"group":"","source":{"url":"https://wiki.leagueoflegends.com/en-us/Noonquiver","page_id":1469693,"revision":3981944,"date":"2026-12-18","section":"Stats / Recipe / Passive / Active","mode":"SR"}},
   {"id":2021,"name":"Tunneler","cost":1150,"sell":805,"recipe":[1036,1028],"stats":{"ad":15,"hp":250},"group":"","source":{"url":"https://wiki.leagueoflegends.com/en-us/Tunneler","page_id":1619541,"revision":3744886,"date":"2026-12-18","section":"Stats / Recipe / Passive / Active","mode":"SR"}},
   {"id":4630,"name":"Blighting Jewel","cost":1100,"sell":770,"recipe":[1052],"stats":{"ap":25,"pct_magic_pen":0.13},"group":"blight","source":{"url":"https://wiki.leagueoflegends.com/en-us/Blighting_Jewel","page_id":1469504,"revision":3704330,"date":"2026-12-18","section":"Stats / Recipe / Passive / Active","mode":"SR"}},
   {"id":3147,"name":"Haunting Guise","cost":1300,"sell":910,"recipe":[1052,1028],"stats":{"ap":30,"hp":200,"power":0.02},"group":"","source":{"url":"https://wiki.leagueoflegends.com/en-us/Haunting_Guise","page_id":3611,"revision":3929112,"date":"2026-12-18","section":"Stats / Recipe / Passive / Active","mode":"SR"}},
-  {"id":2508,"name":"Fated Ashes","cost":900,"sell":630,"recipe":[1052],"stats":{"ap":30,"inflame":2.5,"monster":7.5},"group":"","source":{"url":"https://wiki.leagueoflegends.com/en-us/Fated_Ashes","page_id":1646841,"revision":4015402,"date":"2026-12-18","section":"Stats / Recipe / Passive / Active","mode":"SR"}},
+  {
+    "id": 2508,
+    "name": "Fated Ashes",
+    "cost": 900,
+    "sell": 630,
+    "recipe": [1052],
+    "stats": {"ap":30},
+    "group": "",
+    "source": {"url":"https://wiki.leagueoflegends.com/en-us/Fated_Ashes","page_id":1646841,"revision":4015402,"date":"2026-12-18","section":"Stats / Recipe / Passive / Active","mode":"SR"},
+    "effects": [
+      {
+        "key": "inflame",
+        "trigger": "OnAbilityDamage",
+        "target": "HitTarget",
+        "timing": "Periodic",
+        "duration_ms": 3000,
+        "interval_ms": 500,
+        "first_pulse_ms": 500,
+        "stacking": {"scope":"SourceTarget","max":1,"on_reapply":"Refresh"},
+        "basic_effects": [{"Damage":{"damage_type":"Magic","amount":{"by_rank":[2.5],"monster_bonus":7.5}}}]
+      }
+    ]
+  },
   {"id":3066,"name":"Winged Moonplate","cost":800,"sell":560,"recipe":[1028],"stats":{"hp":200,"ms_percent":0.04},"group":"","source":{"url":"https://wiki.leagueoflegends.com/en-us/Winged_Moonplate","page_id":1469185,"revision":3902935,"date":"2026-12-18","section":"Stats / Recipe / Passive / Active","mode":"SR"}}
 ]

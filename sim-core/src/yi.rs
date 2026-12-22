@@ -1,6 +1,6 @@
 //! Multi-hit melee and channel rules. The strike plan is part of the snapshot.
 use crate::{
-    combat::{AttackTag, DamageType, Impact},
+    combat::{AttackTag, Impact},
     spellbook::Invocation,
     state::CastState,
     *,
@@ -20,6 +20,7 @@ impl World {
         let h = &mut self.s.heroes[i];
         let u = &mut self.s.units[h.id];
         let t = self.s.tick;
+        let def = inv.read(&self.rules);
         let v = |n| inv.stat(&self.rules, n);
         match c.slot {
             Slot::Q => {
@@ -49,19 +50,25 @@ impl World {
                     h.id,
                     t,
                     Status::Reduction,
-                    t + at(v("period")),
-                    v("first"),
+                    t + ms(def.effect(Trigger::OnChannel).first_pulse_ms),
+                    def.modifier(StatChange::InitialReduction, c.rank),
                 );
                 h.runtime.meditation = Some((inv, t));
             }
-            Slot::E => h.runtime.wuju = t + at(v("duration")),
+            Slot::E => h.runtime.wuju = t + def.effect(Trigger::OnHit).duration_at(c.rank),
             Slot::R => {
-                let until = t + at(v("duration"));
+                let until = t + def.effect(Trigger::OnRelease).duration_at(c.rank);
                 h.runtime.ultimate = until;
-                self.s
-                    .effects
-                    .apply(h.id, u, h.id, t, Status::Haste, until, v("haste"));
-                self.s.effects.clear(h.id, u, Status::Slow, None);
+                self.s.effects.apply(
+                    h.id,
+                    u,
+                    h.id,
+                    t,
+                    Status::Haste,
+                    until,
+                    def.modifier(StatChange::MoveSpeed, c.rank),
+                );
+                self.s.effects.clear(h.id, u, Status::Slow, None, t);
                 u.ghost = u.ghost.max(until);
                 self.s
                     .effects
@@ -80,8 +87,13 @@ impl World {
                 h.id,
                 self.s.tick,
                 Status::Reduction,
-                self.s.tick + at(inv.stat(&self.rules, "linger")),
-                inv.stat(&self.rules, "reduction"),
+                self.s.tick
+                    + inv
+                        .read(&self.rules)
+                        .effect(Trigger::WhileChanneling)
+                        .duration_at(inv.key.rank),
+                inv.read(&self.rules)
+                    .modifier(StatChange::DamageReduction, inv.key.rank),
             );
         }
     }
@@ -98,12 +110,15 @@ impl World {
         }
         if let Some((inv, start)) = r.meditation {
             let elapsed = t - start;
+            let spell = inv.read(&self.rules);
+            let channel = spell.effect(Trigger::OnChannel);
+            let protection = spell.effect(Trigger::WhileChanneling);
             let v = |n| inv.stat(&self.rules, n);
             let cost = h.max_mana * v("mana_pct") * DT;
             if u.stunned > t || u.silence > t || h.mana < cost {
                 self.end_meditation(i)
             } else {
-                if elapsed < at(v("duration")) {
+                if elapsed < channel.duration_at(inv.key.rank) {
                     h.mana -= cost
                 }
                 if r.wuju > t {
@@ -111,24 +126,33 @@ impl World {
                 }
                 if r.ultimate > t {
                     r.ultimate += 1;
-                    u.haste_until += 1;
-                    u.ghost += 1;
-                    u.slow_immune += 1
+                    u.ghost = u.ghost.max(r.ultimate);
+                    self.s.effects.extend_self(
+                        h.id,
+                        u,
+                        r.ultimate,
+                        &[Status::Haste, Status::SlowImmune],
+                        t,
+                    );
                 }
-                if elapsed > 0 && due(elapsed, millis(v("period"))) {
+                if due_from(elapsed, channel.first_pulse_ms, channel.interval_ms) {
                     u.hp = (u.hp
-                        + u.healing(t) * (v("heal") + v("ap") * inv.ap) * (2. - u.hp / u.max_hp))
-                        .min(u.max_hp);
+                        + u.healing(t)
+                            * channel.amount().eval(Inputs {
+                                missing_fraction: 1. - u.hp / u.max_hp,
+                                ..inv.inputs()
+                            }))
+                    .min(u.max_hp);
                     if due(elapsed, 1000) {
                         let p = self.rules.passive(h.champion);
-                        r.stacks = (r.stacks + 1).min(p.stat("stacks", 1) as u8);
-                        r.expires = t + at(p.stat("duration", 1))
+                        r.stacks = r.stacks.saturating_add(1).min(p.counter().limit());
+                        r.expires = t + p.counter().duration()
                     }
                 }
-                let reduction = if elapsed < at(v("period")) {
-                    v("first")
+                let reduction = if elapsed < ms(channel.first_pulse_ms) {
+                    protection.modifier(StatChange::InitialReduction, inv.key.rank)
                 } else {
-                    v("reduction")
+                    protection.modifier(StatChange::DamageReduction, inv.key.rank)
                 };
                 self.s.effects.apply(
                     h.id,
@@ -136,10 +160,10 @@ impl World {
                     h.id,
                     t,
                     Status::Reduction,
-                    t + at(v("linger")),
+                    t + protection.duration_at(inv.key.rank),
                     reduction,
                 );
-                if elapsed >= at(v("duration")) {
+                if elapsed >= channel.duration_at(inv.key.rank) {
                     self.end_meditation(i)
                 }
             }
@@ -180,7 +204,14 @@ impl World {
                 .map(|_| id)
                 .or_else(fallback)
             {
-                let mut hit = Impact::basic(h.id, foe, u.ad * p.stat("ad", 1));
+                let mut hit = Impact::basic(
+                    h.id,
+                    foe,
+                    p.base_damage(Inputs {
+                        ad: u.ad,
+                        ..Default::default()
+                    }),
+                );
                 hit.tag = AttackTag::Echo;
                 hits.push(hit);
             }
@@ -230,14 +261,23 @@ impl World {
                 .min_by(|a, b| a.partial_cmp(b).unwrap())
                 .map(|e| e.3)
         };
-        let hit = |id: EntityId, repeat: bool| {
-            let mut h = inv.hit(&self.rules, id);
-            h.damage_type = DamageType::Physical;
-            if self.s.units[id].monster.is_some() {
-                h.damage += v("monster")
+        let mut hit = |id: EntityId, repeat: bool| {
+            let mut h = inv.hit_with(
+                &self.rules,
+                id,
+                Inputs {
+                    monster: self.s.units[id].monster.is_some(),
+                    ..inv.inputs()
+                },
+            );
+            let hero = &mut self.s.heroes[i];
+            if hero.gear.roll(&mut self.s.rng) {
+                h.damage *= 1.
+                    + v("crit_scale")
+                        * (self.rules.general.crit_damage - 1. + hero.gear.crit_bonus);
             }
-            h.damage = (h.damage + v("on_hit") * self.s.heroes[i].on_hit)
-                * if repeat { v("repeat") } else { 1. };
+            h.damage =
+                (h.damage + v("on_hit") * hero.on_hit) * if repeat { v("repeat") } else { 1. };
             if repeat {
                 h.tag = AttackTag::Repeat
             }
@@ -277,7 +317,7 @@ impl World {
         u.previous = u.pos;
         self.s
             .effects
-            .clear(inv.owner, u, Status::Untargetable, Some(inv.owner));
+            .clear(inv.owner, u, Status::Untargetable, Some(inv.owner), t);
         u.path = Default::default();
         self.rebuild_index();
     }
@@ -292,7 +332,7 @@ impl World {
         }
         let q = self.rules.spell(hero.champion, Slot::Q).unwrap();
         if !alpha {
-            if r.stacks >= p.stat("stacks", 1) as u8 && h.tag == AttackTag::Basic {
+            if r.stacks >= p.counter().limit() && h.tag == AttackTag::Basic {
                 r.stacks = 0;
                 r.echo = Some((
                     h.target,
@@ -300,34 +340,48 @@ impl World {
                     t + at(p.stat("delay_estimate", 1)),
                 ));
             } else {
-                r.stacks = (r.stacks + 1).min(3)
+                r.stacks = r.stacks.saturating_add(1).min(p.counter().limit())
             }
-            r.expires = t + at(p.stat("duration", 1));
-            hero.ready[0] = hero.ready[0].saturating_sub(at(q.stat("refund", 1)))
+            r.expires = t + p.counter().duration();
+            hero.ready[0] =
+                hero.ready[0].saturating_sub(q.effect(Trigger::OnBasicAttack).refund_ticks())
         } else {
             let u = &mut self.s.units[hero.id];
             if r.ultimate > t {
-                r.ultimate = t + at(self
-                    .rules
-                    .spell(hero.champion, Slot::R)
-                    .unwrap()
-                    .stat("duration", 1));
-                u.slow_immune = r.ultimate;
-                u.haste_until = r.ultimate;
-                u.ghost = r.ultimate
+                r.ultimate = r.ultimate.max(
+                    t + self
+                        .rules
+                        .spell(hero.champion, Slot::R)
+                        .unwrap()
+                        .effect(Trigger::OnRelease)
+                        .duration_at(hero.rank[3]),
+                );
+                self.s.effects.extend_self(
+                    hero.id,
+                    u,
+                    r.ultimate,
+                    &[Status::Haste, Status::SlowImmune],
+                    t,
+                );
+                u.ghost = u.ghost.max(r.ultimate)
             }
             if r.wuju > t {
-                r.wuju = t + at(self
+                r.wuju = t + self
                     .rules
                     .spell(hero.champion, Slot::E)
                     .unwrap()
-                    .stat("duration", 1))
+                    .effect(Trigger::OnHit)
+                    .duration_at(hero.rank[2])
             }
         }
         if r.wuju > t && !self.s.units[h.target].kind.structure() {
             let e = self.rules.spell(hero.champion, Slot::E).unwrap();
             let rank = hero.rank[2];
-            let power = e.stat("base", rank) + hero.bonus_ad * e.stat("bad", rank);
+            let power = e.base_damage(Inputs {
+                rank,
+                bonus_ad: hero.bonus_ad,
+                ..Default::default()
+            });
             let ratio = if alpha {
                 q.stat("on_hit", 1)
                     * if h.tag == AttackTag::Repeat {
@@ -338,7 +392,11 @@ impl World {
             } else {
                 1.
             };
-            extra.push(Self::proc(h, power * ratio, DamageType::True));
+            extra.push(Self::proc(
+                h,
+                power * ratio,
+                e.primary().damage_school().into(),
+            ));
         }
     }
     pub(crate) fn yi_takedown(&mut self, i: usize) {
@@ -350,15 +408,24 @@ impl World {
         let r = self.rules.spell(h.champion, Slot::R).unwrap();
         for cd in &mut h.ready[..3] {
             if *cd > t {
-                *cd = t + ((*cd - t) as f64 * (1. - r.stat("refund", 1))).ceil() as u32;
+                // Subtract the whole ticks refunded. 100 * (1 - 0.7) can exceed 30.
+                let refund = ((*cd - t) as f64 * r.effect(Trigger::OnTakedown).refund_fraction()
+                    + 1e-10)
+                    .floor() as u32;
+                *cd -= refund;
             }
         }
         if h.runtime.ultimate > t {
-            h.runtime.ultimate += at(r.stat("extend", 1));
+            h.runtime.ultimate += r.effect(Trigger::OnTakedown).extension();
             let u = &mut self.s.units[h.id];
-            u.haste_until = h.runtime.ultimate;
-            u.slow_immune = h.runtime.ultimate;
-            u.ghost = h.runtime.ultimate;
+            self.s.effects.extend_self(
+                h.id,
+                u,
+                h.runtime.ultimate,
+                &[Status::Haste, Status::SlowImmune],
+                t,
+            );
+            u.ghost = u.ghost.max(h.runtime.ultimate);
         }
     }
 }

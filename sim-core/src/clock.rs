@@ -49,21 +49,20 @@ pub(crate) struct PulseSchedule {
 }
 
 impl PulseSchedule {
-    pub fn new(start: u32, first: f64, period: f64, duration: f64) -> Self {
+    pub fn from_ms(start: u32, first_ms: u32, period_ms: u32, duration_ms: u32) -> Self {
         let base = elapsed_ms(start);
-        let period_ms = millis(period);
-        debug_assert!(period == 0. || period_ms >= TICK_MS);
+        debug_assert!(period_ms == 0 || period_ms >= TICK_MS);
         Self {
-            next_ms: base + millis(first),
+            next_ms: base + first_ms,
             period_ms,
-            end_ms: base + millis(duration),
+            end_ms: base + duration_ms,
         }
     }
-    pub fn refresh(&mut self, tick: u32, duration: f64) {
-        self.end_ms = elapsed_ms(tick) + millis(duration);
+    pub fn refresh_ms(&mut self, tick: u32, duration: u32) {
+        self.end_ms = elapsed_ms(tick) + duration;
     }
-    pub fn extend(&mut self, duration: f64) {
-        self.end_ms = self.end_ms.saturating_add(millis(duration));
+    pub fn extend_ms(&mut self, duration: u32) {
+        self.end_ms = self.end_ms.saturating_add(duration);
     }
     pub fn next(self) -> u32 {
         ms(self.next_ms)

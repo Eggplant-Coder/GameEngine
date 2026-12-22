@@ -5,33 +5,163 @@
     "spells": [
       {
         "name": "Frost Shot", "target": "Passive", "cast": 0,
-        "cost": [0], "cd": [0],
-        "program": {"delivery":"Custom","school":"None","applies":"Enemies","effects":[]},
-        "stats": {"slow":[0.2,0.3],"duration":[2],"decay":[1],"crit_multiplier":[2]}
+        "cost": [0],
+        "cd": [0],
+        "program": {"delivery":"Custom","applies":"Enemies","effects":[]},
+        "stats": {},
+        "effects": [
+          {
+            "key": "frost",
+            "trigger": "OnHit",
+            "target": "HitTarget",
+            "timing": "Duration",
+            "duration_ms": 2000,
+            "stacking": {"scope":"SourceTarget","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [
+              {"ModifyStat":{"stat":"Slow","values":[0.2,0.3]}}
+            ]
+          },
+          {
+            "key": "critical_slow",
+            "trigger": "OnCriticalHit",
+            "target": "HitTarget",
+            "timing": "Duration",
+            "duration_ms": 1000,
+            "stacking": {"scope":"SourceTarget","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [
+              {"AmplifySlow":{"multiplier":2}}
+            ]
+          }
+        ]
       },
       {
         "name": "Ranger's Focus", "target": "SelfCast", "cast": 0,
-        "cost": [30], "cd": [0],
-        "program": {"delivery":"Custom","school":"None","applies":"Enemies","effects":[]},
-        "stats": {"duration":[6],"focus_duration":[4],"falloff":[1],"stacks":[4],"arrows":[5],"attack_speed":[0.2,0.3,0.4,0.5,0.6],"ad":[1.1,1.15,1.2,1.25,1.3]}
+        "cost": [30],
+        "cd": [0],
+        "program": {"delivery":"Custom","applies":"Enemies","effects":[]},
+        "stats": {"falloff":[1],"arrows":[5]},
+        "effects": [
+          {
+            "key": "stacks",
+            "trigger": "OnBasicAttack",
+            "target": "Owner",
+            "timing": "Duration",
+            "duration_ms": 4000,
+            "stacking": {"scope":"Target","max":4,"on_reapply":"AddStackAndRefresh"},
+            "basic_effects": [
+              {"Counter":{}}
+            ]
+          },
+          {
+            "key": "focus",
+            "trigger": "OnRelease",
+            "target": "Owner",
+            "timing": "Duration",
+            "duration_ms": 6000,
+            "stacking": {"scope":"Target","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [
+              {"ModifyStat":{"stat":"AttackSpeed","values":[0.2,0.3,0.4,0.5,0.6]}}
+            ]
+          },
+          {
+            "key": "flurry",
+            "trigger": "OnEmpoweredHit",
+            "target": "HitTarget",
+            "timing": "Once",
+            "basic_effects": [
+              {"Damage":{"damage_type":"Physical","amount":{"ad_by_rank":[1.1,1.15,1.2,1.25,1.3]}}}
+            ]
+          }
+        ]
       },
       {
         "name": "Volley", "target": "Direction", "cast": 0.25,
-        "cost": [75,70,65,60,55], "cd": [18,14.5,11,7.5,4],
-        "program": {"delivery":"Fan","school":"Physical","applies":"Enemies","effects":["OncePerCast"]},
-        "stats": {"range":[1200],"width":[20],"speed":[2000],"count":[7,8,9,10,11],"angle":[27.75,37,37,46.25,46.25],"base":[60,95,130,165,200],"bad":[1],"origin":[75],"origin_width":[75,100,100,123,123]}
+        "cost": [75,70,65,60,55],
+        "cd": [18,14.5,11,7.5,4],
+        "program": {"delivery":"Fan","applies":"Enemies","effects":["OncePerCast"]},
+        "stats": {"range":[1200],"width":[20],"speed":[2000],"count":[7,8,9,10,11],"angle":[27.75,37,37,46.25,46.25],"origin":[75],"origin_width":[75,100,100,123,123]},
+        "effects": [
+          {
+            "key": "damage",
+            "trigger": "OnProjectileHit",
+            "target": "HitTarget",
+            "timing": "Once",
+            "basic_effects": [
+              {"Damage":{"damage_type":"Physical","amount":{"by_rank":[60,95,130,165,200],"bonus_ad":1}}}
+            ]
+          }
+        ]
       },
       {
         "name": "Hawkshot", "target": "Ground", "cast": 0.25,
-        "cost": [0], "cd": [5],
-        "program": {"delivery":"Custom","school":"None","applies":"Enemies","effects":[]},
-        "stats": {"charges":[2],"recharge":[90,80,70,60,50],"speed":[1400],"radius":[1000],"duration":[5],"trail_step":[100],"trail_duration":[0.5]}
+        "cost": [0],
+        "cd": [5],
+        "program": {"delivery":"Custom","applies":"Enemies","effects":[]},
+        "stats": {"charges":[2],"recharge":[90,80,70,60,50],"speed":[1400],"trail_step":[100]},
+        "effects": [
+          {
+            "key": "trail",
+            "trigger": "OnTrail",
+            "target": "Ground",
+            "timing": "Duration",
+            "duration_ms": 500,
+            "stacking": {"scope":"SourceTarget","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [
+              {"Vision":{"radius":1000}}
+            ]
+          },
+          {
+            "key": "destination",
+            "trigger": "OnArrival",
+            "target": "Ground",
+            "timing": "Duration",
+            "duration_ms": 5000,
+            "stacking": {"scope":"SourceTarget","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [
+              {"Vision":{"radius":1000}}
+            ]
+          }
+        ]
       },
       {
         "name": "Enchanted Crystal Arrow", "target": "Direction", "cast": 0.25,
-        "cost": [100], "cd": [100,80,60],
-        "program": {"delivery":"Custom","school":"None","applies":"Enemies","effects":[]},
-        "stats": {"speed":[1500],"max_speed":[2100],"acceleration":[200],"width":[260],"radius":[400],"sight":[350],"sight_duration":[1],"base":[200,400,600],"ap":[1.2],"stun_min":[1],"stun_max":[3.5],"stun_per_unit":[0.00125]}
+        "cost": [100],
+        "cd": [100,80,60],
+        "program": {"delivery":"Custom","applies":"Enemies","effects":[]},
+        "stats": {"speed":[1500],"max_speed":[2100],"acceleration":[200],"width":[260],"radius":[400]},
+        "effects": [
+          {
+            "key": "damage",
+            "trigger": "OnAreaHit",
+            "target": "AreaEnemies",
+            "timing": "Once",
+            "basic_effects": [
+              {"Damage":{"damage_type":"Magic","amount":{"by_rank":[200,400,600],"ap":1.2}}}
+            ]
+          },
+          {
+            "key": "stun",
+            "trigger": "OnProjectileHit",
+            "target": "EnemyHero",
+            "timing": "Duration",
+            "duration_ms": 3500,
+            "stacking": {"scope":"Independent","max":1,"on_reapply":"NewInstance"},
+            "basic_effects": [
+              {"DistanceStun":{"min_ms":1000,"ms_per_unit":1.25}}
+            ]
+          },
+          {
+            "key": "sight",
+            "trigger": "OnImpact",
+            "target": "Ground",
+            "timing": "Duration",
+            "duration_ms": 1000,
+            "stacking": {"scope":"SourceTarget","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [
+              {"Vision":{"radius":350}}
+            ]
+          }
+        ]
       }
     ]
   },
@@ -41,35 +171,164 @@
     "spells": [
       {
         "name": "Perseverance", "target": "Passive", "cast": 0,
-        "cost": [0], "cd": [8],
-        "program": {"delivery":"Custom","school":"None","applies":"Enemies","effects":[]},
-        "stats": {"regen5":[1.5,1.7,1.9,2.1,2.3,2.5,3.3,4.1,4.9,5.7,6.5,7.3,8.1,8.5,8.9,9.3,9.7,10.1]}
+        "cost": [0],
+        "cd": [8],
+        "program": {"delivery":"Custom","applies":"Enemies","effects":[]},
+        "stats": {},
+        "effects": [
+          {
+            "key": "regeneration",
+            "trigger": "OnRegenPulse",
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [
+              {"ModifyStat":{"stat":"MaxHealthRegenPercentPer5","values":[1.5,1.7,1.9,2.1,2.3,2.5,3.3,4.1,4.9,5.7,6.5,7.3,8.1,8.5,8.9,9.3,9.7,10.1]}}
+            ]
+          }
+        ]
       },
       {
         "name": "Decisive Strike", "target": "SelfCast", "cast": 0,
-        "cost": [0], "cd": [8],
-        "program": {"delivery":"Custom","school":"None","applies":"Enemies","effects":[]},
-        "stats": {"haste":[0.35],"duration":[1.4,1.95,2.5,3.05,3.6],"window":[4.5],"silence":[1.5],"base":[30,60,90,120,150],"ad":[0.5],
-          "attack_period":[1.7],"attack_speed_reduction":[0.2],"windup_ratio":[0.2]}
+        "cost": [0],
+        "cd": [8],
+        "program": {"delivery":"Custom","applies":"Enemies","effects":[]},
+        "stats": {"attack_period":[1.7],"attack_speed_reduction":[0.2],"windup_ratio":[0.2]},
+        "effects": [
+          {
+            "key": "haste",
+            "trigger": "OnRelease",
+            "target": "Owner",
+            "timing": "Duration",
+            "duration_by_rank_ms": [1400,1950,2500,3050,3600],
+            "stacking": {"scope":"Target","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [
+              {"ModifyStat":{"stat":"MoveSpeed","values":[0.35]}},
+              {"Control":{"kind":"CleanseSlow"}}
+            ]
+          },
+          {
+            "key": "strike",
+            "trigger": "OnNextAttack",
+            "target": "HitTarget",
+            "timing": "Duration",
+            "duration_ms": 4500,
+            "stacking": {"scope":"SourceTarget","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [
+              {"Damage":{"damage_type":"Physical","amount":{"by_rank":[30,60,90,120,150],"ad":0.5}}}
+            ]
+          },
+          {
+            "key": "silence",
+            "trigger": "OnEmpoweredHit",
+            "target": "HitTarget",
+            "timing": "Duration",
+            "duration_ms": 1500,
+            "stacking": {"scope":"Independent","max":1,"on_reapply":"NewInstance"},
+            "basic_effects": [
+              {"Control":{"kind":"Silence"}}
+            ]
+          }
+        ]
       },
       {
         "name": "Courage", "target": "SelfCast", "cast": 0,
-        "cost": [0], "cd": [22,19.5,17,14.5,12],
-        "program": {"delivery":"Custom","school":"None","applies":"Enemies","effects":[]},
-        "stats": {"stacks":[150],"resist":[0.2],"duration":[4],"shield_duration":[0.75],"tenacity":[0.6],"reduce":[0.25,0.29,0.33,0.37,0.41],"shield":[65,85,105,125,145],"bonus_hp":[0.18]}
+        "cost": [0],
+        "cd": [22,19.5,17,14.5,12],
+        "program": {"delivery":"Custom","applies":"Enemies","effects":[]},
+        "stats": {},
+        "effects": [
+          {
+            "key": "courage",
+            "trigger": "OnKill",
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [
+              {"GainResists":{"limit":150,"per_stack":0.2}}
+            ]
+          },
+          {
+            "key": "guard",
+            "trigger": "OnRelease",
+            "target": "Owner",
+            "timing": "Duration",
+            "duration_ms": 750,
+            "stacking": {"scope":"Target","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [
+              {"Shield":{"kind":"All","amount":{"by_rank":[65,85,105,125,145],"bonus_hp":0.18}}},
+              {"ModifyStat":{"stat":"Tenacity","values":[0.6]}}
+            ]
+          },
+          {
+            "key": "reduction",
+            "trigger": "OnRelease",
+            "target": "Owner",
+            "timing": "Duration",
+            "duration_ms": 4000,
+            "stacking": {"scope":"Target","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [
+              {"ModifyStat":{"stat":"DamageReduction","values":[0.25,0.29,0.33,0.37,0.41]}}
+            ]
+          }
+        ]
       },
       {
         "name": "Judgment", "target": "SelfCast", "cast": 0,
-        "cost": [0], "cd": [9,8.25,7.5,6.75,6],
-        "program": {"delivery":"Custom","school":"None","applies":"Enemies","effects":[]},
-        "stats": {"radius":[325],"duration":[3],"spins":[7],"per_spin":[0.25],"recast":[1],"base":[4,7,10,13,16],"ad":[0.4,0.43,0.46,0.49,0.52],"bonus":[1.25],"threshold":[6],"shred":[0.25],"shred_duration":[6]}
+        "cost": [0],
+        "cd": [9,8.25,7.5,6.75,6],
+        "program": {"delivery":"Custom","applies":"Enemies","effects":[]},
+        "stats": {"crit_scale":[0.3],"radius":[325],"duration":[3],"spins":[7],"per_spin":[0.25],"recast":[1],"bonus":[1.25],"threshold":[6],"refresh_hit":[7]},
+        "effects": [
+          {
+            "key": "judgment_shred",
+            "trigger": "OnSpinThreshold",
+            "target": "EnemyHero",
+            "timing": "Duration",
+            "duration_ms": 6000,
+            "stacking": {"scope":"SourceTarget","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [
+              {"ModifyStat":{"stat":"ArmorReduction","values":[0.25]}}
+            ]
+          },
+          {
+            "key": "damage",
+            "trigger": "OnSpinHit",
+            "target": "AreaEnemies",
+            "timing": "Once",
+            "basic_effects": [
+              {"Damage":{"damage_type":"Physical","amount":{"by_rank":[4,7,10,13,16],"ad_by_rank":[0.4,0.43,0.46,0.49,0.52]}}}
+            ]
+          }
+        ]
       },
       {
         "name": "Demacian Justice", "target": "Enemy", "cast": 0.435,
         "target_kinds": ["Hero"],
-        "cost": [0], "cd": [120,100,80],
-        "program": {"delivery":"Custom","school":"None","applies":"Enemies","effects":[]},
-        "stats": {"range":[400],"base":[125,200,275],"missing":[0.25,0.3,0.35],"reveal":[1]}
+        "cost": [0],
+        "cd": [120,100,80],
+        "program": {"delivery":"Custom","applies":"Enemies","effects":[]},
+        "stats": {"range":[400]},
+        "effects": [
+          {
+            "key": "damage",
+            "trigger": "OnRelease",
+            "target": "EnemyHero",
+            "timing": "Once",
+            "basic_effects": [
+              {"Damage":{"damage_type":"True","amount":{"by_rank":[125,200,275],"missing_hp_by_rank":[0.25,0.3,0.35]}}}
+            ]
+          },
+          {
+            "key": "reveal",
+            "trigger": "OnCast",
+            "target": "EnemyHero",
+            "timing": "Duration",
+            "duration_ms": 1000,
+            "stacking": {"scope":"SourceTarget","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [
+              {"Control":{"kind":"Reveal"}}
+            ]
+          }
+        ]
       }
     ]
   },
@@ -79,34 +338,147 @@
     "spells": [
       {
         "name": "Double Strike", "target": "Passive", "cast": 0,
-        "cost": [0], "cd": [0],
-        "program": {"delivery":"Custom","school":"None","applies":"Enemies","effects":[]},
-        "stats": {"stacks":[3],"duration":[4],"ad":[0.5],"radius":[300],"delay_estimate":[0.15]}
+        "cost": [0],
+        "cd": [0],
+        "program": {"delivery":"Custom","applies":"Enemies","effects":[]},
+        "stats": {"radius":[300],"delay_estimate":[0.15]},
+        "effects": [
+          {
+            "key": "stacks",
+            "trigger": "OnBasicAttack",
+            "target": "Owner",
+            "timing": "Duration",
+            "duration_ms": 4000,
+            "stacking": {"scope":"Target","max":3,"on_reapply":"AddStackAndRefresh"},
+            "basic_effects": [
+              {"Counter":{}}
+            ]
+          },
+          {
+            "key": "second_strike",
+            "trigger": "OnMaxStacks",
+            "target": "HitTarget",
+            "timing": "Once",
+            "basic_effects": [
+              {"Damage":{"damage_type":"Physical","amount":{"ad":0.5}}}
+            ]
+          }
+        ]
       },
       {
         "name": "Alpha Strike", "target": "Enemy", "cast": 0,
-        "target_kinds": ["Hero", "Minion", "Monster", "Summon"],
-        "cost": [50,55,60,65,70], "cd": [20,19.5,19,18.5,18],
-        "program": {"delivery":"Custom","school":"None","applies":"Enemies","effects":[]},
-        "stats": {"range":[600],"radius":[600],"bounces":[4],"interval":[0.231],"offset":[75],"lock":[0.165],"base":[20,40,60,80,100],"ad":[0.6],"monster":[60,85,110,135,160],"repeat":[0.25],"on_hit":[0.75],"refund":[1]}
+        "target_kinds": ["Hero","Minion","Monster","Summon"],
+        "cost": [50,55,60,65,70],
+        "cd": [20,19.5,19,18.5,18],
+        "program": {"delivery":"Custom","applies":"Enemies","effects":[]},
+        "stats": {"crit_scale":[1],"range":[600],"radius":[600],"bounces":[4],"interval":[0.231],"offset":[75],"lock":[0.165],"repeat":[0.25],"on_hit":[0.75]},
+        "effects": [
+          {
+            "key": "damage",
+            "trigger": "OnMarkDetonate",
+            "target": "HitTarget",
+            "timing": "Once",
+            "basic_effects": [
+              {"Damage":{"damage_type":"Physical","amount":{"by_rank":[20,40,60,80,100],"ad":0.6,"monster_bonus_by_rank":[60,85,110,135,160]}}}
+            ]
+          },
+          {
+            "key": "cooldown",
+            "trigger": "OnBasicAttack",
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [
+              {"CooldownRefund":{"flat_ms":1000}}
+            ]
+          }
+        ]
       },
       {
         "name": "Meditate", "target": "SelfCast", "cast": 0,
-        "cost": [40], "cd": [10],
-        "program": {"delivery":"Custom","school":"None","applies":"Enemies","effects":[]},
-        "stats": {"duration":[4],"period":[0.5],"mana_pct":[0.06],"heal":[15,25,35,45,55],"ap":[0.125],"first":[0.7],"linger":[0.5],"reduction":[0.45,0.475,0.5,0.525,0.55],"tower":[0.5]}
+        "cost": [40],
+        "cd": [10],
+        "program": {"delivery":"Custom","applies":"Enemies","effects":[]},
+        "stats": {"mana_pct":[0.06]},
+        "effects": [
+          {
+            "key": "meditation",
+            "trigger": "OnChannel",
+            "target": "Owner",
+            "timing": "Periodic",
+            "duration_ms": 4000,
+            "first_pulse_ms": 500,
+            "interval_ms": 500,
+            "stacking": {"scope":"Target","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [
+              {"Heal":{"amount":{"by_rank":[15,25,35,45,55],"ap":0.125,"missing_hp_multiplier":1}}}
+            ]
+          },
+          {
+            "key": "defenses",
+            "trigger": "WhileChanneling",
+            "target": "Owner",
+            "timing": "Duration",
+            "duration_ms": 500,
+            "stacking": {"scope":"Target","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [
+              {"ModifyStat":{"stat":"DamageReduction","values":[0.45,0.475,0.5,0.525,0.55]}},
+              {"ModifyStat":{"stat":"InitialReduction","values":[0.7]}},
+              {"ModifyStat":{"stat":"TurretScale","values":[0.5]}}
+            ]
+          }
+        ]
       },
       {
         "name": "Wuju Style", "target": "SelfCast", "cast": 0,
-        "cost": [0], "cd": [14],
-        "program": {"delivery":"Custom","school":"None","applies":"Enemies","effects":[]},
-        "stats": {"duration":[5],"base":[20,25,30,35,40],"bad":[0.35]}
+        "cost": [0],
+        "cd": [14],
+        "program": {"delivery":"Custom","applies":"Enemies","effects":[]},
+        "stats": {},
+        "effects": [
+          {
+            "key": "wuju",
+            "trigger": "OnHit",
+            "target": "HitTarget",
+            "timing": "Duration",
+            "duration_ms": 5000,
+            "stacking": {"scope":"SourceTarget","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [
+              {"Damage":{"damage_type":"True","amount":{"by_rank":[20,25,30,35,40],"bonus_ad":0.35}}}
+            ]
+          }
+        ]
       },
       {
         "name": "Highlander", "target": "SelfCast", "cast": 0,
-        "cost": [100], "cd": [85],
-        "program": {"delivery":"Custom","school":"None","applies":"Enemies","effects":[]},
-        "stats": {"duration":[7],"refund":[0.7],"extend":[7],"attack_speed":[0.25,0.45,0.65],"haste":[0.4,0.5,0.6]}
+        "cost": [100],
+        "cd": [85],
+        "program": {"delivery":"Custom","applies":"Enemies","effects":[]},
+        "stats": {},
+        "effects": [
+          {
+            "key": "highlander",
+            "trigger": "OnRelease",
+            "target": "Owner",
+            "timing": "Duration",
+            "duration_ms": 7000,
+            "stacking": {"scope":"Target","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [
+              {"ModifyStat":{"stat":"MoveSpeed","values":[0.4,0.5,0.6]}},
+              {"ModifyStat":{"stat":"AttackSpeed","values":[0.25,0.45,0.65]}},
+              {"Control":{"kind":"SlowImmunity"}}
+            ]
+          },
+          {
+            "key": "takedown",
+            "trigger": "OnTakedown",
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [
+              {"CooldownRefund":{"fraction":0.7}},
+              {"ExtendDuration":{"ms":7000}}
+            ]
+          }
+        ]
       }
     ]
   },
@@ -116,33 +488,144 @@
     "spells": [
       {
         "name": "Essence Theft", "target": "Passive", "cast": 0,
-        "cost": [0], "cd": [0],
-        "program": {"delivery":"Custom","school":"None","applies":"Enemies","effects":[]},
-        "stats": {"stacks":[9],"heal":[35,38.53,42.06,45.59,49.12,52.65,56.18,59.71,63.24,66.76,70.29,73.82,77.35,80.88,84.41,87.94,91.47,95],"ap":[0.2],"champion":[75,80.29,85.59,90.88,96.18,101.47,106.76,112.06,117.35,122.65,127.94,133.24,138.53,143.82,149.12,154.41,159.71,165],"champion_ap":[0.3],"window":[3]}
+        "cost": [0],
+        "cd": [0],
+        "program": {"delivery":"Custom","applies":"Enemies","effects":[]},
+        "stats": {"window":[3]},
+        "effects": [
+          {
+            "key": "fragment",
+            "trigger": "OnMinionOrMonsterKill",
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [
+              {"Heal":{"amount":{"by_level":[35,38.53,42.06,45.59,49.12,52.65,56.18,59.71,63.24,66.76,70.29,73.82,77.35,80.88,84.41,87.94,91.47,95],"ap":0.2}}},
+              {"Threshold":{"hits":9}}
+            ]
+          },
+          {
+            "key": "champion_essence",
+            "trigger": "OnTakedown",
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [
+              {"Heal":{"amount":{"by_level":[75,80.29,85.59,90.88,96.18,101.47,106.76,112.06,117.35,122.65,127.94,133.24,138.53,143.82,149.12,154.41,159.71,165],"ap":0.3}}}
+            ]
+          }
+        ]
       },
       {
         "name": "Orb of Deception", "target": "Direction", "cast": 0.25,
-        "cost": [55,65,75,85,95], "cd": [7],
-        "program": {"delivery":"Return","school":"Magic","applies":"Enemies","effects":["TrueReturn"]},
-        "stats": {"range":[900],"radius":[100],"speed":[1550],"return_min":[60],"return_max":[2600],"return_accel_estimate":[5100],"base":[35,60,85,110,135],"ap":[0.5]}
+        "cost": [55,65,75,85,95],
+        "cd": [7],
+        "program": {"delivery":"Return","applies":"Enemies","effects":[]},
+        "stats": {"range":[900],"radius":[100],"speed":[1550],"return_min":[60],"return_max":[2600],"return_accel_estimate":[5100]},
+        "effects": [
+          {
+            "key": "damage",
+            "trigger": "OnProjectileHit",
+            "target": "HitTarget",
+            "timing": "Once",
+            "basic_effects": [
+              {"Damage":{"damage_type":"Magic","amount":{"by_rank":[35,60,85,110,135],"ap":0.5}}}
+            ]
+          },
+          {
+            "key": "return",
+            "trigger": "OnReturnHit",
+            "target": "HitTarget",
+            "timing": "Once",
+            "basic_effects": [
+              {"ConvertDamage":{"damage_type":"True"}}
+            ]
+          }
+        ]
       },
       {
         "name": "Fox-Fire", "target": "SelfCast", "cast": 0,
-        "cost": [30], "cd": [9,8,7,6,5],
-        "program": {"delivery":"Custom","school":"None","applies":"Enemies","effects":[]},
-        "stats": {"haste":[0.4],"duration":[2],"orbit":[2.5],"delay":[0.25],"fallback":[0.4],"radius":[550],"priority_range":[725],"origin":[150],"speed":[1400],"count":[3],"repeat":[0.4],"base":[40,60,80,100,120],"ap":[0.4],"minion_hp":[0.2],"minion_multiplier":[2],"attack_window":[3]}
+        "cost": [30],
+        "cd": [9,8,7,6,5],
+        "program": {"delivery":"Custom","applies":"Enemies","effects":[]},
+        "stats": {"orbit":[2.5],"delay":[0.25],"fallback":[0.4],"radius":[550],"priority_range":[725],"origin":[150],"speed":[1400],"count":[3],"repeat":[0.4],"minion_hp":[0.2],"minion_multiplier":[2],"attack_window":[3]},
+        "effects": [
+          {
+            "key": "damage",
+            "trigger": "OnProjectileHit",
+            "target": "HitTarget",
+            "timing": "Once",
+            "basic_effects": [
+              {"Damage":{"damage_type":"Magic","amount":{"by_rank":[40,60,80,100,120],"ap":0.4}}}
+            ]
+          },
+          {
+            "key": "haste",
+            "trigger": "OnRelease",
+            "target": "Owner",
+            "timing": "Duration",
+            "duration_ms": 2000,
+            "stacking": {"scope":"Target","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [
+              {"ModifyStat":{"stat":"DecayingMoveSpeed","values":[0.4]}}
+            ]
+          }
+        ]
       },
       {
         "name": "Charm", "target": "Direction", "cast": 0.25,
-        "cost": [60], "cd": [12],
-        "program": {"delivery":"Line","school":"Magic","applies":"Enemies","effects":["Charm","Slow"]},
-        "stats": {"range":[1000],"radius":[60],"speed":[1550],"contacts":[1],"base":[80,120,160,200,240],"ap":[0.85],"slow":[0.65],"duration":[1.2,1.35,1.5,1.65,1.8]}
+        "cost": [60],
+        "cd": [12],
+        "program": {"delivery":"Projectile","applies":"Enemies","effects":[]},
+        "stats": {"range":[1000],"radius":[60],"speed":[1550],"contacts":[1]},
+        "effects": [
+          {
+            "key": "damage",
+            "trigger": "OnProjectileHit",
+            "target": "HitTarget",
+            "timing": "Once",
+            "basic_effects": [
+              {"Damage":{"damage_type":"Magic","amount":{"by_rank":[80,120,160,200,240],"ap":0.85}}}
+            ]
+          },
+          {
+            "key": "charm",
+            "trigger": "OnSpellHit",
+            "target": "HitTarget",
+            "timing": "Duration",
+            "duration_by_rank_ms": [1200,1350,1500,1650,1800],
+            "stacking": {"scope":"Independent","max":1,"on_reapply":"NewInstance"},
+            "basic_effects": [
+              {"ModifyStat":{"stat":"Slow","values":[0.65]}},
+              {"Control":{"kind":"Charm"}}
+            ]
+          }
+        ]
       },
       {
         "name": "Spirit Rush", "target": "Ground", "cast": 0,
-        "cost": [100], "cd": [140,120,100],
-        "program": {"delivery":"Custom","school":"None","applies":"Enemies","effects":[]},
-        "stats": {"range":[500],"radius":[600],"dash":[1200],"speed":[1400],"count":[3],"charges":[2],"limit":[3],"window":[15],"period":[1],"extend":[10],"base":[75,125,175],"ap":[0.35]}
+        "cost": [100],
+        "cd": [140,120,100],
+        "program": {"delivery":"Custom","applies":"Enemies","effects":[]},
+        "stats": {"range":[500],"radius":[600],"dash":[1200],"speed":[1400],"count":[3],"charges":[2],"limit":[3],"window":[15],"period":[1]},
+        "effects": [
+          {
+            "key": "damage",
+            "trigger": "OnProjectileHit",
+            "target": "HitTarget",
+            "timing": "Once",
+            "basic_effects": [
+              {"Damage":{"damage_type":"Magic","amount":{"by_rank":[75,125,175],"ap":0.35}}}
+            ]
+          },
+          {
+            "key": "extra_cast",
+            "trigger": "OnTakedown",
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [
+              {"ExtendDuration":{"ms":10000}}
+            ]
+          }
+        ]
       }
     ]
   },
@@ -152,33 +635,175 @@
     "spells": [
       {
         "name": "Sunlight", "target": "Passive", "cast": 0,
-        "cost": [0], "cd": [0],
-        "program": {"delivery":"Custom","school":"None","applies":"Enemies","effects":[]},
-        "stats": {"duration":[2.5],"base":[32,39,46,53,60,67,74,81,88,95,102,109,116,123,130,137,144,151]}
+        "cost": [0],
+        "cd": [0],
+        "program": {"delivery":"Custom","applies":"Enemies","effects":[]},
+        "stats": {},
+        "effects": [
+          {
+            "key": "sunlight",
+            "trigger": "OnMark",
+            "target": "HitTarget",
+            "timing": "Duration",
+            "duration_ms": 2500,
+            "stacking": {"scope":"SourceTarget","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [
+              {"Damage":{"damage_type":"Magic","amount":{"by_level":[32,39,46,53,60,67,74,81,88,95,102,109,116,123,130,137,144,151]}}}
+            ]
+          }
+        ]
       },
       {
         "name": "Shield of Daybreak", "target": "SelfCast", "cast": 0,
-        "cost": [30,35,40,45,50], "cd": [5],
-        "program": {"delivery":"Empower","school":"Magic","applies":"Enemies","effects":["Stun"]},
-        "stats": {"duration":[6],"range_bonus":[50],"base":[10,35,60,85,110],"ap":[0.3],"stun":[1]}
+        "cost": [30,35,40,45,50],
+        "cd": [5],
+        "program": {"delivery":"Empower","applies":"Enemies","effects":[]},
+        "stats": {"range_bonus":[50]},
+        "effects": [
+          {
+            "key": "empowered_attack",
+            "trigger": "OnNextAttack",
+            "target": "HitTarget",
+            "timing": "Duration",
+            "duration_ms": 6000,
+            "stacking": {"scope":"SourceTarget","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [
+              {"Damage":{"damage_type":"Magic","amount":{"by_rank":[10,35,60,85,110],"ap":0.3}}}
+            ]
+          },
+          {
+            "key": "stun",
+            "trigger": "OnSpellHit",
+            "target": "HitTarget",
+            "timing": "Duration",
+            "duration_ms": 1000,
+            "stacking": {"scope":"Independent","max":1,"on_reapply":"NewInstance"},
+            "basic_effects": [
+              {"Control":{"kind":"Stun"}}
+            ]
+          }
+        ]
       },
       {
         "name": "Eclipse", "target": "SelfCast", "cast": 0,
-        "cost": [60], "cd": [14,13,12,11,10],
-        "program": {"delivery":"Custom","school":"None","applies":"Enemies","effects":[]},
-        "stats": {"radius":[450],"duration":[3],"extend":[3],"flat":[8,12,16,20,24],"cap":[0.5],"resist":[20,27.5,35,42.5,50],"ratio":[0.2],"base":[55,85,115,145,175],"ap":[0.4]}
+        "cost": [60],
+        "cd": [14,13,12,11,10],
+        "program": {"delivery":"Custom","applies":"Enemies","effects":[]},
+        "stats": {"radius":[450]},
+        "effects": [
+          {
+            "key": "defenses",
+            "trigger": "OnRelease",
+            "target": "Owner",
+            "timing": "Duration",
+            "duration_ms": 3000,
+            "stacking": {"scope":"Target","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [
+              {"ModifyStat":{"stat":"Resistances","values":[20,27.5,35,42.5,50]}},
+              {"ModifyStat":{"stat":"BonusResistRatio","values":[0.2]}},
+              {"ModifyStat":{"stat":"FlatReduction","values":[8,12,16,20,24]}},
+              {"ModifyStat":{"stat":"ReductionLimit","values":[0.5]}}
+            ]
+          },
+          {
+            "key": "damage",
+            "trigger": "OnAreaHit",
+            "target": "AreaEnemies",
+            "timing": "Once",
+            "basic_effects": [
+              {"Damage":{"damage_type":"Magic","amount":{"by_rank":[55,85,115,145,175],"ap":0.4}}}
+            ]
+          },
+          {
+            "key": "extension",
+            "trigger": "OnHit",
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [
+              {"ExtendDuration":{"ms":3000}}
+            ]
+          }
+        ]
       },
       {
         "name": "Zenith Blade", "target": "Direction", "cast": 0.25,
-        "cost": [40,45,50,55,60], "cd": [12,10.5,9,7.5,6],
-        "program": {"delivery":"Line","school":"Magic","applies":"Enemies","effects":["FollowLast"]},
-        "stats": {"range":[900],"radius":[70],"speed":[2000],"base":[50,90,130,170,210],"ap":[0.4],"offset":[225],"root":[0.5],"dash_estimate":[2000]}
+        "cost": [40,45,50,55,60],
+        "cd": [12,10.5,9,7.5,6],
+        "program": {"delivery":"Projectile","applies":"Enemies","effects":["FollowLast"]},
+        "stats": {"range":[900],"radius":[70],"speed":[2000],"offset":[225],"dash_estimate":[2000]},
+        "effects": [
+          {
+            "key": "damage",
+            "trigger": "OnProjectileHit",
+            "target": "HitTarget",
+            "timing": "Once",
+            "basic_effects": [
+              {"Damage":{"damage_type":"Magic","amount":{"by_rank":[50,90,130,170,210],"ap":0.4}}}
+            ]
+          },
+          {
+            "key": "last_root",
+            "trigger": "OnLastChampionHit",
+            "target": "EnemyHero",
+            "timing": "Duration",
+            "duration_ms": 500,
+            "stacking": {"scope":"Independent","max":1,"on_reapply":"NewInstance"},
+            "basic_effects": [
+              {"Control":{"kind":"Root"}}
+            ]
+          }
+        ]
       },
       {
         "name": "Solar Flare", "target": "Ground", "cast": 0.25,
-        "cost": [100], "cd": [90,75,60],
-        "program": {"delivery":"Circle","school":"Magic","applies":"Enemies","effects":["Slow","CenterStun","Vision"]},
-        "stats": {"range":[1200],"radius":[325],"inner":[100],"sight":[800],"sight_linger":[3],"delay":[0.625],"slow":[0.8],"duration":[1.75],"stun":[1.75],"base":[150,225,300],"ap":[0.8]}
+        "cost": [100],
+        "cd": [90,75,60],
+        "program": {"delivery":"Circle","applies":"Enemies","effects":["Vision"]},
+        "stats": {"range":[1200],"radius":[325],"inner":[100],"delay":[0.625]},
+        "effects": [
+          {
+            "key": "damage",
+            "trigger": "OnAreaHit",
+            "target": "AreaEnemies",
+            "timing": "Once",
+            "basic_effects": [
+              {"Damage":{"damage_type":"Magic","amount":{"by_rank":[150,225,300],"ap":0.8}}}
+            ]
+          },
+          {
+            "key": "slow",
+            "trigger": "OnSpellHit",
+            "target": "HitTarget",
+            "timing": "Duration",
+            "duration_ms": 1750,
+            "stacking": {"scope":"SourceTarget","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [
+              {"ModifyStat":{"stat":"Slow","values":[0.8]}}
+            ]
+          },
+          {
+            "key": "center_stun",
+            "trigger": "OnCenterHit",
+            "target": "HitTarget",
+            "timing": "Duration",
+            "duration_ms": 1750,
+            "stacking": {"scope":"Independent","max":1,"on_reapply":"NewInstance"},
+            "basic_effects": [
+              {"Control":{"kind":"Stun"}}
+            ]
+          },
+          {
+            "key": "vision",
+            "trigger": "OnRelease",
+            "target": "Ground",
+            "timing": "Duration",
+            "duration_ms": 3000,
+            "stacking": {"scope":"SourceTarget","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [
+              {"Vision":{"radius":800}}
+            ]
+          }
+        ]
       }
     ]
   },
@@ -188,33 +813,146 @@
     "spells": [
       {
         "name": "Rising Spell Force", "target": "Passive", "cast": 0,
-        "cost": [0], "cd": [0],
-        "program": {"delivery":"Custom","school":"None","applies":"Enemies","effects":[]},
-        "stats": {"duration":[6],"max":[5],"attack_speed":[0.1]}
+        "cost": [0],
+        "cd": [0],
+        "program": {"delivery":"Custom","applies":"Enemies","effects":[]},
+        "stats": {},
+        "effects": [
+          {
+            "key": "attack_speed",
+            "trigger": "OnSpellHit",
+            "target": "Owner",
+            "timing": "Duration",
+            "duration_ms": 6000,
+            "stacking": {"scope":"Target","max":5,"on_reapply":"AddStackAndRefresh"},
+            "basic_effects": [
+              {"ModifyStat":{"stat":"AttackSpeed","values":[0.1]}}
+            ]
+          }
+        ]
       },
       {
         "name": "Mystic Shot", "target": "Direction", "cast": 0.25,
-        "cost": [28,31,34,37,40], "cd": [5.5,5.25,5,4.75,4.5],
-        "program": {"delivery":"Line","school":"Physical","applies":"Enemies","effects":["OnHit","RefundAll"]},
-        "stats": {"range":[1200],"radius":[60],"speed":[2000],"contacts":[1],"queue":[0.05],"base":[20,45,70,95,120],"ad":[1.3],"ap":[0.4],"refund":[1.5]}
+        "cost": [28,31,34,37,40],
+        "cd": [5.5,5.25,5,4.75,4.5],
+        "program": {"delivery":"Projectile","applies":"Enemies","effects":["OnHit"]},
+        "stats": {"range":[1200],"radius":[60],"speed":[2000],"contacts":[1],"queue":[0.05]},
+        "effects": [
+          {
+            "key": "damage",
+            "trigger": "OnProjectileHit",
+            "target": "HitTarget",
+            "timing": "Once",
+            "basic_effects": [
+              {"Damage":{"damage_type":"Physical","amount":{"by_rank":[20,45,70,95,120],"ad":1.3,"ap":0.4}}}
+            ]
+          },
+          {
+            "key": "refund",
+            "trigger": "OnSpellHit",
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [
+              {"CooldownRefund":{"flat_ms":1500}}
+            ]
+          }
+        ]
       },
       {
         "name": "Essence Flux", "target": "Direction", "cast": 0.25,
-        "cost": [50], "cd": [8],
-        "program": {"delivery":"Line","school":"Magic","applies":"Major","effects":["Flux"]},
-        "stats": {"range":[1200],"radius":[80],"speed":[1700],"contacts":[1],"duration":[4],"queue":[0.5],"base":[80,135,190,245,300],"bad":[1.15],"ap":[1],"mana_refund":[60]}
+        "cost": [50],
+        "cd": [8],
+        "program": {"delivery":"Projectile","applies":"Major","effects":["Flux"]},
+        "stats": {"range":[1200],"radius":[80],"speed":[1700],"contacts":[1],"queue":[0.5]},
+        "effects": [
+          {
+            "key": "flux",
+            "trigger": "OnMark",
+            "target": "HitTarget",
+            "timing": "Duration",
+            "duration_ms": 4000,
+            "stacking": {"scope":"SourceTarget","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [
+              {"Damage":{"damage_type":"Magic","amount":{"by_rank":[80,135,190,245,300],"ap":1,"bonus_ad":1.15}}}
+            ]
+          },
+          {
+            "key": "mana",
+            "trigger": "OnSpellDetonate",
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [
+              {"RestoreMana":{"amount":60,"refund_cost":true}}
+            ]
+          }
+        ]
       },
       {
         "name": "Arcane Shift", "target": "Ground", "cast": 0.25,
-        "cost": [70], "cd": [26,23,20,17,14],
-        "program": {"delivery":"Blink","school":"Magic","applies":"Enemies","effects":["Reveal"]},
-        "stats": {"range":[475],"radius":[750],"speed":[2000],"queue":[0.5],"base":[80,130,180,230,280],"bad":[0.6],"ap":[0.75],"reveal":[1]}
+        "cost": [70],
+        "cd": [26,23,20,17,14],
+        "program": {"delivery":"Blink","applies":"Enemies","effects":[]},
+        "stats": {"range":[475],"radius":[750],"speed":[2000],"queue":[0.5]},
+        "effects": [
+          {
+            "key": "damage",
+            "trigger": "OnProjectileHit",
+            "target": "HitTarget",
+            "timing": "Once",
+            "basic_effects": [
+              {"Damage":{"damage_type":"Magic","amount":{"by_rank":[80,130,180,230,280],"ap":0.75,"bonus_ad":0.6}}}
+            ]
+          },
+          {
+            "key": "reveal",
+            "trigger": "OnSpellHit",
+            "target": "HitTarget",
+            "timing": "Duration",
+            "duration_ms": 1000,
+            "stacking": {"scope":"SourceTarget","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [
+              {"Control":{"kind":"Reveal"}}
+            ]
+          }
+        ]
       },
       {
         "name": "Trueshot Barrage", "target": "Direction", "cast": 1,
-        "cost": [100], "cd": [120,105,90],
-        "program": {"delivery":"Line","school":"Magic","applies":"Enemies","effects":["SightTrail","SmallDamage"]},
-        "stats": {"range":[22000],"radius":[160],"speed":[2000],"queue":[0.5],"base":[350,600,850],"bad":[1.1],"ap":[1.2],"small":[150,225,300],"small_bad":[1],"small_ap":[1.1],"sight_estimate":[300],"sight_duration_estimate":[0.3]}
+        "cost": [100],
+        "cd": [120,105,90],
+        "program": {"delivery":"Projectile","applies":"Enemies","effects":["SightTrail"]},
+        "stats": {"range":[22000],"radius":[160],"speed":[2000],"queue":[0.5]},
+        "effects": [
+          {
+            "key": "damage",
+            "trigger": "OnProjectileHit",
+            "target": "HitTarget",
+            "timing": "Once",
+            "basic_effects": [
+              {"Damage":{"damage_type":"Magic","amount":{"by_rank":[350,600,850],"bonus_ad":1.1,"ap":1.2}}}
+            ]
+          },
+          {
+            "key": "minor_damage",
+            "trigger": "OnMinorHit",
+            "target": "HitTarget",
+            "timing": "Once",
+            "basic_effects": [
+              {"Damage":{"damage_type":"Magic","amount":{"by_rank":[150,225,300],"bonus_ad":1,"ap":1.1}}}
+            ]
+          },
+          {
+            "key": "trail",
+            "trigger": "OnTrail",
+            "target": "Ground",
+            "timing": "Duration",
+            "duration_ms": 300,
+            "stacking": {"scope":"SourceTarget","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [
+              {"Vision":{"radius":300}}
+            ]
+          }
+        ]
       }
     ]
   },
@@ -224,34 +962,201 @@
     "spells": [
       {
         "name": "Hemorrhage", "target": "Passive", "cast": 0,
-        "cost": [0], "cd": [0],
-        "program": {"delivery":"Custom","school":"None","applies":"Enemies","effects":[]},
-        "stats": {"duration":[5],"stacks":[5],"period":[1.25],"base":[3.25,3.5,3.75,4,4.25,4.5,4.75,5,5.25,5.5,5.75,6,6.25,6.5,6.75,7,7.25,7.5],"bad":[0.0625],"monster":[2.5],"might":[30,35,40,45,50,55,60,65,70,75,85,95,105,130,155,180,205,230]}
+        "cost": [0],
+        "cd": [0],
+        "program": {"delivery":"Custom","applies":"Enemies","effects":[]},
+        "stats": {},
+        "effects": [
+          {
+            "key": "bleed",
+            "trigger": "OnBleedHit",
+            "target": "HitTarget",
+            "timing": "Periodic",
+            "duration_ms": 5000,
+            "stacking": {"scope":"SourceTarget","max":5,"on_reapply":"AddStackAndRefresh"},
+            "interval_ms": 1250,
+            "first_pulse_ms": 1250,
+            "basic_effects": [
+              {"Damage":{"damage_type":"Physical","amount":{"by_level":[3.25,3.5,3.75,4,4.25,4.5,4.75,5,5.25,5.5,5.75,6,6.25,6.5,6.75,7,7.25,7.5],"bonus_ad":0.0625,"per_stack":true,"monster_multiplier":2.5}}}
+            ]
+          },
+          {
+            "key": "noxian_might",
+            "trigger": "OnFullBleedOrExecution",
+            "target": "Owner",
+            "timing": "Duration",
+            "duration_ms": 5000,
+            "stacking": {"scope":"Target","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [
+              {"ModifyStat":{"stat":"AttackDamageBonus","values":[30,35,40,45,50,55,60,65,70,75,85,95,105,130,155,180,205,230]}},
+              {"ApplyMaxStacks":{"effect_ref":"bleed"}}
+            ]
+          }
+        ]
       },
       {
-        "name": "Decimate", "target": "SelfCast", "cast": 0, "indicator": "ring",
-        "cost": [25,30,35,40,45], "cd": [9,7.75,6.5,5.25,4],
-        "program": {"delivery":"Custom","school":"None","applies":"Enemies","effects":[]},
-        "stats": {"radius":[460],"inner":[240],"ghost":[1],"delay":[0.75],"handle":[0.35],"base":[50,80,110,140,170],"ad":[1,1.1,1.2,1.3,1.4],"heal":[0.17],"heal_cap":[3]}
+        "name": "Decimate", "target": "SelfCast", "cast": 0,
+        "indicator": "ring",
+        "cost": [25,30,35,40,45],
+        "cd": [9,7.75,6.5,5.25,4],
+        "program": {"delivery":"Custom","applies":"Enemies","effects":[]},
+        "stats": {"radius":[460],"inner":[240],"delay":[0.75],"handle":[0.35]},
+        "effects": [
+          {
+            "key": "damage",
+            "trigger": "OnAreaHit",
+            "target": "AreaEnemies",
+            "timing": "Once",
+            "basic_effects": [
+              {"Damage":{"damage_type":"Physical","amount":{"by_rank":[50,80,110,140,170],"ad_by_rank":[1,1.1,1.2,1.3,1.4]}}}
+            ]
+          },
+          {
+            "key": "heal",
+            "trigger": "OnOuterHit",
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [
+              {"Heal":{"amount":{"missing_hp_by_rank":[0.17]}}},
+              {"TargetCap":{"max":3}}
+            ]
+          },
+          {
+            "key": "ghost",
+            "trigger": "OnRelease",
+            "target": "Owner",
+            "timing": "Duration",
+            "duration_ms": 1000,
+            "stacking": {"scope":"Independent","max":1,"on_reapply":"NewInstance"},
+            "basic_effects": [
+              {"Control":{"kind":"Ghost"}}
+            ]
+          }
+        ]
       },
       {
         "name": "Crippling Strike", "target": "SelfCast", "cast": 0,
-        "cost": [40], "cd": [5],
-        "program": {"delivery":"Empower","school":"Physical","applies":"Enemies","effects":["Slow"]},
-        "stats": {"duration":[4],"range_bonus":[25],"ad":[0.4,0.45,0.5,0.55,0.6],"slow":[0.9],"slow_time":[1],"refund":[0.5]}
+        "cost": [40],
+        "cd": [5],
+        "program": {"delivery":"Empower","applies":"Enemies","effects":[]},
+        "stats": {"range_bonus":[25]},
+        "effects": [
+          {
+            "key": "empowered_attack",
+            "trigger": "OnNextAttack",
+            "target": "HitTarget",
+            "timing": "Duration",
+            "duration_ms": 4000,
+            "stacking": {"scope":"SourceTarget","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [
+              {"Damage":{"damage_type":"Physical","amount":{"ad_by_rank":[0.4,0.45,0.5,0.55,0.6]}}}
+            ]
+          },
+          {
+            "key": "slow",
+            "trigger": "OnSpellHit",
+            "target": "HitTarget",
+            "timing": "Duration",
+            "duration_ms": 1000,
+            "stacking": {"scope":"SourceTarget","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [
+              {"ModifyStat":{"stat":"Slow","values":[0.9]}}
+            ]
+          },
+          {
+            "key": "refund",
+            "trigger": "OnKill",
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [
+              {"CooldownRefund":{"fraction":0.5}},
+              {"RestoreMana":{"amount":0,"refund_cost":true}}
+            ]
+          }
+        ]
       },
       {
-        "name": "Apprehend", "target": "Direction", "cast": 0.25, "indicator": "cone",
-        "cost": [70,60,50,40,30], "cd": [26,23.5,21,18.5,16],
-        "program": {"delivery":"Custom","school":"None","applies":"Enemies","effects":[]},
-        "stats": {"radius":[535],"angle":[50],"pen":[0.2,0.25,0.3,0.35,0.4],"slow":[0.4],"duration":[1],"sight":[1],"rebound":[150],"lock":[0.4],"pull_estimate":[0.25]}
+        "name": "Apprehend", "target": "Direction", "cast": 0.25,
+        "indicator": "cone",
+        "cost": [70,60,50,40,30],
+        "cd": [26,23.5,21,18.5,16],
+        "program": {"delivery":"Custom","applies":"Enemies","effects":[]},
+        "stats": {"radius":[535],"angle":[50],"rebound":[150],"lock":[0.4],"pull_estimate":[0.25]},
+        "effects": [
+          {
+            "key": "penetration",
+            "trigger": "OnStats",
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [
+              {"ModifyStat":{"stat":"ArmorPenetration","values":[0.2,0.25,0.3,0.35,0.4]}}
+            ]
+          },
+          {
+            "key": "slow",
+            "trigger": "OnPull",
+            "target": "HitTarget",
+            "timing": "Duration",
+            "duration_ms": 1000,
+            "stacking": {"scope":"SourceTarget","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [
+              {"ModifyStat":{"stat":"Slow","values":[0.4]}}
+            ]
+          },
+          {
+            "key": "vision",
+            "trigger": "OnRelease",
+            "target": "Ground",
+            "timing": "Duration",
+            "duration_ms": 1000,
+            "stacking": {"scope":"SourceTarget","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [
+              {"Vision":{"radius":267.5}}
+            ]
+          }
+        ]
       },
       {
         "name": "Noxian Guillotine", "target": "Enemy", "cast": 0.3667,
         "target_kinds": ["Hero"],
-        "cost": [100,100,0], "cd": [120,100,80],
-        "program": {"delivery":"Custom","school":"None","applies":"Enemies","effects":[]},
-        "stats": {"range":[475],"base":[125,250,375],"bad":[0.75],"per_stack":[0.2],"sight":[2.5],"threshold":[0.15],"window":[20],"fear":[3],"slow":[0.99],"fear_radius_estimate":[400],"lock":[0.25]}
+        "cost": [100,100,0],
+        "cd": [120,100,80],
+        "program": {"delivery":"Custom","applies":"Enemies","effects":[]},
+        "stats": {"range":[475],"per_stack":[0.2],"threshold":[0.15],"window":[20],"fear_radius_estimate":[400],"lock":[0.25]},
+        "effects": [
+          {
+            "key": "damage",
+            "trigger": "OnRelease",
+            "target": "EnemyHero",
+            "timing": "Once",
+            "basic_effects": [
+              {"Damage":{"damage_type":"True","amount":{"by_rank":[125,250,375],"bonus_ad":0.75}}}
+            ]
+          },
+          {
+            "key": "reveal",
+            "trigger": "OnCast",
+            "target": "EnemyHero",
+            "timing": "Duration",
+            "duration_ms": 2500,
+            "stacking": {"scope":"SourceTarget","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [
+              {"Control":{"kind":"Reveal"}}
+            ]
+          },
+          {
+            "key": "fear",
+            "trigger": "OnExecution",
+            "target": "AreaEnemies",
+            "timing": "Duration",
+            "duration_ms": 3000,
+            "stacking": {"scope":"SourceTarget","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [
+              {"Control":{"kind":"Fear"}},
+              {"ModifyStat":{"stat":"Slow","values":[0.99]}}
+            ]
+          }
+        ]
       }
     ]
   },
@@ -261,34 +1166,193 @@
     "spells": [
       {
         "name": "Blast Shield", "target": "Passive", "cast": 0,
-        "cost": [0], "cd": [16,15.5,15,14.5,14,13.5,13,12.5,12],
-        "program": {"delivery":"Custom","school":"None","applies":"Enemies","effects":[]},
-        "stats": {"pct":[0.1],"duration":[3],"reduction":[4]}
+        "cost": [0],
+        "cd": [16,15.5,15,14.5,14,13.5,13,12.5,12],
+        "program": {"delivery":"Custom","applies":"Enemies","effects":[]},
+        "stats": {},
+        "effects": [
+          {
+            "key": "shield",
+            "trigger": "OnSpellHit",
+            "target": "Owner",
+            "timing": "Duration",
+            "duration_ms": 3000,
+            "stacking": {"scope":"Target","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [
+              {"Shield":{"kind":"All","amount":{"owner_max_hp":0.1}}}
+            ]
+          },
+          {
+            "key": "refund",
+            "trigger": "OnMaxStacks",
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [
+              {"CooldownRefund":{"flat_ms":4000}}
+            ]
+          }
+        ]
       },
       {
         "name": "Vault Breaker", "target": "Direction", "cast": 0,
-        "cost": [50,60,70,80,90], "cd": [12,10.5,9,7.5,6],
-        "program": {"delivery":"Custom","school":"None","applies":"Enemies","effects":[]},
-        "stats": {"range":[725],"minimum":[250],"radius":[55],"speed":[1450],"speed_up":[90],"charge":[1.25],"duration":[4],"slow":[0.15],"refund":[0.5],"interrupt":[3],"mult":[1.5],"base":[40,60,80,100,120],"bad":[0.6],"knock":[0.75],"offset_estimate":[200]}
+        "cost": [50,60,70,80,90],
+        "cd": [12,10.5,9,7.5,6],
+        "program": {"delivery":"Custom","applies":"Enemies","effects":[]},
+        "stats": {"range":[725],"minimum":[250],"radius":[55],"speed":[1450],"speed_up":[90],"charge":[1.25],"interrupt":[3],"mult":[1.5],"offset_estimate":[200]},
+        "effects": [
+          {
+            "key": "damage",
+            "trigger": "OnDashHit",
+            "target": "HitTarget",
+            "timing": "Once",
+            "basic_effects": [
+              {"Damage":{"damage_type":"Physical","amount":{"by_rank":[40,60,80,100,120],"bonus_ad":0.6}}}
+            ]
+          },
+          {
+            "key": "charge",
+            "trigger": "OnChannel",
+            "target": "Owner",
+            "timing": "Duration",
+            "duration_ms": 4000,
+            "stacking": {"scope":"Target","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [
+              {"ModifyStat":{"stat":"Slow","values":[0.15]}}
+            ]
+          },
+          {
+            "key": "knock",
+            "trigger": "OnDashHit",
+            "target": "HitTarget",
+            "timing": "Duration",
+            "duration_ms": 750,
+            "stacking": {"scope":"Independent","max":1,"on_reapply":"NewInstance"},
+            "basic_effects": [
+              {"Control":{"kind":"KnockUp"}}
+            ]
+          },
+          {
+            "key": "refund",
+            "trigger": "OnInterrupted",
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [
+              {"RefundManaFraction":{"fraction":0.5}}
+            ]
+          }
+        ]
       },
       {
         "name": "Denting Blows", "target": "Passive", "cast": 0,
-        "cost": [0], "cd": [0],
-        "program": {"delivery":"Custom","school":"None","applies":"Enemies","effects":[]},
-        "stats": {"duration":[4],"stacks":[3],"cap":[300],"shred":[0.2],"percent":[0.04,0.05,0.06,0.07,0.08],"ratio":[0.00035],"attack_speed":[0.3,0.35,0.4,0.45,0.5]}
+        "cost": [0],
+        "cd": [0],
+        "program": {"delivery":"Custom","applies":"Enemies","effects":[]},
+        "stats": {},
+        "effects": [
+          {
+            "key": "dent",
+            "trigger": "OnHit",
+            "target": "HitTarget",
+            "timing": "Duration",
+            "duration_ms": 4000,
+            "stacking": {"scope":"SourceTarget","max":3,"on_reapply":"AddStackAndRefresh"},
+            "basic_effects": [
+              {"Counter":{}}
+            ]
+          },
+          {
+            "key": "damage",
+            "trigger": "OnMaxStacks",
+            "target": "HitTarget",
+            "timing": "Once",
+            "basic_effects": [
+              {"Damage":{"damage_type":"Physical","amount":{"max_hp_by_rank":[0.04,0.05,0.06,0.07,0.08],"hp_per_bonus_ad":0.00035,"non_hero_cap":300}}}
+            ]
+          },
+          {
+            "key": "armor",
+            "trigger": "OnMaxStacks",
+            "target": "HitTarget",
+            "timing": "Duration",
+            "duration_ms": 4000,
+            "stacking": {"scope":"SourceTarget","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [
+              {"ModifyStat":{"stat":"ArmorReduction","values":[0.2]}}
+            ]
+          },
+          {
+            "key": "haste",
+            "trigger": "OnMaxStacks",
+            "target": "Owner",
+            "timing": "Duration",
+            "duration_ms": 4000,
+            "stacking": {"scope":"Target","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [
+              {"ModifyStat":{"stat":"AttackSpeed","values":[0.3,0.35,0.4,0.45,0.5]}}
+            ]
+          }
+        ]
       },
       {
         "name": "Relentless Force", "target": "SelfCast", "cast": 0,
-        "cost": [26,32,38,44,50], "cd": [1],
-        "program": {"delivery":"Empower","school":"Physical","applies":"Enemies","effects":["Cone"]},
-        "stats": {"recharge":[12,11,10,9,8],"radius":[600],"duration":[6],"range_bonus":[50],"charges":[2],"base":[10,35,60,85,110],"ad":[1.1],"ap":[1],"angle_estimate":[70]}
+        "cost": [26,32,38,44,50],
+        "cd": [1],
+        "program": {"delivery":"Empower","applies":"Enemies","effects":["Cone"]},
+        "stats": {"recharge":[12,11,10,9,8],"radius":[600],"range_bonus":[50],"charges":[2],"angle_estimate":[70]},
+        "effects": [
+          {
+            "key": "empowered_attack",
+            "trigger": "OnNextAttack",
+            "target": "HitTarget",
+            "timing": "Duration",
+            "duration_ms": 6000,
+            "stacking": {"scope":"SourceTarget","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [
+              {"Damage":{"damage_type":"Physical","amount":{"by_rank":[10,35,60,85,110],"ad":1.1,"ap":1}}}
+            ]
+          }
+        ]
       },
       {
         "name": "Cease and Desist", "target": "Enemy", "cast": 0.25,
         "target_kinds": ["Hero"],
-        "cost": [100], "cd": [140,115,90],
-        "program": {"delivery":"Custom","school":"None","applies":"Enemies","effects":[]},
-        "stats": {"range":[800],"speed":[800],"distance":[300],"grab":[1.05],"knock":[1.3],"delay":[0.75],"base":[150,250,350],"bad":[0.9],"aside":[350],"displace":[0.25],"stun":[0.75]}
+        "cost": [100],
+        "cd": [140,115,90],
+        "program": {"delivery":"Custom","applies":"Enemies","effects":[]},
+        "stats": {"range":[800],"speed":[800],"distance":[300],"grab":[1.05],"delay":[0.75],"aside":[350],"displace":[0.25]},
+        "effects": [
+          {
+            "key": "damage",
+            "trigger": "OnDashHit",
+            "target": "HitTarget",
+            "timing": "Once",
+            "basic_effects": [
+              {"Damage":{"damage_type":"Physical","amount":{"by_rank":[150,250,350],"bonus_ad":0.9}}}
+            ]
+          },
+          {
+            "key": "knock",
+            "trigger": "OnArrival",
+            "target": "EnemyHero",
+            "timing": "Duration",
+            "duration_ms": 1300,
+            "stacking": {"scope":"Independent","max":1,"on_reapply":"NewInstance"},
+            "basic_effects": [
+              {"Control":{"kind":"KnockUp"}}
+            ]
+          },
+          {
+            "key": "aside_stun",
+            "trigger": "OnPathHit",
+            "target": "HitTarget",
+            "timing": "Duration",
+            "duration_ms": 750,
+            "stacking": {"scope":"Independent","max":1,"on_reapply":"NewInstance"},
+            "basic_effects": [
+              {"Control":{"kind":"Stun"}}
+            ]
+          }
+        ]
       }
     ]
   },
@@ -298,33 +1362,143 @@
     "spells": [
       {
         "name": "Illumination", "target": "Passive", "cast": 0,
-        "cost": [0], "cd": [0],
-        "program": {"delivery":"Custom","school":"None","applies":"Enemies","effects":[]},
-        "stats": {"duration":[6],"base":[30,40,50,60,70,80,90,100,110,120,130,140,150,160,170,180,190,200],"ap":[0.35]}
+        "cost": [0],
+        "cd": [0],
+        "program": {"delivery":"Custom","applies":"Enemies","effects":[]},
+        "stats": {},
+        "effects": [
+          {
+            "key": "illumination",
+            "trigger": "OnMark",
+            "target": "HitTarget",
+            "timing": "Duration",
+            "duration_ms": 6000,
+            "stacking": {"scope":"SourceTarget","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [
+              {"Damage":{"damage_type":"Magic","amount":{"ap":0.35,"by_level":[30,40,50,60,70,80,90,100,110,120,130,140,150,160,170,180,190,200]}}}
+            ]
+          },
+          {
+            "key": "preserve_mark",
+            "trigger": "OnBeamCast",
+            "target": "HitTarget",
+            "timing": "Duration",
+            "duration_ms": 1250,
+            "stacking": {"scope":"SourceTarget","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [
+              {"RefreshMark":{"radius":5000}}
+            ]
+          }
+        ]
       },
       {
         "name": "Light Binding", "target": "Direction", "cast": 0.25,
-        "cost": [50], "cd": [10],
-        "program": {"delivery":"Line","school":"Magic","applies":"Enemies","effects":["Root"]},
-        "stats": {"range":[1300],"center_range":[1240],"radius":[70],"speed":[1200],"contacts":[2],"root":[2],"base":[80,120,160,200,240],"ap":[0.75]}
+        "cost": [50],
+        "cd": [10],
+        "program": {"delivery":"Projectile","applies":"Enemies","effects":[]},
+        "stats": {"range":[1300],"center_range":[1240],"radius":[70],"speed":[1200],"contacts":[2]},
+        "effects": [
+          {
+            "key": "damage",
+            "trigger": "OnProjectileHit",
+            "target": "HitTarget",
+            "timing": "Once",
+            "basic_effects": [
+              {"Damage":{"damage_type":"Magic","amount":{"by_rank":[80,120,160,200,240],"ap":0.75}}}
+            ]
+          },
+          {
+            "key": "root",
+            "trigger": "OnProjectileHit",
+            "target": "HitTarget",
+            "timing": "Duration",
+            "stacking": {"scope":"Independent","max":1,"on_reapply":"NewInstance"},
+            "basic_effects": [
+              {"Control":{"kind":"Root"}}
+            ],
+            "duration_ms": 2000
+          }
+        ]
       },
       {
         "name": "Prismatic Barrier", "target": "Direction", "cast": 0.25,
-        "cost": [60,65,70,75,80], "cd": [12,11.5,11,10.5,10],
-        "program": {"delivery":"Return","school":"None","applies":"Allies","effects":["Shield"]},
-        "stats": {"range":[1175],"radius":[110],"speed":[2400],"duration":[2.5],"stacks":[2],"base":[40,55,70,85,100],"ap":[0.4]}
+        "cost": [60,65,70,75,80],
+        "cd": [12,11.5,11,10.5,10],
+        "program": {"delivery":"Return","applies":"Allies","effects":["Shield"]},
+        "stats": {"range":[1175],"radius":[110],"speed":[2400]},
+        "effects": [
+          {
+            "key": "shield",
+            "trigger": "OnShieldPass",
+            "target": "AllyHero",
+            "timing": "Duration",
+            "duration_ms": 2500,
+            "stacking": {"scope":"SourceTarget","max":2,"on_reapply":"AddStackAndRefresh"},
+            "basic_effects": [
+              {"Shield":{"kind":"All","amount":{"by_rank":[40,55,70,85,100],"ap":0.4}}}
+            ]
+          }
+        ]
       },
       {
         "name": "Lucent Singularity", "target": "Ground", "cast": 0.25,
-        "cost": [70,80,90,100,110], "cd": [10,9.5,9,8.5,8],
-        "program": {"delivery":"Zone","school":"Magic","applies":"Enemies","effects":["Slow","Recast","Vision"]},
-        "stats": {"range":[1100],"radius":[310],"sight":[650],"speed":[1200],"duration":[5],"slow":[0.25,0.3,0.35,0.4,0.45],"linger":[1],"base":[65,115,165,215,265],"ap":[0.8]}
+        "cost": [70,80,90,100,110],
+        "cd": [10,9.5,9,8.5,8],
+        "program": {"delivery":"Projectile","applies":"Enemies","effects":["Recast","Vision"]},
+        "stats": {"range":[1100],"sight":[650],"speed":[1200]},
+        "area": {"radius":310,"duration_ms":5000,"overlap":"Independent"},
+        "effects": [
+          {
+            "key": "slow",
+            "trigger": "WhileInsideArea",
+            "target": "AreaEnemies",
+            "timing": "Duration",
+            "duration_ms": 1000,
+            "stacking": {"scope":"SourceTarget","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [
+              {"ModifyStat":{"stat":"Slow","values":[0.25,0.3,0.35,0.4,0.45]}}
+            ]
+          },
+          {
+            "key": "damage",
+            "trigger": "OnAreaEnd",
+            "target": "AreaEnemies",
+            "timing": "Once",
+            "basic_effects": [
+              {"Damage":{"damage_type":"Magic","amount":{"by_rank":[65,115,165,215,265],"ap":0.8}}}
+            ]
+          }
+        ]
       },
       {
-        "name": "Final Spark", "target": "Direction", "cast": 1, "indicator": "line",
-        "cost": [100], "cd": [60,50,40],
-        "program": {"delivery":"Ray","school":"Magic","applies":"Enemies","effects":["Reveal"]},
-        "stats": {"range":[3400],"radius":[100],"reveal":[1.5],"base":[300,400,500],"ap":[1.2]}
+        "name": "Final Spark", "target": "Direction", "cast": 1,
+        "indicator": "line",
+        "cost": [100],
+        "cd": [60,50,40],
+        "program": {"delivery":"Ray","applies":"Enemies","effects":[]},
+        "stats": {"range":[3400],"radius":[100]},
+        "effects": [
+          {
+            "key": "damage",
+            "trigger": "OnAreaHit",
+            "target": "AreaEnemies",
+            "timing": "Once",
+            "basic_effects": [
+              {"Damage":{"damage_type":"Magic","amount":{"by_rank":[300,400,500],"ap":1.2}}}
+            ]
+          },
+          {
+            "key": "reveal",
+            "trigger": "OnSpellHit",
+            "target": "HitTarget",
+            "timing": "Duration",
+            "duration_ms": 1500,
+            "stacking": {"scope":"SourceTarget","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [
+              {"Control":{"kind":"Reveal"}}
+            ]
+          }
+        ]
       }
     ]
   },
@@ -334,34 +1508,150 @@
     "spells": [
       {
         "name": "Soul Siphon", "target": "Passive", "cast": 0,
-        "cost": [0], "cd": [0],
-        "program": {"delivery":"Custom","school":"None","applies":"Enemies","effects":[]},
-        "stats": {"drain":[0.18]}
+        "cost": [0],
+        "cd": [0],
+        "program": {"delivery":"Custom","applies":"Enemies","effects":[]},
+        "stats": {},
+        "effects": [
+          {
+            "key": "siphon",
+            "trigger": "OnAbilityDamage",
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [
+              {"Heal":{"amount":{"damage_dealt":0.18}}}
+            ]
+          }
+        ]
       },
       {
         "name": "Dark Binding", "target": "Direction", "cast": 0.25,
-        "cost": [50,55,60,65,70], "cd": [10],
-        "program": {"delivery":"Line","school":"Magic","applies":"Enemies","effects":["Root"]},
-        "stats": {"range":[1300],"radius":[70],"speed":[1200],"queue":[0.5],"contacts":[1],"root":[2,2.25,2.5,2.75,3],"base":[80,135,190,245,300],"ap":[0.9]}
+        "cost": [50,55,60,65,70],
+        "cd": [10],
+        "program": {"delivery":"Projectile","applies":"Enemies","effects":[]},
+        "stats": {"range":[1300],"radius":[70],"speed":[1200],"queue":[0.5],"contacts":[1]},
+        "effects": [
+          {
+            "key": "damage",
+            "trigger": "OnProjectileHit",
+            "target": "HitTarget",
+            "timing": "Once",
+            "basic_effects": [
+              {"Damage":{"damage_type":"Magic","amount":{"by_rank":[80,135,190,245,300],"ap":0.9}}}
+            ]
+          },
+          {
+            "key": "root",
+            "trigger": "OnProjectileHit",
+            "target": "HitTarget",
+            "timing": "Duration",
+            "stacking": {"scope":"Independent","max":1,"on_reapply":"NewInstance"},
+            "basic_effects": [
+              {"Control":{"kind":"Root"}}
+            ],
+            "duration_by_rank_ms": [2000,2250,2500,2750,3000]
+          }
+        ]
       },
       {
         "name": "Tormented Shadow", "target": "Ground", "cast": 0.25,
-        "cost": [70,80,90,100,110], "cd": [12],
-        "program": {"delivery":"Zone","school":"Magic","applies":"Enemies","effects":["Pulse"]},
-        "stats": {"range":[900],"radius":[280],"queue":[0.5],"refund":[0.05],"duration":[5],"period":[0.5],"missing":[1],"monster":[1.7],"base":[9,15.5,22,28.5,35],"ap":[0.1]}
+        "cost": [70,80,90,100,110],
+        "cd": [12],
+        "program": {"delivery":"Instant","applies":"Enemies","effects":[]},
+        "stats": {"range":[900],"queue":[0.5]},
+        "area": {"radius":280,"duration_ms":5000,"overlap":"OldestPerCaster","interval_ms":500,"first_pulse_ms":0},
+        "effects": [
+          {
+            "key": "damage",
+            "trigger": "OnAreaPulse",
+            "target": "AreaEnemies",
+            "timing": "Once",
+            "basic_effects": [
+              {"Damage":{"damage_type":"Magic","amount":{"by_rank":[9,15.5,22,28.5,35],"ap":0.1,"missing_hp_multiplier":1,"monster_multiplier":1.7}}}
+            ]
+          },
+          {
+            "key": "refund",
+            "trigger": "OnSiphon",
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [
+              {"CooldownRefund":{"fraction":0.05}}
+            ]
+          }
+        ]
       },
       {
         "name": "Black Shield", "target": "Ally", "cast": 0,
         "target_kinds": ["Hero"],
-        "cost": [80], "cd": [26,23.5,21,18.5,16],
-        "program": {"delivery":"Barrier","school":"None","applies":"Allies","effects":["MagicShield"]},
-        "stats": {"range":[800],"queue":[0.5],"duration":[5],"base":[100,155,210,265,320],"ap":[0.7]}
+        "cost": [80],
+        "cd": [26,23.5,21,18.5,16],
+        "program": {"delivery":"Barrier","applies":"Allies","effects":[]},
+        "stats": {"range":[800],"queue":[0.5]},
+        "effects": [
+          {
+            "key": "black_shield",
+            "trigger": "OnRelease",
+            "target": "AllyHero",
+            "timing": "Duration",
+            "duration_ms": 5000,
+            "stacking": {"scope":"SourceTarget","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [
+              {"Shield":{"kind":"Magic","amount":{"by_rank":[100,155,210,265,320],"ap":0.7}}},
+              {"Control":{"kind":"ControlImmunity"}}
+            ]
+          }
+        ]
       },
       {
         "name": "Soul Shackles", "target": "SelfCast", "cast": 0.35,
-        "cost": [100], "cd": [120,110,100],
-        "program": {"delivery":"Custom","school":"None","applies":"Enemies","effects":[]},
-        "stats": {"radius":[625],"tether":[625],"require":[575],"queue":[0.5],"duration":[3],"slow":[0.2],"base":[200,275,350],"ap":[0.8],"haste":[0.2,0.4,0.6],"stun":[1.5,1.75,2]}
+        "cost": [100],
+        "cd": [120,110,100],
+        "program": {"delivery":"Custom","applies":"Enemies","effects":[]},
+        "stats": {"radius":[625],"tether":[625],"require":[575],"queue":[0.5]},
+        "effects": [
+          {
+            "key": "damage",
+            "trigger": "OnTetherHit",
+            "target": "AreaEnemies",
+            "timing": "Once",
+            "basic_effects": [
+              {"Damage":{"damage_type":"Magic","amount":{"by_rank":[200,275,350],"ap":0.8}}}
+            ]
+          },
+          {
+            "key": "tether",
+            "trigger": "OnRelease",
+            "target": "Owner",
+            "timing": "Duration",
+            "duration_ms": 3000,
+            "stacking": {"scope":"Target","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [
+              {"ModifyStat":{"stat":"MoveSpeed","values":[0.2,0.4,0.6]}}
+            ]
+          },
+          {
+            "key": "slow",
+            "trigger": "WhileTethered",
+            "target": "HitTarget",
+            "timing": "Once",
+            "basic_effects": [
+              {"ModifyStat":{"stat":"Slow","values":[0.2]}},
+              {"Control":{"kind":"Reveal"}}
+            ]
+          },
+          {
+            "key": "stun",
+            "trigger": "OnTetherEnd",
+            "target": "HitTarget",
+            "timing": "Duration",
+            "duration_by_rank_ms": [1500,1750,2000],
+            "stacking": {"scope":"Independent","max":1,"on_reapply":"NewInstance"},
+            "basic_effects": [
+              {"Control":{"kind":"Stun"}}
+            ]
+          }
+        ]
       }
     ]
   }
