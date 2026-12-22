@@ -154,7 +154,7 @@ fn shot_contact_and_vision_against_full_scan() {
 #[test]
 fn active_world_hash_survives_legal_row_permutations() {
     let mut w = World::new(Route::new(70, 1), Config::rift(7014)).unwrap();
-    w.step_ticks(HZ * 62).unwrap();
+    w.step_ticks(sec(62)).unwrap();
     for s in 0..10 {
         let cmd = Command {
             route: w.route(),

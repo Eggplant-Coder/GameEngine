@@ -155,7 +155,7 @@ fn invalid_input_corpus_is_atomic() {
             ..first
         };
         assert!(
-            w.submit_batch(&[(permit, first), (permit, second)], 0)
+            w.submit_batch(&[(permit, first), (permit, second)])
                 .is_err()
         );
         assert_eq!(w.last_sequence(0), Ok(0))

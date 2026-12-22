@@ -27,7 +27,7 @@ pub(crate) struct Battle {
     pub march: Vec<March>,
     queue: VecDeque<Spawn>,
     pub waves: u32,
-    pub next_wave: u32,
+    pub next_wave_ms: u32,
     pub lane_damage: [f64; 3],
     pub towers_fallen: [u32; 2],
     pub minion_kills: u32,
@@ -116,34 +116,34 @@ impl State {
             march: Vec::with_capacity(128),
             queue: VecDeque::with_capacity(48),
             waves: 0,
-            next_wave: at(rules.lane.first_wave),
+            next_wave_ms: millis(rules.lane.first_wave),
             lane_damage: [0.; 3],
             towers_fallen: [0; 2],
             minion_kills: 0,
         });
         s
     }
-    fn following_wave(cfg: &crate::catalog::LaneRules, t: u32) -> u32 {
-        let stage = cfg.wave_change.iter().filter(|&&n| t >= at(n)).count();
+    fn following_wave_ms(cfg: &crate::catalog::LaneRules, t: u32) -> u32 {
+        let stage = cfg.wave_change.iter().filter(|&&n| t >= millis(n)).count();
         // The shorter interval applies if it places the *next* wave in
         // the new stage. The current wave retains its own composition.
         if let Some(&boundary) = cfg.wave_change.get(stage) {
-            let candidate = t + at(cfg.wave_intervals[stage + 1]);
-            if candidate >= at(boundary) {
+            let candidate = t + millis(cfg.wave_intervals[stage + 1]);
+            if candidate >= millis(boundary) {
                 return candidate;
             }
         }
-        t + at(cfg.wave_intervals[stage])
+        t + millis(cfg.wave_intervals[stage])
     }
     fn schedule_wave(&mut self, r: &Rules) {
-        let t = self.tick;
         let b = self.battle.as_mut().unwrap();
+        let t = b.next_wave_ms;
         let cfg = &r.lane;
         b.waves += 1;
-        let stage = cfg.wave_change.iter().filter(|n| t >= at(**n)).count();
-        b.next_wave = Self::following_wave(cfg, t);
-        let after_two = Self::following_wave(cfg, b.next_wave);
-        let siege = t >= at(cfg.siege_every)
+        let stage = cfg.wave_change.iter().filter(|n| t >= millis(**n)).count();
+        b.next_wave_ms = Self::following_wave_ms(cfg, t);
+        let after_two = Self::following_wave_ms(cfg, b.next_wave_ms);
+        let siege = t >= millis(cfg.siege_every)
             || if stage == 0 {
                 b.waves.is_multiple_of(3)
             } else {
@@ -156,7 +156,7 @@ impl State {
                 if u.team == team.opp()
                     && u.kind == Kind::Inhibitor
                     && !u.alive()
-                    && f.respawn > after_two
+                    && f.respawn > ms(after_two)
                 {
                     open[u.lane.unwrap() as usize] = true;
                 }
@@ -176,7 +176,7 @@ impl State {
                     .chain(std::iter::repeat_n(Kind::Caster, caster));
                 for (j, kind) in wave.enumerate() {
                     b.queue.push_back(Spawn {
-                        tick: t + at(j as f64 * cfg.wave_gap),
+                        tick: ms(t + millis(j as f64 * cfg.wave_gap)),
                         kind,
                         lane,
                         team,
@@ -209,9 +209,9 @@ impl State {
         u.path_radius = d.path_radius;
         u.lane = Some(lane);
         if b.waves == 1 {
-            u.ghost = born + if lane == 1 { 18 * HZ } else { 28 * HZ }
+            u.ghost = born + if lane == 1 { sec(18) } else { sec(28) }
         }
-        let upgrade = (born - at(cfg.first_wave)) / at(cfg.upgrade);
+        let upgrade = elapsed_ms(born).saturating_sub(millis(cfg.first_wave)) / millis(cfg.upgrade);
         let k = upgrade as f64;
         let e = &cfg.assumptions;
         u.hp = d.hp;
@@ -305,7 +305,7 @@ impl World {
             }
         });
         let mut changed = previous_count != b.march.len();
-        if t == b.next_wave {
+        if t == ms(b.next_wave_ms) {
             s.schedule_wave(&self.rules)
         }
         while let Some(spawn) = s
@@ -371,8 +371,8 @@ impl World {
             let pos = u.pos;
             let lane = m.lane;
             let age = t - m.born;
-            let boosted = if lane != 1 && m.wave > 1 && age < 25 * HZ {
-                (111. - 4.5 * (m.wave - 2) as f64 - 15. * (age / (7 * HZ)) as f64).max(0.)
+            let boosted = if lane != 1 && m.wave > 1 && age < sec(25) {
+                (111. - 4.5 * (m.wave - 2) as f64 - 15. * (elapsed_ms(age) / 7000) as f64).max(0.)
             } else {
                 0.
             };
@@ -395,7 +395,7 @@ impl World {
             let scan = if pick.is_some() {
                 t == u.attacks_at
             } else {
-                age.is_multiple_of(6)
+                due(age, 100)
             };
             if scan {
                 let current = pick.map(|v| &self.s.units[v]);

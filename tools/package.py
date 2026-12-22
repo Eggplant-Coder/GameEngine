@@ -58,6 +58,11 @@ def main():
         if len(candidates)!=1:raise RuntimeError('Use tools/release.py to select matching unit groups')
         groups=candidates[0]
     tables['unit_groups']=load(groups)
+    # Same build output as the unit groups and native rules pack.
+    with groups.with_name('rules.ldb').open('rb') as src:
+        header=src.read(12)
+    if header[:4]!=b'LDB5':raise ValueError('Invalid rules pack')
+    tables['tick_ms']=int.from_bytes(header[8:12],'little')
     tables['models']=records
     tables['champion_display']=load(SOURCE/'models/champion-display.json')
     tables['icons']=[p.stem for p in sorted((SOURCE/'icons').glob('*.png'))]

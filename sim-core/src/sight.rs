@@ -139,7 +139,7 @@ impl World {
                 && s == 2
                 && let Some(spin) = &h.spin
             {
-                return t >= spin.start + HZ;
+                return t >= spin.start + sec(1);
             }
             if h.champion == Champion::Ashe && (s == 0 && h.focus < 4 || s == 2 && h.e_charges == 0)
             {

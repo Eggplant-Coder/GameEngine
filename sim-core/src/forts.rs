@@ -122,7 +122,7 @@ impl World {
                 u.attacks_at = t;
                 changed = true;
             }
-            if !t.is_multiple_of(HZ) {
+            if !due(t, 1000) {
                 continue;
             }
             if d.regen > 0. && u.hp < u.max_hp {
@@ -143,7 +143,7 @@ impl World {
             if u.kind != Kind::Turret {
                 continue;
             }
-            let sec = t / HZ;
+            let sec = elapsed_ms(t) / 1000;
             let n = (sec / 60).saturating_sub(10).min(4) as f64;
             let decay = if f.tier == 0 { n } else { 0. };
             u.armor = d.armor - decay * 10.;
@@ -342,7 +342,7 @@ impl World {
                 } else {
                     1
                 };
-                f.hot_until = t + 5 * HZ;
+                f.hot_until = t + sec(5);
             }
             self.alert_guards(e.source, e.target, call_for_help);
             return;
@@ -366,7 +366,7 @@ impl World {
                 && v.hp <= r.plate_fractions[f.plates as usize] * v.max_hp
             {
                 if f.plates < 4 {
-                    f.bulwark[f.plates as usize] = t + 20 * HZ
+                    f.bulwark[f.plates as usize] = t + sec(20)
                 }
                 local += r.plate_gold;
                 f.plates += 1;
@@ -406,7 +406,7 @@ impl World {
             let hero = &self.s.units[h.id];
             if hero.team == team
                 && (hero.alive() && hero.pos.distance(pos) <= 1200.
-                    || f.contributors[i].is_some_and(|x| t - x <= HZ * 10))
+                    || f.contributors[i].is_some_and(|x| t - x <= sec(10)))
             {
                 nearby |= 1 << i
             }

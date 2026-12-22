@@ -1,5 +1,5 @@
 //! One foreground owner. Neither a slow observer nor a delayed background
-//! packet can block its 60 Hz deadline. The stream is private loopback IPC.
+//! packet can block its 33 ms deadline. The stream is private loopback IPC.
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use sim_core::*;
@@ -33,8 +33,6 @@ enum Request {
         seat: u8,
         mask: u16,
         period: u32,
-        #[serde(default)]
-        decision_clock: bool,
     },
     Action {
         kind: CommandKind,
@@ -237,7 +235,6 @@ fn run(
     let mut costs = vec![];
     let mut lateness = vec![];
     let mut next_control = w.tick();
-    let mut use_decision_clock = false;
     let mut final_sent = false;
     while !stop.load(Ordering::Acquire) {
         let mut first = false;
@@ -248,13 +245,11 @@ fn run(
                     seat: index,
                     mask: m,
                     period: p,
-                    decision_clock,
                 } if index < 10 && m < 1024 && (1..=3600).contains(&p) => {
                     if generation == 0 {
                         seat = index;
                         mask = m;
                         period = p;
-                        use_decision_clock = decision_clock;
                         generation = 1;
                         origin = Instant::now();
                         w.pause(false);
@@ -334,9 +329,9 @@ fn run(
             continue;
         }
         let now = Instant::now();
-        let due = offset + ((now - origin).as_secs_f64() * HZ as f64) as u32;
+        let due = offset + ((now - origin).as_millis() / u128::from(TICK_MS)) as u32;
         if !w.paused() && !w.done() && !first && due > w.tick() {
-            let slack = origin.elapsed().as_secs_f64() - (w.tick() + 1 - offset) as f64 / HZ as f64;
+            let slack = origin.elapsed().as_secs_f64() - seconds(w.tick() + 1 - offset);
             lateness.push(slack.max(0.));
             debt = debt.max(due - w.tick() - 1);
             let since = Instant::now();
@@ -387,12 +382,7 @@ fn run(
                     &tx,
                     json!({"type":"control","generation":generation,"mask":mask,"groups":[blue,red]}),
                 ) {
-                    next_control = w.tick()
-                        + if use_decision_clock {
-                            interval(w.tick())
-                        } else {
-                            period
-                        }
+                    next_control = w.tick() + period
                 }
             }
         }
@@ -409,7 +399,7 @@ fn run(
         if w.paused() || w.done() {
             thread::sleep(Duration::from_millis(2))
         } else {
-            let next = Duration::from_secs_f64((w.tick() + 1 - offset) as f64 / HZ as f64);
+            let next = Duration::from_secs_f64(seconds(w.tick() + 1 - offset));
             let remaining = next.saturating_sub(origin.elapsed());
             if remaining > Duration::from_micros(350) {
                 thread::sleep(

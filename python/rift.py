@@ -56,7 +56,12 @@ class Order:
 class World:
     match_id:int
     generation:int
-    tick:int=0
+    _tick:int=0
+    tick_ms:int=0
+    winner:str|None=None
+    truncated:bool=False
+    @property
+    def tick(self):return self._tick
     seq:list=dataclasses.field(default_factory=lambda:[0]*10)
     epoch:list=dataclasses.field(default_factory=lambda:[1]*10)
     after:list=dataclasses.field(default_factory=lambda:[0,0])
@@ -75,8 +80,8 @@ class World:
                                       self.seq[seat],entity,gen,*point,item,self.epoch[seat])
         return Order(self.route,payload)
 
-    def _task(self,steps=0,mask=0,required=0,first=0,count=0,after=None):
-        return PACK['tasks'].pack(self.match_id,self.generation,self.tick,steps,mask,required,first,count,*(self.after if after is None else after))
+    def _task(self,steps=0,mask=0,first=0,count=0,after=None):
+        return PACK['tasks'].pack(self.match_id,self.generation,self.tick,steps,mask,first,count,*(self.after if after is None else after))
 
 class Batch:
     """Read-only arrays, including per-world statuses and explicit stream gaps."""
@@ -126,7 +131,7 @@ class Host:
         if release.get('schema')!=STAMP.hex() or release.get('binary')!=hashlib.sha256(exe.read_bytes()).hexdigest():
             raise EngineError('The game executable or protocol differs from the published set. Run engine/run.ps1 release.')
         host=cls(threads,exe)
-        if host.rules.hex()!=release.get('rules') or any(host.info.get(k)!=release.get(k) for k in ('hz','sample_hz','seats','map')):
+        if host.rules.hex()!=release.get('rules') or any(host.info.get(k)!=release.get(k) for k in ('tick_ms','seats','map')):
             host.close()
             raise EngineError('The installed player and engine disagree on game data. Run engine/run.ps1 release.')
         return host
@@ -143,7 +148,10 @@ class Host:
         self._proc=subprocess.Popen([str(exe),'pipe',str(threads)],stdin=subprocess.PIPE,stdout=subprocess.PIPE,
                                     creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
         self.pid=self._proc.pid
-        try:self.info=json.loads(self._request('hello',0)['bytes'].tobytes())
+        try:
+            self.info=json.loads(self._request('hello',0)['bytes'].tobytes())
+            self._tick_ms=int(self.info['tick_ms'])
+            if self._tick_ms<=0:raise EngineError("invalid engine clock")
         except Exception:
             self.close()
             raise
@@ -175,7 +183,7 @@ class Host:
             size+=len(data)
         if size>LIMIT:raise EngineError("Capacity")
         stamp=STAMP if op!='hello' else bytes(32)
-        header=HEADER.pack(b'LSB1',*VERSION,stamp,self.rules,self._id,size,count,OPS[op],len(table),0)
+        header=HEADER.pack(b'LSB2',*VERSION,stamp,self.rules,self._id,size,count,OPS[op],len(table),0)
         packet=b''.join([header,*table,*sections.values()])
         proc=self._proc
         proc.stdin.write(packet)
@@ -189,7 +197,7 @@ class Host:
         read=perf_counter_ns()
         self.last_transport_ns=read-start
         self.bytes_received+=len(raw)+len(data)
-        if len(data)!=n or magic!=b'LSB1' or (major,minor)!=VERSION or ident!=self._id or operation!=OPS[op]:
+        if len(data)!=n or magic!=b'LSB2' or (major,minor)!=VERSION or ident!=self._id or operation!=OPS[op]:
             raise EngineError("wrong or incomplete response")
         if schema!=STAMP or (op!='hello' and rules!=self.rules):raise EngineError("Rebuild sim-host for this protocol and rules")
         if status:raise EngineError(reason(status))
@@ -208,23 +216,28 @@ class Host:
         if cursor!=len(data):raise EngineError("partial response table")
         self.last_decode_ns=perf_counter_ns()-read
         return out
+    @property
+    def tick_ms(self):return self._tick_ms
+    def ticks_for_ms(self,ms):
+        if type(ms) is not int or ms<0:raise ValueError("expected nonnegative integer milliseconds")
+        return (ms+self.tick_ms-1)//self.tick_ms
     def _world(self,row):
-        return World(int(row['match_id']),int(row['generation']),int(row['tick']),owner=self._token)
+        return World(int(row['match_id']),int(row['generation']),int(row['tick']),tick_ms=self.tick_ms,owner=self._token)
     def _check(self,w):
         if w.owner is not self._token:raise ValueError("world belongs to a different host")
-    def create(self,seeds,*,limit=216000,map_name='Rift',roster=None):
+    def create(self,seeds,*,limit_ms=3_600_000,map_name='Rift',roster=None):
         if isinstance(seeds,int):seeds=[seeds]
         seeds=list(seeds)
-        configs=b''.join(_config(s,limit,map_name,roster) for s in seeds)
+        configs=b''.join(_config(s,self.ticks_for_ms(limit_ms),map_name,roster) for s in seeds)
         return [self._world(r) for r in self._request('create',len(seeds),config=configs)['results']]
     def _one(self,op,w,param=0,after=None,**more):
         self._check(w)
         return self._request(op,1,tasks=w._task(steps=param,after=after),**more)
     def pause(self,w,paused=True):self._one('pause',w,int(paused))
-    def reset(self,w,seed,*,limit=216000,map_name='Rift',roster=None):
-        row=self._one('reset',w,config=_config(seed,limit,map_name,roster))['results'][0]
+    def reset(self,w,seed,*,limit_ms=3_600_000,map_name='Rift',roster=None):
+        row=self._one('reset',w,config=_config(seed,self.ticks_for_ms(limit_ms),map_name,roster))['results'][0]
         w.generation=int(row['generation'])
-        w.tick=0;w.epoch=[1]*10;w.seq=[0]*10;w.after=[0,0]
+        w._tick=0;w.winner=None;w.truncated=False;w.epoch=[1]*10;w.seq=[0]*10;w.after=[0,0]
     def transfer(self,w,seat):
         e=self._one('transfer',w,seat)['bytes'].tobytes()
         w.epoch[seat]=int.from_bytes(e,'little')
@@ -240,6 +253,7 @@ class Host:
     def snapshot(self,w):return self._one('snapshot',w)['bytes'].tobytes()
     def fork(self,w):
         child=self._world(self._one('fork',w)['results'][0])
+        child.winner=w.winner;child.truncated=w.truncated
         child.epoch=w.epoch.copy();child.seq=w.seq.copy();child.after=w.after.copy()
         return child
     def _load(self,op,payload):
@@ -252,35 +266,35 @@ class Host:
     def record(self,w,enabled=True):self._one('record',w,int(enabled))
     def tape(self,w):return self._one('tape',w)['bytes'].tobytes()
     def replay(self,tape):return self._load('replay',tape)
-    def observe(self,worlds,mask=ALL):return self._batch('observe',worlds,None,mask,0,0)
-    def step_decision(self,worlds,commands=None,*,mask=ALL,required=0):
-        return self._batch('step',worlds,commands,mask,required,0)
-    def step_ticks(self,worlds,ticks,commands=None,*,mask=ALL,required=0):
-        if not 1<=ticks<=3600:raise ValueError("ticks must be 1..3600")
-        return self._batch('step',worlds,commands,mask,required,ticks)
+    def observe(self,worlds,mask=ALL):return self._batch('observe',worlds,None,mask,0)
+    def step_ticks(self,worlds,ticks,commands=None,*,mask=ALL):
+        if type(ticks) is not int or not 1<=ticks<=3600:raise ValueError("ticks must be an integer in 1..3600")
+        return self._batch('step',worlds,commands,mask,ticks)
     def submit(self,worlds,commands,*,mask=0):
-        return self._batch('submit',worlds,commands,mask,0,0)
-    def _batch(self,op,worlds,batches,mask,required,steps):
+        return self._batch('submit',worlds,commands,mask,0)
+    def _batch(self,op,worlds,batches,mask,steps):
         if batches is None:batches=[()]*len(worlds)
         tasks=[]
         orders=[]
         for w,batch in zip(worlds,batches,strict=True):
             self._check(w)
-            tasks.append(w._task(steps,mask,required,len(orders),len(batch)))
+            tasks.append(w._task(steps,mask,len(orders),len(batch)))
             for order in batch:
                 if order.route!=w.route:raise ValueError("stale or cross-world input")
                 orders.append(order.payload)
         output=self._request(op,len(worlds),tasks=b''.join(tasks),commands=b''.join(orders))
         frame=Batch(len(worlds),output)
-        if op!='observe':
-            for i,(w,row) in enumerate(zip(worlds,frame.results,strict=True)):
-                if row['status']:continue
-                w.tick=int(row['tick'])
-                for side in (0,1):
-                    if mask&(31<<(side*5)):
-                        info=frame.teams[i,side]
-                        frame.dropped+=max(0,int(info['first_event'])-w.after[side]-1)
-                        w.after[side]=int(info['next_event'])-1
+        for i,(w,row) in enumerate(zip(worlds,frame.results,strict=True)):
+            if row['status']:continue
+            w.winner=None if row['winner']==NA else ('Blue','Red')[int(row['winner'])]
+            w.truncated=bool(row['truncated'])
+            if op=='observe':continue
+            w._tick=int(row['tick'])
+            for side in (0,1):
+                if mask&(31<<(side*5)):
+                    info=frame.teams[i,side]
+                    frame.dropped+=max(0,int(info['first_event'])-w.after[side]-1)
+                    w.after[side]=int(info['next_event'])-1
         if frame.results['status'].any():raise BatchError(frame)
         return frame
 
@@ -302,7 +316,7 @@ class Host:
         # End the peer's blocking read before waiting for the foreground join.
         stream.close()
         report=json.loads(self._one('detach',w)['bytes'].tobytes())
-        w.tick=report['tick']
+        w._tick=report['tick']
         frame=self.observe([w])
         w.seq=frame.seats['last_seq'][0].tolist()
         w.epoch=frame.seats['epoch'][0].tolist()

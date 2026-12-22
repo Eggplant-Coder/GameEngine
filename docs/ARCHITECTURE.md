@@ -1,27 +1,27 @@
 # 峽谷對戰引擎架構
 
-**Chrome GUI 和 AI Adapter 都能控制英雄。兩者共用 Rust 遊戲規則，是否在同一局取決於它們連到哪個 World。** 一個 World 保存一場 5v5 的時間、十位英雄、地圖物件、待執行指令和兩隊各自的視野紀錄。
+**Chrome GUI 和 PlayerAdapter 都能控制英雄。兩者共用 Rust 遊戲規則，是否在同一局取決於它們連到哪個 World。** 一個 World 保存一場 5v5 的時間、十位英雄、地圖物件、待執行指令和兩隊各自的視野紀錄。
 
 [執行架構](#1-執行架構) · [操作與選敵](#2-操作與選敵) · [對練時序](#3-對練時序) · [觀測與權限](#4-觀測與權限) · [程式位置](#5-程式位置)
 
-本文對應 LSB1 1.5、LDB4 和同工作區的 Python Adapter。圖中的 `ai_adapter/` 是倉庫外的套件。只複製 Engine 即可建置瀏覽器版與原生主機，執行 Adapter 範例則需要該套件。
+本文對應 LSB2 2.0、LDB5 和同工作區的 Python Adapter。圖中的 `ai_adapter/` 是倉庫外的套件。只複製 Engine 即可建置瀏覽器版與原生主機，執行 Adapter 範例則需要該套件。
 
 ## 1. 執行架構
 
-![三條執行路徑，瀏覽器單局使用 WASM，原生前台經本機 Gateway，Python 對練經 LSB1 管線](diagrams/runtime.svg)
+![三條執行路徑，瀏覽器單局使用 WASM，原生前台經本機 Gateway，Python 對練經 LSB2 管線](diagrams/runtime.svg)
 
 | 入口 | 誰持有並推進 World | 指令與觀測如何往返 |
 | --- | --- | --- |
 | [瀏覽器單局](../啟動峽谷對戰.cmd) | 每個遊戲頁面的專用 Worker 執行一個 `sim-web` WASM 實例。進場建立一局，重新開局時關閉舊局 | 主執行緒以 `postMessage` 非同步送指令。Worker 透過 WASM 線性記憶體同步讀寫 JSON，並推送玩家畫面 |
 | [原生即時前台](../前台對戰與20場背景.cmd) | `sim-host.exe` 把前台 World 交給獨立執行緒。其他 World 由批次排程器推進 | Chrome 經本機 WebSocket 與 Python Gateway 溝通。Gateway 透過 TCP 傳送逐行 JSON 給 Rust 前台 |
 | [原生觀戰](../觀戰32場.cmd) | 原生主機的批次排程器繼續推進各局 | Python 透過 `Host.render()` 讀選定對局與席位的畫面資料，再透過 Gateway 傳給 Chrome。觀戰不接管英雄 |
-| Python 單席、全隊或雙方對練 | `Host.published()` 啟動一個原生子程序。每個種子建立一個 World。呼叫步進 API 才推進遊戲時間 | Python 在本機 stdin/stdout 管線送出 LSB1 二進位請求，等待 Rust 回傳，再把唯讀 NumPy 資料整理成角色觀測 |
+| Python 單席、全隊或雙方對練 | `Host.published()` 啟動一個原生子程序。每個種子建立一個 World。呼叫步進 API 才推進遊戲時間 | Python 在本機 stdin/stdout 管線送出 LSB2 二進位請求，等待 Rust 回傳，再把唯讀 NumPy 資料整理成角色觀測 |
 
 ### 真人與模型能否進入同一局？
 
 一般 Chrome 單局與另行啟動的 Python Host 各自持有狀態。即使用相同種子與陣容，也會建立兩場獨立的遊戲。
 
-要讓真人與模型交手，可從**原生即時前台**接入。現有前台由真人控制選定席位，其餘席位預設交給瀏覽器內的規則控制器。若要替換其中一席，需要把模型接到該局的觀測與輸入通道，並移除該席原有的控制權。這個接線尚未實作。現有 `MirrorAdapter.step()` 用於同步步進，無法再推進已交給前台執行緒的 World。
+要讓真人與模型交手，可從**原生即時前台**接入。現有前台由真人控制選定席位，其餘席位預設交給瀏覽器內的規則控制器。若要替換其中一席，需要把模型接到該局的觀測與輸入通道，並移除該席原有的控制權。這個接線尚未實作。現有 `PlayerAdapter.step()` 用於同步步進，無法再推進已交給前台執行緒的 World。
 
 ### 電腦玩家如何操作
 
@@ -29,21 +29,21 @@
 
 [玩家輸入層](../client/player-input.js) 在同一張觀測上解讀座標、選取半徑、陣營和技能允許的種類。未命中的右鍵轉成移動，Hold 保留上一個動作。只有轉換後的引擎命令會使用目標 ID。每邊只提交自己持有控制權的席位。真人接手後，控制器停止對該席送單。Rust 會再次檢查合法性。
 
-瀏覽器單局和原生前台共用上述兩個模組。決策時點依序為 tick 0、8、15、23、30、38、45、53。原生前台允許觀測延遲，收到的動作在下一個可用刻度處理。回放直接執行當時記錄的指令。
+瀏覽器單局和原生前台共用上述兩個模組。本機規則控制器預設每 4 Tick 接收一次可見資料。真人鍵鼠直接提交到可用的 Tick。原生前台允許觀測延遲，收到的動作在下一個可用刻度處理。回放直接執行當時記錄的指令。
 
 ### 三個時鐘
 
 | 時鐘 | 誰控制 | 如果處理變慢 |
 | --- | --- | --- |
-| 模擬 60 Hz | Rust 每 Tick 推進 1/60 遊戲秒。瀏覽器由 Worker 排程，原生前台由 Rust 排程 | 瀏覽器 Worker 單次更新最多補 12 Tick，補完一批後發送最新狀態 |
+| 模擬約 30.303 Hz | Rust 每 Tick 推進 33 ms。瀏覽器由 Worker 排程，原生前台由 Rust 排程 | 瀏覽器 Worker 單次更新最多補 12 Tick，補完一批後發送最新狀態 |
 | 畫面 FPS | Chrome 主執行緒的 `requestAnimationFrame` 驅動 Three.js 與 HUD | 主執行緒可以在兩次繪製間收到多份狀態。位置插值保留最多 5 份樣本，預設延後 1.25 Tick。這個上限不限制尚未處理的訊息佇列 |
-| 決策 8 Hz | Python 協調程式呼叫 `step_decision()` | 每個遊戲秒有 8 次決策。離線推論期間遊戲時間可以停在原刻度，真人前台則持續推進 |
+| 到下一次決策 | 協調程式呼叫 `adapter.step(actions, ticks=4)` | 預設推進 132 ms，呼叫端可指定刻數。離線等待期間 World 暫停在當前邊界，真人前台持續推進 |
 
 ## 2. 操作與選敵
 
 ![兩種點擊方式都產生 Rust 指令，再由引擎驗證、執行和結算](diagrams/input.svg)
 
-| 動作 | Chrome GUI | AI Adapter | Rust 收到的指令 |
+| 動作 | Chrome GUI | PlayerAdapter | Rust 收到的指令 |
 | --- | --- | --- | --- |
 | 右鍵點中敵人 | 對最近繪製的英雄、小兵和防禦塔測試[選取圓柱](../content/README.md#滑鼠點選範圍)，其餘單位用螢幕橢圓 | 共用選取半徑，以 2D 世界座標測試選取圓，未設定者沿用戰鬥半徑 | `Attack(EntityId)`，超出射程時追擊 |
 | 右鍵點空地 | 由攝影機射線與地形求交點 | 直接採用輸入的世界座標 | `Move(point)` |
@@ -57,7 +57,7 @@
 
 ## 3. 對練時序
 
-![兩隊分開讀取同一刻的觀測，合併動作後只呼叫一次 step_decision](diagrams/decision.svg)
+![兩隊分開讀取同一刻的觀測，合併動作後只呼叫一次 step_ticks](diagrams/decision.svg)
 
 協調程式可以先讀藍方或紅方。第一個讀取會取得當前 Batch，第二個讀取重用它。完成一步後，下一輪可以直接讀取這次步進的回覆。每隊只接收經過過濾的字典。
 
@@ -66,25 +66,27 @@
 在包含 `engine/` 和 `ai_adapter/` 的工作區根目錄執行。此例使用相同陣容，藍紅兩隊都採用原始世界座標。種子相同不會消除地圖差異。
 
 ```python
-from ai_adapter import MirrorAdapter
+from ai_adapter import PlayerAdapter
 from engine.python.rift import Host
 
 with Host.published(threads=1) as host:
     lineup = ["Ashe", "Garen", "Master_Yi", "Ahri", "Leona"]
     world = host.create([42], roster=lineup * 2)[0]
-    match = MirrorAdapter(host, world, mode="team", role="mid")
-
-    blue_obs = match.observe_blue()
-    red_obs = match.observe_red()
-    blue = {"mid": {"op": "Move", "point": [-300, 300]}}
-    red = {"mid": {"op": "Move", "point": [300, -300]}}
-    tick = match.step(blue, red)
-    print(blue_obs["tick"], red_obs["tick"], tick)  # 0 0 8
+    match = PlayerAdapter(host, world)
+    blue = match.observe(seat=3)
+    red = match.observe(seat=8)
+    result = match.step({
+        3: {"op": "Move", "point": [-300, 300]},
+        8: {"op": "Move", "point": [300, -300]},
+    })
+    print(blue["tick"], red["tick"], result["tick"])  # 0 0 4
 ```
 
-未填的位置送出 `Hold`。在 `team` 模式下，`role` 決定誰能看到完整冷卻，雙方仍各控制五席。若只控制雙方中路，改用 `mode="solo", role="mid"`，傳入兩個單人動作字典。其餘八席仍在場，Adapter 不代替它們操作。
+`world.tick` 指下一個待執行刻度。預設在 Tick 0 讀取並解析，兩筆操作都指定在 Tick 1 執行。Rust 的佇列保存已解析的目標，執行時重新驗證。從 0 推進 1 Tick 只完成 Tick 0，推進 4 Tick 則完成 0 到 3。每席一次最多提交一筆新操作，空缺或 `Hold` 不占指令序號。原生 Host 仍可送出同席多筆命令。
 
-同一刻的指令依 `(tick, seat, seq)` 排序。先執行的技能若讓角色進入不可指定狀態，稍後執行的對手可能會收到 `InvalidTarget`。雙方同時讀取與提交並不保證技能同時生效。
+`step` 只回傳摘要，觀測存在 Adapter 的隊伍快取。`observe=ALL` 預取雙方，`BLUE` 或 `RED` 只預取一方，`NONE` 只取狀態。再次 `observe(seat=i)` 只解析所需玩家。若傳入 World 清單，觀測、操作與結果的索引固定。已結束的局保留末幀，後續跳過，全部結束就不再送出 Step 請求。
+
+指令預設依 `(tick, seat, seq)` 排序，互相指定的施法另經同刻仲裁。先執行的技能若讓角色進入不可指定狀態，稍後執行的對手可能會收到 `InvalidTarget`。雙方同時讀取與提交並不保證技能同時生效。
 
 ## 4. 觀測與權限
 
@@ -95,7 +97,7 @@ Rust 更新完狀態後，讀取觀測不會推進時鐘。管理端可以要求
 | 資料 | Rust 保存或判定 | 交到玩家或模型手上 |
 | --- | --- | --- |
 | 現在的位置 | 全圖所有物件與兩隊的視野 | GUI 收到全隊可見資料，主畫面再依鏡頭裁切。Adapter 提供己方視野內的 2D 世界座標 |
-| 最後已知位置 | 每 Tick 記住敵方英雄最後可見的位置、等級、血量與刻度 | `last_seen` 另列經過秒數，可用 `include_last_seen=False` 關閉。舊位置不會成為點擊候選 |
+| 最後已知位置 | 每 Tick 記住敵方英雄最後可見的位置、等級、血量與刻度 | `last_seen` 另列經過秒數。舊位置不會成為點擊候選 |
 | TAB 裝備 | 記住敵人最後可見的六格物品。死亡保留，重置對局清除 | GUI 與 `scoreboard` 共用同一份紀錄。未看過時六格都是 0，迷霧中購物不會更新敵方紀錄 |
 | 冷卻 | 個人資料與己方大絕就緒遮罩分開 | 自己有剩餘秒數，其他四個隊友只顯示 `ultimate_ready`。敵人沒有此訊號 |
 | 動作與飛行物 | GUI 依可見英雄的施法姿勢播放動畫，Rust 依隊伍視野篩選飛行物 | Adapter 的 `units[].cast_pose` 只含當下技能與公開範圍，不含進度。飛行物在 `projectiles`，地面效果在 `areas` |
@@ -135,7 +137,13 @@ flowchart TD
 | 護盾 | 普通護盾分別到期，先消耗最早到期的盾，同期限依效果 ID。魔法盾採替換。相同接觸時間的飛行盾先於傷害，較晚抵達的盾不追溯吸收 |
 | 印記 | 目標索引下的 Mark 依來源、種類及生命輪次查詢。流血保留跳傷時間，重疊時刷新層數與期限，消耗型印記取出後移除 |
 | [共用疊層](../content/README.md#多位持有者共用的疊層) | `SharedStackRule` 指定上限、時間和每層數值。同一目標、生命輪次與狀態種類共用一個 EffectInstance，保留原 ID 和起始時間。最後貢獻者只供歸屬查詢，移除單一來源不會清除整組。黑切的有效降防和期限快取在 Unit |
-| 週期傷害 | 集中在連續的 Periodic 陣列，按來源、目標、生命輪次及種類刷新。相同效果維持 ID 與下次跳傷 tick |
+| 週期傷害 | 集中在連續的 Periodic 陣列，按來源、目標、生命輪次及種類刷新。刷新時保留 ID 和下一次預定毫秒時間 |
+
+### 單次與週期時間
+
+[時鐘](../sim-core/src/clock.rs) 以整數毫秒表示週期截止時間。攻擊間隔、技能前搖和冷卻各自向上取整，攻速 2.0 對應 16 Tick（528 ms）。每次普攻都重新計時。
+
+[持續效果](../sim-core/src/periodic.rs) 在原始時間軸上推進。3 秒每 500 ms 一跳，從施加刻度起算，依序在第 16、31、46、61、76、91 Tick 結算。先產生到期傷害，再結算當刻命中，處理新效果的立即跳傷，最後移除未刷新的效果。同一截止時間只消耗一次。立即起跳的持續地面區域採左閉右開區間，持續 5 秒、每 500 ms 一跳共 10 次。
 
 **命中與事件編號。** HitKey 由窗口、來源、目標與目標生命輪次構成。窗口可為施法與段落、飛行物單程、區域跳次或週期效果跳次。相同數值的合法多段仍會分開扣血。沒有窗口的普通命中不按傷害值合併。每筆 [World 結算結果](../sim-core/src/settle.rs) 的 `Applied.event_id` 從 1 遞增，涵蓋反傷、額外觸發與被吸收的命中。獨立呼叫底層 resolve 時只有批內序號。舊 root 和 parent 仍是局部帳本欄位。內部 ID 不進入隊伍觀測，trace 只保留當刻。
 
@@ -151,7 +159,7 @@ flowchart TD
 | 滑鼠、3D 畫面與 HUD | [app.js](../client/app.js) → [view.js](../client/view.js) 的 `hit`、`ground`、`render` → [interpolate.js](../client/interpolate.js)、[hud.js](../client/hud.js) |
 | 瀏覽器單局 | [worker.js](../client/worker.js) → [core.js](../client/core.js) → [sim-web](../sim-web/src/lib.rs) → [JSON 請求](../sim-core/src/api.rs) |
 | 原生前台和觀戰 | [live.js](../client/live.js) → [gateway.py](../python/gateway.py) → [即時執行緒](../sim-host/src/live.rs) 或 [觀戰轉送](../python/multiplay.py) |
-| Python 主機與通訊 | [rift.py](../python/rift.py) → [wire.rs](../sim-host/src/wire.rs) → [對局管理](../sim-core/src/host.rs)。參閱 [LSB1 介面](../protocol/README.md) |
-| 倉庫外的模型輸入輸出 | 工作區的 `ai_adapter/__init__.py`。查 `_read`、`_hud`、`_pick`、`_resolve` 和 `MirrorAdapter.step` |
+| Python 主機與通訊 | [rift.py](../python/rift.py) → [wire.rs](../sim-host/src/wire.rs) → [對局管理](../sim-core/src/host.rs)。參閱 [LSB2 介面](../protocol/README.md) |
+| 倉庫外的模型輸入輸出 | 工作區的 `ai_adapter/__init__.py`。查 `_read`、`_hud`、`_pick`、`_resolve` 和 `PlayerAdapter.step` |
 
 [回到引擎首頁](../README.md) · [遊戲數值設定](../content/README.md)

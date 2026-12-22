@@ -514,6 +514,6 @@ impl EffectSystem {
         }) && self
             .periodic
             .iter()
-            .all(|p| p.valid() && valid(p.id, p.start, p.end))
+            .all(|p| p.valid() && valid(p.id, p.start, p.schedule.end()))
     }
 }

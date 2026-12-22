@@ -115,11 +115,11 @@ impl World {
                     u.ghost += 1;
                     u.slow_immune += 1
                 }
-                if elapsed > 0 && elapsed.is_multiple_of(at(v("period"))) {
+                if elapsed > 0 && due(elapsed, millis(v("period"))) {
                     u.hp = (u.hp
                         + u.healing(t) * (v("heal") + v("ap") * inv.ap) * (2. - u.hp / u.max_hp))
                         .min(u.max_hp);
-                    if elapsed.is_multiple_of(HZ) {
+                    if due(elapsed, 1000) {
                         let p = self.rules.passive(h.champion);
                         r.stacks = (r.stacks + 1).min(p.stat("stacks", 1) as u8);
                         r.expires = t + at(p.stat("duration", 1))

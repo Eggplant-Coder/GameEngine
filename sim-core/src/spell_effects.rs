@@ -212,7 +212,7 @@ impl World {
             until: self.s.tick + at(duration),
             stacks: 1,
             amount,
-            next: 0,
+            pulses: None,
         };
         let index = self.mark_index(owner, target, kind);
         self.s.effects.write_mark(value, index);

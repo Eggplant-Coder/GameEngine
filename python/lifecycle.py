@@ -13,10 +13,10 @@ def workers():
             worlds=h.create(range(7111,7131))
             for i in range(6):
                 rows=worlds if (n+i)%2 else list(reversed(worlds))
-                f=h.step_ticks(rows,900,[orders(w) for w in rows],mask=ALL,required=ALL)
+                f=h.step_ticks(rows,900,[orders(w) for w in rows],mask=ALL)
                 assert f.dropped==0
             for _ in range(16):
-                h.step_decision(worlds,[orders(w) for w in worlds],required=ALL)
+                h.step_ticks(worlds,4,[orders(w) for w in worlds])
             hashes=[h.digest(w) for w in worlds]
             if runs:assert hashes==runs[0]['hashes'],(n,hashes,runs[0]['hashes'])
             runs.append(dict(workers=n,pid=h.pid,tick=worlds[0].tick,hashes=hashes))
@@ -32,7 +32,7 @@ def isolation():
         pid=h.pid
         switches=[]
         def advance(rows,n):
-            batch=h.step_ticks(rows,n,[orders(w) for w in rows],required=ALL)
+            batch=h.step_ticks(rows,n,[orders(w) for w in rows])
             assert not batch.dropped, batch.dropped
         def view(index,seat):
             w=worlds[index]
@@ -88,7 +88,7 @@ def lifecycle(cycles=200):
             games=h.create(range(7701,7717))
             branch=h.restore(saved)
             assert h.digest(branch)==key
-            h.step_decision(games,[orders(w) for w in games],required=ALL)
+            h.step_ticks(games,4,[orders(w) for w in games])
             h.reset(games[k%len(games)],k+1)
             h.release(branch)
             for w in games:h.release(w)

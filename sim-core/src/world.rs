@@ -4,7 +4,7 @@ use sha2::{Digest, Sha256};
 use std::sync::Arc;
 pub const MAX_FUTURE: u32 = 3600;
 const SNAP_LIMIT: u64 = 32 * 1024 * 1024;
-const MAGIC: &[u8] = b"LSS1";
+const MAGIC: &[u8] = b"LSS2";
 
 #[derive(Clone)]
 pub struct World {
@@ -21,7 +21,7 @@ pub struct World {
 }
 impl World {
     pub fn new(key: Route, mut cfg: Config) -> Result<Self, Reject> {
-        if key.generation == 0 || cfg.limit == 0 || cfg.limit > HZ * 3600 * 4 {
+        if key.generation == 0 || cfg.limit == 0 || cfg.limit > MAX_WORLD_TICKS {
             return Err(Reject::InvalidConfig);
         }
         let rules = shared_rules();
@@ -385,9 +385,9 @@ impl World {
             charge_start: runtime.charge.map(|a| a.1),
             stance: hero.q_until.max(runtime.ultimate).max(runtime.guard),
             stacks: runtime.stacks,
-            ward_next: hero.buffs.ward_next,
-            smite_next: hero.buffs.smite_next,
-            e_next: hero.e_next,
+            ward_next: ms(hero.buffs.ward_next_ms),
+            smite_next: ms(hero.buffs.smite_next_ms),
+            e_next: ms(hero.e_next_ms),
             crit: hero.gear.crit,
             bonus_ad: hero.bonus_ad,
             id: hero.id,
@@ -599,9 +599,6 @@ impl World {
             winner: self.winner(),
             truncated: self.truncated(),
         })
-    }
-    pub fn step_decision(&mut self) -> Result<u32, Reject> {
-        self.step_ticks(interval(self.tick()))
     }
     pub fn step_ticks(&mut self, count: u32) -> Result<u32, Reject> {
         if self.s.paused {

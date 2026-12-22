@@ -11,7 +11,7 @@ with sync_playwright() as pw:
         page.locator('#file').set_input_files(tape)
         page.wait_for_function("RiftTest.frame?.tick>5")
         for _ in range(4):page.locator('#toggleSpeed').click()
-        page.wait_for_function("RiftTest.frame?.tick>10800 && RiftTest.frame.first_event>1024",timeout=55000)
+        page.wait_for_function("RiftTest.frame?.tick*RiftContent.tick_ms>180000 && RiftTest.frame.first_event>1024",timeout=55000)
         before=page.evaluate("RiftTest.stats.lost")
         results=[]
         for i in [6,7,0]:

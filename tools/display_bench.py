@@ -27,7 +27,7 @@ def opens(page,uri):
     return logs
 def enter(page,local=True):
     if local:page.locator('#enter').click()
-    page.wait_for_function("RiftTest.frame?.tick>60 || !document.getElementById('error').hidden")
+    page.wait_for_function("RiftTest.frame?.tick*RiftContent.tick_ms>1000 || !document.getElementById('error').hidden")
     if not page.locator('#error').is_hidden():raise RuntimeError(page.locator('#error p').text_content())
     return page.evaluate("""()=>{const s=RiftTest.stats;return {loaded_ms:s.loaded,first_ms:s.firstFrame,size:[RiftTest.view.world.width,RiftTest.view.world.height],rules:s.rules}}""")
 
@@ -206,7 +206,7 @@ def main():
                 for row in samples:
                     if r:
                         row['host']=r.stats
-                        row['qualified']=row['qualified'] and r.stats.get('throughput_pass',False) and r.stats.get('rejoin_hash_ok',False) and row['background']['slowest_hz']>=60
+                        row['qualified']=row['qualified'] and r.stats.get('throughput_pass',False) and r.stats.get('rejoin_hash_ok',False) and row['background']['slowest_hz']>=1000/r.stats['tick_ms']
                     output['scenes'].append(row)
                 atomic_report(report,output)
             passed=all(row['qualified'] for row in output['scenes'])

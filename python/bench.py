@@ -16,7 +16,7 @@ SLOTS=(1,0,0,1,2,1,0,2,1,2)
 ROUTES=[[(p['x'],p['y']) for p in path] for path in geo['paths']]
 
 def orders(w):
-    phase=w.tick//(15*60)
+    phase=w.tick*w.tick_ms//15000
     return [w.command(seat,'AttackMove',point=ROUTES[lane][(6,9,5,8)[(phase+int(seat>=5))%4]]) for seat,lane in enumerate(SLOTS)]
 
 def percentiles(samples):
@@ -36,7 +36,7 @@ def run(count,threads,seconds,warmup,scenario):
         setup=(clock()-t0)*1e-6
         start_mem=proc.memory_info().rss
         # Measure late phases from a real simulated start, without shifting any clock.
-        left=warmup*60
+        left=h.ticks_for_ms(warmup*1000)
         while left:
             n=min(900,left)
             h.step_ticks(worlds,n,[commands(w) for w in worlds],mask=0)
@@ -49,11 +49,13 @@ def run(count,threads,seconds,warmup,scenario):
         sent=h.bytes_sent;received=h.bytes_received
         delays=[];transport=[];decode=[];read=[];encode=[];step=[];dropped=0;observations=0;events=0
         wall=clock();summed=0.;num_events=0
-        for i in range(seconds*8):
+        target=h.ticks_for_ms(seconds*1000)
+        for t in range(0,target,4):
+            count_ticks=min(4,target-t)
             a=clock()
-            f=h.step_decision(worlds,[commands(w) for w in worlds],required=ALL)
+            f=h.step_ticks(worlds,count_ticks,[commands(w) for w in worlds])
             b=clock()
-            assert len(f.receipts)==count*10 and f.results['advanced'].min()>=7
+            assert len(f.receipts)==count*10 and f.results['advanced'].min()==count_ticks
             assert np.all(f.seats['generation']>0)
             summed+=float(f.seats['hp'].sum()+f.units['x'].sum(dtype=np.float64))
             num_events+=len(f.events)
@@ -69,8 +71,8 @@ def run(count,threads,seconds,warmup,scenario):
         rate=sum(ticks)/wall
         return dict(pid=h.pid,worlds=count,workers=threads,scenario=scenario,shared_tables=h.info['rules_tables'],map_copies=h.info['geometry_tables'],
           rules=h.rules.hex(),setup_ms=round(setup,3),game_start=warmup,game_seconds=seconds,wall_s=round(wall,6),
-          ticks_s=round(rate,1),decisions_s=round(seconds*8*count/wall,1),observations_s=round(observations/wall,1),
-          slowest_hz=round(min(ticks)/wall,2),slowest_realtime=round(min(ticks)/wall/60,3),batches=seconds*8,
+          ticks_s=round(rate,1),decisions_s=round(len(delays)*count/wall,1),observations_s=round(observations/wall,1),
+          slowest_hz=round(min(ticks)/wall,2),slowest_realtime=round(min(ticks)*h.tick_ms/wall/1000,3),batches=len(delays),
           bytes_sent=h.bytes_sent-sent,bytes_received=h.bytes_received-received,receive_MB_s=round((h.bytes_received-received)*1e-6/wall,1),
           event_count=num_events,lost=dropped,read_checksum=round(summed,3),
           rss_before=before,rss_per_world=(start_mem-before)//count,peak_rss=getattr(memory,'peak_wset',memory.rss),

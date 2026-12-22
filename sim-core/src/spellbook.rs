@@ -72,7 +72,7 @@ pub(crate) struct Area {
     pub spell: Invocation,
     pub point: Point,
     pub start: u32,
-    pub next: u32,
+    pub pulses: Option<PulseSchedule>,
     pub until: u32,
 }
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
@@ -102,7 +102,7 @@ pub(crate) struct Mark {
     pub until: u32,
     pub stacks: u8,
     pub amount: f64,
-    pub next: u32,
+    pub pulses: Option<PulseSchedule>,
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub(crate) struct Magic {
@@ -269,7 +269,9 @@ impl World {
                         spell: inv,
                         point: p,
                         start,
-                        next: start,
+                        pulses: a
+                            .has(Modifier::Pulse)
+                            .then(|| PulseSchedule::new(start, 0., v("period"), v("duration"))),
                         until,
                     })
                 }
@@ -324,14 +326,24 @@ impl World {
         let t = self.s.tick;
         let mut areas = std::mem::take(&mut self.s.magic.areas);
         areas.retain_mut(|z| {
-            if t < z.next {
+            if t < z.start {
                 return true;
             }
             let inv = z.spell;
             let a = inv.read(&self.rules);
             let v = |k| inv.value(&self.rules, k);
             let rad = v("radius");
-            let pulse = a.has(Modifier::Pulse);
+            // Ground zones strike on placement and use a half-open lifetime.
+            // A 5 s zone ticking every 500 ms deals ten hits, never eleven.
+            let pulse = z.pulses.is_some();
+            if let Some(clock) = &mut z.pulses {
+                if t >= z.until {
+                    return false;
+                }
+                if clock.pop(t).is_none() {
+                    return true;
+                }
+            }
             let hold = a.has(Modifier::Recast);
             let detonate = !hold || z.until <= t;
             if hold && detonate {
@@ -378,16 +390,12 @@ impl World {
                 if detonate {
                     h.window.get_or_insert(hit_history::Window::Area {
                         cast: inv.cast,
-                        due: z.next,
+                        due: t,
                     });
                     hits.push(h)
                 }
             }
-            if pulse {
-                z.next += at(v("period"));
-                return z.next < z.until;
-            }
-            hold && !detonate
+            pulse || hold && !detonate
         });
         self.s.magic.areas = areas;
     }
@@ -455,7 +463,7 @@ impl World {
                 point: end,
                 start: t,
                 until,
-                next: t,
+                pulses: None,
             });
             self.s.zones.push(Zone {
                 center: end,
@@ -466,7 +474,7 @@ impl World {
             });
             return false;
         }
-        if a.has(Modifier::SightTrail) && t.is_multiple_of(6) {
+        if a.has(Modifier::SightTrail) && due(t, 100) {
             self.s.zones.push(Zone {
                 center: end,
                 until: t + at(v("sight_duration_estimate")),

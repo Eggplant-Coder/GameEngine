@@ -46,8 +46,12 @@ const RiftHUD=(()=>{
  const failed={InvalidTarget:'無法指定這個目標',OutOfRange:'距離過遠',Unlearned:'請先升級技能',Cooldown:'尚在冷卻',NoResource:'魔力、充能或層數不足',Disabled:'目前無法行動',Unavailable:'目前無法使用',Full:'背包已滿',NoSkillPoint:'沒有可分配的技能點',Dead:'等待復活',InsufficientGold:'金錢不足',InvalidPoint:'請選擇有效落點',UnknownItem:'這個欄位沒有道具'};
  const statsText=i=>Object.entries(i.stats).filter(([k])=>stats[k]).map(([k,v])=>stats[k]+' +'+(v>0&&v<1?+(100*v).toFixed(2)+'%':v)).join('　');
  const icon=id=>icons.has(String(id))?`<img draggable="false" alt="" src="${url(id)}">`:`<small class="missing">${gear.get(+id)?.cn.slice(0,2)||'◇'}</small>`;
- const clock=t=>String(Math.floor(t/3600)).padStart(2,'0')+':'+String(Math.floor(t/60)%60).padStart(2,'0');
- const seconds=(ready,t)=>ready>t?(ready-t<60?((ready-t)/60).toFixed(1):Math.ceil((ready-t)/60)):'';
+ const tickMs=RiftContent.tick_ms;
+ const clock=t=>String(Math.floor(t*tickMs/60000)).padStart(2,'0')+':'+String(Math.floor(t*tickMs/1000)%60).padStart(2,'0');
+ const seconds=(ready,t)=>{
+   const ms=(ready-t)*tickMs;
+   return ms>0?(ms<1000?(ms/1000).toFixed(1):Math.ceil(ms/1000)):''
+ };
  const slots='123567';
  const itemTip=id=>{const v=gear.get(+id);return v?`<b>${v.cn}</b><small>${v.name}　·　${v.cost} 金</small>${statsText(v)}<span class="sub">${details[v.id]||''}</span>`:''};
  const abilityTip=(i,j,rank=1)=>{
@@ -175,14 +179,14 @@ bind(i){
      for(const e of f.events){
        if(e.kind==='Death'&&e.target?.slot<10){
          // Per-world score arrives on every frame. Never infer it from event gaps.
-         if(f.tick-e.tick<50){
+         if((f.tick-e.tick)*tickMs<834){
            const el=document.createElement('div');
            const killer=e.source?.slot<10?icon(this.lineup[e.source.slot].key):'';
            el.innerHTML=killer+' ⚔ '+icon(this.lineup[e.target.slot].key);
            $('feed').prepend(el);setTimeout(()=>el.remove(),5100)
          }
        }
-       if(f.tick-e.tick>25)continue;
+       if((f.tick-e.tick)*tickMs>417)continue;
        if(e.kind==='Death'&&e.target?.slot>=10&&e.target.slot<40){
          const site=RiftContent.geometry.forts[e.target.slot-10];
          this.announce((site.team===this.view.team?'我方':'敵方')+(site.role==='inhibitor'?'兵營':'防禦塔')+'已被摧毀')
@@ -225,20 +229,20 @@ bind(i){
      }
      const self=this.bySeat[this.seat];
      if(self?.garen_q_active){
-       buffs.push(self.windup?'Q 強化普攻':'Q 待命  '+(Math.max(0,h.stance-t)/60).toFixed(1)+' 秒')
+       buffs.push(self.windup?'Q 強化普攻':'Q 待命  '+(Math.max(0,h.stance-t)*tickMs/1000).toFixed(1)+' 秒')
      }
-     if(h.recall_until>t)buffs.push('回城中  '+((h.recall_until-t)/60).toFixed(1)+' 秒');
+     if(h.recall_until>t)buffs.push('回城中  '+((h.recall_until-t)*tickMs/1000).toFixed(1)+' 秒');
      if(h.recasts>0)buffs.push('R  × '+h.recasts);
-     if(h.charge_start!=null)buffs.push('蓄力  '+Math.round(100*Math.min(1,(t-h.charge_start)/75))+'%');
+     if(h.charge_start!=null)buffs.push('蓄力  '+Math.round(100*Math.min(1,(t-h.charge_start)/Math.ceil(1250/tickMs)))+'%');
      if(h.stacks>0)buffs.push('被動  × '+h.stacks);
      if(h.casting)buffs.push('施放中  '+h.casting);
      if(this.hero.key==='ashe'&&h.rank[0])buffs.push('專注  '+h.focus+' / 4');
      if(['ashe','vi'].includes(this.hero.key)&&h.rank[2])buffs.push('E  × '+h.e_charges);
      if(this.jungle)buffs.push('重擊  × '+h.smites+'　夥伴 '+h.treats+' / 35');
-     if(self)for(const [id,label] of [['blue','藍'],['red','紅'],['baron','巴龍'],['elder','遠古巨龍']])if(self.effects[id]>t)buffs.push(label+' '+Math.ceil((self.effects[id]-t)/60));
+     if(self)for(const [id,label] of [['blue','藍'],['red','紅'],['baron','巴龍'],['elder','遠古巨龍']])if(self.effects[id]>t)buffs.push(label+' '+Math.ceil((self.effects[id]-t)*tickMs/1000));
      txt($('status'),buffs.join('　 '));
      $('death').hidden=h.hp>0;
-     if(!h.hp)txt($('death'),'復活倒數　'+Math.max(0,Math.ceil((h.respawn-t)/60)));
+     if(!h.hp)txt($('death'),'復活倒數　'+Math.max(0,Math.ceil((h.respawn-t)*tickMs/1000)));
      $('lock').classList.toggle('active',this.view.locked);
      for(const a of this.mates){
        const u=this.bySeat[a.seat];if(!u)continue;

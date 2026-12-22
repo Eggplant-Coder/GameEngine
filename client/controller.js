@@ -61,6 +61,8 @@ globalThis.LanePlayer=(()=>{
       this.team=team;this.role=role;
       this.lane={top:0,mid:1,jungle:1,bot:2,support:2}[role];
       this.data=data;
+      this.dt=data.tick_ms/1000;
+      if(!(this.dt>0))throw Error('Missing controller clock');
       this.items=new Map(data.items.map(i=>[i.id,i]));
       const blue=team==='Blue',map=data.geometry;
       this.home=map.spawns[blue?0:1];
@@ -71,12 +73,13 @@ globalThis.LanePlayer=(()=>{
         map.camps.find(c=>c.id===prefix+key).members[0].pos);
       this.camp=0;this.arrived=null;this.lastWard=-Infinity;this.recover=false;
       this.dragon=map.camps.find(c=>c.id==='dragon').members[0].pos;
-      this.dragonCheck=5*60*60;this.raidUntil=0;
-      this.nextClear=4*60*60;
+      this.dragonCheck=this.ticks(5*60);this.raidUntil=0;
+      this.nextClear=this.ticks(4*60);
       this.lastDamage=-Infinity;this.previousHP=0;this.evadeUntil=0;this.burstAt=0;
       this.lastShop=0;this.meditateUntil=0
     }
     // Reserve consumed components on a copy just like a normal shop quote.
+    ticks(seconds){return Math.ceil(seconds/this.dt)}
     shop(m){
       const plan=builds[m.champion].slice();
       if(this.role==='jungle')plan[0]=1103;
@@ -119,7 +122,7 @@ globalThis.LanePlayer=(()=>{
         const side=dy*p.dx-dx*p.dy,reach=m.radius+p.radius;
         if(Math.abs(side)>=reach)continue;
         const n=(side<0?-1:1)*Math.min(260,reach+65-Math.abs(side));
-        this.evadeUntil=tick+15;
+        this.evadeUntil=tick+this.ticks(.25);
         return point('Move',{x:m.x-p.dy*n,y:m.y+p.dx*n})
       }
       return null
@@ -128,7 +131,7 @@ globalThis.LanePlayer=(()=>{
       const [q,w,e,r]=m.can.cast,d=dist(m,target),hero=target.kind==='Hero';
       const hp=target.hp/target.max_hp,own=m.hp/m.max_hp;
       const skill=(op,travel=0)=>{
-        const ticks=target.immobile?0:Math.min(28,travel*60);
+        const ticks=target.immobile?0:Math.min(.467,travel)/this.dt;
         return point(op,{x:target.x+ticks*target.moving.x,y:target.y+ticks*target.moving.y})
       };
       switch(m.champion){
@@ -170,7 +173,7 @@ globalThis.LanePlayer=(()=>{
           if(r&&hero&&d<2400&&(target.immobile||hp<.25))return skill('R',.46);
           if(q&&hero&&d<1160)return skill('Q',.25+d/1200);
           if(e&&d<1020){
-            this.burstAt=tick+Math.ceil(60*(.30+d/1300));
+            this.burstAt=tick+this.ticks(.30+d/1300);
             return skill('E',.25+d/1300)
           }
           if(w&&hero&&own<.62)return point('W',target);
@@ -200,12 +203,12 @@ globalThis.LanePlayer=(()=>{
     jungle(m,units,tick){
       // The pit location is public. Go check it, but only engage visible monsters.
       if(tick>=this.dragonCheck&&m.level>=6&&m.hp>.72*m.max_hp&&m.can.smite){
-        this.dragonCheck=tick+90*60;this.raidUntil=tick+36*60
+        this.dragonCheck=tick+this.ticks(90);this.raidUntil=tick+this.ticks(36)
       }
       const raid=tick<this.raidUntil;
       if(!raid&&this.camp>=this.route.length){
-        if(tick<this.nextClear||tick>14*60*60)return null;
-        this.camp=0;this.arrived=null;this.nextClear=tick+210*60
+        if(tick<this.nextClear||tick>this.ticks(14*60))return null;
+        this.camp=0;this.arrived=null;this.nextClear=tick+this.ticks(210)
       }
       const home=raid?this.dragon:this.route[this.camp],near=dist(m,home)<410;
       const mobs=units.filter(u=>u.monster&&u.attackable&&dist(home,u)<760);
@@ -220,7 +223,7 @@ globalThis.LanePlayer=(()=>{
       }
       if(!near){this.arrived=null;return this.move(m,home)}
       this.arrived??=tick;
-      if(tick<55*60||tick-this.arrived<30)return hold;
+      if(tick<this.ticks(55)||tick-this.arrived<this.ticks(.5))return hold;
       if(raid){this.raidUntil=0;this.arrived=null;return null}
       this.camp++;this.arrived=null;
       return this.camp<this.route.length?this.move(m,this.route[this.camp]):null
@@ -247,15 +250,15 @@ globalThis.LanePlayer=(()=>{
       const enemy=nearest(enemies,m,u=>dist(m,u)+u.hp/u.max_hp*230);
       const threat=enemy?dist(m,enemy):Infinity;
       if(tick<this.meditateUntil&&threat>430)return hold;
-      if(m.champion==='MasterYi'&&pct<.48&&m.can.cast[1]&&threat>750&&tick-this.lastDamage>45){
-        this.meditateUntil=tick+210;
+      if(m.champion==='MasterYi'&&pct<.48&&m.can.cast[1]&&threat>750&&tick-this.lastDamage>this.ticks(.75)){
+        this.meditateUntil=tick+this.ticks(3.5);
         return point('W',m)
       }
-      const laneIndex=tick>=14*60*60?1:this.lane;
+      const laneIndex=tick>=this.ticks(14*60)?1:this.lane;
       const lane=this.lanes[laneIndex],s=lane.project(m);
       const retreat=lane.at(s-1250);
       if(m.charging!==null){
-        const wait=clamp(((enemy?threat:480)-200)/475*75,14,74);
+        const wait=this.ticks(clamp(((enemy?threat:480)-200)/475*1.25,.233,1.233));
         return m.can.cast[0]&&m.charging>=wait?point('Q',pct<.25?retreat:enemy||this.route[this.camp]||lane.at(s+600)):hold
       }
       if(m.champion==='Lux'&&this.burstAt){
@@ -279,14 +282,14 @@ globalThis.LanePlayer=(()=>{
         return this.move(m,retreat)
       }
       if(pct>.8||m.can.shop)this.recover=false;
-      else if(pct<.26||m.gold>2300&&threat>950&&tick-this.lastShop>60*90&&this.shop(m))this.recover=true;
+      else if(pct<.26||m.gold>2300&&threat>950&&tick-this.lastShop>this.ticks(90)&&this.shop(m))this.recover=true;
       if(this.recover){
-        if(m.can.recall&&threat>1000&&tick-this.lastDamage>145)return {op:'Recall'};
+        if(m.can.recall&&threat>1000&&tick-this.lastDamage>this.ticks(2.417))return {op:'Recall'};
         return this.move(m,retreat)
       }
       const dodge=this.dodge(m,projectiles,tick);
       if(dodge)return dodge;
-      if(this.role==='jungle'&&tick<17*60*60&&threat>570){
+      if(this.role==='jungle'&&tick<this.ticks(17*60)&&threat>570){
         const play=this.jungle(m,units,tick);
         if(play)return play
       }
@@ -313,7 +316,7 @@ globalThis.LanePlayer=(()=>{
         const spell=this.cast(m,enemy,friends,tick);
         if(spell)return spell;
         if(threat<=reach(enemy)){
-          if(m.range>=450&&m.attackWait>12&&threat<reach(enemy)*.77)
+          if(m.range>=450&&m.attackWait>this.ticks(.2)&&threat<reach(enemy)*.77)
             return this.move(m,back(m,enemy,160));
           return this.attack(m,enemy)
         }
@@ -329,11 +332,11 @@ globalThis.LanePlayer=(()=>{
           return this.attack(m,creep)
         }
       }
-      if(m.can.ward&&tick>45*60&&tick-this.lastWard>90*60&&Math.abs(s-lane.length/2)<1300){
+      if(m.can.ward&&tick>this.ticks(45)&&tick-this.lastWard>this.ticks(90)&&Math.abs(s-lane.length/2)<1300){
         this.lastWard=tick;
         return point('Ward',back(m,lane.at(s-500),410))
       }
-      if(m.champion==='Ashe'&&m.can.cast[2]&&s>lane.length*.38&&tick>75*60)
+      if(m.champion==='Ashe'&&m.can.cast[2]&&s>lane.length*.38&&tick>this.ticks(75))
         return point('E',lane.at(s+3400));
       // Move with the wave, avoiding a blind walk into a tower between waves.
       const limit=Math.max(lane.length*.44,front-(m.range>400?260:50));

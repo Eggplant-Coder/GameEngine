@@ -93,15 +93,15 @@ fn ten_spawn_and_waves() {
             .iter()
             .any(|u| u.team == Team::Red && u.kind == Kind::Hero)
     );
-    w.step_ticks(60 * 30).unwrap();
+    w.step_ticks(sec(30)).unwrap();
     assert_eq!(w.summary().minions, 0);
-    w.step_ticks(60 * 5).unwrap();
+    w.step_ticks(sec(5)).unwrap();
     assert_eq!(w.summary().minions, 36);
     assert_eq!(w.summary().waves, 1);
     let copy = w.snapshot().unwrap();
     let mut b = World::restore(Route::new(2, 1), &copy).unwrap();
-    w.step_ticks(60 * 60).unwrap();
-    b.step_ticks(60 * 60).unwrap();
+    w.step_ticks(sec(60)).unwrap();
+    b.step_ticks(sec(60)).unwrap();
     assert_eq!(w.hash(), b.hash());
     assert_eq!(w.summary().waves, 3);
     assert!(w.summary().siege > 0);
@@ -124,7 +124,7 @@ fn all_seats_march_and_cannot_see_through_base() {
         };
         w.submit(w.seat(seat).unwrap(), c).unwrap();
     }
-    for _ in 0..(17 * 60) {
+    for _ in 0..sec(17) {
         w.step_ticks(1).unwrap();
         for i in 0..10 {
             let p = w.observe(i).unwrap().me.pos;
@@ -179,23 +179,26 @@ fn full_push() {
     let mut w = real();
     let mut copy = None;
     let start = std::time::Instant::now();
+    let mut elapsed = 0u32;
     loop {
-        if w.tick() == 120 * HZ {
+        if w.tick() == sec(120) {
             copy = Some(World::restore(Route::new(77, 1), &w.snapshot().unwrap()).unwrap())
         }
         orders(&mut w);
-        w.step_ticks(15 * HZ).unwrap();
+        elapsed += 15;
+        let steps = sec(elapsed) - w.tick();
+        w.step_ticks(steps).unwrap();
         if let Some(other) = copy.as_mut() {
             orders(other);
-            other.step_ticks(15 * HZ).unwrap();
+            other.step_ticks(steps).unwrap();
             assert_eq!(w.hash(), other.hash(), "tick {}", w.tick())
         }
-        if w.tick().is_multiple_of(300 * HZ) || w.done() {
+        if elapsed.is_multiple_of(300) || w.done() {
             let s = w.summary();
             let hero = w.observe_since(0, u64::MAX).unwrap().me;
             eprintln!(
                 "{}s creeps {} last hits {} towers {:?} {:?} hp {:.0} gold {:.0} elapsed {:?}",
-                w.tick() / HZ,
+                elapsed_ms(w.tick()) / 1000,
                 s.minions,
                 s.minion_kills,
                 s.towers_fallen,
@@ -209,6 +212,7 @@ fn full_push() {
             break;
         }
     }
+    assert!(copy.is_some(), "the 120s restore boundary must be visited");
     assert!(w.winner().is_some());
     assert!(!w.truncated());
     assert!(w.summary().towers_fallen.iter().any(|&k| k >= 5))
@@ -220,7 +224,7 @@ fn full_map_single_reset_isolation() {
     let a = host.create(Config::rift(41)).unwrap();
     let b = host.create(Config::rift(42)).unwrap();
     for world in host.worlds_mut() {
-        world.step_ticks(HZ * 68).unwrap();
+        world.step_ticks(sec(68)).unwrap();
     }
     let baseline = host.fork(a).unwrap();
     let saved = host.world(b).unwrap().snapshot().unwrap();
@@ -241,11 +245,11 @@ fn full_map_single_reset_isolation() {
     );
     assert_eq!(host.world(c).unwrap().summary().monsters, 0);
     let d = host.restore(&saved).unwrap();
-    host.world_mut(c).unwrap().step_ticks(HZ * 68).unwrap();
+    host.world_mut(c).unwrap().step_ticks(sec(68)).unwrap();
     assert_eq!(host.world(a).unwrap().hash(), host.world(c).unwrap().hash());
     host.close(d).unwrap();
     for world in host.worlds_mut() {
-        world.step_ticks(HZ * 16).unwrap();
+        world.step_ticks(sec(16)).unwrap();
     }
     assert_eq!(
         host.world(baseline).unwrap().hash(),
@@ -307,7 +311,7 @@ fn display_load_cases_have_real_hits_and_replay() {
         w.step_ticks(127).unwrap();
         let mut branch = World::restore(Route::new(1, 1), &w.snapshot().unwrap()).unwrap();
         for g in [&mut w, &mut branch] {
-            g.step_ticks(60 * HZ).unwrap();
+            g.step_ticks(sec(60)).unwrap();
         }
         assert_eq!(w.hash(), branch.hash());
         assert!(w.usage().peaks[13] > 1);
@@ -333,7 +337,7 @@ fn lane_flow() {
         if second % 15 == 0 {
             orders(&mut w)
         }
-        w.step_ticks(HZ).unwrap();
+        w.step_ticks(sec(second + 1) - w.tick()).unwrap();
         for (side, seat) in [0u8, 5].into_iter().enumerate() {
             let frame = w.observe_since(seat, cursors[side]).unwrap();
             assert!(
@@ -367,7 +371,7 @@ fn lane_flow() {
                 age = age.max(w.tick() - *born);
                 peak = peak.max(idle);
                 assert!(
-                    idle < 180 * HZ,
+                    idle < sec(180),
                     "no movement or hit for 180 s, tick {} unit {:?} position {:?}",
                     w.tick(),
                     u.id,
@@ -382,8 +386,8 @@ fn lane_flow() {
     eprintln!(
         "tracked {} minions, longest lifetime {:.1}s, longest inactivity {:.1}s",
         history.len(),
-        age as f64 / 60.,
-        peak as f64 / 60.
+        seconds(age),
+        seconds(peak)
     );
     assert!(history.len() > 500)
 }

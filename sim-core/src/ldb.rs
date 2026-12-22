@@ -1,5 +1,6 @@
 //! Checked little-endian LDB1 reader for the audited reference tables.
-use crate::HZ;
+// LDB1 is a frozen parser fixture. The game only loads LDB5.
+const FIXTURE_RATE: u32 = 60;
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
 pub const ASHE_SAMPLE: &[u8] = include_bytes!("../../content/ashe.ldb");
@@ -65,7 +66,7 @@ impl Ldb {
         if !(256..=64 * 1024 * 1024).contains(&bytes.len()) || &bytes[..4] != b"LDB1" {
             return Err("magic/size");
         }
-        for (i, n) in [1, 0x01020304, bytes.len() as u32, HZ, 128, 3, 32]
+        for (i, n) in [1, 0x01020304, bytes.len() as u32, FIXTURE_RATE, 128, 3, 32]
             .into_iter()
             .enumerate()
         {

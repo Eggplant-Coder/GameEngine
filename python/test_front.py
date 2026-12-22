@@ -59,13 +59,13 @@ class Foreground(unittest.TestCase):
                 stream.send({'op':'action','kind':{'Move':{'x':0,'y':0}},'input':2.0})
                 mark=time.perf_counter()
                 # Fast builds may finish the first batch in less than a few
-                # foreground frames. Keep the background busy for at least 12.
+                # foreground frames. Keep the background busy for at least six.
                 advanced=0
                 while time.perf_counter()-mark < .2:
                     h.step_ticks(back,2400,mask=0)
                     advanced+=2400
                 elapsed=time.perf_counter()-mark
-                rec=None;latest=None;limit=max(2,int(elapsed*60)-3)
+                rec=None;latest=None;limit=max(2,int(elapsed*1000/h.tick_ms)-3)
                 for _ in range(360):
                     m=stream.read()
                     if m['type']=='receipt':rec=m

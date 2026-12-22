@@ -30,16 +30,50 @@ class SingleMatch(unittest.TestCase):
         ticks = []
         for i in range(8):
             cmd = self.w.command(0, "Hold" if i else "Move", point=(0, 0))
-            frame = self.host.step_decision([self.w], [[cmd]], mask=1, required=1)
+            frame = self.host.step_ticks([self.w],4, [[cmd]], mask=1)
             ticks.append(self.w.tick)
             x = frame.seats[0, 0]["x"]
             if i:
                 self.assertGreater(x, previous)
             previous = x
-        self.assertEqual(ticks, [8, 15, 23, 30, 38, 45, 53, 60])
+        self.assertEqual(ticks, list(range(4,33,4)))
         stopped = self.send("Stop")
-        after = self.host.step_decision([self.w], mask=1).seats[0, 0]
+        after = self.host.step_ticks([self.w],4, mask=1).seats[0, 0]
         self.assertEqual(tuple(stopped[["x", "y"]]), tuple(after[["x", "y"]]))
+
+    def test_income_wave_and_recall_boundaries(self):
+        h, w = self.host, self.w
+        self.assertEqual(h.tick_ms, 33)
+        for n in range(1, 3):
+            boundary = h.ticks_for_ms(30000*n)
+            h.step_ticks([w], boundary-w.tick, mask=0)
+            self.assertEqual(h.inspect(w)["waves"], n-1)
+            h.step_ticks([w], 1, mask=0)
+            self.assertEqual(h.inspect(w)["waves"], n)
+
+        for n in range(12):
+            boundary = h.ticks_for_ms(65000 + 500*n)
+            before = h.step_ticks([w], boundary-w.tick, mask=1)
+            after = h.step_ticks([w], 1, mask=1)
+            self.assertAlmostEqual(float(before.seats[0, 0]["gold"]), 500 + 1.02*n, places=4)
+            self.assertAlmostEqual(float(after.seats[0, 0]["gold"]), 500 + 1.02*(n+1), places=4)
+
+        h.reset(w, 42)
+        def xy(frame):
+            me = frame.seats[0, 0]
+            return (me["x"], me["y"])
+        home = xy(h.observe([w], mask=1))
+        away = xy(h.step_ticks([w], 60, [[w.command(0, "Move", point=(0, 0))]], mask=1))
+        self.assertNotEqual(away, home)
+        start = w.tick
+        me = self.send("Recall")
+        self.assertEqual(int(me["recall"]), start+258)
+        before = h.step_ticks([w], 257, mask=1)
+        self.assertEqual(xy(before), away)
+        self.assertEqual(w.tick, start+258)
+        after = h.step_ticks([w], 1, mask=1)
+        self.assertEqual(xy(after), home)
+        self.assertEqual(int(after.seats[0, 0]["recall"]), 0)
 
     def test_admission_atomicity(self):
         enemy = self.host.observe([self.w], mask=1 << 5).seats[0, 5]
@@ -55,7 +89,7 @@ class SingleMatch(unittest.TestCase):
         ]:
             orders = [self.w.command(0, "Move"), self.w.command(0, op, **args)]
             with self.assertRaises(BatchError) as ex:
-                self.host.step_decision([self.w], [orders], mask=1)
+                self.host.step_ticks([self.w],4, [orders], mask=1)
             self.assertEqual(ex.exception.codes, [code])
             self.assertEqual(ex.exception.batch.results[0]["rejected_index"], 1)
             self.assertEqual(self.w.tick, 0)
@@ -81,18 +115,18 @@ class SingleMatch(unittest.TestCase):
 
     def test_opening_wave_hits_a_stationary_enemy_on_each_lane(self):
         # Isolated positions on the actual first-wave paths before the armies meet.
-        for lane, x, y, arrival in [(0, -6206, -1055, 2640), (1, -544, 476, 2700),
-                                    (2, 920, 6207, 2640)]:
+        for lane, x, y, arrival_ms in [(0, -6206, -1055, 44000), (1, -544, 476, 45000),
+                                    (2, 920, 6207, 44000)]:
             with self.subTest(lane=lane):
                 self.host.reset(self.w, 42)
                 move = self.w.command(5, "Move", point=(x, y))
-                b = self.host.step_ticks([self.w], arrival - 150, [[move]], mask=33)
+                b = self.host.step_ticks([self.w], self.host.ticks_for_ms(arrival_ms - 2500), [[move]], mask=33)
                 hero = b.seats[0, 5]
                 self.assertEqual((hero["x"], hero["y"]), (x, y))
                 wave = {(u["id"], u["generation"]) for u in b.entities(0, 0)
                         if u["team"] == 0 and u["lane"] == lane
                         and u["kind"] == SCHEMA["units"].index("Melee")}
-                b = self.host.step_ticks([self.w], 300, mask=33)
+                b = self.host.step_ticks([self.w], self.host.ticks_for_ms(5000), mask=33)
                 self.assertTrue(any(
                     e["kind"] == SCHEMA["events"].index("Hit")
                     and (e["source"], e["source_generation"]) in wave
@@ -106,10 +140,10 @@ class SingleMatch(unittest.TestCase):
             units = self.host.step_ticks([self.w], n, mask=1).entities(0, 0)
             return units[(units["kind"] >= 1) & (units["kind"] <= 4)]
 
-        wave = minions(2301)
+        wave = minions(self.host.ticks_for_ms(38350))
         self.assertEqual(len(wave), 18)
         self.assertFalse(wave["can_target"].any())
-        wave = minions(1300)
+        wave = minions(self.host.ticks_for_ms(60000) - self.w.tick)
         self.assertTrue((wave["hp"] < wave["max_hp"]).any())
         enemy = wave[wave["can_target"] != 0][0]
         self.assertEqual(enemy["team"], 1)

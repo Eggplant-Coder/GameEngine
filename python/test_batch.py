@@ -20,15 +20,15 @@ class BatchTests(unittest.TestCase):
         old=first.seats['x'].copy()
         for _ in range(8):
             inp=[[w.command(i,'Move',point=(0.,0.)) for i in range(10)] for w in worlds]
-            result=h.step_decision(worlds,inp,required=1023)
+            result=h.step_ticks(worlds,4,inp)
             self.assertEqual(len(result.receipts),200)
             self.assertTrue(np.all(result.results['advanced']>0))
             self.assertEqual(result.dropped,0)
-        self.assertEqual({w.tick for w in worlds},{60})
+        self.assertEqual({w.tick for w in worlds},{32})
         np.testing.assert_array_equal(old,first.seats['x'])
         self.assertTrue(np.all(abs(old-result.seats['x'])>25))
         self.assertTrue(len(result.entities(4,3))>=5)
-        self.assertEqual(h.render(worlds[6],1)['tick'],60)
+        self.assertEqual(h.render(worlds[6],1)['tick'],32)
         self.assertEqual(h.render(worlds[15],8)['seat'],8)
         save=h.snapshot(worlds[2])
         fork=h.restore(save)
@@ -50,25 +50,25 @@ class BatchTests(unittest.TestCase):
         before=h.digest(a)
         cmd=a.command(0,'Move',point=(50.,-330.))
         with self.assertRaises(BatchError) as err:
-            h.step_decision([a,b],[[cmd,cmd],[b.command(0,'Stop')]])
+            h.step_ticks([a,b],4,[[cmd,cmd],[b.command(0,'Stop')]])
         self.assertEqual(err.exception.codes,['Duplicate','OK'])
         self.assertEqual(a.tick,0)
-        self.assertEqual(b.tick,8)
+        self.assertEqual(b.tick,4)
         self.assertEqual(h.digest(a),before)
         h.transfer(a,0)
         with self.assertRaises(BatchError):h.submit([a],[[cmd]])
         with self.assertRaises(ValueError):h.submit([a],[[b.command(0,'Stop')]])
         h.reset(a,99)
         with self.assertRaises(ValueError):h.submit([a],[[cmd]])
-        with self.assertRaises(BatchError):h.step_decision([a],required=1023)
+        self.assertEqual(h.step_ticks([a], 4).results[0]['advanced'],4)
         self.assertEqual(h.inspect(a)['champions'],10)
     def test_restore_keeps_sequence_counter(self):
         h=self.service
         a=h.create([31])[0]
-        h.step_decision([a],[[a.command(1,'Move',point=(0.,0.))]])
+        h.step_ticks([a],4,[[a.command(1,'Move',point=(0.,0.))]])
         b=h.restore(h.snapshot(a))
         self.assertEqual(a.seq[1],b.seq[1])
-        h.step_decision([a,b],[[w.command(1,'Stop')] for w in [a,b]])
+        h.step_ticks([a,b],4,[[w.command(1,'Stop')] for w in [a,b]])
         self.assertEqual(h.digest(a),h.digest(b))
     def test_replay_and_events(self):
         h=self.service

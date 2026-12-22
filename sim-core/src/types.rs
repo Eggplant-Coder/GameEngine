@@ -10,19 +10,7 @@ pub struct ScoreView {
     pub items: [u16; 6],
 }
 pub const SEATS: usize = 10;
-pub const HZ: u32 = 60;
-pub const SAMPLE_HZ: u32 = 8;
-pub const DT: f64 = 1.0 / HZ as f64;
 pub const HALF: f64 = 7425.;
-pub fn is_decision(t: u32) -> bool {
-    (t % HZ) * SAMPLE_HZ % HZ < SAMPLE_HZ
-}
-pub fn interval(t: u32) -> u32 {
-    (HZ - (t % HZ) * SAMPLE_HZ % HZ).div_ceil(SAMPLE_HZ)
-}
-pub fn at(seconds: f64) -> u32 {
-    (seconds * HZ as f64 - 1e-8).ceil().max(0.) as u32
-}
 
 #[derive(Clone, Copy, Debug, PartialEq, Default, Serialize, Deserialize)]
 pub struct Point {
@@ -200,7 +188,7 @@ impl Config {
             seed,
             map: MapKind::Fixture,
             roster: Champion::ALL,
-            limit: HZ * 3600,
+            limit: crate::HOUR_TICKS,
         }
     }
     pub const fn rift(seed: u64) -> Self {

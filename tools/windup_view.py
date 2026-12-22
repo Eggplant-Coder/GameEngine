@@ -8,17 +8,18 @@ def verify(page):
     page.add_script_tag(path=str(ROOT / "client/core.js"))
     report = page.evaluate("""() => {
       const w=new WasmRift(Uint8Array.from(atob(RiftRuntime.wasm), c=>c.charCodeAt(0)));
+      const ticks=ms=>Math.ceil(ms/RiftContent.tick_ms);
       const v=RiftTest.view, check=(ok,msg)=>{if(!ok)throw Error(msg)};
       const pose=()=>v.actors.get(6).current;
       function paint(initial=false,seat=0){
-        const f=w.delta(seat),now=f.tick*1000/60;
-        v.frameIn(f,now,initial);v.render(now,1/60,null);
+        const f=w.delta(seat),now=f.tick*RiftContent.tick_ms;
+        v.frameIn(f,now,initial);v.render(now,RiftContent.tick_ms/1000,null);
         return f
       }
       const casts={};
-      for(const [slot,duration] of [['Q',45],['E',15],['R',23]]){
+      for(const [slot,duration] of [['Q',ticks(750)],['E',ticks(250)],['R',ticks(366.7)]]){
         w.start(42,null,{map:'Teamfight'});
-        if(slot!=='Q')w.run(46);
+        if(slot!=='Q')w.run(ticks(750)+1);
         const base=paint(true);
         w.submit(6,{Flash:base.me.pos});
         if(slot!=='Q')w.submit(6,{Cast:{slot,point:base.me.pos,target:slot==='R'?base.me.id:null}});
@@ -46,7 +47,7 @@ def verify(page):
       w.start(42,null);
       w.submit(0,{Move:{x:-80,y:80}});
       w.submit(6,{Move:{x:80,y:-80}});
-      w.submit(6,{Learn:'W'});w.run(1150);
+      w.submit(6,{Learn:'W'});w.run(Math.ceil(19167/RiftContent.tick_ms));
       const before=paint(true);
       w.submit(6,{Cast:{slot:'W',point:before.me.pos,target:null}});
       w.run(1);paint();
@@ -57,7 +58,7 @@ def verify(page):
       w.start(42,null);
       w.submit(0,{Move:{x:-80,y:80}});
       w.submit(6,{Move:{x:80,y:-80}});
-      w.run(1150);
+      w.run(Math.ceil(19167/RiftContent.tick_ms));
       const lane=paint(true);
       w.submit(6,{Attack:lane.me.id});
       w.run(1);
@@ -78,14 +79,14 @@ def verify(page):
       const charging=paint(false,7);
       const vi=v.actors.get(7);
       check(charging.me.charge_start!=null&&vi.current.getClip()===vi.clips.charge,'Vi Q charge');
-      w.run(35);paint(false,7);
+      w.run(ticks(583));paint(false,7);
       check(vi.current.getClip()===vi.clips.charge,'Vi Q did not hold');
       w.submit(7,punch);w.run(1);
       const dash=paint(false,7);
       check(dash.me.charge_start==null&&vi.current.getClip()===vi.clips.Q,'Vi Q release');
-      // At tick 60 several different champions have simultaneous non-instant casts.
+      // After one second several different champions have simultaneous non-instant casts.
       w.start(42,null,{map:'Teamfight'});
-      w.run(60);paint(true);w.run(1);
+      w.run(ticks(1000));paint(true);w.run(1);
       const timed=paint().units.filter(u=>u.cast_pose);
       check(timed.length>=5,'expected multiple timed abilities');
       for(const u of timed){
@@ -96,21 +97,22 @@ def verify(page):
       // A visible R holds only the feather joints, including through the
       // next attack. Changes in visual scale never resize the hitbox.
       w.start(42,null,{map:'Teamfight'});
-      w.run(59);paint(true,9);
+      const cast=ticks(1000),release=cast+ticks(350),end=release+ticks(3000);
+      w.run(cast-1);paint(true,9);
       const mage=v.actors.get(9),config=RiftContent.champion_display.morgana;
       const fold=()=>Math.abs(mage.root.getObjectByName('QuillR0').rotation.z);
       check(mage.root.scale.x===100*config.model_scale&&fold()>.8,'Morgana initial pose');
-      for(let t=60;t<=82;t++){
+      for(let t=cast;t<=release+1;t++){
         w.run(1);const frame=paint(false,9);
         check(frame.units.find(u=>u.seat===9).radius===65,'gameplay radius changed');
-        if(t===70)check(fold()>.1&&fold()<.9,'R windup did not unfold gradually');
+        if(t===cast+ticks(166))check(fold()>.1&&fold()<.9,'R windup did not unfold gradually');
       }
       check(fold()<.01,'R release did not open wings');
       // Advance the mixer alongside simulation time, including cross-fades.
-      for(let t=83;t<=264;t++){
+      for(let t=release+2;t<=end+2;t++){
         w.run(1);paint(false,9);
-        if(t===106)check(mage.current.getClip()!==mage.clips.R&&fold()<.01,'R lost spread during follow-up');
-        if(t===253)check(fold()>.15&&fold()<.8,'missing feather recovery');
+        if(t===release+ticks(417))check(mage.current.getClip()!==mage.clips.R&&fold()<.01,'R lost spread during follow-up');
+        if(t===end-ticks(133))check(fold()>.15&&fold()<.8,'missing feather recovery');
       }
       check(fold()>.8,'wings did not fold after R');
       const canvas=document.createElement('canvas');

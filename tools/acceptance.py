@@ -62,7 +62,7 @@ def main():
         prereg=ROOT/'reports'/'lane-protocol.json'
         if fingerprint(prereg)!=LANE_PROTOCOL_SHA:ap.error('documented source scope changed')
         note=json.loads(prereg.read_bytes())
-        if note['before']==version()['rules'] or note['holdout']!=seeds or note['limit']!=216000 or note['hz']!=60:
+        if note['before']==version()['rules'] or note['holdout']!=seeds or note['limit']!=fixed_inputs.CAP or note.get('tick_ms')!=fixed_inputs.TICK_MS:
             ap.error('must replay the identical complete sample after the isolated rule fixes')
     if opt.suite=='motion':
         motion=ROOT/'reports'/'movement-protocol.json'
@@ -76,7 +76,7 @@ def main():
     folder=ROOT/'reports'/opt.label
     subprocess.run([sys.executable,'-B',str(ROOT/'tools/storage.py'),'--check-gb','0.6'],check=True)
     folder.mkdir(parents=True,exist_ok=True)
-    run=dict(version=version(),input=opt.input,suite=opt.suite,seeds=seeds,cap=216000,hz=60)
+    run=dict(version=version(),input=opt.input,suite=opt.suite,seeds=seeds,cap=fixed_inputs.CAP,tick_ms=fixed_inputs.TICK_MS)
     if opt.suite in ('ordered','lane','motion'):run['protocol']=ORDER_PROTOCOL_SHA
     if opt.suite in ('lane','motion'):run['lane_check']=LANE_PROTOCOL_SHA
     if opt.suite=='motion':run['motion_check']=MOTION_PROTOCOL_SHA
@@ -115,7 +115,7 @@ def main():
     atomic_report(folder/'native.json',native)
     checks=native['results']
     if native['rules']!=run['version']['rules']:raise RuntimeError('rules mismatch')
-    ok=len(checks)==len(seeds) and all(row.get('nexus_event') and row.get('tick',0)<=216000 and
+    ok=len(checks)==len(seeds) and all(row.get('nexus_event') and row.get('tick',0)<=fixed_inputs.CAP and
         row.get('replay_equal') and not row.get('truncated') and row.get('dual_ticks',0)>0 for row in checks)
     if opt.input=='reference':
         ok=ok and all(r.get('hash')==c.get('hash') and r.get('winner')==c.get('winner') and r['tick']==c.get('tick')

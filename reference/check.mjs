@@ -9,7 +9,8 @@ const engine=new URL('../',import.meta.url);
 const exe=fileURLToPath(new URL('target/release/sim-host.exe',engine));
 const wasm=readFileSync(new URL('target/wasm32-unknown-unknown/release/sim_web.wasm',engine));
 const api=new WebAssembly.Instance(new WebAssembly.Module(wasm)).exports;
-assert.equal(api.ls_hz(),60);
+const tickMs=api.ls_tick_ms();
+assert.equal(tickMs,33);
 
 const requests=[];
 function run(obj){
@@ -37,17 +38,18 @@ for(let seat=0;seat<10;seat++){
  dest.push(point);
  call({op:'submit',route:a,seat,seq:1,tick:0,kind:{Move:point}});
 }
-call({op:'step',route:a,ticks:30});
+const walkTicks=Math.ceil(500/tickMs), walkSeconds=walkTicks*tickMs/1000;
+call({op:'step',route:a,ticks:walkTicks});
 const distances=[];
 for(let seat=0;seat<10;seat++){
  const me=call({op:'observe',route:a,seat}).me;
  const dx=me.pos.x-start[seat].x;
- assert(Math.abs(dx-me.ms/2)<1e-7);distances.push(dx)
+ assert(Math.abs(dx-me.ms*walkSeconds)<1e-7);distances.push(dx)
 }
 assert.equal(call({op:'observe',route:b,seat:0}).tick,0);
-call({op:'submit',route:a,seat:0,seq:2,tick:30,kind:'Stop'});
-call({op:'submit',route:a,seat:0,seq:3,tick:31,kind:{Learn:'W'}});
-call({op:'submit',route:a,seat:0,seq:4,tick:32,kind:{Cast:{slot:'W',point:dest[0],target:null}}});
+call({op:'submit',route:a,seat:0,seq:2,tick:walkTicks,kind:'Stop'});
+call({op:'submit',route:a,seat:0,seq:3,tick:walkTicks+1,kind:{Learn:'W'}});
+call({op:'submit',route:a,seat:0,seq:4,tick:walkTicks+2,kind:{Cast:{slot:'W',point:dest[0],target:null}}});
 call({op:'step',route:a,ticks:20});
 assert.equal(call({op:'observe',route:a,seat:0}).me.rank[1],1);
 const child=call({op:'fork',route:a}).route;
@@ -100,5 +102,5 @@ const read=file=>readFileSync(new URL(file,maps));
 const nav=read('rift-nav.bin'),metadata=JSON.parse(read('rift-nav.json'));
 assert.equal(createHash('sha256').update(nav).digest('hex'),metadata.output.sha256);
 const stats=JSON.parse(readFileSync(new URL('content/champions.json',engine)));
-for(const [i,d] of distances.entries())assert(Math.abs(2*d-stats[i].ms)<1e-6,'movement rate '+stats[i].key);
+for(const [i,d] of distances.entries())assert(Math.abs(d/walkSeconds-stats[i].ms)<1e-6,'movement rate '+stats[i].key);
 console.log('Verified ten movement rates against the local champion catalog');

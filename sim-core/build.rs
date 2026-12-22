@@ -1,6 +1,9 @@
 #![forbid(unsafe_code)]
 #[path = "src/catalog.rs"]
 mod catalog;
+#[allow(dead_code)]
+#[path = "src/clock.rs"]
+mod clock;
 use sha2::{Digest, Sha256};
 use std::{env, fs, path::PathBuf};
 
@@ -23,9 +26,9 @@ fn main() {
     assert!(tables.valid(), "missing sources or invalid catalog values");
     let bytes = bincode::serialize(&tables).unwrap();
     let mut out = Vec::new();
-    out.extend(b"LDB4");
-    out.extend(4u32.to_le_bytes());
-    out.extend(60u32.to_le_bytes());
+    out.extend(b"LDB5");
+    out.extend(5u32.to_le_bytes());
+    out.extend(clock::TICK_MS.to_le_bytes());
     out.extend((bytes.len() as u32).to_le_bytes());
     out.extend(Sha256::digest(&bytes));
     out.extend(bytes);
@@ -71,7 +74,7 @@ fn main() {
         .collect();
     paths.sort();
     let mut hash = Sha256::new();
-    hash.update(b"lanesight-60Hz-v1");
+    hash.update(b"lanesight-v2-tick-ms");
     for source in [
         "../content/geometry.json",
         "../client/assets/maps/rift-nav.bin",
@@ -106,6 +109,5 @@ fn main() {
         hash.update(Sha256::digest(source));
     }
     hash.update(Sha256::digest(fs::read(dir.join("rules.ldb")).unwrap()));
-    hash.update(Sha256::digest(content("../content/ashe.ldb")));
     fs::write(dir.join("rules.hash"), hash.finalize()).unwrap();
 }

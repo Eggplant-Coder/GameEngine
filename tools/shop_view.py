@@ -23,12 +23,12 @@ def verify(page):
           w.submit(seat,{Move:tower.pos});
           let found=false;
           for(let i=0;i<360;i++){
-            w.run(6);
+            w.run(3);
             const f=w.delta(seat);
             const shot=f.projectiles.find(q=>q.kind==='Attack'&&q.target?.slot===seat&&
               f.units.some(u=>u.id.slot===q.owner?.slot&&u.kind==='Turret'));
             if(!shot||Math.hypot(shot.pos.x-tower.pos.x,shot.pos.y-tower.pos.y)<315)continue;
-            const now=f.tick*1000/60;
+            const now=f.tick*RiftContent.tick_ms;
             v.frameIn(f,now,true);v.render(now,1/60,null);
             if(colors.at(-1)!==foe)throw Error('turret bolt not drawn');
             found=true;break;

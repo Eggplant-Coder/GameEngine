@@ -58,7 +58,7 @@ fn volley_consumes_each_arrow_but_one_damage_per_target() {
     let hp = u.hp;
     w.s.heroes[0].bonus_ad = 10.;
     cast(&mut w, Slot::W);
-    step(&mut w, 15);
+    step(&mut w, ms(250));
     assert_eq!(w.s.shots.len(), 0);
     step(&mut w, 1);
     assert_eq!(w.s.shots.len(), 7);
@@ -100,9 +100,9 @@ fn crystal_arrow_stops_on_champion_and_splashes() {
     creep.max_hp = 500.;
     let creep = w.s.units.insert(creep);
     cast(&mut w, Slot::R);
-    step(&mut w, 24);
+    step(&mut w, ms(400));
     assert_eq!(start - w.s.units[id].hp, 200.);
-    assert!(w.s.units[id].stunned >= 60);
+    assert!(w.s.units[id].stunned >= sec(1));
     assert_eq!(w.s.units[splash].max_hp - w.s.units[splash].hp, 200.);
     assert_eq!(w.s.units[splash].stunned, 0);
     assert_eq!(w.s.units[creep].hp, 300.);
@@ -113,16 +113,16 @@ fn focus_five_arrows_one_on_hit() {
     let id = w.actor(5);
     let me = w.actor(0);
     w.s.heroes[0].focus = 4;
-    w.s.heroes[0].focus_until = 500;
+    w.s.heroes[0].focus_decay_ms = 8000;
     w.s.heroes[0].on_hit = 15.;
     w.s.units[id].armor = 0.;
     let hp = w.s.units[id].hp;
     cast(&mut w, Slot::Q);
     issue(&mut w, 0, CommandKind::Attack(id));
-    step(&mut w, 25);
+    step(&mut w, ms(410));
     assert!(w.s.units[me].attack_speed > 0.658);
     assert_eq!(w.s.heroes[0].focus, 0);
-    step(&mut w, 25);
+    step(&mut w, ms(415));
     let u = &w.s.units[id];
     let hits: Vec<_> = w
         .observe(0)
@@ -151,7 +151,7 @@ fn garen_q_arms_without_swinging_then_commits_at_the_window_boundary() {
     cast(&mut w, Slot::Q);
     step(&mut w, 1);
     let until = w.s.heroes[0].q_until;
-    assert_eq!(until, 270);
+    assert_eq!(until, ms(4500));
     assert!(w.s.units[a].swing.is_none());
     assert!(
         w.observe(0)
@@ -167,7 +167,7 @@ fn garen_q_arms_without_swinging_then_commits_at_the_window_boundary() {
     step(&mut w, 1);
     let started = w.s.units[a].swing.unwrap();
     assert_eq!(started.garen_q_rank, Some(1));
-    assert_eq!(started.finish, until - 1 + 19);
+    assert_eq!(started.finish, until - 1 + ms(315));
     let next = w.s.units[a].attacks_at;
     let hp = w.s.units[b].hp;
     issue(&mut w, 0, CommandKind::Move(Point::new(-500., 0.)));
@@ -274,7 +274,7 @@ fn justice_uses_missing_hp_and_ignores_resistances() {
     t.mr = 500.;
     t.armor = 500.;
     cast(&mut w, Slot::R);
-    step(&mut w, 27);
+    step(&mut w, ms(435));
     assert_eq!(w.s.units[id].hp, 400.);
     step(&mut w, 1);
     assert_eq!(w.s.units[id].hp, 225.);
@@ -330,7 +330,7 @@ fn move_before_and_after_basic_launch() {
             }
             issue(&mut w, seat, CommandKind::Move(Point::new(-900., 0.)));
             step(&mut w, 40);
-            let committed = offset >= -2;
+            let committed = offset >= -1; // Last 33 ms, including the release tick.
             let events = w.observe(seat).unwrap().events;
             let count = |kind| {
                 events
@@ -481,7 +481,6 @@ pub(crate) fn install_test_catalog(w: &mut World, catalog: Catalog) {
         carve: effects::SharedStackRule::carve(&catalog.items),
         items: catalog.items.into_iter().map(|it| (it.id, it)).collect(),
         hash: [1; 32],
-        volley: w.rules.volley.clone(),
     };
     w.rules = std::sync::Arc::new(r);
 }
@@ -500,7 +499,7 @@ fn live_volley_is_driven_by_typed_json_pack() {
     spell.stats.insert("base".into(), vec![91.5]);
     install_test_catalog(&mut w, catalog);
     cast(&mut w, Slot::W);
-    step(&mut w, 16);
+    step(&mut w, ms(250) + 1);
     let arrows: Vec<_> = w.s.shots.iter().collect();
     assert_eq!(arrows.len(), 8);
     assert_eq!(arrows[0].damage, 91.5);

@@ -95,28 +95,6 @@ impl MatchHost {
     }
 }
 
-impl World {
-    /// Advance only once all required seats submitted an input for the current boundary.
-    /// Reject a partially invalid batch atomically. The only mutated fields on submit are pending and last_seq.
-    pub fn step_lockstep(
-        &mut self,
-        list: &[(Permit, Command)],
-        required: u16,
-    ) -> Result<u32, Reject> {
-        if self.done() {
-            return Ok(0);
-        }
-        if self.paused() {
-            return Err(Reject::Paused);
-        }
-        if required >> SEATS != 0 || !is_decision(self.tick()) {
-            return Err(Reject::InvalidCommand);
-        }
-        self.submit_batch(list, required).map_err(|(_, err)| err)?;
-        self.step_decision()
-    }
-}
-
 impl Permit {
     pub fn epoch(&self) -> u32 {
         self.epoch
@@ -128,28 +106,13 @@ impl World {
     pub fn submit_batch(
         &mut self,
         inputs: &[(Permit, Command)],
-        required: u16,
     ) -> Result<Vec<Receipt>, (usize, Reject)> {
         let original = self.s.pending.clone();
         let seq = self.s.last_seq;
         let mut receipts = Vec::with_capacity(inputs.len());
         let result = (|| {
-            if required >> SEATS != 0 {
-                return Err((0, Reject::InvalidCommand));
-            }
             for (i, &(permit, c)) in inputs.iter().enumerate() {
                 receipts.push(self.submit(permit, c).map_err(|r| (i, r))?);
-            }
-            if required != 0 {
-                let supplied = self
-                    .s
-                    .pending
-                    .iter()
-                    .take_while(|c| c.tick == self.s.tick)
-                    .fold(0u16, |mask, c| mask | (1 << c.seat));
-                if supplied & required != required {
-                    return Err((inputs.len(), Reject::MissingInput));
-                }
             }
             Ok(receipts)
         })();

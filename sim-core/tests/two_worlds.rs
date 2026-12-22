@@ -42,12 +42,12 @@ fn ten_distinct_seats_and_local_clock() {
     }
     send(&mut a, 0, 2, 3, Stop).unwrap();
     for w in [&mut a, &mut b, &mut solo] {
-        assert_eq!(w.step_decision().unwrap(), 8);
-        assert_eq!(w.step_decision().unwrap(), 7);
+        assert_eq!(w.step_ticks(8).unwrap(), 8);
+        assert_eq!(w.step_ticks(7).unwrap(), 7);
         assert_eq!(w.tick(), 15);
     }
-    assert!((a.observe(0).unwrap().me.pos.x - start.x - 325.0 * 3.0 / 60.0).abs() < 1e-6);
-    assert!((b.observe(0).unwrap().me.pos.x - start.x - 325.0 * 15.0 / 60.0).abs() < 1e-6);
+    assert!((a.observe(0).unwrap().me.pos.x - start.x - 325.0 * 3.0 * DT).abs() < 1e-6);
+    assert!((b.observe(0).unwrap().me.pos.x - start.x - 325.0 * 15.0 * DT).abs() < 1e-6);
     for i in 1..10 {
         assert_eq!(a.observe(i).unwrap().me, b.observe(i).unwrap().me);
     }
@@ -171,10 +171,15 @@ fn checkpoint_includes_future_commands_and_replay() {
 }
 
 #[test]
-fn decision_windows_do_not_drift() {
-    assert_eq!(
-        (0..60).filter(|&t| is_decision(t)).collect::<Vec<_>>(),
-        [0, 8, 15, 23, 30, 38, 45, 53]
-    );
-    assert_eq!((0..216000).filter(|&t| is_decision(t)).count(), 28800);
+fn explicit_steps_do_not_drift() {
+    let mut w = World::new(Route::new(1, 1), Config::rift(42)).unwrap();
+    let mut a = w.clone();
+    for _ in 0..250 {
+        w.step_ticks(4).unwrap();
+    }
+    for _ in 0..1000 {
+        a.step_ticks(1).unwrap();
+    }
+    assert_eq!(elapsed_ms(w.tick()), 33_000);
+    assert_eq!(w.hash(), a.hash());
 }

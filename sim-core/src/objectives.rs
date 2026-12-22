@@ -99,7 +99,7 @@ fn turret_switch_and_projectile_cancel() {
     w.settle(vec![Impact::spell(hero, foe, 50., DamageType::Magic)])
         .unwrap();
     assert_eq!(w.s.units[tower].order, Order::Attack(hero));
-    w.step_ticks(16).unwrap();
+    w.step_ticks(ms(260)).unwrap();
     assert!(w.s.shots.iter().any(|s| s.owner == tower));
     let hp = w.s.units[hero].hp;
     destroy(&mut w, tower);
@@ -110,7 +110,7 @@ fn turret_switch_and_projectile_cancel() {
 #[test]
 fn last_hit_and_shared_experience() {
     let mut w = game();
-    w.step_ticks(1801).unwrap();
+    w.step_ticks(sec(30) + 1).unwrap();
     let creep =
         w.s.units
             .iter()
@@ -154,7 +154,7 @@ fn last_hit_and_shared_experience() {
 #[test]
 fn lane_advantage_is_dynamic_and_lane_specific() {
     let mut w = game();
-    w.step_ticks(1801).unwrap();
+    w.step_ticks(sec(30) + 1).unwrap();
     let first = |side| {
         w.s.units
             .iter()
@@ -165,7 +165,7 @@ fn lane_advantage_is_dynamic_and_lane_specific() {
     let red = first(Team::Red);
     let blue = first(Team::Blue);
     w.s.heroes[0].level = 11;
-    w.s.tick = 210 * HZ - 1;
+    w.s.tick = sec(210) - 1;
     assert_eq!(
         w.lane_adjustment(&w.s.units[blue], &w.s.units[red]),
         (1., 0.)
@@ -196,7 +196,7 @@ fn lane_advantage_is_dynamic_and_lane_specific() {
 #[test]
 fn super_armor_precedes_turret_damage_and_death_grace_can_be_claimed() {
     let mut w = game();
-    w.step_ticks(1801).unwrap();
+    w.step_ticks(sec(30) + 1).unwrap();
     let red =
         w.s.units
             .iter()
@@ -223,7 +223,7 @@ fn super_armor_precedes_turret_damage_and_death_grace_can_be_claimed() {
     let mut branch = w.clone();
     w.settle(vec![Impact::basic(w.actor(0), red, 10.)]).unwrap();
     assert_eq!(w.s.heroes[0].cs, 1);
-    branch.step_ticks(4).unwrap();
+    branch.step_ticks(ms(66)).unwrap();
     assert!(branch.s.units[red].alive());
     branch.step_ticks(1).unwrap();
     assert!(!branch.s.units[red].alive());
@@ -252,10 +252,10 @@ fn spawn_laser_bypasses_shields_and_regenerates_life() {
 fn overgrowth_cannot_double_proc() {
     let mut w = game();
     let tower = fort(&w, "outer-turret", Some(1));
-    w.step_ticks(101 * HZ).unwrap();
+    w.step_ticks(sec(101)).unwrap();
     let site = w.s.units[tower].site.unwrap() as usize;
     let f = &mut w.s.battle.as_mut().unwrap().forts[site];
-    f.unguarded_until = w.s.tick + 3 * HZ;
+    f.unguarded_until = w.s.tick + sec(3);
     assert!(f.crystal);
     let hp = w.s.units[tower].hp;
     w.settle(vec![
@@ -270,7 +270,7 @@ fn overgrowth_cannot_double_proc() {
 #[test]
 fn fractional_last_hit_grace_is_never_immortal() {
     let mut w = game();
-    w.step_ticks(1801).unwrap();
+    w.step_ticks(sec(30) + 1).unwrap();
     let first = |t| {
         w.s.units
             .iter()
@@ -283,8 +283,8 @@ fn fractional_last_hit_grace_is_never_immortal() {
     w.s.units[red].hp = 0.31;
     w.settle(vec![Impact::basic(blue, red, 16.)]).unwrap();
     assert_eq!(w.s.units[red].hp, 1.);
-    assert_eq!(w.s.units[red].grace, Some((blue, w.tick() + 4)));
-    w.step_ticks(5).unwrap();
+    assert_eq!(w.s.units[red].grace, Some((blue, w.tick() + ms(66))));
+    w.step_ticks(ms(66) + 1).unwrap();
     assert!(!w.s.units[red].alive());
 }
 
@@ -366,13 +366,13 @@ fn wave_interval_and_caster_count_use_distinct_boundary_times() {
     ] {
         let mut w = game();
         let b = w.s.battle.as_mut().unwrap();
-        w.s.tick = time * HZ;
+        w.s.tick = sec(time);
         b.waves = number - 1;
-        b.next_wave = w.s.tick;
-        w.step_ticks(6 * HZ).unwrap();
+        b.next_wave_ms = time * 1000;
+        w.step_ticks(sec(6)).unwrap();
         assert_eq!(
-            w.s.battle.as_ref().unwrap().next_wave,
-            next * HZ,
+            w.s.battle.as_ref().unwrap().next_wave_ms,
+            next * 1000,
             "start {time}"
         );
         for team in [Team::Blue, Team::Red] {
@@ -396,12 +396,12 @@ fn wave_interval_and_caster_count_use_distinct_boundary_times() {
 fn super_regeneration_respects_the_upgrade_curve_and_cap() {
     for (level, hp5) in [(8, 67.5), (9, 68.275), (25, 80.675), (38, 80.675)] {
         let mut w = game();
-        w.s.tick = (30 + (level - 1) * 90) * HZ;
+        w.s.tick = sec(30 + (level - 1) * 90);
         let inhib = fort(&w, "inhibitor", Some(1));
         w.s.units[inhib].hp = 0.;
         let b = w.s.battle.as_mut().unwrap();
-        b.forts.iter_mut().find(|f| f.id == inhib).unwrap().respawn = w.s.tick + 300 * HZ;
-        b.next_wave = w.s.tick;
+        b.forts.iter_mut().find(|f| f.id == inhib).unwrap().respawn = w.s.tick + sec(300);
+        b.next_wave_ms = elapsed_ms(w.s.tick);
         w.map_upkeep();
         let id =
             w.s.units
@@ -417,7 +417,7 @@ fn super_regeneration_respects_the_upgrade_curve_and_cap() {
             "upgrade {level} regenerated {gain}"
         );
         w.s.units[id].hp = w.s.units[id].max_hp - 1.;
-        w.s.tick += HZ;
+        w.s.tick = sec(31 + (level - 1) * 90);
         w.objective_clocks(&mut vec![]);
         assert_eq!(w.s.units[id].hp, w.s.units[id].max_hp)
     }
@@ -457,10 +457,10 @@ fn mixed_build_structure_attack_adds_both_stats_then_selects_damage_type() {
 }
 fn lane_target_fixture() -> (World, EntityId, EntityId, EntityId) {
     let mut w = game();
-    w.s.tick = 120 * HZ;
+    w.s.tick = sec(120);
     let b = w.s.battle.as_mut().unwrap();
     b.waves = 3;
-    b.next_wave = w.s.tick;
+    b.next_wave_ms = elapsed_ms(w.s.tick);
     w.map_upkeep();
     let a =
         w.s.units
@@ -493,7 +493,7 @@ fn lane_spacing_over_three_minutes() {
     let mut prior = std::collections::HashMap::new();
     let mut sequences = std::collections::HashMap::new();
     let mut longest = 0;
-    for _ in 0..180 * HZ {
+    for _ in 0..sec(180) {
         w.step_ticks(1).unwrap();
         let units: Vec<_> =
             w.s.units
@@ -534,7 +534,7 @@ fn lane_spacing_over_three_minutes() {
     );
     // A brief overlap is expected as first-wave ghosting expires. It must
     // resolve within a quarter second, without persistent oscillation.
-    assert!(longest <= HZ / 4, "overlap lasted {longest} ticks");
+    assert!(longest <= ms(250), "overlap lasted {longest} ticks");
     assert!(flips < 180, "{flips} consecutive-tick reversals");
     assert!(w.summary().minion_kills > 0);
 }
@@ -702,10 +702,10 @@ fn call_for_help_does_not_break_active_turret_attack_or_leak_across_map() {
 fn mirrored_minions_take_range_before_movement_and_scan_by_wave_age() {
     for acquire in [true, false] {
         let mut w = game();
-        w.s.tick = 60 * HZ;
+        w.s.tick = sec(60);
         let b = w.s.battle.as_mut().unwrap();
         b.waves = 1;
-        b.next_wave = w.s.tick;
+        b.next_wave_ms = elapsed_ms(w.s.tick);
         w.map_upkeep();
         let [a, b] = [Team::Blue, Team::Red].map(|side| {
             w.s.units

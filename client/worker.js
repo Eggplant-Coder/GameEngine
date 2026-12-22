@@ -20,7 +20,7 @@ function timing(){
 function arm(){
   clearTimeout(loop);
   if(paused||ended)return;
-  const next=origin+(game.tick-base+1)*1000/(60*speed);
+  const next=origin+(game.tick-base+1)*game.description.tick_ms/speed;
   loop=setTimeout(update,Math.max(0,next-performance.now()-0.6))
 }
 function finish(){
@@ -49,14 +49,14 @@ function update(){
     if(paused||ended)return;
     const now=performance.now();
     // Nothing is skipped. On a slow display send only the latest complete tick.
-    const goal=Math.min(game.tick+12,base+Math.floor((now-origin)*.06*speed));
+    const goal=Math.min(game.tick+12,base+Math.floor((now-origin)*speed/game.description.tick_ms));
     if(goal>game.tick){
       if(tape)replayTo(goal);else game.run(goal-game.tick);
       if(game.terminal||tape&&game.tick>=tape.until){finish();return}
       if(now-lastPublish>=6)publish();
     }
     if(now-lastHeartbeat>=1000){
-      post('clock',{tick:game.tick,backlog:Math.max(0,base+Math.floor((now-origin)*.06*speed)-game.tick),
+      post('clock',{tick:game.tick,backlog:Math.max(0,base+Math.floor((now-origin)*speed/game.description.tick_ms)-game.tick),
         rejected:game.rejected,submitted:game.submitted});
       lastHeartbeat=now
     }
@@ -68,8 +68,8 @@ function start(msg){
   seat=msg.seat;speed=1;ended=false;cursor=0;frameId=0;tape=msg.tape||null;
   if(seat<0||seat>=10||!Number.isInteger(seat))throw Error('選擇的席位無效');
   if(tape){
-    if(tape.version!==1||tape.rules?.join(',')!==game.description.rules.join(',')||
-      !Array.isArray(tape.commands)||!Number.isInteger(tape.until)||tape.until>216000||
+    if(tape.version!==2||tape.rules?.join(',')!==game.description.rules.join(',')||
+      !Array.isArray(tape.commands)||!Number.isInteger(tape.until)||tape.until>Math.ceil(3600000/game.description.tick_ms)||
       tape.until<0||tape.commands.length>500000)throw Error('無法讀取這份回放，版本或檔案格式不符');
     controlled=0;
     game.start(tape.seed,null,{roster:tape.roster});
@@ -92,6 +92,7 @@ self.onmessage=({data:m})=>{
       case 'init':
         config=m.data;
         game=new WasmRift(m.wasm);
+        if(config.tick_ms!==game.description.tick_ms)throw Error('Mismatched client and world clocks');
         post('ready',{description:game.description});break;
       case 'start':start(m);break;
       case 'action':{

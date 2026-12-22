@@ -1,4 +1,4 @@
-//! LSB1: one, bounded, little-endian message per host round trip.
+//! LSB2: one, bounded, little-endian message per host round trip.
 //! Local trusted coordinator on stdio. Seats cannot upload snapshots.
 use crate::{Scheduler, encode::*};
 use bincode::Options;
@@ -14,7 +14,7 @@ pub const HEADER: usize = 96;
 pub const MAX_BYTES: usize = 64 * 1024 * 1024;
 const MAX_WORLDS: usize = 256;
 const SCHEMA: &[u8] = include_bytes!("../../protocol/schema.json");
-const VERSION: [u8; 4] = [1, 0, 5, 0];
+const VERSION: [u8; 4] = [2, 0, 0, 0];
 pub const TASKS: u32 = 1;
 pub const CONFIG: u32 = 2;
 pub const COMMANDS: u32 = 3;
@@ -34,7 +34,7 @@ pub const RECEIPTS: u32 = 13;
 pub const HASHES: u32 = 14;
 pub const HEALTH: u32 = 15;
 const STRIDES: [usize; 16] = [
-    0, 48, 24, 48, 1, 56, 320, 404, 244, 56, 24, 56, 24, 24, 32, 240,
+    0, 44, 24, 48, 1, 56, 320, 404, 244, 56, 24, 56, 24, 24, 32, 240,
 ];
 pub(crate) fn code(r: Reject) -> u32 {
     match r {
@@ -104,7 +104,7 @@ impl Packet<'_> {
     }
 }
 pub fn decode(b: &[u8]) -> Result<Packet<'_>, u32> {
-    if b.len() < HEADER || b.len() > MAX_BYTES + HEADER || &b[..4] != b"LSB1" {
+    if b.len() < HEADER || b.len() > MAX_BYTES + HEADER || &b[..4] != b"LSB2" {
         return Err(29);
     }
     if b[4..8] != VERSION {
@@ -183,7 +183,7 @@ pub fn build(
         seen |= 1 << k;
     }
     let mut out = Vec::with_capacity(HEADER + bytes);
-    out.extend(b"LSB1");
+    out.extend(b"LSB2");
     out.extend(VERSION);
     out.extend(schema_hash());
     out.extend(shared_rules().hash);
@@ -217,7 +217,6 @@ pub(crate) struct Task {
     pub tick: u32,
     pub steps: u32,
     pub mask: u32,
-    pub required: u32,
     pub first: usize,
     pub commands: usize,
     pub after: [u64; 2],
@@ -230,10 +229,9 @@ impl Task {
             tick: u(8),
             steps: u(12),
             mask: u(16),
-            required: u(20),
-            first: u(24) as usize,
-            commands: u(28) as usize,
-            after: [u64_at(data, 32), u64_at(data, 40)],
+            first: u(20) as usize,
+            commands: u(24) as usize,
+            after: [u64_at(data, 28), u64_at(data, 36)],
         }
     }
 }
@@ -326,24 +324,35 @@ fn perform(w: &mut World, task: Task, bytes: &[u8], op: u16, record: bool) -> Ou
     if op == 9 && w.paused() {
         return fail(code(Reject::Paused));
     }
-    if op == 9 && task.steps == 0 && !is_decision(w.tick()) && task.required != 0 {
-        return fail(code(Reject::InvalidCommand));
-    }
     if task.commands > 0 && w.done() {
         return fail(code(Reject::Terminal));
     }
     let mut out = Output::default();
-    if task.commands != 0 || task.required != 0 {
+    if task.commands != 0 {
+        // Skip commands past the last playable tick for a normal Step only.
+        // An explicit submit or invalid lookahead still receives its rejection.
+        let limit = w.config().limit;
+        let latest = w.tick() + MAX_FUTURE;
+        let expired = |tick| op == 9 && tick >= limit && tick <= latest;
         let mut inputs = Vec::with_capacity(task.commands);
         for (i, row) in bytes.chunks_exact(stride(COMMANDS)).enumerate() {
             match command(w, row) {
+                Ok((_, c)) if expired(c.tick) => continue,
                 Ok(c) => inputs.push(c),
                 Err(e) => return Output::failed(&task, code(e), i),
             }
         }
-        let receipts = match w.submit_batch(&inputs, task.required as u16) {
+        let receipts = match w.submit_batch(&inputs) {
             Ok(v) => v,
-            Err((i, e)) => return Output::failed(&task, code(e), i),
+            Err((i, e)) => {
+                let ix = bytes
+                    .chunks_exact(stride(COMMANDS))
+                    .enumerate()
+                    .filter(|(_, row)| !expired(u32_at(row, 4)))
+                    .nth(i)
+                    .map_or(usize::MAX, |(n, _)| n);
+                return Output::failed(&task, code(e), ix);
+            }
         };
         for (receipt, (_, c)) in receipts.iter().zip(&inputs) {
             out.accept(receipt, c.seat, w.route());
@@ -360,12 +369,7 @@ fn perform(w: &mut World, task: Task, bytes: &[u8], op: u16, record: bool) -> Ou
     }
     let mut advanced = 0;
     if op == 9 {
-        let stepped = if task.steps == 0 {
-            w.step_decision()
-        } else {
-            w.step_ticks(task.steps)
-        };
-        match stepped {
+        match w.step_ticks(task.steps) {
             Ok(t) => advanced = t,
             Err(e) => return fail(code(e)),
         }
@@ -421,9 +425,9 @@ impl Service {
             if task.first != cursor
                 || task.commands > 4096
                 || task.mask >= 1024
-                || task.required >= 1024
+                || p.op == 9 && task.steps == 0
                 || task.steps > 3600
-                || p.op == 8 && (task.commands != 0 || task.required != 0)
+                || p.op == 8 && task.commands != 0
                 || p.op != 9 && task.steps != 0
             {
                 return Err(29);
@@ -485,7 +489,7 @@ impl Service {
                 self.stopped = true;
                 return build(p.op, p.id, 0, 0, &[]);
             }
-            let meta = serde_json::json!({"pid":std::process::id(),"hz":HZ,"sample_hz":SAMPLE_HZ,"workers":self.workers,"seats":SEATS,
+            let meta = serde_json::json!({"pid":std::process::id(),"tick_ms":TICK_MS,"max_future_ticks":MAX_FUTURE,"workers":self.workers,"seats":SEATS,
                 "max_worlds":MAX_WORLDS,"rules_tables":1,"geometry_tables":1,"max_payload":MAX_BYTES,"max_commands":4096,
                 "map":rift().geo.version,"rules_bytes":PACK.len()});
             return wrap(&serde_json::to_vec(&meta).unwrap());
@@ -501,7 +505,7 @@ impl Service {
             let configs = p.rows(CONFIG).map(config).collect::<Result<Vec<_>, _>>()?;
             if configs
                 .iter()
-                .any(|c| c.limit == 0 || c.limit > HZ * 4 * 3600)
+                .any(|c| c.limit == 0 || c.limit > MAX_WORLD_TICKS)
             {
                 return Err(code(Reject::InvalidConfig));
             }
@@ -549,7 +553,7 @@ impl Service {
             let key = if p.op == 7 {
                 host.restore(data).map_err(code)?
             } else {
-                if !data.starts_with(b"LRP1") {
+                if !data.starts_with(b"LRP2") {
                     return Err(code(Reject::WrongVersion));
                 }
                 let tape: Replay = bincode::DefaultOptions::new()
@@ -638,14 +642,14 @@ impl Service {
                     return Err(code(Reject::Paused));
                 }
                 let tape = Replay {
-                    version: 1,
+                    version: 2,
                     config: w.config(),
                     until: w.tick(),
                     rules: shared_rules().hash,
                     hash: w.hash(),
                     orders: log.clone(),
                 };
-                let mut bytes = b"LRP1".to_vec();
+                let mut bytes = b"LRP2".to_vec();
                 bincode::serialize_into(&mut bytes, &tape).map_err(|_| code(Reject::Capacity))?;
                 return wrap(&bytes);
             }

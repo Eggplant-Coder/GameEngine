@@ -93,7 +93,7 @@ impl World {
             } else {
                 u.path.points = nav.path(u.pos, dest, r, u.team);
             }
-            u.path.retry = t + HZ;
+            u.path.retry = t + sec(1);
         }
         // A path corner is a guide, not a tile that every unit must occupy.
         // Cut the corner only when the entire swept disc clears the next leg.
@@ -109,7 +109,7 @@ impl World {
                 u.pos = q;
                 if u.pos == point {
                     u.path.next += 1;
-                    u.path.retry = t + HZ;
+                    u.path.retry = t + sec(1);
                 }
             } else {
                 u.path.next = 0;
@@ -169,7 +169,7 @@ impl World {
                 let q = self.rules.spell(Champion::Garen, Slot::Q).unwrap();
                 let duration = q.stat("attack_period", rank)
                     - q.stat("attack_speed_reduction", rank) * u.attack_speed;
-                let ticks = |seconds: f64| ((seconds * HZ as f64).round() as u32).max(1);
+                let ticks = |seconds: f64| at(seconds).max(1);
                 (
                     ticks(duration * q.stat("windup_ratio", rank)),
                     ticks(duration),

@@ -398,6 +398,7 @@ impl Output {
             }
         }
         let key = world.route();
+        let accepted = self.count(RECEIPTS);
         words(
             &mut self[RESULTS],
             [
@@ -409,7 +410,7 @@ impl Output {
                 task.mask,
                 world.winner().map_or(NA, |t| t as u32),
                 u32::from(world.truncated()),
-                task.commands as u32,
+                accepted,
                 NA,
             ],
         );

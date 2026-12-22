@@ -64,7 +64,7 @@ impl World {
         if t - start >= at(v("duration")) {
             return Err(Reject::Cooldown);
         }
-        let fraction = ((t - start) as f64 / (HZ as f64 * v("charge"))).min(1.);
+        let fraction = (seconds(t - start) / v("charge")).min(1.);
         let range = v("minimum") + (v("range") - v("minimum")) * fraction;
         let speed = v("speed") + fraction * v("speed_up");
         let gain = 1. + fraction * v("mult");
@@ -99,13 +99,13 @@ impl World {
                 h.runtime.charge = None;
             }
         }
-        if h.e_next != 0 && h.e_next <= t {
+        if h.e_next_ms != 0 && h.e_next_ms <= elapsed_ms(t) {
             let d = self.rules.spell(h.champion, Slot::E).unwrap();
             h.e_charges += 1;
-            h.e_next = if h.e_charges >= d.stat("charges", 1) as u8 {
+            h.e_next_ms = if h.e_charges >= d.stat("charges", 1) as u8 {
                 0
             } else {
-                t + at(d.stat("recharge", h.rank[2]))
+                h.e_next_ms + millis(d.stat("recharge", h.rank[2]))
             }
         }
         if let Some((inv, target, life, when)) = h.runtime.grab
@@ -332,7 +332,7 @@ impl World {
                     until,
                     stacks: 1,
                     amount: 0.,
-                    next: 0,
+                    pulses: None,
                 },
                 None,
             )

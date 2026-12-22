@@ -195,7 +195,7 @@ impl World {
         };
         if matches!(buy, Some(1101..=1103)) {
             self.s.heroes[i].gear.jungle = item;
-            self.s.heroes[i].gear.next_treat = 150 * HZ;
+            self.s.heroes[i].gear.next_treat_ms = elapsed_ms(self.s.tick).max(150_000);
         }
         self.s.heroes[i].items = items;
         self.s.heroes[i].gold = (self.s.heroes[i].gold + change).max(0.);
@@ -206,7 +206,7 @@ impl World {
 }
 
 pub(crate) fn respawn(g: &General, level: u8, tick: u32) -> u32 {
-    let half_minutes = tick.div_ceil(HZ * 30);
+    let half_minutes = elapsed_ms(tick).div_ceil(30_000);
     let bonus = half_minutes.saturating_sub(30).min(30) as f64 * 0.00425
         + half_minutes.saturating_sub(60).min(30) as f64 * 0.003
         + half_minutes.saturating_sub(90).min(20) as f64 * 0.0145;
@@ -254,7 +254,7 @@ impl World {
             if Team::of(i as u8) == Team::of(v as u8) {
                 continue;
             }
-            if h.contributors[i].is_some_and(|at| t.saturating_sub(at) <= r.kill_window) {
+            if h.contributors[i].is_some_and(|at| t.saturating_sub(at) <= ms(r.kill_window_ms)) {
                 assists |= 1 << i;
                 xp |= 1 << i
             } else if self.s.units[other.id].alive()
@@ -286,7 +286,7 @@ impl World {
         let assist = bounty * r.assist_frac / assists.count_ones().max(1) as f64;
         let contributions = self.s.heroes[v].contributors;
         for (i, record) in contributions.iter().enumerate() {
-            if record.is_some_and(|when| t - when <= self.rules.general.kill_window) {
+            if record.is_some_and(|when| t - when <= ms(self.rules.general.kill_window_ms)) {
                 self.yi_takedown(i)
             }
             if record.is_some_and(|when| {

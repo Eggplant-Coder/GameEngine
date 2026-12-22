@@ -22,10 +22,10 @@ pub(crate) struct Buffs {
     pub heal_ready: u32,
     pub healed: u32,
     pub smite_ready: u32,
-    pub smite_next: u32,
+    pub smite_next_ms: u32,
     pub smites: u8,
     pub ward_ready: u32,
-    pub ward_next: u32,
+    pub ward_next_ms: u32,
     pub wards: u8,
     pub combat_until: u32,
     pub jungle_cs: f64,
@@ -37,9 +37,9 @@ impl Buffs {
     pub fn new(r: &Rules) -> Self {
         Self {
             wards: r.jungle.assumptions.starting_wards,
-            ward_next: at(r.jungle.ward_recharge[0]),
+            ward_next_ms: millis(r.jungle.ward_recharge[0]),
             smites: 1,
-            smite_next: at(r.jungle.smite_recharge),
+            smite_next_ms: millis(r.jungle.smite_recharge),
             ..Self::default()
         }
     }
@@ -125,10 +125,10 @@ impl World {
                     u.hp = (u.hp
                         + u.healing(t) * amount * if h.buffs.healed > t { 0.5 } else { 1. })
                     .min(u.max_hp);
-                    h.buffs.healed = t + 35 * HZ;
+                    h.buffs.healed = t + sec(35);
                     self.s
                         .effects
-                        .apply(h.id, u, id, t, Status::Haste, t + HZ, 0.3)
+                        .apply(h.id, u, id, t, Status::Haste, t + sec(1), 0.3)
                 }
                 (EventKind::Heal, ally.map(|k| self.s.heroes[k].id))
             }
@@ -153,9 +153,9 @@ impl World {
                 let b = &mut self.s.heroes[i].buffs;
                 b.wards -= 1;
                 b.ward_ready = t + at(r.ward_lockout);
-                if b.ward_next == 0 {
-                    b.ward_next =
-                        t + at(r.ward_recharge[0] + k * (r.ward_recharge[1] - r.ward_recharge[0]))
+                if b.ward_next_ms == 0 {
+                    b.ward_next_ms = elapsed_ms(t)
+                        + millis(r.ward_recharge[0] + k * (r.ward_recharge[1] - r.ward_recharge[0]))
                 }
                 let wards = &mut battle.jungle.wards;
                 if wards
@@ -218,8 +218,8 @@ impl World {
                 let b = &mut self.s.heroes[i].buffs;
                 b.smites -= 1;
                 b.smite_ready = t + at(r.smite_cd);
-                if b.smite_next == 0 {
-                    b.smite_next = t + at(r.smite_recharge)
+                if b.smite_next_ms == 0 {
+                    b.smite_next_ms = elapsed_ms(t) + millis(r.smite_recharge)
                 }
                 (EventKind::Smite, Some(target))
             }
@@ -240,7 +240,7 @@ impl World {
                 if treats >= 15 && v.magic_until <= self.s.tick {
                     self.s
                         .effects
-                        .slow(target, v, id, self.s.tick, 0.2, 2 * HZ, 0, false)
+                        .slow(target, v, id, self.s.tick, 0.2, sec(2), 0, false)
                 }
                 40.
             } else if treats >= 35 {
@@ -272,24 +272,25 @@ impl World {
             let r = &self.rules.jungle;
             let h = &mut self.s.heroes[seat];
             let b = &mut h.buffs;
-            if b.ward_next > 0 && b.ward_next <= t {
+            if b.ward_next_ms > 0 && b.ward_next_ms <= elapsed_ms(t) {
                 b.wards = (b.wards + 1).min(r.ward_uses);
-                b.ward_next = if b.wards == r.ward_uses {
+                b.ward_next_ms = if b.wards == r.ward_uses {
                     0
                 } else {
-                    t + at(r.ward_recharge[0] + k * (r.ward_recharge[1] - r.ward_recharge[0]))
+                    b.ward_next_ms
+                        + millis(r.ward_recharge[0] + k * (r.ward_recharge[1] - r.ward_recharge[0]))
                 }
             }
-            if b.smite_next > 0 && b.smite_next <= t {
+            if b.smite_next_ms > 0 && b.smite_next_ms <= elapsed_ms(t) {
                 b.smites = (b.smites + 1).min(2);
-                b.smite_next = if b.smites == 2 {
+                b.smite_next_ms = if b.smites == 2 {
                     0
                 } else {
-                    t + at(r.smite_recharge)
+                    b.smite_next_ms + millis(r.smite_recharge)
                 }
             }
             let u = &mut self.s.units[h.id];
-            if u.alive() && t.is_multiple_of(HZ / 2) {
+            if u.alive() && due(t, 500) {
                 if b.blue > t && h.max_mana > 0. {
                     h.mana = (h.mana + h.max_mana * 0.005 + 2.5).min(h.max_mana)
                 }

@@ -40,7 +40,7 @@ impl World {
         if let Some(s) = &h.spin
             && slot == Slot::E
         {
-            if t < s.start + HZ {
+            if t < s.start + sec(1) {
                 return Err(Reject::Cooldown);
             }
             self.end_spin(i);
@@ -154,7 +154,7 @@ impl World {
             h.buffs.soul_ready = t + at(self.rules.objectives.souls.cloud_cd);
         }
         if h.gear.blade > 0. && h.gear.blade_ready <= t {
-            h.gear.charged = t + 10 * HZ
+            h.gear.charged = t + sec(10)
         }
         if champion == Champion::Darius && slot == Slot::R && recast {
             h.runtime.recasts = 0;
@@ -171,7 +171,7 @@ impl World {
             haste += 5. * b.jungle.drakes[u.team.side()][4] as f64
         }
         if !recast {
-            h.ready[k] = t + ((def.cooldown(rank) as f64) * 100. / (100. + haste)).ceil() as u32;
+            h.ready[k] = t + def.cooldown_with_haste(rank, haste);
         }
         h.recall_until = 0;
         if def.cast > 0. && u.swing.take().is_some() {
@@ -180,8 +180,8 @@ impl World {
         self.s.cast_id = c.cast;
         if matches!(champion, Champion::Ashe | Champion::Vi) && slot == Slot::E {
             h.e_charges -= 1;
-            if h.e_next == 0 {
-                h.e_next = t + at(def.stat("recharge", rank))
+            if h.e_next_ms == 0 {
+                h.e_next_ms = elapsed_ms(t) + millis(def.stat("recharge", rank))
             }
         }
         if champion == Champion::Garen && slot == Slot::R {
@@ -237,7 +237,7 @@ impl World {
                 u.swing = None;
                 let h = &mut self.s.heroes[i];
                 h.focus = 0;
-                h.focus_until = 0;
+                h.focus_decay_ms = 0;
                 h.q_until = t + at(v("duration"));
                 let base = &self.rules.champions[kind as usize];
                 u.attack_speed += base.as_ratio * v("attack_speed");
@@ -356,8 +356,8 @@ impl World {
         let r = spin.rank;
         let def = self.rules.spell(Champion::Garen, Slot::E).unwrap();
         let v = |name| def.stat(name, r);
-        let duration = at(v("duration"));
-        if (t - spin.start) * spin.count < duration * (spin.done + 1) {
+        let duration = millis(v("duration"));
+        if elapsed_ms(t - spin.start) * spin.count < duration * (spin.done + 1) {
             return;
         }
         spin.done += 1;
@@ -414,17 +414,17 @@ impl World {
             let u = &mut self.s.units[h.id];
             match h.champion {
                 Champion::Ashe => {
-                    if h.focus > 0 && t >= h.focus_until {
+                    if h.focus > 0 && elapsed_ms(t) >= h.focus_decay_ms {
                         h.focus -= 1;
-                        h.focus_until = t + HZ
+                        h.focus_decay_ms += 1000
                     }
-                    if h.e_next > 0 && t >= h.e_next {
+                    if h.e_next_ms > 0 && elapsed_ms(t) >= h.e_next_ms {
                         let e = self.rules.spell(Champion::Ashe, Slot::E).unwrap();
                         h.e_charges += 1;
-                        h.e_next = if h.e_charges >= 2 {
+                        h.e_next_ms = if h.e_charges >= 2 {
                             0
                         } else {
-                            t + at(e.stat("recharge", h.rank[2]))
+                            h.e_next_ms + millis(e.stat("recharge", h.rank[2]))
                         }
                     }
                     if h.q_until > 0 && h.q_until == t {
@@ -435,17 +435,20 @@ impl World {
                         u.windup = d.windup / u.attack_speed;
                     }
                 }
-                Champion::Garen
-                    if u.alive() && t > 0 && t.is_multiple_of(30) && t >= h.passive_until =>
-                {
+                Champion::Garen if u.alive() && t > 0 && due(t, 500) && t >= h.passive_until => {
                     let hp =
                         self.rules.passive(h.champion).stat("regen5", h.level) * u.max_hp / 1000.;
                     u.hp = (u.hp + u.healing(t) * hp).min(u.max_hp)
                 }
                 _ => {}
             }
-            if u.alive() && h.potion_until >= t && t > 0 && t.is_multiple_of(30) {
-                u.hp = (u.hp + u.healing(t) * 4.).min(u.max_hp)
+            if let Some(clock) = &mut h.potion {
+                if clock.pop(t).is_some() && u.alive() {
+                    u.hp = (u.hp + u.healing(t) * 4.).min(u.max_hp)
+                }
+                if t >= clock.end() {
+                    h.potion = None;
+                }
             }
         }
     }

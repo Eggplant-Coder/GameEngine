@@ -176,8 +176,8 @@ impl World {
         }
         let p = self.rules.passive(Champion::Darius);
         let max = p.stat("stacks", 1) as u8;
-        let until = t + at(p.stat("duration", 1));
-        let first = t + at(p.stat("period", 1));
+        let duration = p.stat("duration", 1);
+        let period = p.stat("period", 1);
         let idx = self.mark_index(owner, target, MarkKind::Bleed);
         let count = if self.s.heroes[i].runtime.expires > t {
             max
@@ -200,6 +200,10 @@ impl World {
         let power = (p.stat("base", actor.level) + actor.bonus_ad * p.stat("bad", 1))
             * count as f64
             * if monster { p.stat("monster", 1) } else { 1. };
+        let mut pulses = idx
+            .and_then(|j| self.s.effects.marks_on(target)[j].pulses)
+            .unwrap_or_else(|| PulseSchedule::new(t, period, period, duration));
+        pulses.refresh(t, duration);
         let mark = Mark {
             id: 0,
             start: t,
@@ -207,10 +211,10 @@ impl World {
             owner,
             target,
             life,
-            until,
+            until: pulses.end(),
             stacks: count,
             amount: power,
-            next: idx.map_or(first, |j| self.s.effects.marks_on(target)[j].next),
+            pulses: Some(pulses),
         };
         self.s.effects.write_mark(mark, idx);
     }
@@ -219,24 +223,22 @@ impl World {
             return;
         }
         let t = self.s.tick;
-        let period = at(self.rules.passive(Champion::Darius).stat("period", 1));
         for m in self.s.effects.marks.values_mut().flatten() {
-            if m.kind != MarkKind::Bleed || m.next > t || t > m.until {
+            if m.kind != MarkKind::Bleed {
                 continue;
             }
+            let Some(due) = m.pulses.as_mut().and_then(|schedule| schedule.pop(t)) else {
+                continue;
+            };
             if let Some(u) = self.s.units.get(m.target)
                 && u.life == m.life
                 && u.alive()
             {
                 let mut hit = Impact::spell(m.owner, m.target, m.amount, DamageType::Physical);
                 hit.tag = AttackTag::Periodic;
-                hit.window = Some(hit_history::Window::Pulse {
-                    id: m.id,
-                    due: m.next,
-                });
+                hit.window = Some(hit_history::Window::Pulse { id: m.id, due });
                 hits.push(hit);
             }
-            m.next += period;
         }
     }
     pub(crate) fn on_execution(&mut self, victim: EntityId) {

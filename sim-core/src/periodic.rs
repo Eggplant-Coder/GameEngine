@@ -2,6 +2,12 @@
 //! a timer preserves its next pulse. Delayed damage cannot re-trigger itself.
 use crate::{combat::*, resolution::Applied, *};
 use serde::{Deserialize, Serialize};
+
+pub(crate) enum PulsePass {
+    BeforeHits,
+    AfterHits,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) enum Effect {
     Red,
@@ -21,13 +27,11 @@ pub(crate) struct Periodic {
     target: EntityId,
     life: u32,
     damage: f64,
-    next: u32,
-    period: u32,
-    pub end: u32,
+    pub schedule: PulseSchedule,
 }
 impl Periodic {
     pub fn valid(&self) -> bool {
-        self.damage.is_finite() && self.damage >= 0. && self.next <= self.end
+        self.damage.is_finite() && self.damage >= 0. && self.schedule.valid()
     }
 }
 impl World {
@@ -42,11 +46,10 @@ impl World {
         let t = self.s.tick;
         let life = self.s.units[target].life;
         let [first, spacing, duration] = times;
-        let end = t + at(duration);
         if let Some(v) = self.s.effects.periodic.iter_mut().find(|v| {
             v.owner == source && v.target == target && v.life == life && v.effect == effect
         }) {
-            v.end = end;
+            v.schedule.refresh(t, duration);
             v.damage = damage;
             return;
         }
@@ -59,12 +62,10 @@ impl World {
             target,
             life,
             damage,
-            next: t + at(first),
-            period: at(spacing),
-            end,
+            schedule: PulseSchedule::new(t, first, spacing, duration),
         });
     }
-    pub(crate) fn pulses(&mut self, hits: &mut Vec<Impact>) {
+    pub(crate) fn pulses(&mut self, hits: &mut Vec<Impact>, pass: PulsePass) {
         let t = self.s.tick;
         let units = &self.s.units;
         self.s.effects.periodic.retain_mut(|p| {
@@ -74,10 +75,10 @@ impl World {
             else {
                 return false;
             };
-            if units.get(p.owner).is_none() || t > p.end {
+            if units.get(p.owner).is_none() || t > p.schedule.end() {
                 return false;
             }
-            if t >= p.next {
+            if let Some(due) = p.schedule.pop(t) {
                 let mut hit = Impact::spell(
                     p.owner,
                     p.target,
@@ -92,17 +93,15 @@ impl World {
                     hit.damage_type = DamageType::Magic;
                 }
                 hit.tag = AttackTag::Periodic;
-                hit.window = Some(hit_history::Window::Pulse {
-                    id: p.id,
-                    due: p.next,
-                });
+                hit.window = Some(hit_history::Window::Pulse { id: p.id, due });
                 hits.push(hit);
-                if p.period == 0 {
+                if !p.schedule.repeating() {
                     return false;
                 }
-                p.next += p.period
             }
-            p.next <= p.end
+            // A hit in this same tick may extend the window. Keep its phase
+            // even after consuming the last pulse, until all primary hits land.
+            t < p.schedule.end() || matches!(pass, PulsePass::BeforeHits)
         });
     }
     pub(crate) fn objective_hits(&mut self, e: &Applied, h: &Impact) {
@@ -180,7 +179,7 @@ impl World {
             );
         }
         if elder {
-            let idx = (t / HZ / 60).saturating_sub(25).min(20) / 2;
+            let idx = (elapsed_ms(t) / 60_000).saturating_sub(25).min(20) / 2;
             self.pulse(
                 owner,
                 target,

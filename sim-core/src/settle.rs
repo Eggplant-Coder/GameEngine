@@ -345,7 +345,7 @@ impl World {
                 && let Some(start) = a.gear.madness_start
                 && a.items.iter().any(|id| matches!(id, 6653 | 3147))
             {
-                raw *= 1. + 0.02 * ((self.s.tick - start) / HZ).min(3) as f64
+                raw *= 1. + 0.02 * (elapsed_ms(self.s.tick - start) / 1000).min(3) as f64
             }
             let c = &self.rules.objectives.souls;
             if let Some(attacker) = attacker
@@ -414,8 +414,7 @@ impl World {
             && let Some(a) = self.s.units.get(h.owner)
         {
             if a.kind == Kind::Hero {
-                n *=
-                    0.5 - 0.2 * ((self.s.tick as f64 / (60. * HZ as f64) - 20.) / 20.).clamp(0., 1.)
+                n *= 0.5 - 0.2 * ((seconds(self.s.tick) / 60. - 20.) / 20.).clamp(0., 1.)
             }
             if a.kind.minion() && u.kind == Kind::Melee {
                 n *= 0.15
@@ -740,7 +739,8 @@ impl World {
             self.on_execution(e.target)
         }
         if self.s.units[e.target].kind == Kind::Ward {
-            self.s.units[e.target].regen_at = t + at(self.rules.items[&2055].number("regen_delay"));
+            self.s.units[e.target].regen_at_ms =
+                elapsed_ms(t) + millis(self.rules.items[&2055].number("regen_delay"));
         }
         self.jungle_event(e, credit);
         let help = origin.is_some_and(|h| {
@@ -776,7 +776,7 @@ impl World {
                 h.spin = None;
                 h.q_until = 0;
                 h.focus = 0;
-                h.potion_until = 0;
+                h.potion = None;
                 u.swing = None;
                 u.order = Order::Idle;
                 self.score_champion(v as usize);

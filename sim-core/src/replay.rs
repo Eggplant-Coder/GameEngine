@@ -48,7 +48,7 @@ impl Recorded {
     }
     pub fn tape(&self) -> Replay {
         Replay {
-            version: 1,
+            version: 2,
             rules: self.world.rules.hash,
             config: self.world.config(),
             until: self.world.tick(),
@@ -60,7 +60,7 @@ impl Recorded {
 impl Replay {
     pub fn play(&self, key: Route) -> Result<World, Reject> {
         let mut w = World::new(key, self.config)?;
-        if self.version != 1 || self.rules != w.rules.hash {
+        if self.version != 2 || self.rules != w.rules.hash {
             return Err(Reject::WrongVersion);
         }
         if self.until > self.config.limit {

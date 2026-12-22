@@ -8,6 +8,8 @@ const args=process.argv.filter(v=>v!=='--paired');
 const config=RiftContent,seed=Number(args[5]||7001);
 const w=new WasmRift(wasm);
 const seconds=Number(args[2]||120),human=Number(args[3]||-1);
+const ticks=s=>Math.ceil(s*1000/w.description.tick_ms);
+const limit=ticks(seconds);
 const mask=human<0?1023:1023^(1<<human);
 const refs=['Blue','Red'].map(t=>new PlayerSeats(config,t,mask));
 const roster=process.argv.includes('--paired')?pairedRoster(seed).map(i=>w.description.roster[i]):undefined;
@@ -26,10 +28,10 @@ function auditCommands(){
   }
 }
 try{
-  while(!w.terminal&&w.tick<seconds*60){
-    const until=Math.min(w.tick+30*60,seconds*60);
+  while(!w.terminal&&w.tick<limit){
+    const until=Math.min(ticks((checks.length+1)*30),limit);
     while(w.tick<until&&!w.terminal){
-      w.run(Math.min(180,until-w.tick));
+      w.run(Math.min(ticks(3),until-w.tick));
       auditCommands();
     }
     checks.push({tick:w.tick,hash:w.hash()});
@@ -37,7 +39,7 @@ try{
       const v=w.observe(i,Number.MAX_SAFE_INTEGER).me;
       return [key,Math.round(v.pos.x),Math.round(v.pos.y),v.level,v.kills,v.deaths,v.cs,v.rank.join(''),v.items.filter(Boolean).join('+')]
     });
-    if(w.tick<=1800||w.terminal||w.tick>=seconds*60)console.table(seats);
+    if(w.tick<=ticks(30)||w.terminal||w.tick>=limit)console.table(seats);
     console.log(w.tick,'submitted',w.submitted.join('/'),'rejected',JSON.stringify(w.rejected),'ms',Math.round(performance.now()-start),w.winner);
     results.push({tick:w.tick,seats})
   }

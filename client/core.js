@@ -5,7 +5,7 @@ globalThis.WasmRift=class WasmRift {
     this.memory=new WebAssembly.Instance(new WebAssembly.Module(bytes)).exports;
     this.decoder=new TextDecoder();this.encoder=new TextEncoder();
     this.description=this.call({op:'describe'});
-    if(this.description.hz!==60||this.description.seats!==10)throw Error('Incompatible simulator');
+    if(this.description.version!==2||this.description.tick_ms!==this.memory.ls_tick_ms()||this.description.seats!==10)throw Error('Incompatible simulator');
   }
   call(input){
     const api=this.memory,bytes=this.encoder.encode(JSON.stringify(input));
@@ -50,8 +50,8 @@ globalThis.WasmRift=class WasmRift {
   }
   decisions(){
     if(!this.control||this.tick<this.next)return;
-    const {hz,sample_hz}=this.description;
-    this.next=Math.ceil((Math.floor(this.tick*sample_hz/hz)+1)*hz/sample_hz);
+    // Local rule controllers only. Keyboard and mouse input remain immediate.
+    this.next=this.tick+4;
     for(const side of this.control){
       const name=side.team;
       if(!(side.mask&(name==='Blue'?31:992)))continue;
@@ -73,5 +73,5 @@ globalThis.WasmRift=class WasmRift {
     return this.tick
   }
   hash(){return this.check({op:'hash',route:this.route}).hash.map(n=>n.toString(16).padStart(2,'0')).join('')}
-  tape(){return {version:1,seed:this.seed,roster:this.roster,rules:this.description.rules,until:this.tick,commands:this.commands,hash:this.hash()}}
+  tape(){return {version:2,seed:this.seed,roster:this.roster,rules:this.description.rules,until:this.tick,commands:this.commands,hash:this.hash()}}
 };

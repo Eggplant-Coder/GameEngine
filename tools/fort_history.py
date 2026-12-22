@@ -10,7 +10,6 @@ def measure(file,exe=None,mechanics_check=True):
     tape=json.loads(raw)
     actions=tape['commands']
     fort_data=json.loads((ENGINE/'content/geometry.json').read_bytes())['forts']
-    t_freq=60
     with Host(1,exe) as h:
         w=h.create([tape['seed']],roster=tape.get('roster'))[0]
         assert list(h.rules)==tape['rules']
@@ -27,9 +26,11 @@ def measure(file,exe=None,mechanics_check=True):
             orders=[]
             while q<len(actions) and actions[q]['submitted']==w.tick:
                 orders.append(order(w,actions[q]));q+=1
-            end=min((w.tick//t_freq+1)*t_freq,tape['until'])
+            second=w.tick*h.tick_ms//1000+1
+            boundary=h.ticks_for_ms(second*1000)
+            end=min(boundary,tape['until'])
             if q<len(actions):end=min(end,actions[q]['submitted'])
-            selected=0 if end%t_freq else 33
+            selected=33 if end==boundary else 0
             b=h.step_ticks([w],end-w.tick,[orders],mask=selected)
             if w.tick in expected and mechanics_check:assert h.digest(w)==expected[w.tick],w.tick
             if not selected:continue
@@ -67,7 +68,7 @@ def measure(file,exe=None,mechanics_check=True):
             for id,v in recent.items():
                 if v['tick']!=w.tick or id not in trackers:continue
                 n='hero' if v['kind']=='Hero' else 'creep'
-                dt=(w.tick-trackers[id][2])/60
+                dt=(w.tick-trackers[id][2])*h.tick_ms/1000
                 if dt>idle[n]:
                     idle[n]=dt
                     stopped[n]=v.copy()
@@ -77,7 +78,7 @@ def measure(file,exe=None,mechanics_check=True):
                 if (hp<=0)!=(prior<=0):
                     updates.append(dict(tick=w.tick,site=i,kind=fort_data[i]['role'],team=fort_data[i]['team'],
                                         direction='destroyed' if hp<=0 else 'respawn',hp=hp))
-            if w.tick%1800==0:
+            if second%30==0:
                 extra.append(dict(tick=w.tick,hp=[round(now[i][0],2)for i in range(30)]))
             prev=now
         return dict(seed=tape['seed'],rules=h.rules.hex(),input=hashlib.sha256(raw).hexdigest(),tick=w.tick,hash=h.digest(w),

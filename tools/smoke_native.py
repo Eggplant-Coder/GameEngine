@@ -23,14 +23,14 @@ with Host(4) as h, sync_playwright() as pw:
             p.evaluate("RiftTest.clear()")
             t=time.perf_counter();n=0
             while time.perf_counter()-t<11:
-                f=h.step_decision(bg,[orders(w) for w in bg],required=1023)
+                f=h.step_ticks(bg,4,[orders(w) for w in bg])
                 assert f.dropped==0
                 n+=1
             x=p.evaluate("""()=>{const s=RiftTest.stats;
               return {frames:s.frames.length,ticks:s.ticks.length,at:RiftTest.frame.me.pos,errors:s.errors,game:RiftTest.frame.tick,stat:RiftTest.report()}}""")
             print('PID',h.pid,'bg ticks',bg[0].tick,'batches',n,'front',x,'sent',gate.frames,'errors',errors)
             assert not errors and not x['errors']
-            assert bg[0].tick>660 and x['game']>=640
+            assert bg[0].tick>h.ticks_for_ms(11000) and x['game']>=h.ticks_for_ms(10667)
             p.keyboard.press('Escape')
             p.wait_for_function("RiftTest.paused")
             p.keyboard.press('Escape')

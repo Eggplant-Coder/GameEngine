@@ -1,4 +1,4 @@
-# 本機控制介面 LSB1
+# 本機控制介面 LSB2
 
 [Python 程式庫](../python/rift.py) 透過本機二進位管線呼叫 Rust 主機，使用 NumPy 接收資料。從 [引擎建置指南](../README.md#從-git-建置) 安裝執行環境。
 
@@ -7,12 +7,13 @@
 `Host.published(threads=4)` 固定使用 `engine/play` 下的已驗證執行檔。開發時可用 `Host(threads=4)` 優先讀取 `target/release` 的建置結果。一個 `Host` 擁有一個 Rust `sim-host pipe` 程序，建立時指定 1 到 64 條背景工作執行緒。最多登錄 256 個 World。這是通訊上限，實際可同時運行的場數取決於硬體和對局負載。主機的管理管線能重設對局及造訪任一席位，只給受信任的本機協調程式使用。若有其他控制程序，由協調程式分派指定席位的觀測與令牌。請勿將整條管線或管理員存檔介面開放給遠端。
 
 - 藍隊使用 0 至 4，紅隊使用 5 至 9。依序為下路、上路、打野、中路、輔助。
-- `World.tick` 是下一個待執行刻度。從 0 開始連續呼叫八次 `step_decision`，會依序推進至 8、15、23、30、38、45、53、60。使用 `step_ticks` 時一次可指定 1 至 3,600 刻。
+- `host.tick_ms` 為 33。`world.tick` 是下一個待執行刻度。`step_ticks(worlds, 4)` 從 0 開始依序執行 0、1、2、3，回傳時停在 4。單次可推進 1 至 3,600 刻，終局提早停止。`results["advanced"]` 是每局實際推進量。
+- `host.create([7001], limit_ms=3_600_000)` 預設一小時，換算成 109,091 刻。時間上限向上取整。`host.ticks_for_ms(500)` 會得到 16。
 - `World.command` 建立含當前 matchId、generation、控制權 epoch、應用 tick 和遞增 seq 的指令。可預排最多 3,600 刻，每局最多 4,096 筆等待中的指令。先檢查身分與時序，執行時再驗證技能、資源、距離和目標。收件成功後仍可能在執行刻度發出 `Rejected` 事件。
 - `transfer` 將舊席位令牌和它排隊中的操作撤銷。單局重置保留 matchId，更新 generation。分支與還原產生新的 matchId。請勿把某一局取得的 Python 指令物件拿給另一局。
 - `mask` 是十席觀測遮罩。個人欄位只包含有請求的席位，未請求的列清零。每一隊的可見單位、飛彈、區域、最後位置、事件各有自己的區段。共享資料中的攻擊範圍 `in_range` 是絕對席位位元遮罩。
 - 同一局的兩隊使用相同的 `(slot, generation)`。二進位欄位 `id` 代表 slot，任何關聯都必須比對完整的一對數字。重置或換局後丟棄舊參照。知道編號也不能指定視野外的敵人。原始觀測的欄位和排列可能透露槽位分配資訊，僅供可信任的控制程式使用。提供給模型時請另外過濾及排序。
-- `required` 是必須送出當刻指令的席位遮罩。預設 0，適用非同步控制。嚴格同步用 `ALL`，無操作時傳 `Hold`。一局的入列驗證失敗時整局這一批都不提交，其他局照常。讀取 `BatchError.batch` 及其 `results['status']` 後只重試失敗的局。
+- 可省略任一席位，也可只送未來指令。`mask` 只選擇回傳資料。Step 中排給截止刻度或更晚的正常延遲指令會被略過。獨立的 `submit` 仍嚴格驗證期限。單局指令入列失敗時該局整批都不提交，其他局照常。發生 `BatchError` 時先看 `exc.batch.results["status"]`，避免成功的局重複推進。
 - 事件先依視野過濾，再分配連續隊內序號。每隊保留最近 1,024 筆。每批 `first_event` 和 `next_event` 可檢查缺口。Python 端 `Batch.dropped` 回報落後太久而超過保留量的事件數。`observe` 不推進對局或消費 Python 的事件游標。
 - 每份回覆都持有自己的不可變 bytes。NumPy 的唯讀檢視可跨下一次呼叫保留。請在消費完畢後釋放舊 Batch 的參照，特別是長時間多開。
 
@@ -27,26 +28,26 @@ with Host.published(threads=1) as host:
     game = host.create([7001])[0]
     commands = [game.command(0, "Learn", slot="W"),
                 game.command(0, "Move", point=(-3600, -470))]
-    batch = host.step_decision([game], [commands], mask=1)
+    batch = host.step_ticks([game], 4, [commands], mask=1)
     own = batch.seats[0, 0]
     visible = batch.entities(0, 0)
     events = batch.since(0, 0)
     cast = game.command(0, "Cast", slot="W", point=(1000, -1100))
-    result = host.step_decision([game], [[cast]], mask=1)
+    result = host.step_ticks([game], 4, [[cast]], mask=1)
     print(game.tick, result.seats[0, 0]["mana"])
 ```
 
 | 操作 | 傳入 | 傳回 |
 | --- | --- | --- |
 | `create` | 種子清單、可選十人陣容與時限 | World 物件清單 |
-| `submit`、`step_ticks`、`step_decision` | World 清單、等長指令清單、觀測與必要輸入遮罩 | 批次結果、逐筆收件、席位和可見資料 |
+| `submit`、`step_ticks` | World 清單、等長指令清單、觀測遮罩 | 批次結果、逐筆收件、席位和可見資料 |
 | `observe` | World 清單、遮罩 | 唯讀 Batch |
 | `render` | 一局、一席、事件游標 | 單一畫面快照，供本機觀戰 |
 | `pause`、`transfer`、`reset`、`release` | 一局及控制參數 | 原局暫停、更新 epoch、重建或釋放 |
 | `snapshot`、`restore`、`fork` | 受信任的主機狀態 | 快照 bytes 或新分支 |
 | `digest`、`inspect` | 一局 | 全戰鬥 SHA-256 或受信任的用量統計 |
-| `record`、`tape`、`replay` | 全新對局啟動錄製，匯出或重播 | LRP1 二進位回放和終局校驗 |
-| `foreground`、`detach` | 一局 | 獨立 60 Hz 本機控制通道。交還時取得狀態雜湊與統計 |
+| `record`、`tape`、`replay` | 全新對局啟動錄製，匯出或重播 | LRP2 二進位回放和終局校驗 |
+| `foreground`、`detach` | 一局 | 獨立 33 ms / Tick 本機控制通道。交還時取得狀態雜湊與統計 |
 
 座標使用 Web-LOL 置中平面，地圖寬高各 14,850。X 向右、Y 向下，中心為 (0, 0)。命令使用 f64。批次顯示欄位使用 f32，權威狀態和重播保留 f64。不要將顯示位置寫回物理狀態。
 
@@ -63,7 +64,7 @@ with Host.published(threads=1) as host:
 
 ### 隊伍觀測
 
-LSB1 1.5 的 `teams` 每列為 404 bytes。每隊的 `tab_champions` 包含十位英雄的類型，未見過的敵人使用 u32 最大值。`tab_items` 依絕對席位排列十組六格 u16 裝備編號，0 表示空格。Python 用 `batch.teams[row, seat // 5]["tab_items"].reshape(10, 6)` 讀取。WASM 與原生前台的對應欄位為 `frame.tab[i].items`。
+LSB2 2.0 的 `teams` 每列為 404 bytes。每隊的 `tab_champions` 包含十位英雄的類型，未見過的敵人使用 u32 最大值。`tab_items` 依絕對席位排列十組六格 u16 裝備編號，0 表示空格。Python 用 `batch.teams[row, seat // 5]["tab_items"].reshape(10, 6)` 讀取。WASM 與原生前台的對應欄位為 `frame.tab[i].items`。
 
 每隊的 `cast_slot` 有 10 個 u32，按絕對席位排列。0 表示未見施法動作，1 至 4 對應 QWER。`cast_facing` 有 20 個 f32，每席一組 x、y 朝向，無方向或不可見時為零。這兩欄取自隊伍當前畫面中的 `cast_pose`，不帶時間。前端與 Adapter 共用 [abilities.json](../content/abilities.json) 的 `indicator` 顯示設定。
 
@@ -75,20 +76,22 @@ LSB1 1.5 的 `teams` 每列為 404 bytes。每隊的 `tab_champions` 包含十�
 
 [機器可讀格式](schema.json) 列出操作碼、各欄順序、步幅、遮罩及列舉。均採小端序，沒有額外對齊填補。讀寫參考 [Rust 解碼](../sim-host/src/wire.rs)和[分隊編碼](../sim-host/src/encode.rs)。
 
-固定 96 bytes 標頭依序為 LSB1、兩個 u16 版本、32 bytes 格式 SHA-256、32 bytes 規則 SHA-256、u64 請求編號、u32 payload 長度、u32 局數、u16 操作、u16 區段數、u32 狀態。首包 hello 可用全零雜湊。上限 64 MiB。超過上限會回錯後關閉串流，避免依不可信長度配置。其他可界定大小的錯誤封包會回傳代碼。
+固定 96 bytes 標頭依序為 LSB2、兩個 u16 版本、32 bytes 格式 SHA-256、32 bytes 規則 SHA-256、u64 請求編號、u32 payload 長度、u32 局數、u16 操作、u16 區段數、u32 狀態。首包 hello 可用全零雜湊。上限 64 MiB。超過上限會回錯後關閉串流，避免依不可信長度配置。其他可界定大小的錯誤封包會回傳代碼。
 
 每個區段目錄占 16 bytes，為四個 u32，依序是類型、相對 payload 起點的 byte 位移、列數與每列 bytes。區段必須連續且不能重複。內容表中指向其他表的 start、count 則以列數計。不可用 0 表示未知實體，因為第一個英雄的 slot 就是 0。可選欄位使用 u32 最大值及 generation 0。
 
+`tasks` 每列 44 bytes，格式 `<IIIIIIIQQ`。七個 u32 依序是 match_id、generation、當前 Tick、推進刻數、觀測遮罩、指令起始列與筆數，兩個 u64 是藍、紅事件游標。`results` 每列 56 bytes。握手回傳 `tick_ms` 與 `max_future_ticks`。
+
 ## 存檔與版本
 
-- LDB4 是打包內容，包含資料來源和版本。Rust 建置會驗證 JSON 並產生唯讀表。內容輸入、地形或核心規則更動後，舊雜湊可能失效。
-- LSS1 是受信任主機的對局快照。驗證版本、長度、校驗碼和內部引用。校驗碼不能證明外部檔案來源。
-- LRP1 是原生二進位輸入紀錄。從新對局開始，結束時檢查終局狀態。錄製中的席位轉交會被拒絕。
-- `.rift` 是離線 UI 匯出的操作紀錄。可用 `sim-host audit 4 FILE.rift` 重播，或在選角畫面載入。控制器的輸出已經被記錄，不需要重新作決定。回放需要相符的規則版本。`roster` 按席位 0 到 9 記錄開局的十個英雄名稱，例如 `MasterYi`。缺少此欄位的舊檔使用原始固定陣容。
+- LDB5 是打包內容，包含資料來源和版本。Rust 建置會驗證 JSON 並產生唯讀表。內容輸入、地形或核心規則更動後，舊雜湊可能失效。
+- LSS2 是受信任主機的對局快照。驗證版本、長度、校驗碼和內部引用。校驗碼不能證明外部檔案來源。
+- LRP2 是原生二進位輸入紀錄。從新對局開始，結束時檢查終局狀態。錄製中的席位轉交會被拒絕。
+- `.rift` 是離線 UI 匯出的第 2 版操作紀錄。可用 `sim-host audit 4 FILE.rift` 重播，或在選角畫面載入。控制器的輸出已經被記錄，不需要重新作決定。回放需要相符的規則版本。`roster` 按席位 0 到 9 記錄開局的十個英雄名稱，例如 `MasterYi`。舊版紀錄不能載入。
 
 ## 多席觀測與指令範例
 
-下例在同一場把藍方下路、藍方輔助及紅方中路交給外部。三席的同步條件與觀測範圍可分開指定。沒下新指令的席位會保留上一個長期命令。這個範例不會自動替其他席位決策。
+下例在同一場把藍方下路、藍方輔助及紅方中路交給外部。送單和觀測範圍可分開指定。沒下新指令的席位會保留上一個長期命令。這個範例不會自動替其他席位決策。
 
 ```python
 from rift import Host
@@ -98,10 +101,10 @@ mask = sum(1 << i for i in seats)
 with Host.published(threads=1) as h:
     game = h.create([7421])[0]
     inputs = [game.command(i, "Move", point=(0.0, 0.0)) for i in seats]
-    frame = h.step_decision([game], [inputs], mask=mask, required=mask)
+    frame = h.step_ticks([game], 4, [inputs], mask=mask)
     blue = frame.entities(0, 0)
     red = frame.entities(0, 8)
     print(game.tick, len(blue), len(red))
 ```
 
-`mask` 代表這批要讀的席位，`required` 是必須在這批收到命令的席位。兩者都是十位元整數。管理端能同時取得兩隊資訊，分發時要按控制權拆開。讀同隊兩席的單位陣列會得到同一段隊伍資料。行動旗標與個人狀態按席位各自保存。未選席位的個人欄位為零，透過該席存取隊內區段會得到 `PermissionError`。空遮罩可只推進時間。
+`mask` 是這批要讀的十席位元遮罩。管理端能同時取得兩隊資訊，分發時要按控制權拆開。讀同隊兩席的單位陣列會得到同一段隊伍資料。行動旗標與個人狀態按席位各自保存。未選席位的個人欄位為零，透過該席存取隊內區段會得到 `PermissionError`。空遮罩可只推進時間。

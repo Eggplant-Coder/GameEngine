@@ -1,6 +1,9 @@
 """Offline 5v5 black-box browser and player input smoke tests."""
 from browser import *
 import time,sys
+REPORTS=ENGINE/'reports'/'v2'
+REPORTS.mkdir(parents=True,exist_ok=True)
+
 def run(page):
     logs=[]
     page.on('pageerror',lambda err:logs.append(str(err)))
@@ -11,7 +14,7 @@ def run(page):
     page.goto(uri+'?measure=1&seed=7001&teams=fixed')
     page.wait_for_function("window.RiftTest?.ready || !document.getElementById('error').hidden")
     if logs or not page.locator('#error').is_hidden():raise AssertionError((logs,page.locator('#error p').text_content()))
-    shot=lambda name:page.screenshot(path=str(ENGINE/'reports'/(name+'.png')))
+    shot=lambda name:page.screenshot(path=str(REPORTS/(name+'.png')))
     shot('champion-select')
     page.locator('button[data-seat="8"]').click()
     assert page.locator('#name').text_content()=='拉克絲'
@@ -45,7 +48,7 @@ def run(page):
     assert len(commands)==5,commands
     assert all(any(seq==r['seq'] and event=='Applied' and tick==r['tick'] for seq,tick,event,_ in initial['applied'])for r in commands),initial
     cast=commands[3]['tick']
-    assert release>cast and release<commands[4]['tick'],initial
+    assert release-cast==8 and release<commands[4]['tick'],initial
     page.keyboard.press('Escape')
     page.wait_for_function("RiftTest.paused")
     t=page.evaluate("RiftTest.frame.tick");page.wait_for_timeout(180)
@@ -78,5 +81,5 @@ if __name__=='__main__':
         try:
             page=create_page(b)
             row=run(page)
-            (ENGINE/'reports'/'smoke.json').write_text(json.dumps(row,indent=2),encoding='utf8')
+            (REPORTS/'smoke.json').write_text(json.dumps(row,indent=2),encoding='utf8')
         finally:b.close()

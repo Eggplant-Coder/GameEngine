@@ -60,7 +60,7 @@
      <div class="description"><span class="tag">${ev.grade==='A'?'規則案例':'部分近似'}</span>${ev.note}</div><h3>${d.name}</h3>`;
    if(!isP)panel+='<div id="ranks">技能階級 '+Array.from({length:cap},(_,j)=>`<button data-r="${j+1}" class="${j===rank-1?'active':''}">${j+1}</button>`).join('')+'</div>';
    const pick=arr=>arr[Math.min((isP?level:rank)-1,arr.length-1)];
-   const fields={cast:[d.cast],cast_tick:[Math.ceil(60*d.cast-1e-8)||0],cd:d.cd,cost:d.cost,...d.stats};
+   const fields={cast:[d.cast],cast_tick:[Math.ceil(1000*d.cast/tables.tick_ms-1e-8)||0],cd:d.cd,cost:d.cost,...d.stats};
    if(selection===0&&ability===2)panel+=arrows(d.stats,pick);
    if(isP){
      panel+=stats(Object.entries(fields).map(([k,a])=>[k,a.length===2?num(a[0])+' – '+num(a[1]):pick(a)]))

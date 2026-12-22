@@ -129,10 +129,10 @@ const LocalSound=(()=>{
   }
   function frame(f,focus){
     if(!enabled)return;
-    if(f.events.some(e=>e.kind==='LastHit'&&f.tick-e.tick<=10&&
+    if(f.events.some(e=>e.kind==='LastHit'&&(f.tick-e.tick)*RiftContent.tick_ms<=167&&
       e.source?.slot===f.me.id.slot&&e.source.generation===f.me.id.generation))lastHit();
     for(const e of f.events){
-      if(f.tick-e.tick>3||!e.source||playing.size>=6)continue;
+      if((f.tick-e.tick)*RiftContent.tick_ms>50||!e.source||playing.size>=6)continue;
       const u=f.units.find(v=>v.id.slot===e.source.slot&&v.id.generation===e.source.generation);
       if(!u)continue;
       const d=Math.hypot(u.pos.x-focus.x,u.pos.y-focus.y);

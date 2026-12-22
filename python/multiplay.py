@@ -88,7 +88,7 @@ class PoolRun:
         self.end=threading.Event();self.ready=threading.Event()
         self.setup=self.process.memory_info().rss
         self.stats={'mode':mode,'pid':h.pid,'worlds':count+int(mode=='play'),'published':published,'background':count,'workers':threads,
-            'rate':rate,'renderer':mode!='headless','read_only_tables':h.info['rules_tables'],'map_copies':h.info['geometry_tables'],
+            'tick_ms':h.tick_ms,'step_ticks':4,'rate':rate,'renderer':mode!='headless','read_only_tables':h.info['rules_tables'],'map_copies':h.info['geometry_tables'],
             'rules':h.rules.hex(),'spawned':utc(),'rss_before':self.before,'rss_after_create':self.setup,
             'world_incremental_bytes':(self.setup-self.before)//(count+int(mode=='play')),'route_seed_start':seed+1000,
             'pools':SCHEMA['pool_labels'],'peak_fields':SCHEMA['peak_labels']}
@@ -125,6 +125,7 @@ class PoolRun:
                 highest[key]=np.maximum(stats[key],highest.get(key,0)).tolist()
         sent=h.bytes_sent;received=h.bytes_received
         next_sample=0.
+        period_s=4*h.tick_ms/1000
         started=time.perf_counter()
         self.ready.set()
         self.stats['started']=utc()
@@ -132,7 +133,7 @@ class PoolRun:
             now=time.perf_counter()
             if self.end.is_set():break
             if self.rate>0:
-                deadline=started+n/(8*self.rate)
+                deadline=started+n*period_s/self.rate
                 left=deadline-now
                 if left>0 and self.end.wait(left):break
                 lag.append(max(0.,time.perf_counter()-deadline)*1e9)
@@ -141,7 +142,7 @@ class PoolRun:
             if self.gate and self.gate.stream_error:raise EngineError(self.gate.stream_error)
             t0=time.perf_counter_ns()
             cmds=[orders(w) for w in worlds]
-            batch=h.step_decision(worlds,cmds,required=ALL)
+            batch=h.step_ticks(worlds,4,cmds)
             t1=time.perf_counter_ns()
             # Read actual per-seat resources, positions, ranges, mask, and entity arrays.
             if len(batch.receipts)!=10*self.count or len(batch.results)!=self.count:
@@ -166,7 +167,7 @@ class PoolRun:
                 else:self.viewer.last=None
             elapsed=time.perf_counter_ns()-t0
             durations.append(elapsed)
-            if elapsed>125_000_000:missed+=1
+            if elapsed>period_s*1e9:missed+=1
             done=np.nonzero((batch.results['winner']!=NA)|(batch.results['truncated']!=0))[0]
             for index in done.tolist():
                 w=worlds[index];resumes.append((index,w.tick,int(batch.results[index]['winner']),w.generation))
@@ -198,8 +199,8 @@ class PoolRun:
             rss_peak=max(peak,getattr(proc.memory_info(),'peak_wset',0)),samples=sample,terminals=resumes,usage_max=highest,
             batch_ms=percentiles(durations),pipe_ms=percentiles(exchange),decode_ms=percentiles(decoding),
             slowest_encode_ms=percentiles(encode),slowest_compute_ms=percentiles(compute),read_ms=percentiles(reads),
-            deadlines_over_125_ms=missed,pacing_lag_ms=percentiles(lag) if lag else None,
-            achieved_duration=seconds>0 and wall>=seconds,throughput_pass=slow>=60 and n/wall>=8 and dropped==0)
+            deadlines_over_step=missed,pacing_lag_ms=percentiles(lag) if lag else None,
+            achieved_duration=seconds>0 and wall>=seconds,throughput_pass=slow>=1000/h.tick_ms and n/wall>=1/period_s and dropped==0)
         if self.viewer:
             self.stats.update(watched=self.viewer.history,coalesced=self.viewer.coalesced,watch_lost=self.viewer.debt)
         if self.gate:self.stats.update(viewer_packets=self.gate.frames,viewer_bytes=self.gate.sent)

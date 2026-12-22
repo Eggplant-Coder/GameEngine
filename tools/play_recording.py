@@ -13,6 +13,10 @@ def main():
     raw=args.file.read_bytes()
     tape=json.loads(raw)
     expected=tape['until']
+    tick_ms=json.loads((ENGINE/'play/version.json').read_bytes())['tick_ms']
+    tick_s=tick_ms/1000
+    sample_ticks=(30_000*args.speed + tick_ms - 1)//tick_ms
+    seat_interval=max((20_000+tick_ms-1)//tick_ms, expected//12)
     summary=dict(seed=tape['seed'],speed=args.speed,rules=bytes(tape['rules']).hex(),
                 expected_hash=tape['hash'],expected_tick=expected,input_sha256=hashlib.sha256(raw).hexdigest(),samples=[])
     with sync_playwright() as pw:
@@ -32,14 +36,14 @@ def main():
             page.keyboard.press('q')
             page.wait_for_timeout(120)
             assert not page.evaluate('RiftTest.stats.inputs.length || RiftTest.stats.receipts.length')
-            limit=expected/(60*args.speed)*1.3+40
-            next_seat=max(1200,expected//12)
+            limit=expected*tick_s/args.speed*1.3+40
+            next_seat=seat_interval
             prior=-1
             print('replaying',tape['seed'],expected,'ticks, speed',args.speed,flush=True)
             while time.perf_counter()-start<limit:
                 # Sampling does not set the simulation clock or intercept any inputs.
                 page.wait_for_function('tick=>RiftTest.stats.final || RiftTest.stats.errors.length || RiftTest.frame.tick>=tick',
-                    arg=prior+1800*args.speed if prior+1800*args.speed<expected else expected+1,timeout=52000,polling=350)
+                    arg=prior+sample_ticks if prior+sample_ticks<expected else expected+1,timeout=52000,polling=350)
                 row=page.evaluate("""()=>{const r=RiftTest,s=r.stats,a=s.frames;
                   const v={tick:r.frame.tick,seat:r.frame.seat,lost:s.lost,errors:s.errors,end:s.final,
                     frames:a.length,simFrames:s.ticks.length,clock:s.gameClock?.backlog,
@@ -60,11 +64,11 @@ def main():
                     page.locator('#scoreboard [data-i="'+str(seat)+'"]').click()
                     page.keyboard.up('Tab')
                     page.wait_for_function('i=>RiftTest.frame.seat===i',arg=seat)
-                    next_seat+=max(1200,expected//12)
+                    next_seat+=seat_interval
                 if len(summary['samples'])%5==0:print('tick',row['tick'],'of',expected,'missed',row['lost'],flush=True)
             last=summary['samples'][-1]
             final=last['end'] or {}
-            observed_speed=(last['tick']-start_tick)/60/last['wall']
+            observed_speed=(last['tick']-start_tick)*tick_s/last['wall']
             summary.update(end=final,wall_s=last['wall'],observed_speed=observed_speed,errors=logs,
               seats=sorted({r['seat']for r in summary['samples']}),lost=last['lost'],
               passed=bool(not logs and not last['lost'] and final.get('verified') and

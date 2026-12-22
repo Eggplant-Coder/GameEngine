@@ -1,7 +1,7 @@
 use sim_host::wire::*;
 #[test]
 fn rejects_broken_table_geometry() {
-    let frame = build(0, 41, 1, 0, &[(TASKS, &[0; 48])]).unwrap();
+    let frame = build(0, 41, 1, 0, &[(TASKS, &[0; 44])]).unwrap();
     let p = decode(&frame).unwrap();
     assert_eq!(p.rows(TASKS).count(), 1);
     assert_eq!(p.id, 41);
@@ -12,7 +12,7 @@ fn rejects_broken_table_geometry() {
     }
     assert!(decode(&frame[..frame.len() - 1]).is_err());
     assert!(build(0, 42, 0, 0, &[(TASKS, &[0; 3])]).is_err());
-    assert!(build(0, 43, 0, 0, &[(TASKS, &[0; 48]), (TASKS, &[0; 48])]).is_err());
+    assert!(build(0, 43, 0, 0, &[(TASKS, &[0; 44]), (TASKS, &[0; 44])]).is_err());
 }
 #[test]
 fn untrusted_content_cannot_crash_or_allocate_from_count() {

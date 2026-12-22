@@ -257,9 +257,7 @@ impl World {
                     self.pursue(id, minion);
                     continue;
                 }
-            } else if t > pet.born
-                && (t - pet.born).is_multiple_of(5 * HZ)
-                && self.s.units[target].lane.is_some()
+            } else if t > pet.born && due(t - pet.born, 5000) && self.s.units[target].lane.is_some()
             {
                 let v = &mut self.s.units[id];
                 v.hp = (v.hp - 100.).max(0.);
@@ -280,7 +278,7 @@ impl World {
         let Some(b) = &self.s.battle else { return };
         let cfg = &self.rules.objectives;
         let t = self.s.tick;
-        if !t.is_multiple_of(6) {
+        if !due(t, 100) {
             return;
         }
         let mut grant = [false; SEATS];

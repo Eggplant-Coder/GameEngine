@@ -1,6 +1,8 @@
 // Display-only coordinate adapter. X / Y are centered Web-LOL ground units.
 // Rendering uses X / terrain height / Y. The playing camera always aims at Y=0.
 const RiftView=(()=>{
+ const tickMs=RiftContent.tick_ms,stepSeconds=tickMs/1000;
+ const ticksFor=ms=>Math.ceil(ms/tickMs);
  const T=THREE,half=7425,span=14850;
  const isStructure=u=>RiftContent.unit_groups[u.kind]==='Structure';
  const key=id=>id==null?undefined:id.generation===1?id.slot:id.slot+":"+id.generation;
@@ -60,7 +62,7 @@ const RiftView=(()=>{
   }
   reset(){this.last=-99;this.data.fill(255);this.map.needsUpdate=true}
   update(f,team){
-    if(f.tick>=this.last&&f.tick<this.last+6)return;
+    if(f.tick>=this.last&&f.tick<this.last+ticksFor(100))return;
     this.last=f.tick;const n=this.n,g=this.data;g.fill(0);
     const disc=(p,r)=>{
       const cx=(p.x+half)*n/span-.5,cy=(p.y+half)*n/span-.5,d=r*n/span,rs=d*d;
@@ -95,7 +97,7 @@ const RiftView=(()=>{
     this.fog=new FloorFog();
     this.projectiles=[];this.actors=new Map();this.fallen=[];this.effects=[];this.triggers=new Map();
     this.records=[];this.shown=new Map();this.forts=Array.from({length:30},(_,site)=>({site,hp:1}));
-    this.motion=new RiftMotion();this.frame=null;this.before=new Map();this.frameAt=0;this.gap=1;this.focus={x:0,y:0};
+    this.motion=new RiftMotion(tickMs);this.frame=null;this.before=new Map();this.frameAt=0;this.gap=1;this.focus={x:0,y:0};
     this.target={x:0,y:0};this.locked=true;this.hover=null;this.frameNo=0;this.pickDebug=false;
     this.wingUntil=new Map();
     this.preview=null;this.aim=null;this.dim=0;
@@ -228,7 +230,7 @@ const RiftView=(()=>{
       if(trigger.until<now||trigger.cast&&f.tick>trigger.cast.finish+trigger.recovery)this.triggers.delete(id);
     }
     for(const e of f.events){
-      if(f.tick-e.tick>10&&initial)continue;
+      if((f.tick-e.tick)*tickMs>167&&initial)continue;
       const id=key(e.source);
       if(e.kind==='LastHit'&&id===key(f.me.id)&&!initial&&e.value>0){
         if(reward?.tick===e.tick)reward.gold+=e.value;
@@ -247,13 +249,13 @@ const RiftView=(()=>{
         const ticks=Math.max(1,(actor?.windup||e.tick+1)-e.tick);
         if(actor?.garen_q_active){
           // Spell1's strike frame is 10 at 30 fps. Match it to the engine windup.
-          attack.clip='Q';attack.speed=(10/30)/(ticks/60);
-          attack.ms=ticks*1000/60+330;attack.until=now+attack.ms;
+          attack.clip='Q';attack.speed=(10/30)/(ticks*stepSeconds);
+          attack.ms=ticks*tickMs+330;attack.until=now+attack.ms;
         }else if(actor?.windup){
           if(actor.attack_buff)attack.clip=actor.attack_buff;
           if(paintedRig.has(actor.champion)){
-            attack.speed=(contactFrame[attack.clip]??.45)*60/ticks;
-            attack.ms=ticks*1000/60+280;attack.until=now+attack.ms;
+            attack.speed=(contactFrame[attack.clip]??.45)/(ticks*stepSeconds);
+            attack.ms=ticks*tickMs+280;attack.until=now+attack.ms;
           }
         }
         this.triggers.set(id,attack);
@@ -268,12 +270,12 @@ const RiftView=(()=>{
         const slot=e.kind.Release,def=skill(actor,slot);
         // Only a visible, successful release can start the sustained pose.
         if(actor.champion==='Morgana'&&slot==='R'){
-          this.wingUntil.set(id,e.tick+Math.round(def.stats.duration[0]*60))
+          this.wingUntil.set(id,e.tick+ticksFor(def.stats.duration[0]*1000))
         }
         if(def?.cast>0||actor.cast_pose?.slot===slot)continue;
         // Vi emits Q both on arming (zero) and on the actual dash (positive).
         if(actor.champion==='Vi'&&slot==='Q'&&!e.value){
-          this.triggers.set(id,{anim:'charge',until:Infinity,end:e.tick+Math.round(def.stats.duration[0]*60)});
+          this.triggers.set(id,{anim:'charge',until:Infinity,end:e.tick+ticksFor(def.stats.duration[0]*1000)});
           const model=this.actors.get(id);
           if(model)model.lock=0;
           continue
@@ -311,7 +313,7 @@ const RiftView=(()=>{
       const id=key(u.id),attack=this.triggers.get(id),cast=u.cast_pose;
       if(cast){
         if(attack?.cast?.finish!==cast.finish||attack?.anim!==cast.slot){
-          this.triggers.set(id,{anim:cast.slot,cast,until:Infinity,recovery:15,
+          this.triggers.set(id,{anim:cast.slot,cast,until:Infinity,recovery:ticksFor(250),
             contact:paintedRig.has(u.champion)?contactFrame[cast.slot]:null});
         }
         continue;
@@ -488,8 +490,8 @@ const RiftView=(()=>{
     if(!charge&&(axe||vi)){
       if(actor.trail?.trigger!==t)actor.trail={trigger:t,samples:[]};
       const line=actor.trail.samples;
-      if(line.length&&(tick<line.at(-1).tick||tick-line.at(-1).tick>5))line.length=0;
-      while(line.length&&tick-line[0].tick>5)line.shift();
+      if(line.length&&(tick<line.at(-1).tick||(tick-line.at(-1).tick)*tickMs>84))line.length=0;
+      while(line.length&&(tick-line[0].tick)*tickMs>84)line.shift();
       if(line.at(-1)?.tick!==tick)line.push({tick,x:pos.x,y:pos.z,h:pos.y});
       c.lineCap='round';
       for(let i=1;i<line.length;i++){
@@ -563,7 +565,7 @@ const RiftView=(()=>{
     const c=this.ctx,dx=head.x-tail.x,dy=head.y-tail.y;
     const scale=Math.max(.75,this.h/1080),length=Math.hypot(dx,dy)/scale;
     const blue=v.team==='Blue',rim=blue?'#147fff':'#ff3224',hot=blue?'#6cfaff':'#ffb249';
-    const phase=tick*.33+tower.site;
+    const phase=tick*stepSeconds*19.8+tower.site;
     c.save();c.globalAlpha=1;c.translate(head.x,head.y);c.rotate(Math.atan2(dy,dx));c.scale(scale,scale);
     if(length>2){
       const wake=c.createLinearGradient(-length,0,0,0);
@@ -576,7 +578,7 @@ const RiftView=(()=>{
         c.globalAlpha=.78;c.beginPath();c.moveTo(-length*.85,0);
         c.quadraticCurveTo(-length*.42,s*(12+4*Math.sin(phase)),0,0);c.stroke();
         for(let i=0;i<3;i++){
-          const k=(tick*.042+i/3+(s+1)*.09)%1;
+          const k=(tick*stepSeconds*2.52+i/3+(s+1)*.09)%1;
           c.globalAlpha=(1-k)*.95;c.fillStyle=hot;
           c.beginPath();c.arc(-length*k,s*(5+13*k+3*Math.sin(i+phase)),2.1-k,0,Math.PI*2);c.fill()
         }
@@ -602,7 +604,7 @@ const RiftView=(()=>{
     for(const v of f.projectiles){
       const arrow=v.kind==='Crystal',spell=v.kind?.Spell;
       const dir=v.dir;
-      const travel=v.speed/60*(1-alpha),p={x:v.pos.x-dir.x*travel,y:v.pos.y-dir.y*travel};
+      const travel=v.speed*stepSeconds*(1-alpha),p={x:v.pos.x-dir.x*travel,y:v.pos.y-dir.y*travel};
       const owner=v.kind==='Attack'&&this.shown.get(key(v.owner));
       if(owner?.kind==='Turret'){
         this.turretBolt(v,owner,p,f.tick+alpha-1);
@@ -745,7 +747,7 @@ const RiftView=(()=>{
         a.place(x,height,y,a.lastHeading||0,anim,dt,now,1,trigger?.anim!=='charge'&&trigger?.until>now?trigger:null,u.empowered?1.23:1,f.tick);
         if(u.champion==='Morgana'){
           const remaining=(this.wingUntil.get(id)??0)-f.tick;
-          if(remaining>0)a.spreadWings(contactFrame.R,Math.min(1,remaining/15))
+          if(remaining>0)a.spreadWings(contactFrame.R,Math.min(1,remaining/ticksFor(250)))
         }
         this.contact(x,y,height,hero?radius*1.48:radius*1.19);
       }

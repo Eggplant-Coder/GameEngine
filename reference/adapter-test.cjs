@@ -48,8 +48,11 @@ const recorder=new PlayerSeats(data,'Blue',1,()=>({decide(obs){
   return {op:'Hold'}
 }}));
 w.start(7001,[recorder]);
-w.run(60);
-assert.deepEqual(clock,[0,8,15,23,30,38,45,53]);
+assert.equal(w.description.tick_ms,33);
+assert.equal(data.tick_ms,w.description.tick_ms);
+const ticks=ms=>Math.ceil(ms/w.description.tick_ms);
+w.run(ticks(1000));
+assert.deepEqual(clock,[0,4,8,12,16,20,24,28]);
 w.start(7001,null);
 for(const team of ['Blue','Red'])for(let seat=0;seat<10;seat++){
   const adapter=new PlayerSeats(data,team,1023^(1<<seat));
@@ -90,7 +93,7 @@ const jungler=new LanePlayer(data,'Blue','jungle');
 const start=jungler.route[0];
 const setup={...me,...start,champion:'MasterYi',treats:0,can:{...me.can,smite:true}};
 assert.equal(jungler.decide({...ctx,tick:3400,me:setup,units:[{...foe,...start,monster:'Blue',kind:'Monster',max_hp:2000,hp:560}]}).op,'D');
-console.log('Verified 2D actions, slot reuse, target filters, masked HUD, 8 Hz, seat takeover and purchases');
+console.log('Verified 2D actions, slot reuse, target filters, masked HUD, 4-tick rule controller, seat takeover and purchases');
 // No frames are read during contact. Both teams get the Rust TAB history.
 assert.equal(w.submit(5,{Buy:1036}),null);
 w.run(1);
@@ -98,9 +101,9 @@ assert.deepEqual(w.observe(0).tab[5].items,[0,0,0,0,0,0]);
 assert.equal(w.observe(5).tab[5].items[0],1036);
 assert.equal(w.submit(0,{Move:{x:-300,y:300}}),null);
 assert.equal(w.submit(5,{Move:{x:300,y:-300}}),null);
-w.run(960);
+w.run(ticks(16000));
 assert.equal(w.submit(5,'Recall'),null);
-w.run(600);
+w.run(ticks(10000));
 assert.equal(w.submit(5,{Sell:0}),null);
 w.run(1);
 const remembered=w.observe(0);

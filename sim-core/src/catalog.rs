@@ -128,10 +128,19 @@ pub struct Catalog {
     pub objectives: ObjectiveRules,
     pub items: Vec<Item>,
 }
+// A pulse window can issue at most one hit per target per simulation tick.
+// Reject sub-tick periods at the data boundary instead of silently losing hits.
+fn valid_period(seconds: f64) -> bool {
+    seconds.is_finite() && seconds >= crate::clock::DT
+}
 impl Catalog {
     pub fn valid(&self) -> bool {
         let mut keys = std::collections::BTreeSet::new();
-        self.general.passive_every > 0
+        self.general.passive_every_ms >= crate::clock::TICK_MS
+            && valid_period(self.objectives.void_tick)
+            && valid_period(self.lane.fountain_period)
+            && valid_period(self.jungle.smite_recharge)
+            && self.jungle.ward_recharge.into_iter().all(valid_period)
             && self.objectives.sources.values().all(Source::verified)
             && self.jungle.sources.values().all(Source::verified)
             && self.jungle.monsters.len() == MonsterKind::Baron as usize + 1
@@ -149,7 +158,7 @@ impl Catalog {
                 .iter()
                 .all(|d| d.hp > 0. && d.attack_speed > 0. && d.radius > 0.)
             && self.lane.forts.iter().all(|d| d.hp > 0.)
-            && self.lane.upgrade > 0.
+            && valid_period(self.lane.upgrade)
             && self.lane.super_hp5_flat_through <= self.lane.super_hp5_last_upgrade
             && self.lane.super_hp5_flat_through > 0
             && [
@@ -163,8 +172,8 @@ impl Catalog {
             .all(|x| x.is_finite() && x >= 0.)
             && self.lane.wave_change[0] < self.lane.wave_change[1]
             && self.lane.wave_change[0] > self.lane.first_wave
-            && self.lane.wave_gap > 0.
-            && self.lane.wave_intervals.iter().all(|n| *n > 0.)
+            && valid_period(self.lane.wave_gap)
+            && self.lane.wave_intervals.iter().copied().all(valid_period)
             && self.kits.len() == self.champions.len()
             && self.kits.iter().all(|k| {
                 k.source.verified()
@@ -197,6 +206,10 @@ impl Catalog {
                 i.id != 0
                     && i.cost > 0.
                     && i.sell <= i.cost
+                    && (i.id != 2055
+                        || i.stats
+                            .get("regen_interval")
+                            .is_some_and(|v| valid_period(*v)))
                     && i.source.verified()
                     && i.recipe
                         .iter()
@@ -267,9 +280,9 @@ pub struct General {
     pub gold: f64,
     pub passive_gold: f64,
     pub crit_damage: f64,
-    pub passive_from: u32,
-    pub passive_every: u32,
-    pub recall_ticks: u32,
+    pub passive_from_ms: u32,
+    pub passive_every_ms: u32,
+    pub recall_ms: u32,
     pub champ_sight: f64,
     pub minion_sight: f64,
     pub ward_sight: f64,
@@ -283,7 +296,7 @@ pub struct General {
     pub bounty: [f64; 18],
     pub first_blood: f64,
     pub assist_frac: f64,
-    pub kill_window: u32,
+    pub kill_window_ms: u32,
     pub kill_xp_radius: f64,
 }
 #[derive(Debug, Serialize, Deserialize)]
@@ -339,7 +352,7 @@ unit_kinds! {
     Summon => Summon,
 }
 
-/// JSON accepts groups and individual kinds. LDB4 stores concrete kinds only.
+/// JSON accepts groups and individual kinds. LDB5 stores concrete kinds only.
 #[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]
 pub struct TargetKinds(u32);
 const _: () = assert!(Kind::ALL.len() <= u32::BITS as usize);
@@ -707,6 +720,11 @@ impl Ability {
         required.iter().all(|s| valid(s))
             && (!self.has(Modifier::Recast) || valid("speed"))
             && (!self.has(Modifier::Pulse) || valid("period"))
+            && ["period", "recharge"].into_iter().all(|name| {
+                self.stats
+                    .get(name)
+                    .is_none_or(|values| values.iter().copied().all(valid_period))
+            })
             && (!self.has(Modifier::Root) || valid("root"))
             && (!self.has(Modifier::Reveal) || valid("reveal"))
             && (!self.has(Modifier::Slow) || valid("slow"))

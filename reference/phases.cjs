@@ -19,6 +19,8 @@ function percentile(table,field){
 }
 function profile(){
  const w=new WasmRift(wasm);
+ const ticks=s=>Math.ceil(s*1000/w.description.tick_ms);
+ const boundaries=[...checks.keys()];
  assert.deepEqual(w.description.rules,tape.rules);
  w.start(tape.seed,null,{roster:tape.roster});
  const samples=[],after=[0,0];
@@ -27,8 +29,8 @@ function profile(){
  while(w.tick<tape.until){
    const t=w.tick;
    const start=performance.now();
-   let until=Math.min(tape.until,Math.ceil((Math.floor(t*8/60)+1)*60/8));
-   if(t<tape.until-3600)until=Math.min(until,tape.until-3600);
+   let until=Math.min(tape.until,t+4,boundaries[verified]??tape.until);
+   if(t<tape.until-ticks(60))until=Math.min(until,tape.until-ticks(60));
    while(cursor<tape.commands.length&&tape.commands[cursor].submitted===t){
      const c=tape.commands[cursor++];
      w.seq[c.seat]=c.seq-1;
@@ -65,11 +67,11 @@ function profile(){
         batch_ms:percentile(tab,'total'),step_ms:percentile(tab,'step'),view_ms:percentile(tab,'encode')}
  }
  const firstContest=samples.find(s=>s.contest);
- const encounterStart=firstContest?Math.max(0,Math.min(w.tick-3600,firstContest.t-1800)):-1;
- const encounter=firstContest?stage(p=>p.t>=encounterStart&&p.t<encounterStart+3600):null;
+ const encounterStart=firstContest?Math.max(0,Math.min(w.tick-ticks(60),firstContest.t-ticks(30))):-1;
+ const encounter=firstContest?stage(p=>p.t>=encounterStart&&p.t<encounterStart+ticks(60)):null;
  return {seed:tape.seed,pid:process.pid,rules:Buffer.from(tape.rules).toString('hex'),winner:tape.winner,
      tick:w.tick,hash:tape.hash,commands:cursor,verified,read_checksum:checksum,lost:0,
-     opening:stage(p=>p.t<10800),middle:stage(p=>p.t>=54000&&p.t<72000),
-     contested:stage(p=>p.contest),encounter,finish:stage(p=>p.t>=w.tick-3600),whole:stage(()=>true)};
+     opening:stage(p=>p.t<ticks(180)),middle:stage(p=>p.t>=ticks(900)&&p.t<ticks(1200)),
+     contested:stage(p=>p.contest),encounter,finish:stage(p=>p.t>=w.tick-ticks(60)),whole:stage(()=>true)};
 }
 console.log(JSON.stringify(profile()))

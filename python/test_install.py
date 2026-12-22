@@ -23,8 +23,8 @@ class Installation(unittest.TestCase):
         with Host.published(2) as h:
             self.assertEqual(h.rules.hex(),release['rules'])
             self.assertEqual(h.info['workers'],2)
-            self.assertEqual(h.info['hz'],60)
-            self.assertEqual(h.info['sample_hz'],8)
+            self.assertEqual(h.tick_ms,33)
+            self.assertNotIn('sample_hz',h.info)
             self.assertEqual(h.info['seats'],10)
     def test_stale_metadata_never_starts_a_different_build(self):
         path=ROOT/'play/version.json'

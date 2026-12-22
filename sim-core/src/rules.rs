@@ -20,16 +20,15 @@ pub struct Rules {
     pub items: std::collections::BTreeMap<u16, Item>,
     pub(crate) carve: effects::SharedStackRule,
     pub hash: [u8; 32],
-    pub volley: crate::ldb::Spell,
 }
 pub const PACK: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/rules.ldb"));
 pub fn read_catalog(bytes: &[u8]) -> Result<Catalog, Reject> {
     use bincode::Options;
     if bytes.len() < 48
         || bytes.len() > 64 * 1024 * 1024
-        || &bytes[..4] != b"LDB4"
-        || bytes[4..8] != 4u32.to_le_bytes()
-        || bytes[8..12] != HZ.to_le_bytes()
+        || &bytes[..4] != b"LDB5"
+        || bytes[4..8] != 5u32.to_le_bytes()
+        || bytes[8..12] != TICK_MS.to_le_bytes()
     {
         return Err(Reject::WrongVersion);
     }
@@ -62,9 +61,6 @@ pub fn shared_rules() -> Arc<Rules> {
                 kits,
                 items,
             } = read_catalog(PACK).expect("validated tables");
-            let sample = Ldb::open(ASHE_SAMPLE, ASHE_SOURCE).expect("Ashe reference data");
-            let volley = sample.spell(1, 2).expect("Ashe W").clone();
-            // LDB1 is an audit fixture. Published skills and their revisions come from LDB4.
             let hash = *include_bytes!(concat!(env!("OUT_DIR"), "/rules.hash"));
             for (c, def) in Champion::ALL.iter().zip(&champions) {
                 assert_eq!(c.key(), def.key)
@@ -84,7 +80,6 @@ pub fn shared_rules() -> Arc<Rules> {
                 jungle,
                 objectives,
                 hash,
-                volley,
             })
         })
         .clone()
@@ -121,7 +116,10 @@ impl Ability {
         ranked(&self.cost, rank)
     }
     pub fn cooldown(&self, rank: u8) -> u32 {
-        at(ranked(&self.cd, rank))
+        self.cooldown_with_haste(rank, 0.)
+    }
+    pub fn cooldown_with_haste(&self, rank: u8, haste: f64) -> u32 {
+        at(ranked(&self.cd, rank) * 100. / (100. + haste))
     }
 }
 pub fn resisted(raw: f64, armor: f64) -> f64 {

@@ -43,9 +43,9 @@ fn two_holders_share_one_cap_and_refresh_but_bystanders_only_benefit() {
         damage(&mut w, Impact::basic(attacker, v, 10.));
     }
     check_armor(&mut w, v, 5);
-    go(&mut w, 6 * HZ - 1);
+    go(&mut w, sec(6) - 1);
     damage(&mut w, Impact::basic(b, v, 10.));
-    go(&mut w, 6 * HZ - 1);
+    go(&mut w, sec(6) - 1);
     check_armor(&mut w, v, 5);
     go(&mut w, 1);
     check_armor(&mut w, v, 0);
@@ -83,7 +83,7 @@ fn filtered_contacts_are_not_contributions() {
     for school in [DamageType::True, DamageType::Magic] {
         damage(&mut w, Impact::spell(a, v, 100., school));
     }
-    w.s.units[v].block_until = HZ;
+    w.s.units[v].block_until = sec(1);
     damage(&mut w, Impact::basic(a, v, 100.));
     check_armor(&mut w, v, 0);
     let mut hit = Impact::basic(a, v, 100.);
@@ -229,7 +229,7 @@ fn carve_parameters_are_validated_and_used_from_the_catalog() {
         basic(&mut w, a, v);
     }
     assert_eq!(w.s.units[v].carve_reduction, 0.2);
-    assert_eq!(w.s.units[v].carve_until, HZ);
-    go(&mut w, HZ);
+    assert_eq!(w.s.units[v].carve_until, sec(1));
+    go(&mut w, sec(1));
     check_armor(&mut w, v, 0);
 }

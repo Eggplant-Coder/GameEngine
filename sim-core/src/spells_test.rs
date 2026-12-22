@@ -150,7 +150,7 @@ fn once_per_cast_is_opt_in_for_a_returning_projectile() {
     at_pos(&mut w, 3, 0., 0.);
     let foe = at_pos(&mut w, 5, 440., 0.);
     aim(&mut w, 3, Slot::Q, 1100., 0.);
-    go(&mut w, 47);
+    go(&mut w, ms(780));
     assert!(!w.s.cast_hits.is_empty());
     go(&mut w, 80);
     let hits = w
@@ -263,7 +263,7 @@ fn lux_binding_stops_after_two_and_passive_consumes() {
     let b = at_pos(&mut w, 1, 630., 0.);
     let c = at_pos(&mut w, 2, 940., 0.);
     aim(&mut w, 8, Slot::Q, 1000., 0.);
-    go(&mut w, 90);
+    go(&mut w, ms(1500));
     assert!(w.s.units[a].root > w.tick() && w.s.units[b].root > w.tick());
     assert_eq!(w.s.units[c].hp, 5000.);
     let hp = w.s.units[a].hp;
@@ -279,11 +279,11 @@ fn lux_wand_crosses_ally_twice() {
     let lux = at_pos(&mut w, 8, 0., 0.);
     let ally = at_pos(&mut w, 9, 450., 0.);
     aim(&mut w, 8, Slot::W, 600., 0.);
-    go(&mut w, 40);
+    go(&mut w, ms(660));
     assert_eq!(w.s.units[ally].shield, 40.);
     let mut b = World::restore(w.route(), &w.snapshot().unwrap()).unwrap();
     for g in [&mut w, &mut b] {
-        go(g, 50);
+        go(g, ms(840));
         assert_eq!(g.s.units[lux].shield, 80.);
         assert_eq!(g.s.units[ally].shield, 80.);
     }
@@ -297,17 +297,17 @@ fn lux_recast_in_flight_and_beam() {
     at_pos(&mut w, 8, 0., 0.);
     let foe = at_pos(&mut w, 1, 600., 0.);
     aim(&mut w, 8, Slot::E, 600., 0.);
-    go(&mut w, 17);
+    go(&mut w, ms(250) + 1);
     let mana = w.s.heroes[8].mana;
     aim(&mut w, 8, Slot::E, 600., 0.);
     assert_eq!(mana, w.s.heroes[8].mana);
-    go(&mut w, 20);
+    go(&mut w, ms(330));
     assert_eq!(w.s.units[foe].hp, 5000.);
-    go(&mut w, 13);
+    go(&mut w, ms(220));
     assert!(w.s.units[foe].hp < 4950.);
     let before = w.s.units[foe].hp;
     aim(&mut w, 8, Slot::R, 2000., 0.);
-    go(&mut w, 59);
+    go(&mut w, sec(1) - 1);
     assert!(w.s.units[foe].hp >= before);
     go(&mut w, 2);
     assert!(w.s.units[foe].hp < before - 400.);
@@ -342,19 +342,19 @@ fn morgana_root_puddle_siphon_and_tether() {
     w.s.units[id].hp = 2000.;
     aim(&mut w, 9, Slot::Q, 700., 0.);
     go(&mut w, 35);
-    assert!(w.s.units[foe].root > 100);
+    assert!(w.s.units[foe].root > ms(1650));
     aim(&mut w, 9, Slot::W, 340., 0.);
     let cd = w.s.heroes[9].ready[1];
     go(&mut w, 85);
-    assert!(w.s.heroes[9].ready[1] < cd - 60);
+    assert!(w.s.heroes[9].ready[1] < cd - sec(1));
     assert!(w.s.units[id].hp > 2012.);
     let second = at_pos(&mut w, 2, -420., 0.);
     aim(&mut w, 9, Slot::R, 0., 0.);
     go(&mut w, 25);
     at_pos(&mut w, 2, -900., 0.);
-    go(&mut w, 60);
+    go(&mut w, sec(1));
     at_pos(&mut w, 2, -300., 0.);
-    go(&mut w, 125);
+    go(&mut w, ms(2080));
     assert!(w.s.units[foe].stunned > w.tick());
     assert_eq!(w.s.units[second].stunned, 0);
 }
@@ -382,7 +382,7 @@ fn ezreal_flux_priority_and_mystic_cooldown() {
     aim(&mut w, 5, Slot::Q, 1200., 0.);
     go(&mut w, 30);
     assert!(w.s.units[foe].hp < hp - 75.);
-    assert_eq!(w.s.heroes[5].ready[2], e - 90);
+    assert_eq!(w.s.heroes[5].ready[2], e - ms(1500));
     aim(&mut w, 5, Slot::R, 3000., 0.);
     go(&mut w, 89);
     assert!(w.s.units[foe].hp < hp - 400.);
@@ -396,13 +396,13 @@ fn ahri_return_is_true_and_charm_forces_walk() {
     let foe = at_pos(&mut w, 5, 440., 0.);
     w.s.units[foe].mr = 100.;
     aim(&mut w, 3, Slot::Q, 1100., 0.);
-    go(&mut w, 47);
+    go(&mut w, ms(780));
     let hp = w.s.units[foe].hp;
     assert!(hp < 4985. && hp > 4980.);
-    go(&mut w, 68);
+    go(&mut w, ms(1130));
     assert!((hp - w.s.units[foe].hp - 35.).abs() < 3.);
     aim(&mut w, 3, Slot::E, 900., 0.);
-    go(&mut w, 45);
+    go(&mut w, ms(750));
     assert!(w.s.units[foe].stunned > w.tick());
     assert!(w.s.units[foe].pos.x < 430.);
 }
@@ -440,7 +440,7 @@ fn leona_last_contact_guard_and_ally_sunlight() {
     let last = at_pos(&mut w, 6, 660., 0.);
     let friend = at_pos(&mut w, 0, -250., 0.);
     aim(&mut w, 4, Slot::E, 900., 0.);
-    go(&mut w, 46);
+    go(&mut w, ms(770));
     assert_eq!(w.s.units[a].root, 0);
     assert!(w.s.units[last].root > w.tick());
     let hp = w.s.units[a].hp;
@@ -448,16 +448,16 @@ fn leona_last_contact_guard_and_ally_sunlight() {
     assert_eq!(hp - w.s.units[a].hp, 10.);
     basic(&mut w, friend, a);
     assert_eq!(hp - w.s.units[a].hp, 122.);
-    go(&mut w, 32);
+    go(&mut w, ms(530));
     assert!(w.s.units[lea].pos.x > 800.);
     let base = w.s.units[lea].armor;
     aim(&mut w, 4, Slot::W, 0., 0.);
     assert!(w.s.units[lea].armor > base);
     let hp = w.s.units[last].hp;
-    go(&mut w, 182);
+    go(&mut w, sec(3) + 2);
     assert!(w.s.units[last].hp < hp - 12.);
     assert!(w.s.units[lea].armor > base);
-    go(&mut w, 181);
+    go(&mut w, sec(3) + 1);
     assert_eq!(w.s.units[lea].armor, base);
 }
 #[test]
@@ -468,11 +468,11 @@ fn leona_empower_and_solar_center() {
     let far = at_pos(&mut w, 6, 480., 0.);
     aim(&mut w, 4, Slot::Q, 0., 0.);
     w.s.units[lea].order = Order::Attack(foe);
-    go(&mut w, 40);
+    go(&mut w, ms(660));
     w.s.units[lea].order = Order::Idle;
     assert!(w.s.units[foe].stunned > w.tick());
     aim(&mut w, 4, Slot::R, 220., 0.);
-    go(&mut w, 60);
+    go(&mut w, sec(1));
     assert!(w.s.units[foe].stunned > w.tick());
     assert!(w.s.units[far].slow_until > w.tick());
     assert_eq!(w.s.units[far].stunned, 0);
@@ -519,11 +519,11 @@ fn yi_alpha_vanish_reappear_and_kill_reduces_cooldown() {
     aim(&mut w, 2, Slot::R, 0., 0.);
     assert!(w.s.units[yi].attack_speed > speed);
     targeted(&mut w, 2, Slot::Q, foe);
-    go(&mut w, 20);
+    go(&mut w, ms(330));
     assert_eq!(w.validate_target(5, yi, true), Err(Reject::InvalidTarget));
     let mut other = World::restore(w.route(), &w.snapshot().unwrap()).unwrap();
     for a in [&mut w, &mut other] {
-        go(a, 50)
+        go(a, ms(830))
     }
     assert_eq!(w.hash(), other.hash());
     let stats = &w.rules.champions[Champion::Ezreal as usize];
@@ -543,7 +543,11 @@ fn yi_alpha_vanish_reappear_and_kill_reduces_cooldown() {
 }
 #[test]
 fn visible_cast_pose_precedes_darius_hits_and_preserves_fog() {
-    for (slot, duration) in [(Slot::Q, 45), (Slot::E, 15), (Slot::R, 23)] {
+    for (slot, duration) in [
+        (Slot::Q, ms(750)),
+        (Slot::E, ms(250)),
+        (Slot::R, at(0.3667)),
+    ] {
         let mut w = game();
         let caster = at_pos(&mut w, 6, 0., 0.);
         let victim = at_pos(&mut w, 0, 320., 0.);
@@ -593,7 +597,7 @@ fn visible_cast_pose_precedes_darius_hits_and_preserves_fog() {
         .unwrap()
         .cast_pose
         .unwrap();
-    assert_eq!((cue.start, cue.finish), (0, 45));
+    assert_eq!((cue.start, cue.finish), (0, ms(750)));
 }
 
 #[test]
@@ -628,12 +632,12 @@ fn darius_pull_empower_and_execution_recast() {
     let a = at_pos(&mut w, 0, 480., 0.);
     let b = at_pos(&mut w, 1, 0., 390.);
     aim(&mut w, 6, Slot::E, 800., 0.);
-    go(&mut w, 43);
+    go(&mut w, ms(710));
     assert!(w.s.units[a].pos.x < 175. && w.s.units[a].slow_until > w.tick());
     assert_eq!(w.s.units[b].pos, Point::new(0., 390.));
     aim(&mut w, 6, Slot::W, 0., 0.);
     w.s.units[d].order = Order::Attack(a);
-    go(&mut w, 50);
+    go(&mut w, ms(835));
     w.s.units[d].order = Order::Idle;
     assert!(w.s.units[a].slow >= 0.9 && w.s.units[a].hp < 4860.);
     w.s.units[a].hp = 110.;
@@ -722,9 +726,9 @@ fn vi_expire_charge_partial_refund() {
     let vi = at_pos(&mut w, 7, 0., 0.);
     let start = w.s.heroes[7].mana;
     aim(&mut w, 7, Slot::Q, 900., 0.);
-    go(&mut w, 242);
+    go(&mut w, sec(4) + 2);
     assert!(w.s.heroes[7].mana >= start - 25.);
-    assert!(w.s.heroes[7].ready[0] >= 960);
+    assert!(w.s.heroes[7].ready[0] >= sec(16));
     assert_eq!(w.s.units[vi].pos, Point::ZERO)
 }
 
@@ -750,7 +754,7 @@ fn every_rank_checks_input_resource_release_and_replay() {
                 h.rank[k] = rank;
                 if champ == Champion::Ashe {
                     h.focus = 4;
-                    h.focus_until = 600
+                    h.focus_decay_ms = 10000
                 }
                 if matches!(champ, Champion::Ashe | Champion::Vi) {
                     h.e_charges = 2;
@@ -951,7 +955,7 @@ fn a_composed_projectile_uses_the_existing_command_and_event_schema() {
             route: g.route(),
         };
         g.submit(g.seat(8).unwrap(), command).unwrap();
-        go(g, 58);
+        go(g, ms(966));
         let events = g.observe(8).unwrap().events;
         assert_eq!(
             events
@@ -969,14 +973,15 @@ fn a_composed_projectile_uses_the_existing_command_and_event_schema() {
     for id in [first, other] {
         assert_eq!(original.s.units[id].stunned, 0);
         assert!(w.s.units[id].stunned > w.tick());
-        assert_eq!(w.s.units[id].root - w.s.units[id].stunned, HZ);
+        assert_eq!(w.s.units[id].root - w.s.units[id].stunned, sec(2) - sec(1));
         assert_eq!(w.s.units[id].hp, original.s.units[id].hp);
     }
-    go(&mut w, 70);
+    go(&mut w, ms(1166));
     assert!(w.s.units[first].stunned <= w.tick());
     assert!(w.s.units[first].root > w.tick());
 }
 
+mod cadence;
 mod interaction_audit;
 mod shared_stacks;
 mod single_match;

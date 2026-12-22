@@ -45,9 +45,9 @@ pub(crate) struct Gear {
     pub jungle: u16,
     pub treats: u8,
     pub bonus_treats: u8,
-    pub next_treat: u32,
+    pub next_treat_ms: u32,
     pub meal: u32,
-    pub monster_tick: u32,
+    pub monster_next_ms: u32,
     pub pet_until: u32,
     pub embers: u8,
     pub mist: Option<(EntityId, u32, u8)>,
@@ -116,7 +116,12 @@ impl World {
         match number {
             2003 => {
                 let a = &mut self.s.heroes[i];
-                a.potion_until = t.max(a.potion_until) + at(15.);
+                // Queued potions extend the same timeline, including its last heal.
+                if let Some(clock) = &mut a.potion {
+                    clock.extend(15.);
+                } else {
+                    a.potion = Some(PulseSchedule::new(t, 0.5, 0.5, 15.));
+                }
                 a.items[slot as usize] = 0;
             }
             2055 => {
@@ -154,7 +159,7 @@ impl World {
             3142 => {
                 let u = &mut self.s.units[id];
                 let melee = u.missile <= 0.;
-                let end = t + if melee { 6 * HZ } else { 4 * HZ };
+                let end = t + if melee { sec(6) } else { sec(4) };
                 self.s.effects.apply(
                     id,
                     u,
@@ -230,7 +235,7 @@ impl World {
                     self.s.magic.immediate.push(h);
                     if number == 6631 {
                         if v.magic_shield <= 0. || v.magic_until <= t {
-                            self.s.effects.slow(key, v, id, t, 0.35, 3 * HZ, 0, false)
+                            self.s.effects.slow(key, v, id, t, 0.35, sec(3), 0, false)
                         }
                         if v.kind == Kind::Hero {
                             champs += 1
@@ -245,7 +250,7 @@ impl World {
                         id,
                         t,
                         Status::Haste,
-                        t + 3 * HZ,
+                        t + sec(3),
                         0.35 * champs as f64,
                     );
                 }
@@ -323,8 +328,8 @@ impl World {
             let hero = &mut self.s.heroes[i as usize];
             let g = &mut hero.gear;
             if e.loss > 0. {
-                g.immolate = t + 3 * HZ;
-                g.damaged = t + 8 * HZ
+                g.immolate = t + sec(3);
+                g.damaged = t + sec(8)
             }
             if on_hit && g.thorns > 0. && a.alive() && !a.kind.structure() {
                 let mut thorn = Impact::spell(h.target, h.owner, g.thorns, DamageType::Magic);
@@ -343,9 +348,9 @@ impl World {
             g.blade_ready = t + at(1.5)
         }
         if e.loss > 0. {
-            g.immolate = t + 3 * HZ;
+            g.immolate = t + sec(3);
             if v.kind == Kind::Hero {
-                g.drain = t + 5 * HZ
+                g.drain = t + sec(5)
             }
         }
         if (on_hit && (hero.items.contains(&3078) || hero.items.contains(&3044)))
@@ -357,7 +362,7 @@ impl World {
             } else {
                 10.
             };
-            g.movement = t + 2 * HZ;
+            g.movement = t + sec(2);
         }
         if on_hit && hero.items.contains(&6672) {
             if g.kraken_until <= t {
@@ -374,7 +379,7 @@ impl World {
                 ));
             } else {
                 g.kraken += 1;
-                g.kraken_until = t + 4 * HZ
+                g.kraken_until = t + sec(4)
             }
         }
     }
@@ -454,10 +459,10 @@ impl World {
         let hero = &mut self.s.heroes[i];
         let g = &mut hero.gear;
         if g.jungle != 0 && u.kind == Kind::Monster {
-            if g.monster_tick <= t {
-                g.monster_tick = t + 1
+            if g.monster_next_ms <= elapsed_ms(t) {
+                g.monster_next_ms = elapsed_ms(t + 1)
             }
-            g.pet_until = t + 2 * HZ + 1;
+            g.pet_until = t + sec(2) + 1;
         }
         if enemy && hero.items.contains(&3145) && g.active_until(3145) <= t {
             let d = &self.rules.items[&3145];
@@ -490,10 +495,10 @@ impl World {
                 .map_or(1, |a| a.2 + 1);
             if count >= 3 {
                 g.mist = None;
-                g.ready.insert(3153, t + 15 * HZ);
+                g.ready.insert(3153, t + sec(15));
                 slow = true
             } else {
-                g.mist = Some((h.target, t + 6 * HZ, count))
+                g.mist = Some((h.target, t + sec(6), count))
             }
         }
         if enemy && hero.items.contains(&6692) && g.active_until(6692) <= t {
@@ -501,15 +506,15 @@ impl World {
                 let ranged = a.missile > 0.;
                 let damage = u.max_hp * if ranged { 0.05 } else { 0.08 };
                 bonus.push(Self::proc(h, damage, DamageType::Physical));
-                g.ready.insert(6692, t + 6 * HZ);
+                g.ready.insert(6692, t + sec(6));
                 g.moon = None;
                 let amount = (150. + 0.4 * hero.bonus_ad) * if ranged { 0.5 } else { 1. };
                 let u = &mut self.s.units[h.owner];
                 self.s
                     .effects
-                    .apply(h.owner, u, h.owner, t, Status::Shield, t + 2 * HZ, amount)
+                    .apply(h.owner, u, h.owner, t, Status::Shield, t + sec(2), amount)
             } else {
-                g.moon = Some((h.target, t + 2 * HZ))
+                g.moon = Some((h.target, t + sec(2)))
             }
         }
         let ignite = enemy && g.jungle == 1101 && g.treats >= 35 && g.embers >= 100;
@@ -521,7 +526,7 @@ impl World {
             if v.magic_shield <= 0. || v.magic_until <= t {
                 self.s
                     .effects
-                    .slow(h.target, v, h.owner, t, 0.3, HZ, 0, false)
+                    .slow(h.target, v, h.owner, t, 0.3, sec(1), 0, false)
             }
         }
         let held = hero.items;
@@ -593,7 +598,7 @@ impl World {
                 self.pulse(h.owner, id, Effect::Scorch, hp * 0.0125, [1., 1., 4.]);
                 self.s
                     .effects
-                    .slow(id, &mut self.s.units[id], h.owner, t, 0.3, 2 * HZ, 0, false);
+                    .slow(id, &mut self.s.units[id], h.owner, t, 0.3, sec(2), 0, false);
             }
         }
     }
@@ -611,8 +616,8 @@ impl World {
             let h = &mut self.s.heroes[i];
             let g = &mut h.gear;
             let id = h.id;
-            if g.jungle != 0 && t >= g.next_treat {
-                g.next_treat = t + if g.treats == 35 { 90 * HZ } else { 60 * HZ };
+            if g.jungle != 0 && elapsed_ms(t) >= g.next_treat_ms {
+                g.next_treat_ms += if g.treats == 35 { 90_000 } else { 60_000 };
                 g.bonus_treats = g.bonus_treats.saturating_add(1);
             }
             let u = &mut self.s.units[id];
@@ -621,7 +626,7 @@ impl World {
             }
             u.flat_speed = g.amount;
             u.flat_until = g.movement;
-            if h.items.contains(&3142) && h.buffs.combat_until.saturating_sub(2 * HZ) <= t {
+            if h.items.contains(&3142) && h.buffs.combat_until.saturating_sub(sec(2)) <= t {
                 if t >= g.movement {
                     u.flat_speed = 0.
                 }
@@ -640,13 +645,13 @@ impl World {
             }
             if g.jungle != 0 && g.treats >= 35 {
                 match g.jungle {
-                    1101 if t.is_multiple_of(HZ / 2) => g.embers = (g.embers + 3).min(100),
+                    1101 if due(t, 500) => g.embers = (g.embers + 3).min(100),
                     1102 if rift().brush(p) => {
                         self.s
                             .effects
                             .apply(h.id, u, h.id, t, Status::Haste, t + at(1.5), 0.3)
                     }
-                    1103 if t == g.meal || t >= g.damaged + 2 * HZ && u.shield <= 0. => {
+                    1103 if t == g.meal || t >= g.damaged + sec(2) && u.shield <= 0. => {
                         let extra = 200. + 20. * h.level.saturating_sub(10) as f64 - u.shield;
                         if extra > 0. {
                             self.s
@@ -657,7 +662,7 @@ impl World {
                     _ => {}
                 }
             }
-            if t > 0 && t.is_multiple_of(HZ) {
+            if t > 0 && due(t, 1000) {
                 if h.items.contains(&1056) {
                     let amount = if g.drain > t { 2. } else { 1. };
                     if h.max_mana == 0. {
@@ -675,7 +680,7 @@ impl World {
                     u.hp = (u.hp + 0.8 + bonus).min(u.max_hp)
                 }
             }
-            let aura = if g.immolate > t && t.is_multiple_of(HZ) {
+            let aura = if g.immolate > t && due(t, 1000) {
                 h.items
                     .iter()
                     .find(|&&key| matches!(key, 6660 | 3068))
@@ -683,7 +688,8 @@ impl World {
             } else {
                 None
             };
-            let pet = g.jungle != 0 && t > 0 && t <= g.pet_until && t >= g.monster_tick;
+            let pet =
+                g.jungle != 0 && t > 0 && t <= g.pet_until && elapsed_ms(t) >= g.monster_next_ms;
             if !pet && aura.is_none() {
                 continue;
             }
@@ -701,7 +707,7 @@ impl World {
                 + 0.04 * h.bonus_hp;
             let mut fed = false;
             if pet {
-                g.monster_tick = t + HZ;
+                g.monster_next_ms += 1000;
             }
             for (key, v) in self.s.units.iter() {
                 if v.team == team
@@ -800,7 +806,7 @@ impl World {
                 let g = &mut self.s.heroes[j as usize].gear;
                 g.madness_start.get_or_insert(t);
                 if g.steady_until > t {
-                    g.steady_until = t + 7 * HZ
+                    g.steady_until = t + sec(7)
                 }
             }
         }
@@ -821,7 +827,7 @@ impl World {
                 h.target,
                 t,
                 Status::Wounds,
-                t + 3 * HZ,
+                t + sec(3),
                 0.,
             )
         }
@@ -830,7 +836,7 @@ impl World {
             let old = g.spirits;
             if h.damage_type == DamageType::Magic && e.loss > 0. && t >= g.last_magic {
                 g.spirits = (g.spirits + 1).min(8);
-                g.last_magic = t + HZ;
+                g.last_magic = t + sec(1);
             }
             if !e.cc_blocked
                 && (h.stun != 0
@@ -844,7 +850,7 @@ impl World {
                 g.spirits = (g.spirits + 2).min(8)
             }
             if g.spirits > 0 && g.spirits != old {
-                g.steady_until = t + 7 * HZ;
+                g.steady_until = t + sec(7);
                 if g.spirits == 8 {
                     self.refresh_stats(i)
                 }

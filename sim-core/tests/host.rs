@@ -88,16 +88,16 @@ fn orders_at_boundary_and_real_termination() {
     config.limit = 13;
     let mut world = World::new(route, config).unwrap();
     let p = world.seat(1).unwrap();
-    assert_eq!(world.step_lockstep(&[], 0x3ff), Err(Reject::MissingInput));
+    world.submit_batch(&[]).unwrap();
     assert_eq!(world.tick(), 0);
-    assert_eq!(
-        world.step_lockstep(&[(p, cmd(route, 1, 1, 0, CommandKind::Hold))], 2),
-        Ok(8)
-    );
-    assert_eq!(world.step_decision(), Ok(5));
+    world
+        .submit_batch(&[(p, cmd(route, 1, 1, 1, CommandKind::Stop))])
+        .unwrap();
+    assert_eq!(world.step_ticks(8), Ok(8));
+    assert_eq!(world.step_ticks(8), Ok(5));
     assert!(world.truncated());
     let h = world.hash();
-    assert_eq!(world.step_decision(), Ok(0));
+    assert_eq!(world.step_ticks(4), Ok(0));
     assert_eq!(h, world.hash());
 }
 #[test]

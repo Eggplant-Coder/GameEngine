@@ -101,7 +101,7 @@ pub(crate) struct Unit {
     pub flat_until: u32,
     pub item_tenacity: f64,
     pub pass_through: bool,
-    pub regen_at: u32,
+    pub regen_at_ms: u32,
     pub magic_shield: f64,
     pub magic_until: u32,
     pub untargetable: u32,
@@ -186,7 +186,7 @@ impl Unit {
             flat_until: 0,
             item_tenacity: 0.,
             pass_through: false,
-            regen_at: 0,
+            regen_at_ms: 0,
             magic_shield: 0.,
             magic_until: 0,
             untargetable: 0,
@@ -212,7 +212,7 @@ impl Unit {
             {
                 n * (end - t) as f64 / (end - start).max(1) as f64
             } else if self.slow_decay != 0 {
-                self.slow * (1. + self.slow_decay.saturating_sub(t) as f64 / HZ as f64)
+                self.slow * (1. + seconds(self.slow_decay.saturating_sub(t)))
             } else {
                 self.slow
             }
@@ -247,7 +247,8 @@ impl Unit {
             } else {
                 1.
             };
-            ((ticks as f64 * mult * (1. - self.item_tenacity)).ceil() as u32).max(18.min(ticks))
+            ((ticks as f64 * mult * (1. - self.item_tenacity)).ceil() as u32)
+                .max(ms(300).min(ticks))
         } else {
             ticks
         }
@@ -296,14 +297,14 @@ pub(crate) struct Hero {
     pub item_as: f64,
     pub mana_regen: f64,
     pub focus: u8,
-    pub focus_until: u32,
+    pub focus_decay_ms: u32,
     pub q_until: u32,
     pub e_charges: u8,
-    pub e_next: u32,
+    pub e_next_ms: u32,
     pub passive_until: u32,
     pub courage: u16,
     pub spin: Option<Spin>,
-    pub potion_until: u32,
+    pub potion: Option<PulseSchedule>,
     pub buffs: crate::trinkets::Buffs,
 }
 impl Hero {
@@ -365,14 +366,14 @@ impl Hero {
             item_as: 0.,
             mana_regen: 0.,
             focus: 0,
-            focus_until: 0,
+            focus_decay_ms: 0,
             q_until: 0,
             e_charges: 0,
-            e_next: 0,
+            e_next_ms: 0,
             passive_until: 0,
             courage: 0,
             spin: None,
-            potion_until: 0,
+            potion: None,
             buffs: crate::trinkets::Buffs::new(rules),
         }
     }

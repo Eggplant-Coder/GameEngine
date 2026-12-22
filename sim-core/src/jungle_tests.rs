@@ -31,7 +31,7 @@ fn act(w: &mut World, seat: u8, seq: u64, kind: CommandKind) {
 #[test]
 fn blue_reset_and_crest_transfer() {
     let mut w = game();
-    w.step_ticks(55 * HZ).unwrap();
+    w.step_ticks(sec(55)).unwrap();
     assert_eq!(w.summary().monsters, 0);
     w.step_ticks(1).unwrap();
     assert_eq!(w.summary().monsters, 22);
@@ -44,19 +44,19 @@ fn blue_reset_and_crest_transfer() {
     w.step_ticks(90).unwrap();
     assert!(w.s.units[id].hp < hp);
     place(&mut w, 2, rift().geo.spawns[0]);
-    w.step_ticks(18 * HZ).unwrap();
+    w.step_ticks(sec(18)).unwrap();
     assert_eq!(w.s.units[blue].hp, w.s.units[blue].max_hp);
     assert!(w.s.units[blue].pos.distance(home) < 2.);
     assert_eq!(w.s.units[blue].order, Order::Idle);
     let before = w.s.heroes[2].gold;
     w.settle(vec![Impact::basic(id, blue, 9900.)]).unwrap();
     assert_eq!(w.s.heroes[2].gold, before + 90.);
-    assert_eq!(w.s.heroes[2].buffs.blue, w.tick() + 120 * HZ);
+    assert_eq!(w.s.heroes[2].buffs.blue, w.tick() + sec(120));
     let enemy = w.actor(7);
     w.settle(vec![Impact::basic(enemy, id, 9990.)]).unwrap();
     assert_eq!(w.s.heroes[2].buffs.blue, 0);
     assert!(w.s.heroes[7].buffs.blue > w.tick());
-    w.step_ticks(301 * HZ).unwrap();
+    w.step_ticks(sec(301)).unwrap();
     assert!(w.s.units.get(blue).is_none());
     assert_eq!(
         w.s.units
@@ -69,7 +69,7 @@ fn blue_reset_and_crest_transfer() {
 #[test]
 fn contemporaneous_smites_and_respawn() {
     let mut w = game();
-    w.step_ticks(300 * HZ + 1).unwrap();
+    w.step_ticks(sec(300) + 1).unwrap();
     let dragon =
         w.s.units
             .iter()
@@ -98,7 +98,7 @@ fn contemporaneous_smites_and_respawn() {
     assert_eq!(copy.hash(), w.hash());
     let mut restored = World::restore(w.route(), &w.snapshot().unwrap()).unwrap();
     for g in [&mut w, &mut restored] {
-        g.step_ticks(HZ * 301).unwrap();
+        g.step_ticks(sec(301)).unwrap();
         assert!(g.s.units.get(dragon).is_none());
         assert_eq!(
             g.s.units
@@ -113,7 +113,7 @@ fn contemporaneous_smites_and_respawn() {
 #[test]
 fn replace_krugs_and_no_double_credit() {
     let mut w = game();
-    w.step_ticks(68 * HZ).unwrap();
+    w.step_ticks(sec(68)).unwrap();
     let id = target(&w, MonsterKind::AncientKrug);
     let i = w.actor(7);
     w.settle(vec![
@@ -121,7 +121,7 @@ fn replace_krugs_and_no_double_credit() {
         Impact::basic(i, id, 5000.),
     ])
     .unwrap();
-    w.step_ticks(HZ * 2).unwrap();
+    w.step_ticks(sec(2)).unwrap();
     assert_eq!(
         w.s.units
             .iter()
@@ -159,11 +159,11 @@ fn ward_adds_sight_then_dies_and_ids_revoked() {
     let seen = |w: &World, seat, id| w.observe(seat).unwrap().units.iter().any(|u| u.id == id);
     assert!(seen(&w, 5, ward));
     place(&mut w, 0, rift().geo.spawns[0]);
-    w.step_ticks(2 * HZ).unwrap();
+    w.step_ticks(sec(2)).unwrap();
     assert!(seen(&w, 0, enemy));
     assert!(!seen(&w, 5, ward));
     assert_eq!(w.validate_target(5, ward, true), Err(Reject::InvalidTarget));
-    w.step_ticks(120 * HZ).unwrap();
+    w.step_ticks(sec(120)).unwrap();
     assert!(!seen(&w, 0, enemy));
     assert!(w.s.units.get(ward).is_none());
 }
@@ -194,19 +194,19 @@ fn burns_expire_and_disappear_between_lives() {
     place(&mut w, 5, Point::new(140., -140.));
     let id = w.actor(0);
     let foe = w.actor(5);
-    w.s.heroes[0].buffs.red = 120 * HZ;
+    w.s.heroes[0].buffs.red = sec(120);
     w.settle(vec![Impact::basic(id, foe, 10.)]).unwrap();
     assert_eq!(w.s.effects.periodic.len(), 1);
     let hp = w.s.units[foe].hp;
     w.step_ticks(1).unwrap();
     assert_eq!(w.s.units[foe].hp, hp - 5.);
     let mut copy = World::restore(w.route(), &w.snapshot().unwrap()).unwrap();
-    w.step_ticks(HZ).unwrap();
-    copy.step_ticks(HZ).unwrap();
+    w.step_ticks(sec(1)).unwrap();
+    copy.step_ticks(sec(1)).unwrap();
     assert_eq!(w.hash(), copy.hash());
     assert!(w.s.units[foe].hp < hp - 5.);
     w.s.units[foe].life += 1;
-    w.step_ticks(HZ).unwrap();
+    w.step_ticks(sec(1)).unwrap();
     assert!(w.s.effects.periodic.is_empty());
 }
 #[test]
@@ -227,7 +227,7 @@ fn grubs_give_one_mite_with_owner_credit() {
         Impact::basic(id, tower, 50.),
     ])
     .unwrap();
-    w.step_ticks(HZ + 2).unwrap();
+    w.step_ticks(sec(1) + 2).unwrap();
     let summons: Vec<_> =
         w.s.units
             .iter()
@@ -244,9 +244,9 @@ fn grubs_give_one_mite_with_owner_credit() {
 fn herald_channeled_from_trinket() {
     let mut w = game();
     place(&mut w, 0, Point::ZERO);
-    w.s.heroes[0].buffs.eye = HZ * 240;
+    w.s.heroes[0].buffs.eye = sec(240);
     act(&mut w, 0, 1, CommandKind::Ward(Point::new(450., -450.)));
-    w.step_ticks(6 * HZ).unwrap();
+    w.step_ticks(sec(6)).unwrap();
     assert_eq!(w.summary().summons, 0);
     assert_eq!(w.summary().wards, 0);
     w.step_ticks(2).unwrap();
@@ -263,7 +263,7 @@ fn herald_channeled_from_trinket() {
 #[test]
 fn baron_minion_range_returns_to_base() {
     let mut w = game();
-    w.step_ticks(HZ * 31).unwrap();
+    w.step_ticks(sec(31)).unwrap();
     let id =
         w.s.units
             .iter()
@@ -356,7 +356,7 @@ fn mountain_ocean_chemtech_and_cloud() {
 #[test]
 fn exact_smite_tie_is_not_fixed_to_a_team_or_player_slot() {
     let mut base = game();
-    base.step_ticks(300 * HZ + 1).unwrap();
+    base.step_ticks(sec(300) + 1).unwrap();
     let dragon = base
         .s
         .units
@@ -414,4 +414,30 @@ fn exact_smite_tie_is_not_fixed_to_a_team_or_player_slot() {
             "all exact ties went to the same team {wins:?} hp={hp}"
         );
     }
+}
+
+#[test]
+fn burn_refresh_on_last_pulse_never_double_hits() {
+    let mut w = game();
+    place(&mut w, 0, Point::ZERO);
+    place(&mut w, 5, Point::new(140., -140.));
+    let a = w.actor(0);
+    let b = w.actor(5);
+    w.s.heroes[0].buffs.red = sec(120);
+    let mut times = vec![];
+    for t in 0..=sec(5) {
+        if t == 0 || t == sec(2) {
+            w.s.magic.immediate.push(Impact::basic(a, b, 10.));
+        }
+        w.step_ticks(1).unwrap();
+        for _ in w
+            .trace()
+            .iter()
+            .filter(|e| e.source == a && e.target == b && e.loss == 5.)
+        {
+            times.push(t);
+        }
+    }
+    assert_eq!(times, [0, 31, 61, 91, 122]);
+    assert!(w.s.effects.periodic.is_empty());
 }

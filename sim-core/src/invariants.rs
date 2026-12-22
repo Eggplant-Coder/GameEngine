@@ -8,7 +8,7 @@ impl State {
             || !self.shots.valid()
             || self.tick > self.cfg.limit
             || self.cfg.limit == 0
-            || self.cfg.limit > 4 * 3600 * HZ
+            || self.cfg.limit > MAX_WORLD_TICKS
             || self.winner == Some(Team::Neutral)
             || self.epoch.contains(&0)
             || self.pending.len() > 4096

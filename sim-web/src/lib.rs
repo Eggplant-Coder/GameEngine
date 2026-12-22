@@ -11,8 +11,8 @@ thread_local! { static BOX:RefCell<Mailbox>=RefCell::new(Mailbox::default()); }
 
 // SAFETY: ls_* symbols are the only exports of this dedicated cdylib with this prefix.
 #[unsafe(no_mangle)]
-pub extern "C" fn ls_hz() -> u32 {
-    sim_core::HZ
+pub extern "C" fn ls_tick_ms() -> u32 {
+    sim_core::TICK_MS
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn ls_input(len: u32) -> *mut u8 {

@@ -38,12 +38,13 @@ def profile(tape):
     with Host(4) as h:
         w=h.create([tape['seed']],roster=tape.get('roster'))[0]
         if list(h.rules)!=tape['rules']:raise ValueError('rules mismatch')
+        def ticks(seconds):return h.ticks_for_ms(seconds*1000)
+        boundaries=iter(sorted(checks))
+        checkpoint=next(boundaries,victory)
         while w.tick<victory:
-            # Stop at the next 8 Hz observation or an earlier command admission.
             t=w.tick
-            decision=(t*8//60+1)
-            until=min(victory,(decision*60+7)//8)
-            if t<victory-3600:until=min(until,victory-3600)
+            until=min(victory,t+4,checkpoint)
+            if t<victory-ticks(60):until=min(until,victory-ticks(60))
             orders=[]
             started=time.perf_counter_ns()
             while cursor<len(cmds) and cmds[cursor]['submitted']==t:
@@ -55,7 +56,9 @@ def profile(tape):
             elapsed=time.perf_counter_ns()-started
             if w.tick!=until or not np.isfinite(rate):raise ValueError((t,until,w.tick))
             dropped+=raw.dropped
-            if w.tick in checks:assert h.digest(w)==checks[w.tick],w.tick
+            if w.tick in checks:
+                assert h.digest(w)==checks[w.tick],w.tick
+                checkpoint=next(boundaries,victory)
             sx=raw.seats[0]
             positions=np.stack((sx['x'],sx['y']),axis=-1)
             near=np.linalg.norm(positions[None,:,:]-pit_areas[:,None,:],axis=2)<=1600
@@ -84,12 +87,12 @@ def profile(tape):
         contested=data[:,8]!=0
         encounter=None
         if np.any(contested):
-            start=max(0,min(victory-60*60,int(t[contested][0])-30*60))
-            encounter=stage((t>=start)&(t<start+60*60))
+            start=max(0,min(victory-ticks(60),int(t[contested][0])-ticks(30)))
+            encounter=stage((t>=start)&(t<start+ticks(60)))
         return dict(seed=tape['seed'],rules=h.rules.hex(),pid=h.pid,winner=tape['winner'],tick=w.tick,
            hash=tape['hash'],verified=len(checks),lost=dropped,read_checksum=rate,commands=cursor,
-           opening=stage(t<180*60),middle=stage((t>=900*60)&(t<1200*60)),
-           contested=stage(contested),encounter=encounter,finish=stage(t>=victory-60*60),whole=stage(t>=0),usage=h.inspect(w))
+           opening=stage(t<ticks(180)),middle=stage((t>=ticks(900))&(t<ticks(1200))),
+           contested=stage(contested),encounter=encounter,finish=stage(t>=victory-ticks(60)),whole=stage(t>=0),usage=h.inspect(w))
 if __name__=='__main__':
     p=argparse.ArgumentParser()
     p.add_argument('tape',type=Path)

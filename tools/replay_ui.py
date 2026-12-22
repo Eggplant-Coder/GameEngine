@@ -3,7 +3,10 @@ import json,sys,time
 from browser import *
 from display_bench import opens,enter
 from audit import audit
-target=ENGINE/'reports'/'player-sample.rift'
+REPORTS=ENGINE/'reports'/'v2'
+REPORTS.mkdir(parents=True,exist_ok=True)
+
+target=REPORTS/'player-sample.rift'
 with sync_playwright() as pw:
     browser=launch(pw)
     try:
@@ -26,7 +29,7 @@ with sync_playwright() as pw:
         with page.expect_download() as result:page.locator('#saveTape').click()
         result.value.save_as(target)
         saved=json.loads(target.read_bytes())
-        assert saved['until']==capture
+        assert saved['version']==2 and saved['until']==capture
         page.locator('#roster').click()
         page.locator('#file').set_input_files(target)
         page.wait_for_function('RiftTest.playing&&RiftTest.frame?.tick>10')
@@ -40,4 +43,4 @@ with sync_playwright() as pw:
     finally:browser.close()
 d=audit([target],1)
 assert not d['failures'] and d['replays']==1
-(ENGINE/'reports'/'ui-replay.json').write_text(json.dumps(d,indent=2),encoding='utf8')
+(REPORTS/'ui-replay.json').write_text(json.dumps(d,indent=2),encoding='utf8')

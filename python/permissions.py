@@ -41,10 +41,10 @@ def main():
             assert len(out.units)==expected,(mask,'unexpected team')
             rows+=expected
         assert w.after==cursor and h.digest(w)==before
-        # Synchronization masks can also select any subset of senders.
+        # Every subset may submit, independent of the output mask.
         for mask in range(1024):
             orders=[w.command(i,'Hold') for i in range(10)if mask&1<<i]
-            out=h.step_decision([w],[orders],mask=ALL,required=mask)
+            out=h.step_ticks([w],4,[orders],mask=ALL)
             assert len(out.receipts)==mask.bit_count() and not out.dropped,(mask,'receipts')
             total+=len(out.receipts)
         assert total==observed==5120 and denied==25600
@@ -52,5 +52,5 @@ def main():
                     shared_units_checked=rows,denied_reads=denied,commands=total,start_hash=before,
                     end_hash=h.digest(w),tick=w.tick,read_only=True)
         print(result)
-        atomic_report(ROOT/'reports'/'permissions.json',result)
+        atomic_report(ROOT/'reports'/'v2'/'permissions.json',result)
 if __name__=='__main__':main()

@@ -16,9 +16,9 @@ def verify(page, width, height, scale):
         check(icon.naturalWidth===size && icon.naturalHeight===size,name+' cursor asset');
       }
       const w=new WasmRift(Uint8Array.from(atob(RiftRuntime.wasm), c=>c.charCodeAt(0)));
-      w.start(9911,null);w.run(3098);
+      w.start(9911,null);w.run(Math.ceil(51633/RiftContent.tick_ms));
       const frame=w.delta(0);
-      const t=frame.tick*1000/60;
+      const t=frame.tick*RiftContent.tick_ms;
       view.frameIn(frame,t,true);view.locked=false;view.focus={x:0,y:0};
       view.render(t,0,null);
       const enemies=view.records.filter(r=>r.u.kind==='Caster'&&r.u.attackable&&r.u.lane===1);

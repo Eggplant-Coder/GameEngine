@@ -1,8 +1,8 @@
 {
  "name": "Rift local pipe",
  "entity_identity": "world_slot_generation",
- "major": 1,
- "minor": 5,
+ "major": 2,
+ "minor": 0,
  "header": "<4sHH32s32sQIIHHI",
  "max_bytes": 67108864,
  "op": [
@@ -188,20 +188,19 @@
  "sections": {
   "tasks": {
    "id": 1,
-   "format": "<IIIIIIIIQQ",
+   "format": "<IIIIIIIQQ",
    "fields": [
     ["match_id","I",1],
     ["generation","I",1],
     ["tick","I",1],
     ["steps","I",1],
     ["observe_mask","I",1],
-    ["required_mask","I",1],
     ["first_command","I",1],
     ["command_count","I",1],
     ["after_blue","Q",1],
     ["after_red","Q",1]
    ],
-   "stride": 48
+   "stride": 44
   },
   "config": {
    "id": 2,

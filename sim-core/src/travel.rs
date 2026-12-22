@@ -135,7 +135,7 @@ impl World {
                 tr.depart = Some(t)
             }
             if tr.opening {
-                if t.is_multiple_of(3) && tr.fade.is_none() && self.beyond_guard(u, true) {
+                if due(t, 50) && tr.fade.is_none() && self.beyond_guard(u, true) {
                     tr.fade = Some(t)
                 }
                 let factor = tr
@@ -153,7 +153,7 @@ impl World {
                     tr.depart = None
                 }
                 if tr.buff {
-                    if !home && t.is_multiple_of(6) && self.beyond_guard(u, false) {
+                    if !home && due(t, 100) && self.beyond_guard(u, false) {
                         tr.buff = false;
                         tr.blocked = t + at(d.lock)
                     } else {
@@ -172,7 +172,7 @@ impl World {
                 }
             }
             // Homeguard's departure timer is separate from the healing area.
-            let restore = tr.buff && t.is_multiple_of(HZ / 2) && self.in_fountain(i);
+            let restore = tr.buff && due(t, 500) && self.in_fountain(i);
             let h = &mut self.s.heroes[i];
             let u = &mut self.s.units[id];
             if restore {

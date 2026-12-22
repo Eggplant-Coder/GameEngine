@@ -1,12 +1,14 @@
-// Keep the display timeline on the 60 Hz simulation clock, not the newest
+// Keep the display timeline on the simulation clock, not the newest
 // postMessage timestamp. Only currently visible objects can be rendered.
 globalThis.RiftMotion=class {
-  constructor(){this.samples=[];this.speed=1;this.step=1000/60;this.buffer=1.25}
+  constructor(tickMs){
+    if(!(tickMs>0))throw Error('Missing simulation clock');
+    this.samples=[];this.speed=1;this.step=tickMs;this.buffer=1.25}
   reset(){this.samples.length=0;this.last=-1}
   add(frame,now){
     const {samples,step}=this,t=frame.tick;
     const prev=samples.at(-1);
-    if(prev&&(t<=prev.tick||t-prev.tick>30||now-prev.time>410))this.reset();
+    if(prev&&(t<=prev.tick||(t-prev.tick)*step>500||now-prev.time>410))this.reset();
     const measurement=now-t*step/this.speed;
     if(!samples.length){this.epoch=measurement;this.last=t}
     else this.epoch=Math.min(this.epoch+.016,measurement);

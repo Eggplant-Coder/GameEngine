@@ -6,6 +6,7 @@ endpoint replays admitted inputs with no reference controller in the process.
 from pathlib import Path
 import json,subprocess,argparse
 from acceptance import version,atomic_report
+from fixed_inputs import CAP,ticks
 BASE=Path(__file__).resolve().parents[1]
 
 def first(a,b,path=''):
@@ -96,7 +97,7 @@ def explain(x,y):
 def compare(tapes):
     current=version()['rules']
     for v in tapes:
-        if v.get('version')!=1 or bytes(v['rules']).hex()!=current or not (0<v['until']<=216000):
+        if v.get('version')!=2 or bytes(v['rules']).hex()!=current or not (0<v['until']<=CAP):
             raise ValueError('Unsupported recording version, rules or duration')
         ts=[c['submitted'] for c in v['commands']]
         if any(type(t)!=int or t<0 or t>v['until'] for t in ts) or ts!=sorted(ts):raise ValueError('command ordering')
@@ -110,7 +111,7 @@ def compare(tapes):
         restart()
         low=0
         while low<until:
-            high=min(until,low+1800)
+            high=min(until,low+ticks(30000))
             a,b=left.advance(high),right.advance(high)
             if a!=b:break
             low=high
@@ -139,7 +140,7 @@ def main():
     args=p.parse_args()
     if args.self_test:
         def fixture(kind):
-            return dict(seed=4242,rules=list(bytes.fromhex(version()['rules'])),version=1,until=145,
+            return dict(seed=4242,rules=list(bytes.fromhex(version()['rules'])),version=2,until=145,
                  commands=[dict(submitted=15,tick=15,seat=0,seq=1,kind=kind)])
         same=fixture('Stop')
         changed=fixture(dict(Move={'x':0,'y':0}))

@@ -7,7 +7,7 @@ def main():
         print('Initial shape',host.observe(worlds).seats.shape)
         for i in range(8):
             orders=[[w.command(seat,'Move',point=(0.,0.)) for seat in range(10)] for w in worlds]
-            batch=host.step_decision(worlds,orders,required=ALL)
+            batch=host.step_ticks(worlds,4,orders)
             print('Step',i,'tick',worlds[0].tick,'acknowledged',len(batch.receipts),'lost',batch.dropped)
         print('First two seats',batch.seats[0,:2][['x','y','hp','mana','gold','actions']])
         visible=batch.entities(0,0)

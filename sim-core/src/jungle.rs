@@ -223,9 +223,9 @@ impl World {
         j.wards.retain(|w| {
             if w.expires == u32::MAX {
                 let u = &mut s.units[w.id];
-                if u.alive() && u.hp < u.max_hp && t >= u.regen_at {
+                if u.alive() && u.hp < u.max_hp && elapsed_ms(t) >= u.regen_at_ms {
                     u.hp += 1.;
-                    u.regen_at = t + at(self.rules.items[&2055].number("regen_interval"))
+                    u.regen_at_ms += millis(self.rules.items[&2055].number("regen_interval"))
                 }
             }
             if t >= w.expires || !s.units[w.id].alive() {
@@ -277,10 +277,9 @@ impl World {
                 Herald => 1185,
                 _ => 0,
             };
-            let expired =
-                despawn > 0 && t >= (despawn + if c.aggro.is_some() { 10 } else { 0 }) * HZ;
+            let expired = despawn > 0 && t >= sec(despawn + if c.aggro.is_some() { 10 } else { 0 });
             let marked = matches!(c.species, AncientKrug | Wolf | Raptor)
-                && t >= c.last_hit + 10 * HZ
+                && t >= c.last_hit + sec(10)
                 && !c
                     .members
                     .iter()
@@ -330,12 +329,12 @@ impl World {
                     .iter()
                     .map(|m| self.s.units[m.id].pos.distance(c.center))
                     .fold(0., f64::max);
-                if target.is_none() || t >= c.last_hit + 10 * HZ && c.species.scuttle() {
+                if target.is_none() || t >= c.last_hit + sec(10) && c.species.scuttle() {
                     c.patience = 0;
                 } else if t >= c.grace && out > leash && !c.species.scuttle() {
                     let loss = 1
                         + ((out - leash) / cfg.assumptions.leash_margin) as u32
-                        + u32::from(t > c.last_hit + HZ);
+                        + u32::from(t > c.last_hit + sec(1));
                     c.patience = c.patience.saturating_sub(loss)
                 } else if out < leash {
                     c.patience = (c.patience + 1).min(patience)
@@ -395,7 +394,7 @@ impl World {
                         let away = (pos - v).unit();
                         let dest = pos + away * 350.;
                         let goal = center.towards(dest, 850.);
-                        if t.is_multiple_of(30) || self.s.units[id].order == Order::Idle {
+                        if due(t, 500) || self.s.units[id].order == Order::Idle {
                             self.s.units[id].order = Order::Move(goal)
                         }
                         if let Order::Move(p) = self.s.units[id].order {
@@ -438,12 +437,12 @@ impl World {
         let t = self.s.tick;
         if let Some(victim) = self.s.units[e.target].seat {
             let h = &mut self.s.heroes[victim as usize];
-            h.buffs.combat_until = t + 5 * HZ;
+            h.buffs.combat_until = t + sec(5);
             h.buffs.eye_lock = t + at(self.rules.objectives.eye_lock);
             if e.lethal {
                 let hero_killer = credit.or(h.last_player.filter(|&s| {
                     h.contributors[s as usize]
-                        .is_some_and(|x| t - x <= self.rules.general.kill_window)
+                        .is_some_and(|x| t - x <= ms(self.rules.general.kill_window_ms))
                 }));
                 let (red, blue) = (h.buffs.red, h.buffs.blue);
                 h.buffs.red = 0;
@@ -467,7 +466,7 @@ impl World {
         let team = Team::of(seat);
         let u = &self.s.units[e.target];
         if matches!(u.kind, Kind::Hero | Kind::Turret) || u.monster.is_some_and(|m| m.epic()) {
-            self.s.heroes[seat as usize].buffs.combat_until = t + 5 * HZ;
+            self.s.heroes[seat as usize].buffs.combat_until = t + sec(5);
         }
         if e.lethal
             && let Some(kind) = u.pet
@@ -524,13 +523,15 @@ impl World {
         match k {
             Blue => b.blue = t + at(cfg.crest_time),
             Red => b.red = t + at(cfg.crest_time),
-            AncientKrug | Krug => {
-                j.splits
-                    .push((t + HZ, site, u.pos, if k == AncientKrug { 4 } else { 2 }))
-            }
+            AncientKrug | Krug => j.splits.push((
+                t + sec(1),
+                site,
+                u.pos,
+                if k == AncientKrug { 4 } else { 2 },
+            )),
             Grub => j.grubs[side] += 1,
             Herald => j.pets.dropped = Some((team, u.pos, t + at(self.rules.objectives.eye_drop))),
-            FirstScuttle | Scuttle => j.shrines.push((team, c.center, t + 90 * HZ)),
+            FirstScuttle | Scuttle => j.shrines.push((team, c.center, t + sec(90))),
             _ => {}
         }
         if let Some(element) = k.element() {
@@ -577,10 +578,11 @@ impl World {
                 if self.s.units[h.id].alive() {
                     if k == Baron {
                         h.buffs.baron = t + at(self.rules.jungle.baron_time);
-                        h.buffs.baron_level = (t / (120 * HZ)).saturating_sub(10).min(10) as usize;
+                        h.buffs.baron_level =
+                            (elapsed_ms(t) / 120_000).saturating_sub(10).min(10) as usize;
                     }
                     if k == Elder {
-                        h.buffs.elder = t + 150 * HZ
+                        h.buffs.elder = t + sec(150)
                     }
                 }
                 if matches!(k, Baron | Elder) {

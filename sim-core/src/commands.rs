@@ -1,4 +1,8 @@
 use crate::{state::*, *};
+
+// Keep the existing ~33 ms commitment window across simulation rates.
+const BASIC_COMMIT_GRACE_MS: u32 = 33;
+
 impl World {
     pub(crate) fn apply(&mut self, c: Ticket) -> Result<(), Reject> {
         let seat = c.seat as usize;
@@ -39,11 +43,13 @@ impl World {
                 }
                 if h.champion == Champion::Ashe && slot == Slot::E && h.rank[i] == 1 {
                     h.e_charges = 1;
-                    h.e_next = t + at(self
-                        .rules
-                        .spell(Champion::Ashe, Slot::E)
-                        .unwrap()
-                        .stat("recharge", 1));
+                    h.e_next_ms = elapsed_ms(t)
+                        + millis(
+                            self.rules
+                                .spell(Champion::Ashe, Slot::E)
+                                .unwrap()
+                                .stat("recharge", 1),
+                        );
                 }
                 h.skill_points -= 1;
                 self.emit(EventKind::Learned(slot), id, None, 0.);
@@ -117,7 +123,7 @@ impl World {
             && !empowered
             && order != actor.order
             && order != Order::Attack(s.target)
-            && s.finish > t + 2
+            && elapsed_ms(s.finish.saturating_sub(t)) > BASIC_COMMIT_GRACE_MS
         {
             actor.swing = None;
             actor.attacks_at = t
@@ -125,8 +131,11 @@ impl World {
         actor.order = order;
         let hero = &mut self.s.heroes[seat];
         if c.kind == CommandKind::Recall {
-            hero.recall_until =
-                t + self.rules.general.recall_ticks / if hero.buffs.baron > t { 2 } else { 1 };
+            hero.recall_until = t + ms(self
+                .rules
+                .general
+                .recall_ms
+                .div_ceil(if hero.buffs.baron > t { 2 } else { 1 }));
             self.emit(EventKind::Recall, id, None, 0.);
         } else if hero.recall_until != 0 {
             hero.recall_until = 0;
@@ -141,13 +150,14 @@ impl World {
         self.soul_timers();
         let t = self.s.tick;
         for i in 0..SEATS {
-            let fountain_pulse = t.is_multiple_of(15) && self.in_fountain(i);
+            let fountain_pulse = due(t, 250) && self.in_fountain(i);
             let h = &mut self.s.heroes[i];
             let u = &mut self.s.units[h.id];
-            if t >= self.rules.general.passive_from
-                && (t - self.rules.general.passive_from)
-                    .is_multiple_of(self.rules.general.passive_every)
-            {
+            if due_from(
+                t,
+                self.rules.general.passive_from_ms,
+                self.rules.general.passive_every_ms,
+            ) {
                 h.gold += self.rules.general.passive_gold
             }
             if h.respawn_tick != 0 && t >= h.respawn_tick {
@@ -206,7 +216,7 @@ impl World {
                 self.emit(EventKind::Returned, id, None, 0.);
                 continue;
             }
-            if t > 0 && t.is_multiple_of(30) {
+            if t > 0 && due(t, 500) {
                 let k = &self.rules.champions[h.champion as usize];
                 let g = self.rules.general.growth(h.level);
                 u.hp = (u.hp + u.healing(t) * (k.hp5 + k.hp5_up * g) / 10.).min(u.max_hp);

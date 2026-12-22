@@ -76,7 +76,7 @@ impl Session {
         use Request::*;
         Ok(match r {
             Describe => {
-                json!({"version":1,"hz":HZ,"sample_hz":SAMPLE_HZ,"rules":shared_rules().hash,"seats":SEATS,"roster":Champion::ALL})
+                json!({"version":2,"tick_ms":TICK_MS,"rules":shared_rules().hash,"seats":SEATS,"roster":Champion::ALL})
             }
             Create {
                 seed,
@@ -91,7 +91,7 @@ impl Session {
                     seed,
                     map,
                     roster: roster.unwrap_or(Champion::ALL),
-                    limit: limit.unwrap_or(HZ * 3600),
+                    limit: limit.unwrap_or(HOUR_TICKS),
                 };
                 json!({"route":self.host.create(cfg)?})
             }
@@ -139,7 +139,7 @@ impl Session {
             Step { route, ticks } => {
                 let w = self.host.world_mut(route)?;
                 let count = match ticks {
-                    None => interval(w.tick()),
+                    None => 1,
                     Some(n) if n <= 3600 => n,
                     _ => return Err(Reject::TooFarAhead),
                 };

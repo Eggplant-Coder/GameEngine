@@ -84,7 +84,7 @@ impl World {
                     hits.push(h);
                     u.grace = None
                 }
-                if u.kind == Kind::Super && t.is_multiple_of(HZ) {
+                if u.kind == Kind::Super && due(t, 1000) {
                     // First-wave stats already represent upgrade number one.
                     let scaled = (m.upgrade + 1)
                         .min(r.super_hp5_last_upgrade)
@@ -94,7 +94,7 @@ impl World {
                 }
             }
         }
-        if !t.is_multiple_of(at(r.fountain_period)) {
+        if !due(t, millis(r.fountain_period)) {
             return;
         }
         for f in &b.forts {

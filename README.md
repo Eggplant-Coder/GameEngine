@@ -53,7 +53,7 @@ Windows 本機 5v5 模擬器。Rust 負責對局規則，瀏覽器以 Three.js �
 
 | 想調整的項目 | 檔案 | 找這些欄位 |
 | --- | --- | --- |
-| 初始金錢、被動收入、升級、回城與復活 | [general.json](content/general.json) | `gold`、`passive_gold`、`xp_start`、`xp_step`、`recall_ticks`、`death` |
+| 初始金錢、被動收入、升級、回城與復活 | [general.json](content/general.json) | `gold`、`passive_gold`、`xp_start`、`xp_step`、`passive_from_ms`、`passive_every_ms`、`recall_ms`、`death` |
 | 英雄與小兵視野 | [general.json](content/general.json) | `champ_sight`、`minion_sight` |
 | 出兵時間、兵種、跑速與仇恨 | [lane.json](content/lane.json) | `first_wave`、`wave_intervals`、`wave_gap`、`minions`、`speed`、`aggro_range`、`help_range` |
 | 建築、塔射程、塔皮、泉水 | [lane.json](content/lane.json) | `forts`、`turret_range`、`turret_as`、`plate_gold`、`fountain_range` |
@@ -70,7 +70,7 @@ Windows 本機 5v5 模擬器。Rust 負責對局規則，瀏覽器以 Three.js �
 | 英雄模型大小 | [champion-display.json](client/assets/models/champion-display.json) | 依英雄名稱調整 `model_scale`，選角畫面另乘 `preview_scale`。更新後執行 `.\run.ps1 package`，不影響戰鬥判定 |
 | 遊戲鏡頭 | [client/view.js](client/view.js) 的 `PerspectiveCamera`、`cam()` | 垂直 FOV 40°、俯角 56°、距離 2306、瞄準高度固定為 0。選角預覽使用另一組數值 |
 | 畫面解析度、移動插值 | [client/view.js](client/view.js) 的 `resize()`、[client/interpolate.js](client/interpolate.js) | 像素比例隨視窗調整。一般遊玩保留 5 份位置樣本，插值延遲 1.25 Tick |
-| 電腦玩家 | [controller.js](client/controller.js) · [player-input.js](client/player-input.js) | 分路、出裝、尾刀、施法、打野與撤退。每秒決策 8 次，輸出 2D 玩家動作 |
+| 電腦玩家 | [controller.js](client/controller.js) · [player-input.js](client/player-input.js) | 分路、出裝、尾刀、施法、打野與撤退。預設每 4 Tick（132 ms）動作一次，輸出 2D 玩家動作 |
 | 鍵盤、滑鼠、點選範圍 | [client/app.js](client/app.js) · [client/view.js](client/view.js) | `inputs()` 綁定鍵鼠，`issue()` 和 `order()` 送出指令，`hit()` 判定螢幕點選 |
 | HUD、小地圖、商店、音效 | [hud.js](client/hud.js) · [rift.css](client/rift.css) · [audio.js](client/audio.js) | HUD 元件和資料顯示、樣式、音效事件 |
 | 單局種子與瀏覽器 | [client/app.js](client/app.js) · [python/launch.py](python/launch.py) | 選角時按位置隨機分紅藍隊。用 `?seed=7001` 重現陣容，或 `?teams=fixed` 使用原始分隊 |
@@ -82,7 +82,7 @@ Windows 本機 5v5 模擬器。Rust 負責對局規則，瀏覽器以 Three.js �
 
 | 規則 | 程式位置 |
 | --- | --- |
-| 世界時鐘、步進、指令入列與執行 | [types.rs](sim-core/src/types.rs) · [world.rs](sim-core/src/world.rs) · [commands.rs](sim-core/src/commands.rs) |
+| 世界時鐘、步進、指令入列與執行 | [clock.rs](sim-core/src/clock.rs) · [world.rs](sim-core/src/world.rs) · [commands.rs](sim-core/src/commands.rs) |
 | 物件分組、交互能力、槽位與世代 | [catalog.rs](sim-core/src/catalog.rs) · [resolution.rs](sim-core/src/resolution.rs) · [arena.rs](sim-core/src/arena.rs) |
 | 移動、攻擊移動、導航與碰撞 | [movement.rs](sim-core/src/movement.rs) · [navigation.rs](sim-core/src/navigation.rs) · [collision.rs](sim-core/src/collision.rs) |
 | 普攻、投射物、傷害與控制結算 | [combat.rs](sim-core/src/combat.rs) · [projectiles.rs](sim-core/src/projectiles.rs) · [settle.rs](sim-core/src/settle.rs) |
@@ -108,7 +108,7 @@ Windows 本機 5v5 模擬器。Rust 負責對局規則，瀏覽器以 Three.js �
 
 ## Python 介面
 
-以 [Host](python/rift.py) 管理原生程序。每個 World 獨立保存對局狀態，遊戲時間每秒 60 Tick。`step_decision()` 每個遊戲秒可呼叫 8 次，依序推進 8、7 個 Tick。`observe()` 只讀取狀態。詳見[席位、指令與觀測格式](protocol/README.md)。
+[Host](python/rift.py) 管理原生程序，每個 World 獨立推進。`host.tick_ms` 為 33，`world.tick` 是下一個待執行的 Tick。`step_ticks` 每次推進 1～3,600 Tick，`observe` 只讀取狀態。範例推進 4 Tick，共 132 ms。詳見[席位、指令與觀測格式](protocol/README.md)。
 
 從 `python/` 目錄執行下例。席位 0 至 4 是藍隊，5 至 9 是紅隊。各隊依序為下路、上路、打野、中路、輔助。
 
@@ -118,7 +118,7 @@ from rift import Host
 with Host.published(threads=1) as host:
     world = host.create([7001])[0]
     move = world.command(0, "Move", point=(0, 0))
-    frame = host.step_decision([world], [[move]], mask=1, required=1)
+    frame = host.step_ticks([world], 4, [[move]], mask=1)
     print(world.tick, frame.seats[0, 0]["hp"])
 ```
 

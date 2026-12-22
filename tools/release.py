@@ -11,12 +11,13 @@ def main():
     wasm=ENG/'target/wasm32-unknown-unknown/release/sim_web.wasm'
     with Host(2,exe) as h:
         native=h.rules.hex()
-        info={k:h.info[k]for k in ('hz','sample_hz','seats','map','rules_bytes')}
+        info={k:h.info[k]for k in ('tick_ms','seats','map','rules_bytes')}
     probe="""const fs=require('node:fs');require('./client/core.js');
     const wasm=fs.readFileSync('target/wasm32-unknown-unknown/release/sim_web.wasm');
-    console.log(Buffer.from(new WasmRift(wasm).description.rules).toString('hex'));"""
+    const d=new WasmRift(wasm).description;
+    console.log(JSON.stringify([Buffer.from(d.rules).toString('hex'),d.tick_ms]));"""
     wc=subprocess.check_output(['node.exe','-e',probe],cwd=ENG,text=True).strip()
-    if native!=wc:raise RuntimeError('inconsistent native and WASM rules')
+    if [native,info['tick_ms']]!=json.loads(wc):raise RuntimeError('inconsistent native and WASM rules')
     data=next(p.with_name('rules.ldb')for p in (ENG/'target/release/build').rglob('rules.hash') if p.read_bytes().hex()==native)
     if data.stat().st_size!=info['rules_bytes']:raise RuntimeError('content pack length differs')
     subprocess.run([sys.executable,'-B','tools/package.py','--groups',str(data.with_name('unit_groups.json'))],cwd=ENG,check=True)

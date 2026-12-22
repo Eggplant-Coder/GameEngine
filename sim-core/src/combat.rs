@@ -91,7 +91,7 @@ impl World {
         self.march();
         self.camp_actions();
         self.move_summons(&mut hits);
-        self.pulses(&mut hits);
+        self.pulses(&mut hits, crate::periodic::PulsePass::BeforeHits);
         self.separate();
         self.rebuild_index();
         self.turrets();
@@ -106,7 +106,7 @@ impl World {
         self.hero_timers(&mut hits);
         self.settle(hits)?;
         let mut reactions = Vec::new();
-        self.pulses(&mut reactions);
+        self.pulses(&mut reactions, crate::periodic::PulsePass::AfterHits);
         self.settle(reactions)?;
         self.s
             .cast_hits
@@ -159,7 +159,7 @@ impl World {
                         damage *= q.stat("ad", h.rank[0]) / flurry as f64
                     } else {
                         h.focus = (h.focus + 1).min(q.stat("stacks", 1) as u8);
-                        h.focus_until = t + at(q.stat("focus_duration", 1));
+                        h.focus_decay_ms = elapsed_ms(t) + millis(q.stat("focus_duration", 1));
                     }
                 }
                 if let Some(rank) = garen_q_rank {
@@ -201,8 +201,8 @@ impl World {
                     if k == 0 {
                         self.s.shots.push(p)
                     } else {
-                        // Explicit approximation: four simulation ticks between Q arrows.
-                        self.s.delayed.push((t + 4 * k, p))
+                        // Flurry spacing is 1/15 s. Round from launch, not the previous arrow.
+                        self.s.delayed.push((t + at(k as f64 / 15.), p))
                     }
                 }
             } else {

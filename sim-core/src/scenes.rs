@@ -33,13 +33,13 @@ impl World {
     }
     pub(crate) fn load_case_orders(&mut self) {
         let t = self.s.tick;
-        let phase = t % (4 * HZ);
+        let phase = elapsed_ms(t) % 4000;
         if self.s.cfg.map == MapKind::Barrage {
-            if phase == 0 || phase == 25 {
+            if phase < TICK_MS || due_from(t, 417, 4000) {
                 for seat in 0..10 {
                     let d = if seat < 5 { 1. } else { -1. };
                     let p = Point::new(1600. * d, -1600. * d);
-                    let order = if phase == 0 {
+                    let order = if phase < TICK_MS {
                         CommandKind::Cast {
                             slot: Slot::W,
                             point: p,
@@ -54,15 +54,19 @@ impl World {
             return;
         }
         // Fixed inputs from both directions, never a strategy or observation loop.
-        if !matches!(t % 120, 0 | 27 | 60 | 90) {
+        let phase = elapsed_ms(t) % 2000;
+        let Some(event) = [0, 450, 1000, 1500]
+            .into_iter()
+            .find(|&when| phase >= when && phase - when < TICK_MS)
+        else {
             return;
-        }
+        };
         for seat in 0..10u8 {
             let opposite = (seat + 5) % 10;
             let foe = self.actor(opposite);
             let dir = if seat < 5 { 1. } else { -1. };
             let other = self.actor(if seat < 5 { 7 } else { 2 });
-            let order = match t % 120 {
+            let order = match event {
                 0 => {
                     let slot = match seat {
                         0 => Slot::W,
@@ -82,14 +86,14 @@ impl World {
                         target: None,
                     }
                 }
-                27 if seat == 7 => CommandKind::Cast {
+                450 if seat == 7 => CommandKind::Cast {
                     slot: Slot::Q,
                     point: Point::new(-470., 470.),
                     target: None,
                 },
-                27 => CommandKind::Attack(foe),
-                60 => {
-                    let index = (t / 120) % 3;
+                450 => CommandKind::Attack(foe),
+                1000 => {
+                    let index = (elapsed_ms(t) / 2000) % 3;
                     let slot = [Slot::R, Slot::E, Slot::W][index as usize];
                     let a = self
                         .rules

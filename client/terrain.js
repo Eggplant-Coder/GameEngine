@@ -1,7 +1,7 @@
 // Rendering only. Rust owns walkability, pathfinding, collision and sight.
 function playerConfig(){
-  const {geometry,items,champions,abilities,unit_groups,selection,jungle}=RiftContent;
-  return {geometry,items,champions,abilities,unit_groups,selection,jungle}
+  const {geometry,items,champions,abilities,unit_groups,selection,jungle,tick_ms}=RiftContent;
+  return {geometry,items,champions,abilities,unit_groups,selection,jungle,tick_ms}
 }
 const Ridge=(()=>{
   const {meta,heights,layout}=RiftTerrainData;

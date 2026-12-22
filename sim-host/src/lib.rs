@@ -57,9 +57,10 @@ pub fn bench(
     let mut durations = Vec::new();
     let started = Instant::now();
     let mut ticks = 0u64;
-    for _ in 0..seconds * SAMPLE_HZ {
+    let count = sec(seconds);
+    for start in (0..count).step_by(4) {
         let now = Instant::now();
-        for v in scheduler.for_each(World::step_decision) {
+        for v in scheduler.for_each(|w| w.step_ticks((count - start).min(4))) {
             ticks += v.map_err(|e| e.to_string())? as u64;
         }
         durations.push(now.elapsed().as_secs_f64() * 1e3);
@@ -70,7 +71,7 @@ pub fn bench(
     Ok(
         serde_json::json!({"pid":std::process::id(),"scope":"simulation only, no controller or rendering","worlds":worlds,
  "workers":threads,"map":map,"ticks":ticks,"setup_ms":setup_ms,"wall_seconds":wall,
- "ticks_per_sec":ticks as f64/wall,"realtime_per_world":ticks as f64/wall/worlds as f64/HZ as f64,
+ "ticks_per_sec":ticks as f64/wall,"realtime_per_world":ticks as f64/wall/worlds as f64*DT,
  "batch_ms":{"p50":pct(50),"p95":pct(95),"p99":pct(99)}}),
     )
 }
@@ -87,13 +88,13 @@ mod tests {
                 s.host.create(Config::fixture(seed)).unwrap();
             }
             for _ in 0..16 {
-                for v in s.for_each(World::step_decision) {
+                for v in s.for_each(|w| w.step_ticks(4)) {
                     v.unwrap();
                 }
             }
             let hashes: Vec<_> = s.for_each(|w| (w.route(), w.tick(), w.hash()));
             assert_eq!(hashes.len(), 20);
-            assert!(hashes.iter().all(|v| v.1 == 120));
+            assert!(hashes.iter().all(|v| v.1 == 16 * 4));
             if let Some(b) = baseline.as_ref() {
                 assert_eq!(&hashes, b)
             }

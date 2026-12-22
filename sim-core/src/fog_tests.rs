@@ -26,7 +26,7 @@ fn hidden_ward_is_filtered_even_when_the_raw_handle_is_known() {
     let mut w = start();
     let p = w.s.heroes[5].home;
     send(&mut w, 5, 1, CommandKind::Ward(p)).unwrap();
-    w.step_ticks(60 * 36).unwrap();
+    w.step_ticks(sec(36)).unwrap();
     let (ward, _) =
         w.s.units
             .iter()
@@ -146,7 +146,7 @@ fn brush_attack_reveals_for_a_finite_interval() {
     w.step_ticks(30).unwrap();
     assert!(seen(&w));
     send(&mut w, 5, 2, CommandKind::Stop).unwrap();
-    w.step_ticks(2 * HZ + 1).unwrap();
+    w.step_ticks(sec(2) + 1).unwrap();
     assert!(!seen(&w));
 }
 #[test]
@@ -219,8 +219,8 @@ fn repeated_attack_move_is_idempotent_during_windup() {
     send(&mut a, 0, 1, attack).unwrap();
     for i in 1..=32 {
         send(&mut b, 0, i, attack).unwrap();
-        a.step_decision().unwrap();
-        b.step_decision().unwrap();
+        a.step_ticks(4).unwrap();
+        b.step_ticks(4).unwrap();
     }
     let foe = a.actor(5);
     let hits = |w: &World| {
@@ -250,7 +250,7 @@ fn opening_bottleneck_two_bound_for_top_and_blue() {
     for (i, (x, y)) in route.into_iter().enumerate() {
         send(&mut w, i as u8, 1, CommandKind::Move(Point::new(x, y))).unwrap();
     }
-    w.step_ticks(12 * HZ).unwrap();
+    w.step_ticks(sec(12)).unwrap();
     for i in [1, 2] {
         let u = &w.s.units[w.actor(i)];
         assert!(
@@ -374,16 +374,16 @@ fn moving_speed_opener_recall_and_combat_lock() {
     assert_eq!(base, 325.);
     assert_eq!(w.observe(0).unwrap().me.ms, 676.875);
     send(&mut w, 0, 1, CommandKind::Move(Point::ZERO)).unwrap();
-    w.step_ticks(18 * HZ).unwrap();
+    w.step_ticks(sec(18)).unwrap();
     assert_eq!(w.observe(0).unwrap().me.ms, base);
     position(&mut w, 0, Point::ZERO);
     w.s.units[id].order = Order::Idle;
-    send(&mut w, 0, 2, CommandKind::Move(Point::new(330., -0.1))).unwrap();
-    w.step_ticks(HZ).unwrap();
-    assert!((w.s.units[id].pos.len() - base).abs() < 0.001);
-    w.step_ticks(HZ).unwrap();
+    send(&mut w, 0, 2, CommandKind::Move(Point::new(450., -0.1))).unwrap();
+    w.step_ticks(sec(1)).unwrap();
+    assert!((w.s.units[id].pos.len() - base * seconds(sec(1))).abs() < 0.001);
+    w.step_ticks(sec(1)).unwrap();
     send(&mut w, 0, 3, CommandKind::Recall).unwrap();
-    w.step_ticks(w.rules.general.recall_ticks + 2).unwrap();
+    w.step_ticks(ms(w.rules.general.recall_ms) + 2).unwrap();
     assert!(w.observe(0).unwrap().me.ms > 500.);
     let home = w.s.heroes[0].home;
     position(&mut w, 5, home);

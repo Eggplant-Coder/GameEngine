@@ -86,7 +86,7 @@ fn trace(w: &World, hasher: &mut Sha256) {
     }
 }
 pub fn verify(w: &mut World, tape: &Tape) -> Result<Value, String> {
-    if tape.version != 1
+    if tape.version != 2
         || tape.seed != w.config().seed
         || tape.roster.is_some_and(|r| r != w.config().roster)
         || tape.rules.is_some_and(|h| h != shared_rules().hash)
@@ -99,7 +99,7 @@ pub fn verify(w: &mut World, tape: &Tape) -> Result<Value, String> {
     {
         return Err("invalid input tape".into());
     }
-    let checkpoint = (tape.until / 2).min(480 * HZ);
+    let checkpoint = (tape.until / 2).min(sec(480));
     let mut cursor = 0usize;
     let mut restored_cursor = 0usize;
     let mut restore = None;
@@ -154,7 +154,7 @@ pub fn verify(w: &mut World, tape: &Tape) -> Result<Value, String> {
         if check.is_some() {
             next_check += 1
         }
-        if w.tick().is_multiple_of(HZ * 30) || check.is_some() {
+        if elapsed_ms(w.tick()) % 30_000 < TICK_MS || check.is_some() {
             let main = check_world(w, w.tick(), check)?;
             segments.push(ordered.report());
             samples += 1;

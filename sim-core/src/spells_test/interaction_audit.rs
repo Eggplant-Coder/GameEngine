@@ -54,7 +54,7 @@ fn encounter(order: [usize; 3], shield_tick: u32) -> World {
             },
         )
     });
-    w.submit_batch(&inputs, 0).unwrap();
+    w.submit_batch(&inputs).unwrap();
     let (permit, command) = inputs[0];
     assert_eq!(w.submit(permit, command), Err(Reject::Duplicate));
     w
@@ -69,7 +69,7 @@ fn three_actors_replay_across_submissions_storage_and_restore() {
             let (a, b, c) = (w.actor(0), w.actor(8), w.actor(1));
             let mut timeline = Vec::new();
             for tick in 0..29 {
-                if restore && tick == 16 {
+                if restore && tick == ms(250) + 1 {
                     assert!(!w.s.magic.flights.is_empty());
                     let snapshot = w.snapshot().unwrap();
                     w = World::restore(w.route(), &snapshot).unwrap();
@@ -136,7 +136,7 @@ fn crossing_shield_and_damage_projectiles() {
         let shield = at_pos(&mut w, 3, 0., -distance);
         aim(&mut w, 8, Slot::Q, 600., 0.);
         aim(&mut w, 3, Slot::W, 0., 480.);
-        go(&mut w, 26);
+        go(&mut w, ms(250) + 1 + 5);
         let contact = |owner| {
             let p = w.s.shots.iter().find(|s| s.owner == owner).unwrap();
             let u = &w.s.units[v];
@@ -171,11 +171,11 @@ fn overlapping_roots_preserve_longer_control() {
     at_pos(&mut w, 4, 350., -560.);
     let v = at_pos(&mut w, 5, 350., 0.);
     aim(&mut w, 0, Slot::Q, 1100., 0.);
-    go(&mut w, 30);
+    go(&mut w, ms(530));
     let original = w.s.units[v].root;
-    assert!(original > w.tick() + HZ);
+    assert!(original > w.tick() + sec(1));
     aim(&mut w, 4, Slot::E, 350., 330.);
-    go(&mut w, 46);
+    go(&mut w, ms(770));
     assert!(w.s.units[v].root > w.tick());
     assert!(w.s.heroes[4].runtime.dash.is_some());
     assert_eq!(w.s.units[v].root, original);
@@ -194,13 +194,13 @@ fn tied_contacts_with_one_block() {
         let (actor, victim) = (w.actor(8), w.actor(0));
         let mut stun = Impact::spell(actor, victim, 100., DamageType::Magic);
         let mut silence = stun;
-        stun.stun = HZ;
-        silence.silence = HZ;
+        stun.stun = sec(1);
+        silence.silence = sec(1);
         let mut hits = vec![stun, silence];
         if reverse {
             hits.reverse()
         }
-        w.s.units[victim].block_until = HZ;
+        w.s.units[victim].block_until = sec(1);
         w.settle(hits).unwrap();
         let u = &w.s.units[victim];
         println!(
@@ -209,7 +209,7 @@ fn tied_contacts_with_one_block() {
         );
         assert_eq!(w.trace().iter().filter(|e| e.blocked).count(), 1);
         assert_eq!(u.hp, 4900.);
-        assert_eq!((u.stunned, u.silence), (0, HZ));
+        assert_eq!((u.stunned, u.silence), (0, sec(1)));
     }
 }
 
@@ -219,9 +219,9 @@ fn one_second_silence_on_cast_boundary() {
     go(&mut w, 100);
     let v = w.actor(0);
     let mut hit = Impact::spell(w.actor(8), v, 10., DamageType::Magic);
-    hit.silence = HZ;
+    hit.silence = sec(1);
     w.settle(vec![hit]).unwrap();
-    let end = 100 + HZ;
+    let end = 100 + sec(1);
     assert_eq!(w.s.units[v].silence, end);
     for (seq, tick) in [(1, end - 1), (2, end)] {
         let command = Command {
@@ -237,7 +237,7 @@ fn one_second_silence_on_cast_boundary() {
         };
         w.submit(w.seat(0).unwrap(), command).unwrap();
     }
-    go(&mut w, HZ + 1);
+    go(&mut w, sec(1) + 1);
     let outcomes: Vec<_> = w
         .observe(0)
         .unwrap()
@@ -301,11 +301,14 @@ fn bleed_and_item_refresh_keep_cadence_and_respect_life() {
     let refreshed = bleed(&w, a);
     assert_eq!((refreshed.stacks, bleed(&w, b).stacks), (2, 1));
     assert_eq!(refreshed.until, first.until + 12);
-    assert_eq!(refreshed.next, first.next);
+    assert_eq!(
+        refreshed.pulses.unwrap().next(),
+        first.pulses.unwrap().next()
+    );
     assert_eq!(refreshed.amount, 2. * first.amount);
     assert_eq!(w.s.effects.periodic.len(), 1);
     let mut pulses = Vec::new();
-    while w.tick() <= first.next {
+    while w.tick() <= first.pulses.unwrap().next() {
         let t = w.tick();
         go(&mut w, 1);
         for e in w.trace().iter().filter(|e| e.target == v) {
@@ -314,7 +317,8 @@ fn bleed_and_item_refresh_keep_cadence_and_respect_life() {
     }
     println!(
         "first bleed {}, refreshed until {}, pulses {pulses:?}",
-        first.next, refreshed.until
+        first.pulses.unwrap().next(),
+        refreshed.until
     );
     let amounts = |t, owner| {
         pulses
@@ -324,10 +328,13 @@ fn bleed_and_item_refresh_keep_cadence_and_respect_life() {
             .collect::<Vec<_>>()
     };
     assert_eq!(pulses.len(), 4);
-    assert_eq!(amounts(HZ / 2, a), [50.]);
-    assert_eq!(amounts(HZ, a), [50.]);
-    assert_eq!(amounts(first.next, a), [refreshed.amount]);
-    assert_eq!(amounts(first.next, b), [bleed(&w, b).amount]);
+    assert_eq!(amounts(ms(500), a), [50.]);
+    assert_eq!(amounts(sec(1), a), [50.]);
+    assert_eq!(amounts(first.pulses.unwrap().next(), a), [refreshed.amount]);
+    assert_eq!(
+        amounts(first.pulses.unwrap().next(), b),
+        [bleed(&w, b).amount]
+    );
     w.s.units[v].life += 1;
     assert!(w.mark_index(a, v, MarkKind::Bleed).is_none());
     go(&mut w, 1);
@@ -454,9 +461,9 @@ fn damage_ids_survive_reflection_pulses_and_restore() {
         if restore {
             w = World::restore(w.route(), &snap).unwrap();
         }
-        go(&mut w, 31);
+        go(&mut w, ms(500) + 1);
         assert_eq!(ids(&w), [3]);
-        go(&mut w, 30);
+        go(&mut w, sec(1) - ms(500));
         assert_eq!(ids(&w), [4]);
         hashes.push(w.hash());
     }

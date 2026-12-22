@@ -8,7 +8,10 @@ import hashlib,json,random
 from pathlib import Path
 ENGINE=Path(__file__).resolve().parents[1]
 MAP=json.loads((ENGINE/'content/geometry.json').read_bytes())
-CAP=216000
+TICK_MS=json.loads((ENGINE/'play/version.json').read_bytes())['tick_ms']
+def ticks(ms):
+    return (ms+TICK_MS-1)//TICK_MS
+CAP=ticks(3_600_000)
 # Bottom, top, jungle, mid, support. The opponent has the same three lane split.
 LANES=(2,0,1,1,2)
 # Existing in-game slots only, mirrored basic standing inputs per role.
@@ -20,7 +23,7 @@ def build(seed):
     def emit(t,seat,kind):
         if 0<=t<CAP:
             orders.append(dict(submitted=t,tick=t,seat=seat,kind=kind))
-    gather=60*rng.randrange(420,721)
+    gather=ticks(1000*rng.randrange(420,721))
     for i in range(10):
         red=i>=5
         lane=MAP['paths'][LANES[i%5]]
@@ -29,24 +32,25 @@ def build(seed):
         primary=SKILL[i]
         emit(0,i,{'Buy':PURCHASE[i]})
         emit(0,i,{'Learn':primary})
-        phase=rng.randrange(1,90)
-        emit(phase,i,{'Move':path[4]})
+        phase=rng.randrange(1,1500)
+        emit(ticks(phase),i,{'Move':path[4]})
         # Fixed point, fixed clock. Commands that land during death or
         # recovery follow normal rejection rules; no state-aware retries.
-        period=60*rng.randrange(10,16)
-        for t in range(phase+60*16,CAP,period):
+        period=1000*rng.randrange(10,16)
+        for ms in range(phase+16_000,3_600_000,period):
+            t=ticks(ms)
             destination=path[len(path)//2+2] if t<gather else nexus
             emit(t,i,{'AttackMove':destination})
-            emit(t+245,i,{'Cast':{'slot':primary,'point':nexus,'target':None}})
-        for t in range(phase+120*60,CAP,135*60):
-            emit(t,i,{'Learn':primary})
+            emit(ticks(ms+4083),i,{'Cast':{'slot':primary,'point':nexus,'target':None}})
+        for ms in range(phase+120_000,3_600_000,135_000):
+            emit(ticks(ms),i,{'Learn':primary})
         for minute,item in ((6,1001),(13,1037 if i%5 not in (3,4) else 1026),(23,1038 if i%5 not in (3,4) else 1058)):
-            emit(3600*minute+phase,i,{'Buy':item})
+            emit(ticks(60_000*minute+phase),i,{'Buy':item})
     orders.sort(key=lambda c:(c['tick'],c['seat']))
     seq=[0]*10
     for c in orders:
         i=c['seat'];seq[i]+=1;c['seq']=seq[i]
-    return dict(version=1,seed=seed,commands=orders,until=CAP)
+    return dict(version=2,seed=seed,commands=orders,until=CAP)
 def generate(folder,seeds):
     folder.mkdir(exist_ok=True,parents=True)
     names=[]

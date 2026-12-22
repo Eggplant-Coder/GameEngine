@@ -38,7 +38,8 @@ fn primary_and_restored_state_agree_with_checkpoint() {
         until: 4200,
         expected: Some(hash),
         winner: None,
-        version: 1,
+        version: 2,
+        roster: Some(Champion::ALL),
         rules: Some(shared_rules().hash),
     };
     let mut w = World::new(Route::new(4, 1), Config::rift(731)).unwrap();

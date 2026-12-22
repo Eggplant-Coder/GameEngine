@@ -4,6 +4,9 @@ from display_bench import opens
 from multiplay import atomic_report
 from rift import paired_roster
 
+REPORTS=ENGINE/'reports'/'v2'
+REPORTS.mkdir(parents=True,exist_ok=True)
+
 def run(page):
     errors=opens(page,(ROOT/'峽谷對戰.html').as_uri()+'?measure=1&seed=27')
     heroes=json.loads((ENGINE/'content'/'champions.json').read_bytes())
@@ -88,7 +91,7 @@ def run(page):
     page.keyboard.up('Tab')
     assert not errors,errors
     report['errors']=errors
-    atomic_report(ENGINE/'reports'/'roster.json',report)
+    atomic_report(REPORTS/'roster.json',report)
 if __name__=='__main__':
     with sync_playwright() as pw:
         b=launch(pw)

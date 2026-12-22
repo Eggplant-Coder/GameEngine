@@ -11,7 +11,7 @@ def verify(page):
       const v = RiftTest.view;
       const check = (ok, msg) => { if (!ok) throw Error(msg) };
       const paint = (frame, initial=false) => {
-        const now = frame.tick * 1000/60;
+        const now = frame.tick * RiftContent.tick_ms;
         v.frameIn(frame, now, initial);
         v.render(now, 1/60, null);
       };
@@ -21,7 +21,7 @@ def verify(page):
         w.start(42, null);
         w.submit(0, {Move:{x:-250, y:220}});
         w.submit(5, {Move:{x:150, y:-150}});
-        w.run(1150);
+        w.run(Math.ceil(19167/RiftContent.tick_ms));
         const base = w.delta(0);
         paint(base,true);
         const foe = base.units.find(u=>u.seat===5);
@@ -46,7 +46,7 @@ def verify(page):
         paint(move);
         check(flying(move)===!early, 'arrow after move');
         check(!v.triggers.has(0) && actor.lock===0, 'stale attack pose');
-        w.run(30);
+        w.run(Math.ceil(500/RiftContent.tick_ms));
         const result=w.delta(0);
         check(has(result,'Hit')===!early, 'hit after move');
         outcomes.push({early,hit:has(result,'Hit')});
@@ -55,7 +55,7 @@ def verify(page):
       w.submit(1,{Learn:'Q'});
       w.submit(1,{Move:{x:-250,y:220}});
       w.submit(5,{Move:{x:100,y:-100}});
-      w.run(1150);
+      w.run(Math.ceil(19167/RiftContent.tick_ms));
       const laneView=w.delta(1);
       paint(laneView,true);
       const garen=v.actors.get(1),enemy=laneView.units.find(u=>u.seat===5);
@@ -63,7 +63,7 @@ def verify(page):
       w.run(1);
       const armed=w.delta(1);
       paint(armed);
-      check(armed.me.stance-armed.tick===269 && !v.triggers.has(1),'empty Q swing');
+      check(armed.me.stance-armed.tick===Math.ceil(4500/RiftContent.tick_ms)-1 && !v.triggers.has(1),'empty Q swing');
       w.submit(1,{Attack:enemy.id});
       w.run(1);
       paint(w.delta(1));
@@ -86,11 +86,11 @@ def verify(page):
         }
       }
       const windup=w.tick-start;
-      check(hit&&windup===19,'Q failed to commit');
+      check(hit&&windup===10,'Q failed to commit');
       w.run(1);paint(w.delta(1));
       check(garen.current.getClip()===garen.clips.walk,'Q recovery should allow walking');
       w.start(42, null);
-      w.run(2400);
+      w.run(Math.ceil(40000/RiftContent.tick_ms));
       const f=w.delta(0);
       paint(f,true);
       const wave=f.units.filter(u=>u.lane===1 && ['Melee','Caster'].includes(u.kind) && u.hp===u.max_hp);
@@ -113,23 +113,29 @@ def verify(page):
       }
       w.start(42, null);
       w.submit(0,{Move:{x:-460,y:410}});
-      w.run(3140);
-      const lane=w.delta(0);
-      paint(lane,true);
-      const minion=lane.units.find(u=>u.team==='Red'&&u.kind==='Melee'&&u.in_range&&u.hp<=100);
+      // Wait for a visible last-hit window, independent of the wave's rounded attack periods.
+      w.run(Math.ceil(50000/RiftContent.tick_ms));
+      let lane,minion;
+      while(w.tick*RiftContent.tick_ms<55000){
+        lane=w.delta(0);
+        minion=lane.units.find(u=>u.team==='Red'&&u.kind==='Melee'&&u.in_range&&u.hp<=lane.me.ad);
+        if(minion)break;
+        w.run(1);
+      }
       check(minion,'missing last-hit opportunity');
+      paint(lane,true);
       const rec=v.records.find(r=>r.u===minion);
       const p=v.project(rec.x,rec.y,rec.base+rec.pickHeight/2);
       const picked=v.hit(p.x,p.y,'enemy');
       check(picked===minion,'adjacent minion intercepted the last hit');
       w.submit(0,{Attack:picked.id});
-      w.run(40);
+      w.run(Math.ceil(667/RiftContent.tick_ms));
       const earned=w.delta(0),reward=earned.events.find(e=>e.kind==='LastHit');
       check(reward?.value===20 && earned.me.cs===1, 'actual CS reward');
       paint(earned);
       const gold=()=>v.effects.filter(e=>e.kind==='gold');
       check(gold().length===1&&gold()[0].gold===reward.value,'missing earned gold');
-      const time=earned.tick*1000/60;
+      const time=earned.tick*RiftContent.tick_ms;
       v.render(time+110,1/60,null);
       const pos=v.actorPoint(earned.me.pos.x,earned.me.pos.y,270);
       const pixels=v.ctx.getImageData(pos.x-50,pos.y-75,100,60).data;

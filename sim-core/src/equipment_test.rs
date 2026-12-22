@@ -44,7 +44,7 @@ fn shop_and_regeneration_share_both_staircases() {
         w.s.units[id].hp = 100.;
         w.s.heroes[i].mana = 0.;
     }
-    w.s.tick = 15;
+    w.s.tick = ms(250);
     w.upkeep();
     for i in 0..SEATS {
         let id = w.actor(i as u8);
@@ -56,13 +56,13 @@ fn shop_and_regeneration_share_both_staircases() {
         u.hp = 100.;
         h.mana = 0.;
     }
-    w.s.tick = 45;
+    w.s.tick = ms(750);
     w.upkeep();
     let id = w.actor(0);
     assert_eq!(w.s.units[id].hp, 100.);
     assert_eq!(w.s.heroes[0].mana, 0.);
     // Active Homeguard restores missing resources on the same steps.
-    w.s.tick = 60;
+    w.s.tick = sec(1);
     w.s.heroes[0].travel.buff = true;
     w.s.units[id].pos = rift().geo.spawns[0] + Point::new(760., -760.);
     w.travel_upkeep();
@@ -187,7 +187,7 @@ fn only_junglers_buy_and_upgrade_smite() {
     assert_eq!(w.trade(0, Some(1102), 0), Err(Reject::Unavailable));
     w.trade(2, Some(1102), 0).unwrap();
     assert_eq!(w.trade(2, None, 0), Err(Reject::Unavailable));
-    w.step_ticks(HZ * 56).unwrap();
+    w.step_ticks(sec(56)).unwrap();
     let id = w.actor(2);
     let target =
         w.s.units
@@ -205,7 +205,7 @@ fn only_junglers_buy_and_upgrade_smite() {
 fn jungle_treats_change_smite_and_are_not_shared() {
     let mut w = World::new(Route::new(1, 1), Config::rift(789)).unwrap();
     w.trade(2, Some(1102), 0).unwrap();
-    w.step_ticks(56 * HZ).unwrap();
+    w.step_ticks(sec(56)).unwrap();
     let id = w.actor(2);
     let foe =
         w.s.units
@@ -218,7 +218,7 @@ fn jungle_treats_change_smite_and_are_not_shared() {
     w.rebuild_index();
     w.settle(vec![Impact::basic(id, foe, 40.)]).unwrap();
     let hp = w.s.units[foe].hp;
-    w.step_ticks(HZ + 1).unwrap();
+    w.step_ticks(sec(1) + 1).unwrap();
     assert!(w.s.units[foe].hp < hp);
     assert_eq!(w.s.heroes[7].gear.treats, 0);
     w.s.heroes[2].gear.treats = 14;
@@ -400,10 +400,10 @@ fn force_of_nature_consumes_magic_contacts() {
     for _ in 0..8 {
         w.settle(vec![Impact::spell(b, a, 20., DamageType::Magic)])
             .unwrap();
-        w.step_ticks(HZ + 1).unwrap();
+        w.step_ticks(sec(1) + 1).unwrap();
     }
     assert_eq!(w.s.units[a].mr, mr + 70.);
-    w.step_ticks(HZ * 7).unwrap();
+    w.step_ticks(sec(7)).unwrap();
     assert_eq!(w.s.units[a].mr, mr)
 }
 

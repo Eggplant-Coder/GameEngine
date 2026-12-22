@@ -8,7 +8,7 @@ globalThis.connectRift=({event,error,query})=>{
  const count=Number(query.get('worlds'))||1;
  const send=obj=>{if(ws.readyState===1)ws.send(JSON.stringify(obj))};
  let controller,period=0,open=false;
- const begin=()=>{if(open&&period)send({op:'start',seat,mask:query.has('fixed')?0:1023^(1<<seat),period,decision_clock:true})};
+ const begin=()=>{if(open&&period)send({op:'start',seat,mask:query.has('fixed')?0:1023^(1<<seat),period})};
  if(!watch&&!query.has('fixed')){
    const source=`
     let adapters;
@@ -16,7 +16,7 @@ globalThis.connectRift=({event,error,query})=>{
       try{
         if(data.init){
           adapters=['Blue','Red'].map(team=>new PlayerSeats(data.init,team,0));
-          postMessage({period:8});return
+          postMessage({period:4});return
         }
         const inputs=[];
         for(let i=0;i<2;i++){

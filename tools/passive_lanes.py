@@ -32,8 +32,9 @@ def main():
         geometry=json.loads((ENG/'content/geometry.json').read_bytes())
         recorded=[];cursor=[0,0];slow=[];regular=0
         for seconds in range(2,601,2):
-            batch=h.step_ticks(worlds,120,mask=33)
-            assert all(w.tick==seconds*60 for w in worlds) and not batch.dropped,(seconds,batch.dropped,[w.tick for w in worlds])
+            until=h.ticks_for_ms(seconds*1000)
+            batch=h.step_ticks(worlds,until-worlds[0].tick,mask=33)
+            assert all(w.tick==until for w in worlds) and not batch.dropped,(seconds,batch.dropped,[w.tick for w in worlds])
             regular+=batch.dropped
             if seconds%30:continue
             # An intentionally very late frame read uses its own consumer
