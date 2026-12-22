@@ -14,6 +14,8 @@ mod lanes;
 mod objectives;
 pub use lanes::Summary;
 mod catalog;
+#[cfg(test)]
+mod champion_catalog_test;
 mod definitions;
 mod item_contracts;
 mod item_runtime;
@@ -64,6 +66,8 @@ mod proof;
 pub use proof::{TraceDigest, TraceLog};
 mod replay;
 pub mod resolution;
+mod roster;
+pub use roster::{Champion, DEFAULT_ROSTER, Roster, SEATS, TEAM_SIZE};
 mod rules;
 mod scenes;
 mod settle;

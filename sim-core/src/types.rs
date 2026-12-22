@@ -1,3 +1,4 @@
+use crate::{Champion, DEFAULT_ROSTER, Roster, SEATS, TEAM_SIZE};
 use serde::{Deserialize, Serialize};
 use std::ops::{Add, Mul, Sub};
 
@@ -9,7 +10,6 @@ pub struct ScoreView {
     pub cs: u32,
     pub items: [u16; 6],
 }
-pub const SEATS: usize = 10;
 pub const HALF: f64 = 7425.;
 
 #[derive(Clone, Copy, Debug, PartialEq, Default, Serialize, Deserialize)]
@@ -105,7 +105,11 @@ pub enum Team {
 }
 impl Team {
     pub fn of(seat: u8) -> Self {
-        if seat < 5 { Self::Blue } else { Self::Red }
+        if usize::from(seat) < TEAM_SIZE {
+            Self::Blue
+        } else {
+            Self::Red
+        }
     }
     pub fn side(self) -> usize {
         self as usize
@@ -136,39 +140,6 @@ impl Slot {
     }
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum Champion {
-    Ashe,
-    Garen,
-    MasterYi,
-    Ahri,
-    Leona,
-    Ezreal,
-    Darius,
-    Vi,
-    Lux,
-    Morgana,
-}
-impl Champion {
-    pub const ALL: [Self; SEATS] = [
-        Self::Ashe,
-        Self::Garen,
-        Self::MasterYi,
-        Self::Ahri,
-        Self::Leona,
-        Self::Ezreal,
-        Self::Darius,
-        Self::Vi,
-        Self::Lux,
-        Self::Morgana,
-    ];
-    pub fn key(self) -> &'static str {
-        [
-            "ashe", "garen", "masteryi", "ahri", "leona", "ezreal", "darius", "vi", "lux",
-            "morgana",
-        ][self as usize]
-    }
-}
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum MapKind {
     Fixture,
     Rift,
@@ -179,7 +150,7 @@ pub enum MapKind {
 pub struct Config {
     pub seed: u64,
     pub map: MapKind,
-    pub roster: [Champion; SEATS],
+    pub roster: Roster,
     pub limit: u32,
 }
 impl Config {
@@ -187,7 +158,7 @@ impl Config {
         Self {
             seed,
             map: MapKind::Fixture,
-            roster: Champion::ALL,
+            roster: DEFAULT_ROSTER,
             limit: crate::HOUR_TICKS,
         }
     }

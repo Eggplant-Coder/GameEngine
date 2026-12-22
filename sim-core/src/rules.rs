@@ -11,12 +11,14 @@ impl General {
 }
 #[derive(Debug)]
 pub struct Rules {
-    pub champions: [ChampionDef; SEATS],
+    /// Stable wire-ID prefix, followed by unregistered stat rows sorted by key.
+    pub champions: Box<[ChampionDef]>,
     pub general: General,
     pub lane: LaneRules,
     pub jungle: JungleRules,
     pub objectives: ObjectiveRules,
-    pub kits: [Option<Kit>; SEATS],
+    /// Exactly one validated kit per playable ID. Does not include stats-only entries.
+    pub kits: Box<[Kit]>,
     pub items: std::collections::BTreeMap<u16, Item>,
     pub(crate) carve: effects::SharedStackRule,
     pub hash: [u8; 32],
@@ -26,8 +28,8 @@ pub fn read_catalog(bytes: &[u8]) -> Result<Catalog, Reject> {
     use bincode::Options;
     if bytes.len() < 48
         || bytes.len() > 64 * 1024 * 1024
-        || &bytes[..4] != b"LDB8"
-        || bytes[4..8] != 8u32.to_le_bytes()
+        || &bytes[..4] != b"LDB9"
+        || bytes[4..8] != 9u32.to_le_bytes()
         || bytes[8..12] != TICK_MS.to_le_bytes()
     {
         return Err(Reject::WrongVersion);
@@ -52,42 +54,54 @@ pub fn shared_rules() -> Arc<Rules> {
     static SHARED: OnceLock<Arc<Rules>> = OnceLock::new();
     SHARED
         .get_or_init(|| {
-            let Catalog {
-                champions,
-                general,
-                lane,
-                jungle,
-                objectives,
-                kits,
-                items,
-            } = read_catalog(PACK).expect("validated tables");
+            let catalog = read_catalog(PACK).expect("validated tables");
             let hash = *include_bytes!(concat!(env!("OUT_DIR"), "/rules.hash"));
-            for (c, def) in Champion::ALL.iter().zip(&champions) {
-                assert_eq!(c.key(), def.key)
-            }
-            let mut by_champ = std::array::from_fn(|_| None);
-            for kit in kits {
-                let index = champions.iter().position(|c| c.key == kit.key).unwrap();
-                by_champ[index] = Some(kit);
-            }
-            Arc::new(Rules {
-                kits: by_champ,
-                carve: effects::SharedStackRule::carve(&items),
-                items: items.into_iter().map(|item| (item.id, item)).collect(),
-                champions,
-                general,
-                lane,
-                jungle,
-                objectives,
-                hash,
-            })
+            Arc::new(Rules::from_validated(catalog, hash))
         })
         .clone()
 }
 impl Rules {
+    // Resolve JSON keys only at load time. The simulation keeps constant-time
+    // array indexing, regardless of file order or the number of reserve rows.
+    pub(crate) fn from_validated(catalog: Catalog, hash: [u8; 32]) -> Self {
+        let Catalog {
+            mut champions,
+            general,
+            lane,
+            jungle,
+            objectives,
+            mut kits,
+            items,
+        } = catalog;
+        let id = |key: &str| Champion::from_key(key).map_or(Champion::COUNT, |c| c as usize);
+        champions
+            .sort_unstable_by(|a, b| id(&a.key).cmp(&id(&b.key)).then_with(|| a.key.cmp(&b.key)));
+        kits.sort_unstable_by_key(|kit| id(&kit.key));
+        Self {
+            champions: champions.into_boxed_slice(),
+            kits: kits.into_boxed_slice(),
+            carve: effects::SharedStackRule::carve(&items),
+            items: items.into_iter().map(|item| (item.id, item)).collect(),
+            general,
+            lane,
+            jungle,
+            objectives,
+            hash,
+        }
+    }
+    pub fn champion_by_key(&self, key: &str) -> Option<&ChampionDef> {
+        if let Some(id) = Champion::from_key(key) {
+            return self.champions.get(id as usize);
+        }
+        let extra = &self.champions[Champion::COUNT..];
+        extra
+            .binary_search_by(|entry| entry.key.as_str().cmp(key))
+            .ok()
+            .map(|i| &extra[i])
+    }
     pub fn spell(&self, c: Champion, slot: Slot) -> Option<&Ability> {
-        self.kits[c as usize]
-            .as_ref()
+        self.kits
+            .get(c as usize)
             .map(|k| &k.spells[slot.index() + 1])
     }
     pub(crate) fn spin_recast_tick(&self, spin: &state::Spin) -> u32 {
@@ -95,10 +109,7 @@ impl Rules {
         spin.start + at(e.stat("recast", spin.rank))
     }
     pub fn passive(&self, c: Champion) -> &Ability {
-        &self.kits[c as usize]
-            .as_ref()
-            .expect("published kit")
-            .spells[0]
+        &self.kits[c as usize].spells[0]
     }
 }
 fn ranked(values: &[f64], rank: u8) -> f64 {

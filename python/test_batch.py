@@ -8,6 +8,28 @@ class BatchTests(unittest.TestCase):
         self.service=Host(threads=3)
     def tearDown(self):
         self.service.close()
+    def test_roster_uses_registered_ids_without_changing_the_ten_seats(self):
+        h=self.service
+        registry=h.info['champions']
+        self.assertEqual(registry,[name.replace('_','') for name in SCHEMA['champions']])
+        self.assertGreaterEqual(h.info['catalog_size'],len(registry))
+        ids=[registry.index(name) for name in h.info['roster']]
+        self.assertEqual(len(ids),10)
+        world=h.create(7001)[0]
+        frame=h.observe([world])
+        # The opposing five may be hidden. Read each team's own half.
+        def lineup(batch):
+            return [int(batch.teams[0,i//5]['tab_champions'][i]) for i in range(10)]
+        self.assertEqual(lineup(frame),ids)
+        picks=[registry[-1]]*10
+        h.reset(world,7002,roster=picks)
+        after=h.observe([world])
+        self.assertEqual(after.seats.shape,(1,10))
+        self.assertEqual(lineup(after),[len(registry)-1]*10)
+        for bad in [ids[:-1],ids+[0],[len(registry)]+ids[1:]]:
+            with self.assertRaises(ValueError):
+                h.create(7003,roster=bad)
+
     def test_twenty_and_ten(self):
         h=self.service
         worlds=h.create(range(7001,7021))

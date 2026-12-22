@@ -10,7 +10,7 @@ enum Request {
     Create {
         seed: u64,
         map: MapKind,
-        roster: Option<[Champion; SEATS]>,
+        roster: Option<Roster>,
         limit: Option<u32>,
     },
     Reset {
@@ -76,7 +76,7 @@ impl Session {
         use Request::*;
         Ok(match r {
             Describe => {
-                json!({"version":2,"tick_ms":TICK_MS,"rules":shared_rules().hash,"seats":SEATS,"roster":Champion::ALL})
+                json!({"version":2,"tick_ms":TICK_MS,"rules":shared_rules().hash,"seats":SEATS,"roster":DEFAULT_ROSTER,"champions":Champion::ALL,"catalog_size":shared_rules().champions.len()})
             }
             Create {
                 seed,
@@ -90,7 +90,7 @@ impl Session {
                 let cfg = Config {
                     seed,
                     map,
-                    roster: roster.unwrap_or(Champion::ALL),
+                    roster: roster.unwrap_or(DEFAULT_ROSTER),
                     limit: limit.unwrap_or(HOUR_TICKS),
                 };
                 json!({"route":self.host.create(cfg)?})

@@ -236,7 +236,8 @@ impl Task {
     }
 }
 fn config(b: &[u8]) -> Result<Config, u32> {
-    if b.len() != 24 || b[23] != 0 || b[12] > 3 {
+    const ROSTER_END: usize = 13 + SEATS;
+    if b.len() != ROSTER_END + 1 || b[ROSTER_END] != 0 || b[12] > 3 {
         return Err(21);
     }
     let mut c = Config::rift(u64_at(b, 0));
@@ -247,8 +248,8 @@ fn config(b: &[u8]) -> Result<Config, u32> {
         MapKind::Barrage,
     ][b[12] as usize];
     c.limit = u32_at(b, 8);
-    for (v, &k) in c.roster.iter_mut().zip(&b[13..23]) {
-        *v = *Champion::ALL.get(k as usize).ok_or(21u32)?
+    for (v, &k) in c.roster.iter_mut().zip(&b[13..ROSTER_END]) {
+        *v = Champion::from_id(k).ok_or(21u32)?
     }
     Ok(c)
 }
@@ -491,7 +492,7 @@ impl Service {
             }
             let meta = serde_json::json!({"pid":std::process::id(),"tick_ms":TICK_MS,"max_future_ticks":MAX_FUTURE,"workers":self.workers,"seats":SEATS,
                 "max_worlds":MAX_WORLDS,"rules_tables":1,"geometry_tables":1,"max_payload":MAX_BYTES,"max_commands":4096,
-                "map":rift().geo.version,"rules_bytes":PACK.len()});
+                "map":rift().geo.version,"rules_bytes":PACK.len(),"roster":DEFAULT_ROSTER,"champions":Champion::ALL,"catalog_size":shared_rules().champions.len()});
             return wrap(&serde_json::to_vec(&meta).unwrap());
         }
         let host = &mut self.scheduler.host;

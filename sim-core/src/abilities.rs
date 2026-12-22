@@ -500,7 +500,7 @@ impl World {
                         }
                     }
                     if h.q_until > 0 && h.q_until == t {
-                        let d = &self.rules.champions[0];
+                        let d = &self.rules.champions[h.champion as usize];
                         u.attack_speed = d.base_as
                             + d.as_ratio
                                 * (self.rules.general.growth(h.level) * d.as_up + h.item_as);

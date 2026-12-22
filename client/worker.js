@@ -80,7 +80,7 @@ function start(msg){
     const sides=['Blue','Red'].map(team=>new PlayerSeats(config,team,controlled));
     const pressure=['Barrage','Teamfight'].includes(msg.scenario);
     if(pressure)controlled=0;
-    const roster=msg.lineup?.map(i=>game.description.roster[i]);
+    const roster=msg.lineup?.map(i=>game.description.champions[i]);
     game.start(seed,pressure?null:sides,{record:true,roster,map:pressure?msg.scenario:'Rift'})
   }
   paused=!!msg.paused;

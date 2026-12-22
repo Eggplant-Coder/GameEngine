@@ -39,7 +39,7 @@ fn primary_and_restored_state_agree_with_checkpoint() {
         expected: Some(hash),
         winner: None,
         version: 2,
-        roster: Some(Champion::ALL),
+        roster: Some(DEFAULT_ROSTER),
         rules: Some(shared_rules().hash),
     };
     let mut w = World::new(Route::new(4, 1), Config::rift(731)).unwrap();

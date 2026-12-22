@@ -28,6 +28,10 @@ function run(obj){
 }
 const results=[];
 const call=obj=>{const res=run(obj);results.push(res);return res};
+const registry=call({op:'describe'});
+assert.equal(registry.roster.length,10);
+assert.equal(registry.seats,10);
+assert(registry.roster.every(name=>registry.champions.includes(name)));
 const a=call({op:'create',seed:7001,map:'Fixture'}).route;
 const b=call({op:'create',seed:7002,map:'Fixture'}).route;
 const start=[],dest=[];
@@ -102,5 +106,10 @@ const read=file=>readFileSync(new URL(file,maps));
 const nav=read('rift-nav.bin'),metadata=JSON.parse(read('rift-nav.json'));
 assert.equal(createHash('sha256').update(nav).digest('hex'),metadata.output.sha256);
 const stats=JSON.parse(readFileSync(new URL('content/champions.json',engine)));
-for(const [i,d] of distances.entries())assert(Math.abs(d/walkSeconds-stats[i].ms)<1e-6,'movement rate '+stats[i].key);
+assert.equal(registry.catalog_size,stats.length);
+const byKey=new Map(stats.map(row=>[row.key,row]));
+for(const [i,d] of distances.entries()){
+ const hero=byKey.get(registry.roster[i].toLowerCase());
+ assert(Math.abs(d/walkSeconds-hero.ms)<1e-6,'movement rate '+hero.key);
+}
 console.log('Verified ten movement rates against the local champion catalog');

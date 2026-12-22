@@ -1,5 +1,5 @@
 //! Checked little-endian LDB1 reader for the audited reference tables.
-// LDB1 is a frozen parser fixture. The game only loads LDB8.
+// LDB1 is a frozen parser fixture. The game only loads LDB9.
 const FIXTURE_RATE: u32 = 60;
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};

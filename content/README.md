@@ -6,7 +6,7 @@
 
 | 檔案 | 使用方式 | 單位與查核點 |
 | --- | --- | --- |
-| [champions.json](champions.json) | 10 席初始英雄定義，順序需等同 Champion 列舉 | HP、魔力、防禦、普攻傷害、每 5 秒回復。ms 是每秒地圖移動距離，base_as 是每秒攻擊次數，windup 是攻擊週期的比例 |
+| [champions.json](champions.json) | 以 `key` 識別的英雄基礎數值，筆數獨立於對局席位數 | HP、魔力、防禦、普攻傷害、每 5 秒回復。ms 是每秒地圖移動距離，base_as 是每秒攻擊次數，windup 是攻擊週期的比例 |
 | [abilities.json](abilities.json) | 各英雄依被動、Q、W、E、R 儲存。program 指定傳遞方式與目標群，新增的效果規則見 effects | cost 為魔力，cd 和 cast 為秒，width 是全寬，radius 是半徑，angle 為度，速度為每秒地圖單位。ad、bonus_ad、ap 分別乘總物攻、額外物攻、魔攻 |
 | [items.json](items.json) | 道具 ID、價格、售價、直接材料、互斥群組、數值 | 金錢保留小數。遞迴折抵較低階材料。屬性百分比 0.1 代表 10% |
 | [general.json](general.json) | 升級、回城、被動收益、擊殺、復活與泉水 | `passive_from_ms`、`passive_every_ms`、`recall_ms`、`kill_window_ms` 用毫秒。`death` 與 `homeguard` 內的時間用秒 |
@@ -18,9 +18,28 @@
 
 原始數值採用英文 [LoL Wiki](https://wiki.leagueoflegends.com/en-us/Ashe) 的 PC 召喚峽谷資料。來源欄位保留 URL、頁面 ID、修訂、擷取日、模式與區段。建置產生的 `play/version.json` 彙整頁面修訂與每份 JSON 的 SHA-256。跨頁修訂並非 Riot 單一伺服器版本。模型、地形的版本號只代表素材。
 
+## 英雄資料庫與陣容
+
+| 內容 | 來源 | 數量與用途 |
+| --- | --- | --- |
+| 英雄數值資料 | [champions.json](champions.json) | 可變長度，包含尚未完成技能的英雄。Rust 可用 `shared_rules().champion_by_key(key)` 查閱。 |
+| 可玩英雄 | [roster.rs](../sim-core/src/roster.rs) 的 `Champion::ALL`、[schema.json](../protocol/schema.json) 的 `champions`、[abilities.json](abilities.json) | 每個登錄 ID 需要一列數值和完整的 P、Q、W、E、R。英雄和技能依 `key` 配對，可以使用不同順序。 |
+| 預設陣容 | [roster.rs](../sim-core/src/roster.rs) 的 `DEFAULT_ROSTER` | 十個英雄選擇，藍紅各五席。`paired` 只會互換同分路的預設席位。 |
+| 單局陣容 | `Config.roster` | 固定 `[Champion; SEATS]`。可用同一英雄填多個席位。陣容位置決定隊伍，英雄 ID 決定數值與技能。 |
+
+### 先收錄數值
+
+把完整的 `ChampionDef` 資料列加入 [champions.json](champions.json)，使用唯一、小寫英數或底線組成的 `key`，並附上現有格式要求的來源。執行 `.\run.ps1 release` 後，這筆資料會進入共用的 LDB9 規則包。尚未登錄的資料列不要求技能或模型，也不會出現在可選陣容和瀏覽器的可玩英雄表。新增數值仍會改變規則雜湊，舊回放須使用原本的規則版本。
+
+### 開放上場
+
+1. 在 `champions!` 和協定 `champions` 的末尾加入同一英雄。既有順序固定，原生通訊以一個位元組表示可玩 ID。協定名稱去除底線後須與 Rust 名稱相同，轉小寫後須與數值表的 `key` 相同。例如 `Master_Yi`、`MasterYi`、`masteryi`。
+2. 補上技能組、被動與必要的 Rust 行為和驗證，再補齊該英雄的選取高度、模型、顯示設定、圖示、技能文字及覆蓋說明。建置會核對可玩名錄和技能表、拒絕重複或缺少的綁定。
+3. 重建原生版與 WebAssembly。選角頁仍使用預設十人，若要讓新英雄預設上場才修改 `DEFAULT_ROSTER`。使用 Host 指定十人名單時可以選任何已登錄的英雄。
+
 ## 效果定義
 
-LDB8 將 [SpellDefinition、ItemDefinition](../sim-core/src/catalog.rs) 與 [EffectDefinition、BasicEffect](../sim-core/src/definitions.rs) 編入同一份資料包。可在 [abilities.json](abilities.json) 搜尋 `Tormented Shadow`、`Light Binding`、`Hemorrhage`，或在 [items.json](items.json) 搜尋 `2003`、`3071`、`6653`。編輯後執行 `.\run.ps1 release`，舊快照與舊規則回放不沿用。
+LDB9 將 [SpellDefinition、ItemDefinition](../sim-core/src/catalog.rs) 與 [EffectDefinition、BasicEffect](../sim-core/src/definitions.rs) 編入同一份資料包。可在 [abilities.json](abilities.json) 搜尋 `Tormented Shadow`、`Light Binding`、`Hemorrhage`，或在 [items.json](items.json) 搜尋 `2003`、`3071`、`6653`。編輯後執行 `.\run.ps1 release`，舊快照與舊規則回放不沿用。
 
 | 參數 | 意義 |
 |---|---|
@@ -81,7 +100,7 @@ LDB8 將 [SpellDefinition、ItemDefinition](../sim-core/src/catalog.rs) 與 [Eff
 
 一般規則請使用分組。`Minion` 包含 Melee、Caster、Siege、Super，`Structure` 包含 Turret、Inhibitor、Nexus。要限縮到特定物件時可以直接寫子類。例如 `["Siege", "Structure"]` 只涵蓋砲車與所有建築。各項取聯集。
 
-在 [catalog.rs](../sim-core/src/catalog.rs) 的 `unit_kinds!` 為每種物件指定一個分組。新增成員後，使用該分組的技能會自動納入它，單獨列舉子類的規則則維持原範圍。建置會核對 [通訊協定](../protocol/schema.json) 的類型順序，並匯出相同的分組給前端。LDB8 儲存展開後的子類清單，載入時轉成位元遮罩。
+在 [catalog.rs](../sim-core/src/catalog.rs) 的 `unit_kinds!` 為每種物件指定一個分組。新增成員後，使用該分組的技能會自動納入它，單獨列舉子類的規則則維持原範圍。建置會核對 [通訊協定](../protocol/schema.json) 的類型順序，並匯出相同的分組給前端。LDB9 儲存展開後的子類清單，載入時轉成位元遮罩。
 
 清單只管施法時點選的主要目標。投射物碰撞、範圍效果、彈跳及普攻各自保留原有判定。重建資料包後才會套用這份清單。
 
@@ -122,7 +141,7 @@ LDB8 將 [SpellDefinition、ItemDefinition](../sim-core/src/catalog.rs) 與 [Eff
 2. 調整技能效果時先查看 `program`。直線、去回、光束、區域、定時圓形、護盾、強化普攻及瞬移可沿用既有處理。被動、特殊狀態、位移和指定英雄特例可能需要新增 Rust 程式。
 3. 在引擎倉庫根目錄執行 `.\run.ps1 release`。資料編譯器會拒絕不合法的 ID、修訂、配方、超出階級數量和多種必要效果欄位缺漏。它不會自動上網更改數值。
 
-目前 `play/rules.ldb` 使用 LDB8。起始 4 bytes 為 LDB8，後接版本、tick_ms、payloadBytes 三個 u32，再接 32 bytes 的內容 SHA-256。負載使用 [Rust 型別定義](../sim-core/src/catalog.rs) 經 bincode 1 的固定寬度小端序格式儲存。主機啟動時只反序列化一次並建立索引。英雄、技能和野怪用陣列，道具用有序索引。沒有把 Rust 指標或 struct padding 寫入檔案。較早的 [LDB1 艾希樣本](ashe.ldb) 仍有讀取驗證，正式 W 的數值來自 LDB8。
+目前 `play/rules.ldb` 使用 LDB9。起始 4 bytes 為 LDB9，後接版本、tick_ms、payloadBytes 三個 u32，再接 32 bytes 的內容 SHA-256。負載使用 [Rust 型別定義](../sim-core/src/catalog.rs) 經 bincode 1 的固定寬度小端序格式儲存。主機啟動時只反序列化一次並建立索引。英雄、技能和野怪用陣列，道具用有序索引。沒有把 Rust 指標或 struct padding 寫入檔案。較早的 [LDB1 艾希樣本](ashe.ldb) 仍有讀取驗證，正式 W 的數值來自 LDB9。
 
 ## 明確差異
 

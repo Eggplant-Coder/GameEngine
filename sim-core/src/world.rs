@@ -27,7 +27,7 @@ impl World {
         let rules = shared_rules();
         match cfg.map {
             MapKind::Barrage => cfg.roster = [Champion::Ashe; SEATS],
-            MapKind::Teamfight => cfg.roster = Champion::ALL,
+            MapKind::Teamfight => cfg.roster = DEFAULT_ROSTER,
             _ => {}
         }
         let s = match cfg.map {

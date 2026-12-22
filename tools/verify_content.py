@@ -16,7 +16,8 @@ def verify():
     tables=json.loads((PLAY/'data.js').read_text('utf8').split('=',1)[1].strip().removesuffix(';'))
     assert set(tables['unit_groups'])==set(load(ENGINE/'protocol/schema.json')['units'])
     for name in v['content']:
-        assert tables[Path(name).stem]==load(ENGINE/'content'/name),name
+        if name not in ('champions.json','abilities.json'):
+            assert tables[Path(name).stem]==load(ENGINE/'content'/name),name
     assert tables['tick_ms']==v['tick_ms']==33
     assert tables['kernel_sha256']==v['wasm']
     assert tables['controller_sha256']==v['controller']
@@ -48,7 +49,7 @@ def verify():
         assert sha(unpacked)==stamp['sha256']==sha(src.read_bytes()),key
     ldb=(PLAY/'rules.ldb').read_bytes()
     magic,ver,tick_ms,n,digest=struct.unpack_from('<4sIII32s',ldb)
-    assert (magic,ver,tick_ms,n)==(b'LDB8',8,v['tick_ms'],len(ldb)-48)
+    assert (magic,ver,tick_ms,n)==(b'LDB9',9,v['tick_ms'],len(ldb)-48)
     assert hashlib.sha256(ldb[48:]).digest()==digest and sha(ldb)==v['ldb']
     wiki=v['wiki']
     for url,meta in wiki.items():
@@ -56,7 +57,16 @@ def verify():
         assert meta['page_id']>0 and meta['revision']>0 and meta['mode']=='SR'
     content=ENGINE/'content'
     abilities,items,heroes=(load(content/(key+'.json')) for key in ('abilities','items','champions'))
-    assert len(heroes)==10 and [h['key']for h in heroes]==[c['key']for c in abilities]
+    keys=[name.replace('_','').lower() for name in load(ENGINE/'protocol/schema.json')['champions']]
+    stats={h['key']:h for h in heroes}
+    kits={row['key']:row for row in abilities}
+    assert len(stats)==len(heroes) and len(kits)==len(abilities) and set(keys)==set(kits)
+    assert tables['champions']==[stats[k] for k in keys]
+    assert tables['abilities']==[kits[k] for k in keys]
+    roster=tables['default_roster']
+    assert len(roster)==v['seats']==10 and all(0<=i<len(keys) for i in roster)
+    assert [keys[i] for i in roster]==[s.lower() for s in v['roster']]
+    assert [s.lower() for s in v['champions']]==keys and v['catalog_size']==len(heroes)
     assert all(len(c['spells'])==5 for c in abilities)
     effects=0
     for kit in abilities:
@@ -83,7 +93,7 @@ def verify():
             assert all(e['basic_effects'] for e in bindings),item['id']
         assert all(k in by_id and by_id[k]['cost']<item['cost'] for k in item['recipe'])
         assert sum(by_id[k]['cost']for k in item['recipe'])<=item['cost']
-    result=dict(models=len(models),champions=len(heroes),items=len(items),abilities=sum(len(c['spells']) for c in abilities),
+    result=dict(models=len(models),champions=len(keys),catalog_size=len(heroes),items=len(items),abilities=sum(len(c['spells']) for c in abilities),
          special_items=specials,item_effects=item_effects,companion_effects=len(tables['jungle']['companion_effects']),
          spell_effects=effects,sources=len(wiki),tables_bytes=len(ldb),map=v['map'],rules=v['rules'],wasm=v['wasm'])
     return result

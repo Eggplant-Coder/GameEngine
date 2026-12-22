@@ -11,6 +11,9 @@ mod definitions;
 #[path = "src/item_contracts.rs"]
 mod item_contracts;
 #[allow(dead_code)]
+#[path = "src/roster.rs"]
+mod roster;
+#[allow(dead_code)]
 #[path = "src/spell_contracts.rs"]
 mod spell_contracts;
 use sha2::{Digest, Sha256};
@@ -62,8 +65,8 @@ fn main() {
     }
     let bytes = bincode::serialize(&tables).unwrap();
     let mut out = Vec::new();
-    out.extend(b"LDB8");
-    out.extend(8u32.to_le_bytes());
+    out.extend(b"LDB9");
+    out.extend(9u32.to_le_bytes());
     out.extend(clock::TICK_MS.to_le_bytes());
     out.extend((bytes.len() as u32).to_le_bytes());
     out.extend(Sha256::digest(&bytes));
@@ -71,6 +74,31 @@ fn main() {
     let dir = PathBuf::from(env::var_os("OUT_DIR").unwrap());
     let protocol: serde_json::Value =
         serde_json::from_slice(&content("../protocol/schema.json")).unwrap();
+    let names = protocol["champions"]
+        .as_array()
+        .expect("champion ID registry");
+    let canonical: Vec<_> = names
+        .iter()
+        .map(|name| name.as_str().expect("champion name").replace('_', ""))
+        .collect();
+    assert_eq!(
+        serde_json::to_value(roster::Champion::ALL).unwrap(),
+        serde_json::json!(canonical),
+        "playable IDs must match the binary protocol, including order"
+    );
+    for (id, name) in roster::Champion::ALL.iter().zip(&canonical) {
+        assert_eq!(
+            id.key(),
+            name.to_ascii_lowercase(),
+            "champion keys must match protocol names"
+        );
+    }
+    let roster_ids = roster::DEFAULT_ROSTER.map(|id| id as u8);
+    fs::write(
+        dir.join("roster.json"),
+        serde_json::to_vec(&roster_ids).unwrap(),
+    )
+    .unwrap();
     assert_eq!(
         serde_json::to_value(catalog::Kind::ALL).unwrap(),
         protocol["units"],

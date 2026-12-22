@@ -267,6 +267,6 @@ fn every_p_q_w_e_r_has_an_effect_and_rejects_empty_payloads() {
             tested += 1;
         }
     }
-    assert_eq!(tested, 50);
+    assert_eq!(tested, Champion::COUNT * 5);
     assert!(c.valid());
 }

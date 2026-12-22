@@ -14,7 +14,7 @@ pub struct Check {
 #[derive(Deserialize)]
 pub struct Tape {
     pub seed: u64,
-    pub roster: Option<[Champion; SEATS]>,
+    pub roster: Option<Roster>,
     pub version: u32,
     pub rules: Option<[u8; 32]>,
     pub commands: Vec<Input>,

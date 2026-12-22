@@ -37,6 +37,8 @@ Windows 本機 5v5 模擬器。Rust 負責對局規則，瀏覽器以 Three.js �
 
 ### 英雄、技能與裝備
 
+[英雄資料庫與陣容](content/README.md#英雄資料庫與陣容)分開管理。可以先加入基礎數值，之後再接技能與美術。正式版目前可玩十位，每一局固定兩隊各五個席位。調整資料表的排列不影響英雄 ID。
+
 | 想調整的項目 | 檔案 | 找這些欄位 |
 | --- | --- | --- |
 | 基礎血量、物攻、雙防與成長 | [champions.json](content/champions.json) | 用 `key` 找英雄。基礎值為 `hp`、`ad`、`armor`、`mr`，成長值以 `_up` 結尾 |
@@ -124,7 +126,7 @@ with Host.published(threads=1) as host:
     print(world.tick, frame.seats[0, 0]["hp"])
 ```
 
-原生 API 預設沿用固定陣容。使用 `host.create([7001], roster="paired")` 或 `host.reset(world, 7001, roster="paired")` 可依各局種子的低 32 位分隊，結果與瀏覽器相同。也能直接傳入十席英雄清單。命令列規則對戰可在 `node reference/controller.cjs` 的參數後加 `--paired`。
+原生 API 的 `host.info['roster']` 是預設十人陣容，`host.info['champions']` 是全部可玩英雄，`host.info['catalog_size']` 包含僅有數值的資料列。使用 `host.create([7001], roster="paired")` 或 `host.reset(world, 7001, roster="paired")` 可依各局種子的低 32 位分隊，結果與瀏覽器相同。也能直接傳入十席英雄清單。命令列規則對戰可在 `node reference/controller.cjs` 的參數後加 `--paired`。
 
 ## 從 Git 建置
 

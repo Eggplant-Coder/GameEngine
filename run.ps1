@@ -61,6 +61,7 @@ try {
             Invoke-EngineTool node.exe reference/adapter-test.cjs
             Invoke-EngineTool node.exe reference/terrain.cjs
         }
+        Invoke-EnginePython tools/test_champion_catalog.py
         Invoke-EnginePython python/test_batch.py
         Invoke-EnginePython python/test_front.py
     }

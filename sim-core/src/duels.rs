@@ -462,27 +462,7 @@ fn multiple_claims_and_event_visibility() {
 
 pub(crate) fn install_test_catalog(w: &mut World, catalog: Catalog) {
     assert!(catalog.valid());
-    let mut kits = std::array::from_fn(|_| None);
-    for k in catalog.kits {
-        let index = catalog
-            .champions
-            .iter()
-            .position(|v| v.key == k.key)
-            .unwrap();
-        kits[index] = Some(k);
-    }
-    let r = Rules {
-        champions: catalog.champions,
-        general: catalog.general,
-        lane: catalog.lane,
-        jungle: catalog.jungle,
-        objectives: catalog.objectives,
-        kits,
-        carve: effects::SharedStackRule::carve(&catalog.items),
-        items: catalog.items.into_iter().map(|it| (it.id, it)).collect(),
-        hash: [1; 32],
-    };
-    w.rules = std::sync::Arc::new(r);
+    w.rules = std::sync::Arc::new(Rules::from_validated(catalog, [1; 32]));
 }
 #[test]
 fn live_volley_is_driven_by_typed_json_pack() {
@@ -587,7 +567,7 @@ fn tied_shared_barrier_arbitrates_all_holders_once() {
 // Symmetric inputs from outside, on, and just inside attack range. The first
 // actor in the update loop cannot donate an early attack to the second.
 #[test]
-fn equal_approach_crosses_range_on_the_same_tick_for_all_ten_champions() {
+fn equal_approach_crosses_range_on_the_same_tick_for_every_playable_champion() {
     for champion in Champion::ALL {
         let mut cfg = Config::fixture(7740);
         cfg.roster = [champion; SEATS];

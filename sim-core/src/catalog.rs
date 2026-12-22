@@ -121,7 +121,7 @@ impl Source {
 }
 #[derive(Debug, Serialize, Deserialize)]
 pub struct Catalog {
-    pub champions: [ChampionDef; 10],
+    pub champions: Vec<ChampionDef>,
     pub general: General,
     pub kits: Vec<Kit>,
     pub lane: LaneRules,
@@ -175,10 +175,10 @@ impl Catalog {
             && self.lane.wave_change[0] > self.lane.first_wave
             && valid_period(self.lane.wave_gap)
             && self.lane.wave_intervals.iter().copied().all(valid_period)
-            && self.kits.len() == self.champions.len()
+            && self.kits.len() == crate::roster::Champion::COUNT
             && self.kits.iter().all(|k| {
                 k.source.verified()
-                    && self.champions.iter().any(|c| c.key == k.key)
+                    && crate::roster::Champion::from_key(&k.key).is_some()
                     && k.spells.iter().enumerate().all(|(i, s)| s.valid(&k.key, i))
             })
             && crate::item_contracts::valid(&self.items, &self.jungle.companion_effects)
@@ -208,7 +208,11 @@ impl Catalog {
             && self.general.sources.values().all(Source::verified)
             && self.champions.iter().all(|c| {
                 c.source.verified()
-                    && keys.insert(&c.key)
+                    && !c.key.is_empty()
+                    && c.key
+                        .bytes()
+                        .all(|v| v.is_ascii_lowercase() || v.is_ascii_digit() || v == b'_')
+                    && keys.insert(c.key.as_str())
                     && c.range > 0.
                     && c.radius > 0.
                     && c.ms > 0.
@@ -216,6 +220,9 @@ impl Catalog {
                     && c.base_as > 0.
                     && (0.0..1.0).contains(&c.windup)
             })
+            && crate::roster::Champion::ALL
+                .iter()
+                .all(|id| keys.contains(id.key()))
     }
 }
 #[derive(Debug, Serialize, Deserialize)]
@@ -328,7 +335,7 @@ unit_kinds! {
     Summon => Summon,
 }
 
-/// JSON accepts groups and individual kinds. LDB8 stores concrete kinds only.
+/// JSON accepts groups and individual kinds. LDB9 stores concrete kinds only.
 #[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]
 pub struct TargetKinds(u32);
 const _: () = assert!(Kind::ALL.len() <= u32::BITS as usize);

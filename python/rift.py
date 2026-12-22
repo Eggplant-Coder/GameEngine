@@ -115,11 +115,13 @@ def paired_roster(seed):
     mask=(x*13)&31
     return [(i+5)%10 if mask & (1<<(i%5)) else i for i in range(10)]
 
-def _config(seed,limit,map_name,roster):
+def _config(seed,limit,map_name,roster,defaults):
     if isinstance(roster,str) and roster=='paired':
-        roster=paired_roster(seed)
+        roster=[defaults[i] for i in paired_roster(seed)]
     # JSON replays use Rust enum names (MasterYi), wire schema uses Master_Yi.
-    champions=range(10) if roster is None else [CHAMPION_INDEX[v] if isinstance(v,str) else v for v in roster]
+    champions=defaults if roster is None else [CHAMPION_INDEX.get(v,-1) if isinstance(v,str) else v for v in roster]
+    if len(champions)!=len(defaults) or any(not isinstance(v,(int,np.integer)) or not 0<=v<len(SCHEMA['champions']) for v in champions):
+        raise ValueError("roster requires ten registered champion IDs")
     return PACK['config'].pack(seed,limit,{'Rift':1,'Fixture':0,'Teamfight':2,'Barrage':3}[map_name],*champions,0)
 
 class Host:
@@ -150,6 +152,10 @@ class Host:
         self.pid=self._proc.pid
         try:
             self.info=json.loads(self._request('hello',0)['bytes'].tobytes())
+            names=[name.replace('_','') for name in SCHEMA['champions']]
+            if self.info.get('champions')!=names or len(self.info.get('roster',()))!=10:
+                raise EngineError("incompatible champion registry or roster")
+            self.default_roster=tuple(CHAMPION_INDEX[name] for name in self.info['roster'])
             self._tick_ms=int(self.info['tick_ms'])
             if self._tick_ms<=0:raise EngineError("invalid engine clock")
         except Exception:
@@ -228,14 +234,14 @@ class Host:
     def create(self,seeds,*,limit_ms=3_600_000,map_name='Rift',roster=None):
         if isinstance(seeds,int):seeds=[seeds]
         seeds=list(seeds)
-        configs=b''.join(_config(s,self.ticks_for_ms(limit_ms),map_name,roster) for s in seeds)
+        configs=b''.join(_config(s,self.ticks_for_ms(limit_ms),map_name,roster,self.default_roster) for s in seeds)
         return [self._world(r) for r in self._request('create',len(seeds),config=configs)['results']]
     def _one(self,op,w,param=0,after=None,**more):
         self._check(w)
         return self._request(op,1,tasks=w._task(steps=param,after=after),**more)
     def pause(self,w,paused=True):self._one('pause',w,int(paused))
     def reset(self,w,seed,*,limit_ms=3_600_000,map_name='Rift',roster=None):
-        row=self._one('reset',w,config=_config(seed,self.ticks_for_ms(limit_ms),map_name,roster))['results'][0]
+        row=self._one('reset',w,config=_config(seed,self.ticks_for_ms(limit_ms),map_name,roster,self.default_roster))['results'][0]
         w.generation=int(row['generation'])
         w._tick=0;w.winner=None;w.truncated=False;w.epoch=[1]*10;w.seq=[0]*10;w.after=[0,0]
     def transfer(self,w,seat):

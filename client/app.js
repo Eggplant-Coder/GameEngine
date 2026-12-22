@@ -103,11 +103,12 @@
    const previous=ui.lineup;
    do{
      matchSeed=seed;
-     ui.lineup=fixedTeams?RiftHUD.champions:pairedRoster(seed).map(i=>RiftHUD.champions[i]);
+     ui.lineup=fixedTeams?RiftHUD.defaultLineup.slice():pairedRoster(seed).map(i=>RiftHUD.defaultLineup[i]);
      if(!reroll||fixedTeams||ui.lineup.some((h,i)=>h!==previous[i]))break;
      seed=randomSeed();
    }while(true);
-   chosen=ui.lineup.indexOf(hero);
+   const sameHero=ui.lineup.indexOf(hero);
+   if(sameHero>=0)chosen=sameHero;
  }
  function lobby(seed,reroll=false){
    draft(seed,reroll);
@@ -121,7 +122,7 @@
    if(!prepared||live)return;
    if(tape){
      // Older recordings predate drafts and always used the original seats.
-     const roster=tape.roster?.map(key=>RiftHUD.champions.find(h=>h.key===key.toLowerCase()))??RiftHUD.champions;
+     const roster=tape.roster?.map(key=>RiftHUD.champions.find(h=>h.key===key.toLowerCase()))??RiftHUD.defaultLineup.slice();
      if(roster.length!==10||roster.some(h=>!h))throw Error('回放陣容無效');
      const seat=roster.indexOf(ui.lineup[chosen]);
      if(seat>=0)chosen=seat;

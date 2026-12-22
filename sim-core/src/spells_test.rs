@@ -54,7 +54,7 @@ fn basic(w: &mut World, a: EntityId, b: EntityId) {
     w.settle(vec![Impact::basic(a, b, 10.)]).unwrap()
 }
 #[test]
-fn typed_catalog_all_50_and_passive_slot_blocked() {
+fn typed_catalog_covers_registered_champions_and_passive_slot_blocked() {
     let mut w = game();
     for (i, champ) in Champion::ALL.iter().enumerate() {
         assert!(w.rules.passive(*champ).name.len() >= 3);
@@ -740,13 +740,20 @@ fn every_rank_checks_input_resource_release_and_replay() {
     let mut active = 0;
     let mut passive = 0;
     let mut paid = 0;
-    for (i, &champ) in Champion::ALL.iter().enumerate() {
+    for champ in Champion::ALL {
+        // Preserve the original lane fixtures. New picks can reuse a seat.
+        let i = DEFAULT_ROSTER
+            .iter()
+            .position(|&pick| pick == champ)
+            .unwrap_or(0);
+        let mut cfg = Config::fixture(27);
+        cfg.roster[i] = champ;
         let seat = i as u8;
         for slot in Slot::ALL {
             let k = slot.index();
             let last = if slot == Slot::R { 3 } else { 5 };
             for rank in 1..=last {
-                let mut w = game();
+                let mut w = game_with_config(cfg);
                 let caster = at_pos(&mut w, seat, 0., 0.);
                 let foe = at_pos(&mut w, (seat + 5) % 10, 220., 0.);
                 let ally = at_pos(&mut w, seat / 5 * 5 + (seat + 1) % 5, 220., 100.);
@@ -909,7 +916,8 @@ fn every_rank_checks_input_resource_release_and_replay() {
             }
         }
     }
-    assert_eq!((active, passive), (175, 5));
+    assert_eq!(active + passive, Champion::COUNT * (5 + 5 + 5 + 3));
+    assert!(active >= 175 && passive >= 5);
     assert!(paid >= 100);
 }
 

@@ -9,10 +9,11 @@ REPORTS.mkdir(parents=True,exist_ok=True)
 
 def run(page):
     errors=opens(page,(ROOT/'峽谷對戰.html').as_uri()+'?measure=1&seed=27')
-    heroes=json.loads((ENGINE/'content'/'champions.json').read_bytes())
+    heroes=json.loads((ENGINE/'play'/'data.js').read_text('utf8').split('=',1)[1].strip().removesuffix(';'))
     report={'rules':json.loads((ENGINE/'play'/'version.json').read_bytes())['rules'],'seats':[]}
     # Seed 27 moves all ten champions to the opposite side.
-    lineup=paired_roster(27)
+    lineup=[heroes['default_roster'][i] for i in paired_roster(27)]
+    heroes=heroes['champions']
     for i,champion in enumerate(lineup):
         key=('w','q','e','q','w','q','q','e','q','q')[champion]
         page.locator(f'button[data-seat="{i}"]').click()

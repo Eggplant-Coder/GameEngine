@@ -459,7 +459,7 @@ const RiftView=(()=>{
         c.fillStyle=u.cast_pose?'#fce090':ally?'#9ce5f7':'#ff9967';
         c.fillRect(left,y+h+11,w*progress,3)
       }
-      const name=(RiftHUD.champions.find(h=>h.key===u.champion.toLowerCase())||RiftHUD.champions[u.seat]).cn;
+      const name=(RiftHUD.champions.find(h=>h.key===u.champion.toLowerCase())||RiftHUD.defaultLineup[u.seat]).cn;
       const state=u.effects.stunned>this.frame.tick?'暈眩':u.effects.rooted>this.frame.tick?'定身':u.effects.silenced>this.frame.tick?'沉默':'';
       c.font='bold 13px "Microsoft JhengHei", sans-serif';c.strokeStyle='#000d';c.lineWidth=3;c.lineJoin='round';
       const label=state||name;c.strokeText(label,p.x,y-7);c.fillStyle=state?'#ffde93':me?'#ffefbb':'#fcf9f2';c.fillText(label,p.x,y-7)

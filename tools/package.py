@@ -14,8 +14,25 @@ def encode(data):return base64.b64encode(data).decode()
 def store_text(path,text):
     buf=text.encode('utf8')
     if not path.is_file() or path.read_bytes()!=buf:path.write_bytes(buf)
+def playable_keys(names):
+    keys=[name.replace('_','').lower() for name in names]
+    if not keys or len(set(keys))!=len(keys):
+        raise ValueError("missing or duplicate playable ID")
+    return keys
+
+def playable_tables(stats,kits,names):
+    """Join by content key. Only registered champions need gameplay assets."""
+    ordered=playable_keys(names)
+    by_key={row['key']:row for row in stats}
+    by_kit={row['key']:row for row in kits}
+    if len(by_key)!=len(stats) or len(by_kit)!=len(kits):
+        raise ValueError('duplicate champion or ability key')
+    if set(ordered)!=set(by_kit) or not set(ordered)<=set(by_key):
+        raise ValueError('missing playable stats, missing kit or orphan kit')
+    return [by_key[k] for k in ordered],[by_kit[k] for k in ordered]
+
 def model_files():
-    for h in load(ENG/'content/champions.json'):yield h['key']+'-base'
+    for key in playable_keys(load(ENG/'protocol/schema.json')['champions']):yield key+'-base'
     for side in ['blue','red']:
         for k in ['melee','caster','siege','super']:yield side+'-'+k
     for k in ['blue','red','crab','gromp','krug','krugmini','krugminimini','murkwolf','murkwolfmini',
@@ -58,10 +75,13 @@ def main():
         if len(candidates)!=1:raise RuntimeError('Use tools/release.py to select matching unit groups')
         groups=candidates[0]
     tables['unit_groups']=load(groups)
+    names=load(ENG/'protocol/schema.json')['champions']
+    tables['champions'],tables['abilities']=playable_tables(tables['champions'],tables['abilities'],names)
+    tables['default_roster']=load(groups.with_name('roster.json'))
     # Same build output as the unit groups and native rules pack.
     with groups.with_name('rules.ldb').open('rb') as src:
         header=src.read(12)
-    if header[:4]!=b'LDB8':raise ValueError('Invalid rules pack')
+    if header[:4]!=b'LDB9':raise ValueError('Invalid rules pack')
     tables['tick_ms']=int.from_bytes(header[8:12],'little')
     tables['models']=records
     tables['champion_display']=load(SOURCE/'models/champion-display.json')

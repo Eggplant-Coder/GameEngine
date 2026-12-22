@@ -38,7 +38,13 @@ const RiftHUD=(()=>{
  ];
  const itemNames=['長劍','速度之靴','匕首','布甲','紅水晶','暴風之劍','十字鎬','狂戰士護脛','吸血鬼權杖','增幅典籍','爆裂魔杖','巨型魔棒','藍水晶','仙女護符','抗魔斗篷','鎖子甲','巨人腰帶','生命藥水','多蘭之劍','反曲弓','控制守衛','多蘭之戒','多蘭之盾','靈巧披風','無盡之刃','死亡之帽','黑色切割者','步履破壞者','殞落王者之劍','荊棘之甲','日炎聖盾','中婭沙漏','盧登回音','日輪的加冕','法師之靴','鍍板鋼蓋','水星之靴','愛歐尼亞之靴','嗜血者','海妖殺手','幻影之舞','星蝕','閃耀劍','疾風雛幼','踏苔蜥幼苗','焰爪小狼','淨蝕','燃燒寶石','海神之斧','荊棘之背心','斑比的熔渣','探索者護腕','失落之章','海克斯科技發電機','發光微粒','縛爐之斧','狂熱','考菲爾德的戰錘','三相之力','迅捷之羽','負極斗篷','惡魔法典','殘暴之力','多明尼克的問候','妖夢鬼刀','史特拉克手套','虛空之杖','黎安卓的折磨','自然之力','最後耳語','正午箭袋','掘道者','枯萎珠寶','幽魂面具','命定灰燼','翼月甲板'];
  const gear=new Map(RiftContent.items.map((it,i)=>[it.id,{...it,cn:itemNames[i]||it.name}]));
- const champs=RiftContent.champions.map((h,i)=>({...h,index:i,skin:url(h.key),cn:names[i],title:en[i],role:roles[i%5],passiveIcon:passiveIcons[i],icons:skills[i],skills:labels[i],kit:RiftContent.abilities[i].spells.slice(1)}));
+ const champs=RiftContent.champions.map((h,i)=>{
+   const kit=RiftContent.abilities[i].spells.slice(1);
+   return {...h,index:i,skin:url(h.key),cn:names[i]??h.key,title:en[i]??h.key.toUpperCase(),
+     passiveIcon:passiveIcons[i]??h.key,icons:skills[i]??kit.map(()=>h.key),
+     skills:labels[i]??kit.map(a=>a.name),kit};
+ });
+ const defaultLineup=RiftContent.default_roster.map(i=>champs[i]);
  const stats={hp:'生命',ad:'攻擊',ap:'魔攻',mr:'魔防',armor:'物防',mana:'魔力',haste:'技能加速',ms:'跑速',
    attack_speed:'攻速',lifesteal:'吸血',omnivamp:'全能吸血',crit:'暴擊',crit_bonus:'暴擊傷害',
    magic_pen:'魔法穿透',armor_pen:'物理穿透',pct_magic_pen:'魔法穿透',lethality:'物理致命',tenacity:'韌性',ms_percent:'跑速',mana_regen:'魔力回復',ap_ratio:'魔攻增幅'};
@@ -69,7 +75,7 @@ const RiftHUD=(()=>{
  const abilityTip=(i,j,rank=1)=>{
    const a=champs[i].kit[j];let k=rank-1;
    const val=x=>x[Math.min(x.length-1,Math.max(0,k))];
-   return `<b>${labels[i][j]}　[${'QWER'[j]}]</b><small>${a.target==='Passive'?'被動':val(a.cd)+' 秒　·　'+val(a.cost)+' 魔力'+(a.stats.range?'　·　射程 '+val(a.stats.range):'')}</small>${desc[i][j]}<span class="sub">${a.name}</span>`
+   return `<b>${champs[i].skills[j]}　[${'QWER'[j]}]</b><small>${a.target==='Passive'?'被動':val(a.cd)+' 秒　·　'+val(a.cost)+' 魔力'+(a.stats.range?'　·　射程 '+val(a.stats.range):'')}</small>${desc[i]?.[j]??''}<span class="sub">${a.name}</span>`
  };
  function tooltip(el,get){
    el.onmouseenter=e=>{
@@ -100,7 +106,7 @@ const RiftHUD=(()=>{
    constructor(view,input,seat){
      this.view=view;this.send=input;this.switch=seat;
      this.f=null;this.ready=0;this.name='';this.prevShop='';this.chosen=1055;this.sale=-1;this.filter=0;this.selected=null;
-     this.lineup=champs;
+     this.lineup=defaultLineup.slice();
      this.portraits=champs.map(v=>{const p=new Image();p.src=v.skin;return p});
      this.map=new Image();this.map.src='./client/assets/maps/rift-minimap.webp';
      this.mapCanvas=$('mini');this.mapCtx=this.mapCanvas.getContext('2d');
@@ -125,7 +131,7 @@ const RiftHUD=(()=>{
        for(const slot of [1,2,3,0,4]){
          const i=side*5+slot,h=this.lineup[i],row=document.createElement('button');
          row.className='row';row.dataset.seat=i;row.dataset.champion=h.key;
-         row.innerHTML=`<img src="${h.skin}" alt=""><span><b>${h.cn}</b><small>${h.role}</small></span><i>0${team.children.length}</i>`;
+         row.innerHTML=`<img src="${h.skin}" alt=""><span><b>${h.cn}</b><small>${roles[slot]}</small></span><i>0${team.children.length}</i>`;
          row.onclick=()=>select(i);team.append(row)
        }
      }
@@ -392,5 +398,5 @@ drawMap(){
      txt($('shopNote'),h.actions.shop?'左鍵雙擊或右鍵單擊道具即可購買':'回到我方召喚平台或死亡時才能交易')
    }
  }
- return {HUD,champions:champs,gear,failed,clock};
+ return {HUD,champions:champs,defaultLineup,gear,failed,clock};
 })();
