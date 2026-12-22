@@ -108,6 +108,8 @@ Windows 本機 5v5 模擬器。Rust 負責對局規則，瀏覽器以 Three.js �
 
 ## Python 介面
 
+[PlayerAdapter](player_adapter/README.md) 提供單局與多局的玩家視角、2D 座標選取及延遲操作。從倉庫根目錄使用 `from player_adapter import PlayerAdapter` 和 `from python.rift import Host`。已打包的原生主機與資料表放在 `play/`。
+
 [Host](python/rift.py) 管理原生程序，每個 World 獨立推進。`host.tick_ms` 為 33，`world.tick` 是下一個待執行的 Tick。`step_ticks` 每次推進 1～3,600 Tick，`observe` 只讀取狀態。範例推進 4 Tick，共 132 ms。詳見[席位、指令與觀測格式](protocol/README.md)。
 
 從 `python/` 目錄執行下例。席位 0 至 4 是藍隊，5 至 9 是紅隊。各隊依序為下路、上路、打野、中路、輔助。

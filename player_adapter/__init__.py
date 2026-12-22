@@ -1,0 +1,436 @@
+"""Trusted 2-D player input adapter for the local, synchronous Rift host."""
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+from dataclasses import dataclass
+from numbers import Real
+
+# Import the same Host module as the caller so BatchError has one identity.
+# Support both a standalone checkout and an engine nested in a workspace.
+if "." in __package__:
+    from ..python import rift as _rift
+else:
+    from python import rift as _rift
+
+__all__ = ("PlayerAdapter", "NONE", "BLUE", "RED", "ALL")
+NONE, BLUE, RED, ALL = 0, 31, 992, _rift.ALL
+
+ROLES = ("bot", "top", "jungle", "mid", "support")
+
+
+def _summoners(seat):
+    return ("Smite", "Flash") if seat in (2, 7) else ("Flash", "Heal")
+
+
+def _attack_target(seat, actor, visible):
+    # A committed windup may still be finishing after the player changes orders.
+    if seat["hp"] <= 0:
+        return None
+    if actor["locked_target"] != _rift.NA:
+        handle = int(actor["locked_target"]), int(actor["locked_generation"])
+        source = "windup"
+    elif seat["order"] == 4:  # sim-host encodes Order::Attack as 4
+        handle = int(seat["order_target"]), int(seat["order_generation"])
+        source = "order"
+    else:
+        return None
+    unit = visible.get(handle)
+    if unit is None or unit["hp"] <= 0 or not unit["can_target"]:
+        return None
+    return dict(source=source, kind=_name("units", unit["kind"]),
+                champion=_name("champions", unit["champion"]),
+                monster=_name("monsters", unit["monster"]),
+                **_numbers(unit, ("x", "y", "hp", "max_hp")))
+
+
+def _hud(seat, actor, visible, tick, index, tick_ms):
+    def remaining(end):
+        return max(0, int(end) - tick) * tick_ms / 1000
+
+    hud = _numbers(seat, (
+        "x", "y", "hp", "max_hp", "mana", "max_mana", "gold",
+        "ad", "bonus_ad", "ap", "armor", "mr", "attack_speed", "attack_range", "ms", "crit",
+    ))
+    for k in ("level", "kills", "deaths", "assists", "cs"):
+        hud[k] = int(seat[k])
+    need = float(seat["next_level_xp"])
+    hud.update(
+        champion=_name("champions", actor["champion"]),
+        xp_percent=min(100., max(0., 100 * float(seat["xp"]) / need)) if need > 0 else 100.,
+        attack_target=_attack_target(seat, actor, visible),
+        items=seat["items"].tolist(),
+        respawn_seconds=remaining(seat["respawn"]), recall_seconds=remaining(seat["recall"]),
+    )
+    hud.update(
+        skill_points=int(seat["skill_points"]), wards=int(seat["wards"]),
+        ranks=seat["rank"].tolist(),
+        cooldowns=[remaining(t) for t in seat["ready"]],
+        item_cooldowns=[remaining(t) for t in seat["item_ready"]],
+        ward_cooldown=remaining(seat["ward_ready"]),
+        summoners={key: dict(name=name, cooldown=remaining(seat[name.lower() + "_ready"]))
+                   for key, name in zip("DF", _summoners(index))},
+    )
+    if index in (2, 7):
+        hud["summoners"]["D"]["charges"] = int(seat["smites"])
+    return hud
+
+
+@dataclass(frozen=True)
+class _Selection:
+    groups: dict[str, str]
+    units: dict[str, float]
+    champions: tuple[float, ...]
+
+    @classmethod
+    def from_content(cls, content):
+        # Resolve names once, including Master_Yi in the wire schema vs masteryi in JSON.
+        try:
+            units = {k: row["selection_radius"] for k, row in content["selection"]["units"].items()}
+            heroes = {c["key"]: c["selection_radius"] for c in content["champions"]}
+            champions = tuple(heroes[name.lower().replace("_", "")] for name in _rift.SCHEMA["champions"])
+        except KeyError as exc:
+            raise ValueError("Rebuild play/ with the current selection data") from exc
+        if not all(type(r) in (int, float) and math.isfinite(r) and r > 0
+                   for r in (*units.values(), *champions)):
+            raise ValueError("Invalid selection radius in published data")
+        return cls(content["unit_groups"], units, champions)
+
+
+def _rules(host):
+    # Reuse the exact compiled group mapping and skill definitions used by the GUI.
+    version = json.loads((_rift.ROOT / "play/version.json").read_bytes())
+    data = (_rift.ROOT / "play/data.js").read_bytes()
+    if (_rift.SCHEMA.get("entity_identity") != "world_slot_generation"
+            or host.tick_ms != version["tick_ms"] or host.rules.hex() != version["rules"]
+            or hashlib.sha256(data).hexdigest() != version["browser_files"]["play/data.js"]):
+        raise ValueError("Adapter requires matching published engine and skill data")
+    content = json.loads(data.removeprefix(b"globalThis.RiftContent=").strip().removesuffix(b";"))
+    kits = {kit["key"]: kit["spells"][1:] for kit in content["abilities"]}
+    return _Selection.from_content(content), kits
+
+
+def _name(table, value):
+    return _rift.SCHEMA[table][int(value)] if value != _rift.NA else None
+
+
+def _numbers(row, fields):
+    return {k: float(row[k]) for k in fields}
+
+
+def _cast_pose(team, index, kit):
+    """Current visible animation and its public ground indicator, without timing."""
+    code = int(team["cast_slot"][index])
+    if not code:
+        return None
+    spell = kit[code - 1]
+    stats, shape = spell["stats"], spell.get("indicator")
+    pose = {"slot": "QWER"[code - 1], "indicator": None}
+    if shape == "ring":
+        pose["indicator"] = dict(shape=shape, inner_radius=stats["inner"][0],
+                                 radius=stats["radius"][0])
+    elif shape in ("cone", "line"):
+        # Only the public cone and beam show a directional footprint.
+        dx, dy = team["cast_facing"][2 * index:2 * index + 2].tolist()
+        if dx or dy:
+            if shape == "cone":
+                pose["indicator"] = dict(shape=shape, direction=[dx, dy],
+                                         radius=stats["radius"][0], angle_deg=stats["angle"][0])
+            else:
+                pose["indicator"] = dict(shape=shape, direction=[dx, dy],
+                                         length=stats["range"][0], width=2 * stats["radius"][0])
+    return pose
+
+
+def _point(value):
+    if (not isinstance(value, (tuple, list)) or len(value) != 2
+            or not all(isinstance(x, Real) and not isinstance(x, bool)
+                       and -7425 <= x <= 7425 and math.isfinite(x) for x in value)):
+        raise ValueError("point must be two finite world coordinates in [-7425, 7425]")
+    return tuple(map(float, value))
+
+
+def _pick(units, team, point, selection, aim="Enemy", kinds=None):
+    """Pick the nearest eligible center inside its world-space selection circle."""
+    best = target = None
+    for u in units:
+        ally = int(u["team"]) == team
+        if u["hp"] <= 0 or (aim == "Ally" and not ally) or (aim == "Enemy" and ally):
+            continue
+        if not ally and not u["can_target"]:
+            continue
+        kind = _name("units", u["kind"])
+        if kinds is not None and kind not in kinds and selection.groups[kind] not in kinds:
+            continue
+        if kind == "Hero":
+            radius = selection.champions[int(u["champion"])]
+        else:
+            radius = selection.units.get(kind)
+            if radius is None:
+                radius = float(u["radius"])
+        x, y = float(u["x"]), float(u["y"])
+        d2 = (point[0] - x) ** 2 + (point[1] - y) ** 2
+        if d2 > radius * radius:
+            continue
+        # A wider circle admits a click but must not steal a nearer unit's click.
+        score = (d2, x, y, kind, int(u["team"]))
+        if best is None or score < best:
+            best = score
+            target = int(u["id"]), int(u["generation"])
+    return target
+
+
+@dataclass(slots=True)
+class _TeamView:
+    """One team's slices at one world boundary. Never retain a batch per finished game."""
+    tab: object
+    seats: object
+    units: object
+    shots: object
+    areas: object
+    ghosts: object
+
+    @classmethod
+    def from_batch(cls, batch, row, team, done):
+        start = team * 5
+        parts = (batch.teams[row, team], batch.seats[row, start:start + 5],
+                 batch.entities(row, start), batch.projectiles(row, start),
+                 batch.zones(row, start), batch.last_seen(row, start))
+        # Active worlds share zero-copy batch storage, replaced at the next boundary.
+        # Detach terminal slices so one early finish cannot pin the other N-1 worlds.
+        return cls(*(part.copy() for part in parts)) if done else cls(*parts)
+
+
+def _stamp(world):
+    return world.route, world.tick, tuple(world.epoch)
+
+
+def _done(world):
+    return world.truncated or world.winner is not None
+
+
+def _result(world, *, advanced=0, skipped=False, status=0):
+    return dict(tick=world.tick, advanced_ticks=advanced, terminated=world.winner is not None,
+                truncated=world.truncated, winner=world.winner, skipped=skipped, status=status)
+
+
+def _seat(i):
+    if type(i) is not int or not 0 <= i < 10:
+        raise ValueError("seat must be an integer in 0..9")
+    return i
+
+
+class PlayerAdapter:
+    """One trusted coordinator. Pass each player only the result of observe(seat=i)."""
+
+    def __init__(self, host, world, *, action_delay_ticks=1):
+        self._single = not isinstance(world, list)
+        self._worlds = (world,) if self._single else tuple(world)
+        if not self._worlds:
+            raise ValueError("Expected a World or a nonempty list of Worlds")
+        for w in self._worlds:
+            host._check(w)
+        if len({w.route for w in self._worlds}) != len(self._worlds):
+            raise ValueError("Duplicate World")
+        limit = host.info["max_future_ticks"]
+        if type(action_delay_ticks) is not int or not 0 <= action_delay_ticks <= limit:
+            raise ValueError(f"action_delay_ticks must be an integer in 0..{limit}")
+        self._delay = action_delay_ticks
+        self._host = host
+        self._selection, self._kits = _rules(host)
+        self._stamps = [None] * len(self._worlds)
+        self._cache = [[None, None] for _ in self._worlds]
+
+    @property
+    def action_delay_ticks(self):
+        return self._delay
+
+    def _views(self, index):
+        stamp = _stamp(self._worlds[index])
+        if self._stamps[index] != stamp:
+            self._stamps[index] = stamp
+            self._cache[index] = [None, None]
+        return self._cache[index]
+
+    def _store(self, batch, row, index):
+        w = self._worlds[index]
+        views = self._views(index)
+        mask = int(batch.results[row]["mask"])
+        for team, bits in enumerate((BLUE, RED)):
+            if mask & bits:
+                views[team] = _TeamView.from_batch(batch, row, team, _done(w))
+
+    def observe(self, *, seat):
+        """Fetch missing teams once, then materialize only the requested player."""
+        team = _seat(seat) // 5
+        missing = [i for i in range(len(self._worlds)) if self._views(i)[team] is None]
+        if missing:
+            mask = ALL if any(self._cache[i][1 - team] is None for i in missing) else (BLUE, RED)[team]
+            batch = self._host.observe([self._worlds[i] for i in missing], mask=mask)
+            for row, i in enumerate(missing):
+                self._store(batch, row, i)
+        obs = [self._read(w, self._cache[i][team], seat) for i, w in enumerate(self._worlds)]
+        return obs[0] if self._single else obs
+
+    @staticmethod
+    def _scoreboard(actors, items, champions, viewer, ultimate_ready):
+        board = {"ally": {}, "enemy": {}}
+        for i, champion in enumerate(champions):
+            ally = i // 5 == viewer // 5
+            row = dict(champion=champion, items=items[i].tolist(), current=i in actors)
+            if ally and i != viewer:
+                row["ultimate_ready"] = bool(ultimate_ready & (1 << i))
+            board["ally" if ally else "enemy"][ROLES[i % 5]] = row
+        return board
+
+    def _read(self, world, view, viewer):
+        def side(team):
+            return "neutral" if team == 2 else "ally" if team == viewer // 5 else "enemy"
+
+        tick, tick_ms = world.tick, self._host.tick_ms
+        tab = view.tab
+        champions = [_name("champions", c) for c in tab["tab_champions"]]
+        items = tab["tab_items"].reshape(10, 6)
+        ultimate_ready = int(tab["ally_ultimate_ready"])
+        units = []
+        actors = {}
+        visible = {}
+        for u in view.units:
+            champion = _name("champions", u["champion"])
+            index = int(u["seat"])
+            if champion is not None:
+                actors[index] = u
+            if u["hp"] <= 0:
+                continue
+            visible[int(u["id"]), int(u["generation"])] = u
+            unit = dict(_numbers(u, ("x", "y", "hp", "max_hp", "mana", "max_mana",
+                                     "shield", "magic_shield")),
+                        kind=_name("units", u["kind"]), team=side(u["team"]),
+                        champion=champion, monster=_name("monsters", u["monster"]),
+                        level=int(u["level"]))
+            unit["is_self"] = index == viewer
+            if champion is not None:
+                unit["items"] = items[index].tolist()
+                kit = self._kits[champion.lower().replace("_", "")]
+                unit["cast_pose"] = _cast_pose(tab, index, kit)
+            units.append(unit)
+        shots = [dict(_numbers(p, ("x", "y", "dx", "dy", "speed")),
+                      kind=_name("projectiles", p["kind"]), team=side(p["team"]))
+                 for p in view.shots]
+        areas = [dict(_numbers(a, ("x", "y", "radius")), team=side(a["team"]))
+                 for a in view.areas]
+        # Rows arrive sorted by arena slot. Sort on the exported values instead.
+        for rows in (units, shots, areas):
+            rows.sort(key=lambda row: tuple("" if v is None else str(v) if isinstance(v, dict) else v
+                                           for v in row.values()))
+
+        ghosts = [
+            dict(_numbers(g, ("x", "y", "hp")), level=int(g["level"]),
+                 champion=champions[int(g["seat"])],
+                 age_seconds=(tick - int(g["tick"])) * tick_ms / 1000)
+            for g in view.ghosts
+        ]
+        ghosts.sort(key=lambda g: (g["age_seconds"], g["x"], g["y"], g["champion"] or ""))
+        return dict(tick=tick, units=units, projectiles=shots, areas=areas,
+                    scoreboard=self._scoreboard(actors, items, champions, viewer, ultimate_ready),
+                    me=_hud(view.seats[viewer % 5], actors[viewer], visible, tick, viewer, tick_ms),
+                    winner=None if world.winner is None else side(int(world.winner == "Red")),
+                    truncated=world.truncated, last_seen=ghosts)
+
+    def _resolve(self, view, i, action):
+        if not isinstance(action, dict) or type(action.get("op")) is not str:
+            raise ValueError("Expected an action dictionary with op")
+        op = action["op"]
+        fields = set(action) - {"op"}
+        if op in ("Hold", "Stop", "Recall") and not fields:
+            return dict(op=op)
+        if op == "Buy" and fields == {"item"}:
+            item = action["item"]
+            if type(item) is int and 0 < item <= 65535:
+                return dict(op=op, item=item)
+        if op == "Learn" and fields == {"slot"} and action["slot"] in tuple("QWER"):
+            return dict(op=op, slot=action["slot"])
+        if op in ("Sell", "UseItem"):
+            slot = action.get("slot")
+            if type(slot) is not int or not 0 <= slot < 6:
+                raise ValueError("Inventory slot must be 0..5")
+            if fields == {"slot"}:
+                return dict(op=op, slot=slot)
+            if op == "UseItem" and fields == {"slot", "point"}:
+                return dict(op=op, slot=slot, point=_point(action["point"]))
+        if fields != {"point"}:
+            raise ValueError("Invalid action or arguments")
+        p = _point(action["point"])
+        if op in ("D", "F"):
+            op = _summoners(i)["DF".index(op)]
+        if op in ("Move", "AttackMove", "Ward", "Flash", "Heal"):
+            return dict(op=op, point=p)
+        if view is None and (op in ("RightClick", "Smite") or op in tuple("QWER")):
+            raise RuntimeError("Call observe(seat=...) for this team at the current tick")
+        if op in ("RightClick", "Smite"):
+            target = _pick(view.units, i // 5, p, self._selection)
+            if target is not None:
+                return dict(op="Attack" if op == "RightClick" else op, target=target)
+            return dict(op="Move", point=p) if op == "RightClick" else dict(op="Hold")
+        if op in tuple("QWER"):
+            kit = self._kits[_name("champions", view.tab["tab_champions"][i]).lower().replace("_", "")]
+            skill = kit["QWER".index(op)]
+            aim = skill["target"]
+            if aim == "Passive":
+                return dict(op="Hold")
+            target = None
+            if aim in ("Enemy", "Ally", "Any"):
+                kinds = skill["target_kinds"]
+                target = _pick(view.units, i // 5, p, self._selection, aim, kinds)
+                if target is None and aim == "Ally" and "Hero" in kinds:
+                    # Match the client's self-cast fallback on a missed ally click.
+                    own = next(u for u in view.units if u["seat"] == i)
+                    if own["hp"] > 0:
+                        target = int(own["id"]), int(own["generation"])
+                if target is None:
+                    return dict(op="Hold")
+            return dict(op="Cast", slot=op, point=p, target=target)
+        raise ValueError("Unsupported player action")
+
+    def _orders(self, index, actions):
+        if not isinstance(actions, dict):
+            raise ValueError("Expected a dictionary keyed by seat")
+        views = self._views(index)
+        orders = []
+        for seat, action in actions.items():
+            order = self._resolve(views[_seat(seat) // 5], seat, action)
+            if order["op"] != "Hold":
+                orders.append((seat, order))
+        return orders
+
+    def step(self, actions, *, ticks=4, observe=ALL):
+        """Submit once at T, execute at T + delay in Rust, return boundary summaries."""
+        if type(ticks) is not int or not 1 <= ticks <= 3600:
+            raise ValueError("ticks must be an integer in 1..3600")
+        if type(observe) is not int or observe not in (NONE, BLUE, RED, ALL):
+            raise ValueError("observe must be NONE, BLUE, RED or ALL")
+        rows = [actions] if self._single else actions
+        if not isinstance(rows, list) or len(rows) != len(self._worlds):
+            raise ValueError("Expected one action dictionary per World, in the original order")
+
+        active = [i for i, w in enumerate(self._worlds) if not _done(w)]
+        results = [_result(w, skipped=True) if _done(w) else None for w in self._worlds]
+        if active:
+            # Resolve the complete input before consuming any sequence numbers.
+            orders = [self._orders(i, rows[i]) for i in active]
+            worlds = [self._worlds[i] for i in active]
+            commands = [[w.command(seat, tick=w.tick + self._delay, **order) for seat, order in group]
+                        for w, group in zip(worlds, orders)]
+            try:
+                batch = self._host.step_ticks(worlds, ticks, commands, mask=observe)
+            except _rift.BatchError as exc:
+                # Other rows may already have advanced. Never retry them.
+                batch = exc.batch
+            for row, i in enumerate(active):
+                result = batch.results[row]
+                status = int(result["status"])
+                if status == 0:
+                    self._store(batch, row, i)
+                results[i] = _result(self._worlds[i], advanced=int(result["advanced"]), status=status)
+        return results[0] if self._single else results

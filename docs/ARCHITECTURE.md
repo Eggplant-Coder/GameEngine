@@ -4,7 +4,7 @@
 
 [執行架構](#1-執行架構) · [操作與選敵](#2-操作與選敵) · [對練時序](#3-對練時序) · [觀測與權限](#4-觀測與權限) · [程式位置](#5-程式位置)
 
-本文對應 LSB2 2.0、LDB5 和同工作區的 Python Adapter。圖中的 `ai_adapter/` 是倉庫外的套件。只複製 Engine 即可建置瀏覽器版與原生主機，執行 Adapter 範例則需要該套件。
+本文對應 LSB2 2.0、LDB5 和 [PlayerAdapter V2](../player_adapter/README.md)。瀏覽器、原生主機與玩家介面都在本倉庫內。
 
 ## 1. 執行架構
 
@@ -63,11 +63,11 @@
 
 ### 一局、兩份觀測、一次步進
 
-在包含 `engine/` 和 `ai_adapter/` 的工作區根目錄執行。此例使用相同陣容，藍紅兩隊都採用原始世界座標。種子相同不會消除地圖差異。
+打包後，在 Engine 倉庫根目錄執行。此例使用相同陣容，藍紅兩隊都採用原始世界座標。種子相同不會消除地圖差異。
 
 ```python
-from ai_adapter import PlayerAdapter
-from engine.python.rift import Host
+from player_adapter import PlayerAdapter
+from python.rift import Host
 
 with Host.published(threads=1) as host:
     lineup = ["Ashe", "Garen", "Master_Yi", "Ahri", "Leona"]
@@ -160,6 +160,6 @@ flowchart TD
 | 瀏覽器單局 | [worker.js](../client/worker.js) → [core.js](../client/core.js) → [sim-web](../sim-web/src/lib.rs) → [JSON 請求](../sim-core/src/api.rs) |
 | 原生前台和觀戰 | [live.js](../client/live.js) → [gateway.py](../python/gateway.py) → [即時執行緒](../sim-host/src/live.rs) 或 [觀戰轉送](../python/multiplay.py) |
 | Python 主機與通訊 | [rift.py](../python/rift.py) → [wire.rs](../sim-host/src/wire.rs) → [對局管理](../sim-core/src/host.rs)。參閱 [LSB2 介面](../protocol/README.md) |
-| 倉庫外的模型輸入輸出 | 工作區的 `ai_adapter/__init__.py`。查 `_read`、`_hud`、`_pick`、`_resolve` 和 `PlayerAdapter.step` |
+| 玩家輸入輸出 | [player_adapter/__init__.py](../player_adapter/__init__.py)。查 `_read`、`_hud`、`_pick`、`_resolve` 和 `PlayerAdapter.step` |
 
 [回到引擎首頁](../README.md) · [遊戲數值設定](../content/README.md)

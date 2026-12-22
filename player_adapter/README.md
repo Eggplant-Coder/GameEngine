@@ -1,0 +1,156 @@
+# PlayerAdapter V2
+
+`PlayerAdapter` 將本機 [Python Host](../python/rift.py) 的授權資料轉成玩家視角，並把操作與 2D 座標轉成 Rust 命令。先依 [Engine 建置說明](../README.md#從-git-建置) 打包，以下範例從 Engine 倉庫根目錄執行。
+
+## 讀取與操作
+
+```python
+from player_adapter import PlayerAdapter
+from python.rift import Host
+
+with Host.published(threads=1) as host:
+    world = host.create([7001], limit_ms=3_600_000)[0]
+    player = PlayerAdapter(host, world, action_delay_ticks=1)
+    blue = player.observe(seat=1)
+    red = player.observe(seat=6)
+    result = player.step({
+        1: {"op": "Move", "point": [-300, 300]},
+        6: {"op": "Learn", "slot": "Q"},
+    })
+    print(blue["tick"], red["tick"], result["tick"])  # 0 0 4
+    print(player.observe(seat=6)["me"]["ranks"])
+```
+
+| 席位 | 下路 | 上路 | 打野 | 中路 | 輔助 |
+|---|---:|---:|---:|---:|---:|
+| 藍方 | 0 | 1 | 2 | 3 | 4 |
+| 紅方 | 5 | 6 | 7 | 8 | 9 |
+
+- `observe(seat=i)` 每次指定一席，只回傳自己的完整 `me`。隊友的大絕就緒燈在 `scoreboard["ally"][role]["ultimate_ready"]`。觀測不推進時間。
+- `step(actions, ticks=4, observe=ALL)` 一次送出所有新操作，推進 1～3,600 Tick。每席只收一個操作，省略和 `Hold` 都不送指令。`{}` 可直接空推。
+- 在 T 用目前可見的位置選人。指定性操作和施法需要當前隊伍快取，第一次可先呼叫 `observe`。Rust 儲存已選好的對象，在執行時重查合法性。目標消失時不會自動選另一個。
+- 延遲在初始化時固定，預設 1 Tick，範圍為 0 到 `host.info["max_future_ticks"]`。T 送單後，推進 1 Tick 只會完成 T，預設命令在執行 T+1 時處理。若超過遊戲時限就略過。
+- 每 Tick 固定 33 ms，遊戲秒數為 `world.tick * host.tick_ms / 1000`，本步秒數為 `result["advanced_ticks"] * host.tick_ms / 1000`。
+
+## 多局與快取
+
+```python
+from player_adapter import PlayerAdapter, ALL, BLUE, RED, NONE
+from python.rift import Host
+
+with Host.published(threads=4) as host:
+    worlds = host.create(range(32))
+    adapter = PlayerAdapter(host, worlds)
+    views = adapter.observe(seat=0)
+    actions = [{} for _ in worlds]
+    actions[0] = {0: {"op": "Move", "point": [100, 200]}}
+    actions[1] = {6: {"op": "Stop"}}
+    results = adapter.step(actions)
+    red = adapter.observe(seat=5)
+    assert len(views) == len(results) == len(red) == 32
+```
+
+單一 World 回傳一份字典。傳入清單則操作、結果和觀測都是等長、固定順序的清單，即使只有一局也一樣。每個結果包含 `tick`、`advanced_ticks`、`terminated`、`truncated`、`winner`（`"Blue"`、`"Red"` 或 `None`）、`skipped`、`status`。`status=0` 表示該局步進成功，技能仍可能因 CD、失去視野等原因失敗。若只有部分局失敗，請勿重送已前進的局。
+
+剛結束時保留實際推進量，`skipped=False`。下一步起固定留在原位，`advanced_ticks=0`、`skipped=True`，該局輸入會被忽略。全部結束就不送 Step 請求。需要新一批時明確建立新局。
+
+第一次讀取預設一次取得兩隊資料。`step` 預設預取 `ALL`，當刻的席位共用這份回覆。可改用 `BLUE` 或 `RED`，另一方等到實際讀取才補取。`NONE` 只回報狀態，下次觀測再取新資料。末幀仍可在釋放 World 前讀取。
+
+## 從舊接口遷移
+
+如果將倉庫放在工作區的 `engine/` 下，並從工作區根目錄執行，請使用同一個套件前綴。
+
+```python
+from engine.player_adapter import PlayerAdapter
+from engine.python.rift import Host
+```
+
+| 舊呼叫 | V2 呼叫 |
+|---|---|
+| `PlayerAdapter(host, world, seat=1)` | `p = PlayerAdapter(host, world)`，讀取時用 `p.observe(seat=1)` |
+| `MirrorAdapter` 分開讀兩隊 | 同一個 `p` 依序呼叫 `p.observe(seat=1)` 與 `p.observe(seat=6)` |
+| `match.step(blue, red)` | 兩位上路各有一筆操作時用 `p.step({1: blue_action, 6: red_action})` |
+| 從 Step 回傳值取 HUD | `result = p.step(actions)` 後讀 `p.observe(seat=i)["me"]` |
+| `host.step_decision(worlds, commands, mask=..., required=...)` | 直接使用原始 Host 的呼叫端改用 `host.step_ticks(worlds, 4, commands, mask=...)` |
+| 以 `advanced / 60` 計算秒數 | `result["advanced_ticks"] * host.tick_ms / 1000`。Host 原始欄位仍為 `batch.results[i]["advanced"]` |
+
+直接使用 Host 的程式用 `world.command(..., tick=world.tick + 1)` 指定執行刻度。省略 `tick` 時會排在目前可執行的刻度。PlayerAdapter 已負責加上延遲，操作字典不接受額外的 `tick`。
+
+## 動作格式
+
+`point` 是世界平面座標 `[x, y]`，各軸範圍為 -7425 到 7425。右鍵、指定技和重擊使用當前可見單位的 2D 選取圓，含邊界。多個合格目標重疊時，優先選離點擊座標最近的中心。沒有額外吸附、隨機偏移或 3D 投影。
+
+Adapter 從與 Chrome 共用的 `play/data.js` 讀取 `selection_radius`。近戰兵、遠程兵為 115，砲車 140，超級兵 145，防禦塔 130，英雄按角色設定。未設定的單位沿用觀測中的戰鬥半徑。這些距離以地圖單位計算，忽略選取高度。調整設定後須重新打包並重建 Adapter。
+
+| op | 其他欄位 | 行為 |
+| --- | --- | --- |
+| RightClick | point | 點中可攻擊單位就指定攻擊，射程外會追擊。其餘地方為移動 |
+| AttackMove | point | 原樣送入引擎，由引擎依普攻範圍與座標選敵 |
+| Move | point | 純移動 |
+| Q、W、E、R | point | 按所選英雄的技能設定篩選。敵方指定技未點中就 Hold，友方英雄護盾依 GUI 規則可回退到自己。方向技可瞄準空地 |
+| D、F | point | 打野使用重擊、閃現，其他席位使用閃現、治癒 |
+| Ward、Flash、Heal、Smite | point | 直接使用對應操作，重擊未點中時 Hold |
+| Hold、Stop、Recall | 無 | 維持原指令、停止或回城 |
+| Learn | slot | Q、W、E 或 R |
+| Buy | item | 裝備編號 |
+| Sell、UseItem | slot | 背包位置 0 到 5，UseItem 可另外提供 point |
+
+直接傳入 Attack、目標 ID、世代、席位或多餘欄位會被拒絕，不推進模擬。合法動作送入 Rust 後仍會檢查視野、存活、距離及資源。
+
+## 觀測欄位
+
+觀測包含 tick、己方受控英雄的 HUD 資訊、隊伍視野內的單位、飛行物、區域效果、勝負與截斷狀態。雙方關係以 ally、enemy、neutral 表示。這是全隊可見的世界座標資料，沒有按攝影機裁切。模型拿到獨立的 Python 資料，不含實體 ID、generation、敵方鎖定目標、隱藏單位的即時狀態、指令回執或內部事件。裝備編號屬於商店資料。
+
+| 個人欄位 | 內容 |
+| --- | --- |
+| `ad`、`bonus_ad`、`ap`、`armor`、`mr`、`crit` | 物攻、額外物攻、魔攻、物防、魔防、暴擊 |
+| `attack_speed`、`attack_range`、`ms` | 每秒普攻次數、射程、當下跑速 |
+| `xp_percent` | 當級經驗條進度，範圍 0 到 100，滿級為 100 |
+| `kills`、`deaths`、`assists`、`cs` | 擊殺、死亡、助攻、補兵 |
+| `summoners` | D 和 F 各有技能名稱及冷卻剩餘秒數，重擊另附 charges |
+| `cooldowns`、`item_cooldowns`、`ward_cooldown` | QWER、六格裝備、守衛的冷卻剩餘秒數 |
+| `respawn_seconds`、`recall_seconds` | 復活、回城的剩餘秒數，未進行時為 0 |
+| `attack_target` | 描述該英雄當前可見的普攻目標，包含類別、英雄或野怪名稱、位置、血量。沒有目標時為 null |
+
+`attack_target.source` 為 `windup` 時代表普攻正在前搖，為 `order` 時代表有指定攻擊指令，可能仍在追擊或等待下一次普攻。前搖優先。AttackMove 在兩次普攻之間可能沒有鎖定目標。這項資料不能用來直接指定目標。
+
+`obs["last_seen"]` 列出離開視野的敵人，保存當時的 x、y、hp、level、champion 及 `age_seconds`。Rust 每 33 ms 更新一次記憶，可能記下兩次觀測之間的接觸。舊位置不參與選取。
+
+### 當前畫面的施法與飛行物
+
+每個可見英雄的 `cast_pose` 表示這次取樣看見的施法動作，沒有動作時為 `None`。它不含開始刻度、結束刻度、進度、指定目標或游標位置。英雄消失時，`last_seen` 不保留施法動作。一般普攻不會新增施法提示。
+
+```json
+{"slot":"E","indicator":{"shape":"cone","direction":[-0.8,0.6],"radius":535,"angle_deg":50}}
+```
+
+`slot` 是技能鍵。只有 GUI 在戰場上畫出範圍時才有 `indicator`，其餘為 `None`。原點取該英雄當下的 `x`、`y`。區域參數由技能資料表讀取。
+
+| 例子 | 畫面形狀 | 可見資訊 |
+| --- | --- | --- |
+| 達瑞斯 Q | `ring` | 隨英雄移動，內圈半徑 240，外圈半徑 460 |
+| 達瑞斯 E | `cone` | 朝向、半徑 535、完整夾角 50 度 |
+| 拉克絲 R | `line` | 朝向、長度 3400、全寬 200 |
+| 拉克絲 Q、艾希 W | 無地面範圍 | 施法動作期間只有技能鍵，出手後觀察可見飛行物 |
+
+- `projectiles` 每個飛行物一筆，含 `kind`、`team`、`x`、`y`、`dx`、`dy`、`speed`。方向是飛行方向。拉克絲 Q、W、E 在飛行中屬於 `Spell`，不附施法者或技能鍵。艾希 W 屬於 `Volley`，每支箭獨立列出。
+- `areas` 提供區域中心、半徑和陣營。例如拉克絲 E 的光球抵達後，留在地面的有效範圍會出現在這裡。
+
+觀測只取當下狀態。飛行物若在兩次觀測間產生並消失，模型可能看不到。拉克絲 R 在施法期間有直線提示，釋放時直接結算，不會生成飛行物。
+
+### TAB 裝備
+
+單席、全隊與對練觀測都有十個固定位置。先依 `ally`、`enemy` 分隊，再用 `bot`、`top`、`jungle`、`mid`、`support` 查詢。每個位置包含 `champion`、`items` 和 `current`。裝備 ID 可直接對照商店。當前可見的英雄在 `units` 裡也有 `items`。
+
+```python
+bot = obs["scoreboard"]["enemy"]["bot"]
+print(bot["champion"], bot["items"], bot["current"])
+```
+
+- `items` 固定六格，0 代表空格。尚未觀測到裝備時預設為 `[0, 0, 0, 0, 0, 0]`。
+- `current=True` 表示本次觀測已更新裝備。`current=False` 時保留最後觀測到的裝備。
+- Rust 引擎每個 Tick 更新裝備記憶。即使兩次讀取之間只出現一個 Tick，也能保留當時的裝備。敵人死亡或 Adapter 重新連接時紀錄保留，重置對局時清除。
+
+### 資料與控制權
+
+只把相應角色的觀測字典傳給模型。`Host`、`World`、原始 `Batch` 和 Adapter 都由可信任的協調程式保管。若外部程式重置對局、推進遊戲或轉交控制權，送出下一組動作前請重新讀取觀測。

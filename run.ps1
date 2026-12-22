@@ -66,6 +66,7 @@ try {
     }
     if ($Task -eq 'release') {
         Invoke-EnginePython python/test_install.py
+        Invoke-EnginePython -m unittest player_adapter.test_player player_adapter.test_v2
     }
     if ($Task -eq 'bench') {
         Invoke-EnginePython python/bench.py --seconds 30 --warmup 65 --repeat 3 --out reports/throughput.json
