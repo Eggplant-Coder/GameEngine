@@ -91,6 +91,7 @@ pub(crate) struct Unit {
     pub stone: f64,
     pub overheal: f64,
     pub wounds: u32,
+    pub healing_reduction: f64,
     pub passive_speed: f64,
     pub travel_speed: f64,
     pub slow_resist: f64,
@@ -175,6 +176,7 @@ impl Unit {
             stone: 0.,
             overheal: 0.,
             wounds: 0,
+            healing_reduction: 0.,
             passive_speed: 0.,
             travel_speed: 0.,
             slow_resist: 0.,
@@ -227,7 +229,11 @@ impl Unit {
         }
     }
     pub fn healing(&self, t: u32) -> f64 {
-        if self.wounds > t { 0.60 } else { 1. }
+        if self.wounds > t {
+            1. - self.healing_reduction
+        } else {
+            1.
+        }
     }
     pub fn control(&self, t: u32, ticks: u32) -> u32 {
         if self.tenacity_until > t || self.item_tenacity > 0. {

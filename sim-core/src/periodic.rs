@@ -14,9 +14,9 @@ pub(crate) enum Effect {
     Void,
     Elder,
     Execute,
-    Echo,
-    Scorch,
-    Torment,
+    Echo(School),
+    Scorch(School),
+    Torment(School),
 }
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 pub(crate) struct Periodic {
@@ -99,8 +99,10 @@ impl World {
                     },
                     DamageType::True,
                 );
-                if matches!(p.effect, Effect::Echo | Effect::Torment) {
-                    hit.damage_type = DamageType::Magic;
+                if let Effect::Echo(school) | Effect::Scorch(school) | Effect::Torment(school) =
+                    p.effect
+                {
+                    hit.damage_type = school.into();
                 }
                 hit.tag = AttackTag::Periodic;
                 hit.window = Some(hit_history::Window::Pulse { id: p.id, due });

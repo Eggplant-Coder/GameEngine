@@ -1,4 +1,17 @@
-use crate::{state::*, *};
+use crate::{
+    definitions::{Recipient, Trigger::*},
+    state::*,
+    *,
+};
+
+#[derive(Default)]
+struct EquipmentStats {
+    minion: f64,
+    blade: f64,
+    plated: f64,
+    thorns: f64,
+    on_hit: f64,
+}
 
 fn stat(r: &Rules, h: &Hero, key: &str) -> f64 {
     h.items
@@ -38,18 +51,43 @@ impl World {
         h.gear.armor_pen = stat(r, h, "armor_pen");
         h.gear.mr_pen = stat(r, h, "pct_magic_pen");
         h.gear.lethality = stat(r, h, "lethality");
-        h.bonus_ad += (def.ad + def.ad_up * growth) * stat(r, h, "base_ad");
-        h.gear.minion = stat(r, h, "minion");
-        h.gear.blade = stat(r, h, "spellblade");
-        h.gear.plated = stat(r, h, "plating");
+        let armor_from_items = stat(r, h, "armor");
+        let base_ad = def.ad + def.ad_up * growth;
+        // Collapse always-on payloads into the existing hot combat cache.
+        // Only recomputed on inventory, level or derived-stat changes.
+        let mut gear = EquipmentStats::default();
+        for id in h.items.into_iter().filter(|id| *id != 0) {
+            let item = &r.items[&id];
+            match id {
+                1043 => gear.on_hit += item.effect(OnHit).damage(Inputs::default()),
+                1054 | 1056 => {
+                    gear.minion += item
+                        .effect_for(OnHit, Recipient::Minion)
+                        .damage(Inputs::default())
+                }
+                3047 => gear.plated += item.effect(OnHitReceived).stat(1),
+                3053 => h.bonus_ad += base_ad * item.effect(OnStats).stat(1),
+                3057 | 3078 => gear.blade += item.effect(OnCast).amount().base_ad,
+                3075 | 3076 => {
+                    gear.thorns += item.effect(OnHitReceived).damage(Inputs {
+                        bonus_armor: armor_from_items,
+                        ..Default::default()
+                    })
+                }
+                _ => {}
+            }
+        }
+        h.gear.minion = gear.minion;
+        h.gear.blade = gear.blade;
+        h.gear.plated = gear.plated;
         h.gear.haste = stat(r, h, "haste");
         h.gear.summoner_haste = stat(r, h, "summoner_haste");
-        h.gear.thorns = stat(r, h, "thorns") + stat(r, h, "armor") * stat(r, h, "thorns_bonus");
+        h.gear.thorns = gear.thorns;
         u.item_tenacity = stat(r, h, "tenacity");
         u.pass_through = stat(r, h, "ghost") > 0.;
         h.bonus_hp = stat(r, h, "hp");
         h.item_as = stat(r, h, "attack_speed");
-        h.on_hit = stat(r, h, "on_hit");
+        h.on_hit = gear.on_hit;
         h.lifesteal = stat(r, h, "lifesteal");
         h.omnivamp = stat(r, h, "omnivamp");
         h.mana_regen = stat(r, h, "mana_regen");
@@ -82,12 +120,14 @@ impl World {
         } else {
             0.
         };
-        u.armor = def.armor + def.armor_up * growth + stat(r, h, "armor") + passive;
+        u.armor = def.armor + def.armor_up * growth + armor_from_items + passive;
         u.mr = def.mr + def.mr_up * growth + stat(r, h, "mr") + passive;
-        if h.items.contains(&4401) && h.gear.spirits >= 8 {
-            let item = &r.items[&4401];
-            u.mr += item.number("steadfast");
-            u.ms += item.number("bonus_ms") * def.ms;
+        if h.items.contains(&4401)
+            && h.gear.spirits >= r.items[&4401].effect(OnDamageReceived).limit()
+        {
+            let effect = r.items[&4401].effect(OnMaxStacks);
+            u.mr += effect.modifier(StatChange::MagicResist, 1);
+            u.ms += effect.modifier(StatChange::MoveSpeed, 1) * def.ms;
         }
         u.attack_speed = def.base_as + def.as_ratio * (def.as_up * growth + h.item_as);
         if let Some(b) = &self.s.battle {
@@ -201,9 +241,15 @@ impl World {
             *cell = 0;
             (sold.id, sold.sell, EventKind::Sale)
         };
-        if matches!(buy, Some(1101..=1103)) {
+        if buy.is_some()
+            && r.items[&item].effects.iter().any(|e| {
+                e.trigger == OnPurchase
+                    && matches!(e.basic_effects[0], BasicEffect::BindCompanion {})
+            })
+        {
             self.s.heroes[i].gear.jungle = item;
-            self.s.heroes[i].gear.next_treat_ms = elapsed_ms(self.s.tick).max(150_000);
+            self.s.heroes[i].gear.next_treat_ms =
+                elapsed_ms(self.s.tick).max(r.jungle.progress_rule().first_ms);
         }
         self.s.heroes[i].items = items;
         self.s.heroes[i].gold = (self.s.heroes[i].gold + change).max(0.);

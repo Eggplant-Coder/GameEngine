@@ -41,7 +41,11 @@ impl State {
                 || h.buffs.baron_level >= r.jungle.baron_ad.len()
                 || h.buffs.wards > r.jungle.ward_uses
                 || h.buffs.smites > 2
-                || h.gear.treats > 35
+                || h.gear.treats > r.jungle.progress_rule().evolve
+                || h.gear.last_damage.is_some_and(|time| time > self.tick)
+                || h.gear.aura_contact.is_some_and(|time| time > self.tick)
+                || !matches!(h.gear.jungle, 0 | 1101..=1103)
+                || h.gear.spirits > r.items[&4401].effect(Trigger::OnDamageReceived).limit()
                 || h.gear.wins > h.gear.deck
                 || !h.home.valid()
                 || h.last_player.is_some_and(|p| p >= 10)
@@ -85,6 +89,7 @@ impl State {
                 || u.hp > u.max_hp + 1e-5
                 || u.radius < 0.
                 || u.path_radius < 0.
+                || !(0.0..=1.0).contains(&u.healing_reduction)
                 || !u.slow_curve.valid(self.tick)
                 || !self.effects.valid_carve(id, u, r.carve)
                 || [

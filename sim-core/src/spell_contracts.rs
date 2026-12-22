@@ -436,7 +436,11 @@ pub(crate) fn valid_spell(a: &Ability, champ: &str, slot: usize, ranks: usize) -
     if defs.is_empty()
         || defs.len() > 31
         || !defs.iter().enumerate().all(|(i, e)| {
-            if !e.valid_header(ranks) || defs[..i].iter().any(|x| x.key == e.key) {
+            if e.cooldown_ms != 0
+                || e.radius != 0.
+                || !e.valid_header(ranks)
+                || defs[..i].iter().any(|x| x.key == e.key)
+            {
                 return false;
             }
             // Passive refreshes and autonomous hawk/arrow payloads have no

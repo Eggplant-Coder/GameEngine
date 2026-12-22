@@ -225,7 +225,7 @@ impl World {
                 let u = &mut s.units[w.id];
                 if u.alive() && u.hp < u.max_hp && elapsed_ms(t) >= u.regen_at_ms {
                     u.hp += 1.;
-                    u.regen_at_ms += millis(self.rules.items[&2055].number("regen_interval"))
+                    u.regen_at_ms += self.rules.items[&2055].ward_spec().regen_interval_ms
                 }
             }
             if t >= w.expires || !s.units[w.id].alive() {
@@ -484,7 +484,7 @@ impl World {
             let bounty = if u.stealth_at.is_some() {
                 self.rules.jungle.ward_bounty
             } else {
-                self.rules.items[&2055].number("bounty")
+                self.rules.items[&2055].ward_spec().bounty
             };
             self.grant(seat as usize, bounty, 0.);
             return;
@@ -540,21 +540,37 @@ impl World {
         let mut gold = d.gold[idx];
         let mut xp = d.xp[idx];
         if hero.gear.jungle != 0 && !matches!(k, Pup | Chick | MiniKrug | Krug) {
-            xp += 80. + if hero.gear.treats == 0 { 150. } else { 0. };
-            hero.gear.treats = hero.gear.treats.saturating_add(1).min(35);
-            hero.gear.meal = t + at(0.3);
+            let reward = self.rules.jungle.reward();
+            let progress = self.rules.jungle.progress_rule();
+            xp += reward.xp
+                + if hero.gear.treats == 0 {
+                    reward.first_xp
+                } else {
+                    0.
+                };
+            hero.gear.treats = hero.gear.treats.saturating_add(1).min(progress.evolve);
+            hero.gear.meal = t + ms(reward.delay_ms);
             if hero.gear.bonus_treats > 0 {
-                gold += 20.;
-                hero.gear.bonus_treats = hero
-                    .gear
-                    .bonus_treats
-                    .saturating_sub(if hero.gear.treats == 35 { 2 } else { 1 })
+                gold += progress.bonus_gold;
+                hero.gear.bonus_treats =
+                    hero.gear
+                        .bonus_treats
+                        .saturating_sub(if hero.gear.treats == progress.evolve {
+                            progress.final_cost
+                        } else {
+                            1
+                        })
             }
-            if hero.gear.treats == 35 {
+            if hero.gear.treats == progress.evolve {
                 if let Some(slot) = hero.items.iter_mut().find(|v| **v == hero.gear.jungle) {
                     *slot = 0
                 }
-                hero.gear.embers = 100;
+                if hero.gear.jungle == 1101 {
+                    hero.gear.embers = self.rules.items[&1101]
+                        .effect(Trigger::OnRegenPulse)
+                        .recharge()
+                        .1;
+                }
             }
         }
         if k.epic() {

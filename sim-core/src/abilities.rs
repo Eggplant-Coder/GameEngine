@@ -172,8 +172,11 @@ impl World {
             h.buffs.wind = t + at(self.rules.objectives.souls.cloud_duration);
             h.buffs.soul_ready = t + at(self.rules.objectives.souls.cloud_cd);
         }
-        if h.gear.blade > 0. && h.gear.blade_ready <= t {
-            h.gear.charged = t + sec(10)
+        if h.gear.blade > 0.
+            && h.gear.blade_ready <= t
+            && let Some(id) = item_runtime::spellblade(&h.items)
+        {
+            h.gear.charged = t + self.rules.items[&id].effect(Trigger::OnCast).duration()
         }
         if champion == Champion::Darius && slot == Slot::R && recast {
             h.runtime.recasts = 0;

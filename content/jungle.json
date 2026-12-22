@@ -1,4 +1,111 @@
 {
+ "companion_effects": [
+  {
+   "key": "treats",
+   "trigger": "OnPurchase",
+   "target": "Owner",
+   "timing": "Once",
+   "basic_effects": [
+    {
+     "CompanionProgress": {
+      "first_ms": 150000,
+      "interval_ms": 60000,
+      "evolved_ms": 90000,
+      "upgrade": 15,
+      "evolve": 35,
+      "bonus_gold": 20,
+      "final_cost": 2
+     }
+    }
+   ]
+  },
+  {
+   "key": "hunting",
+   "trigger": "OnMonsterHit",
+   "target": "Monster",
+   "timing": "Periodic",
+   "duration_ms": 2000,
+   "interval_ms": 1000,
+   "first_pulse_ms": 33,
+   "stacking": {
+    "scope": "Target",
+    "max": 1,
+    "on_reapply": "Refresh"
+   },
+   "radius": 650,
+   "basic_effects": [
+    {
+     "Hunt": {
+      "outgoing": 1.1,
+      "incoming": 0.5
+     }
+    },
+    {
+     "CompanionStrike": {
+      "damage_type": "True",
+      "base": 20,
+      "growth": 130,
+      "bonus_ad": 0.1,
+      "ap": 0.16,
+      "bonus_resist": 0.25,
+      "bonus_hp": 0.04,
+      "heal": 6,
+      "heal_growth": 30
+     }
+    }
+   ]
+  },
+  {
+   "key": "meal",
+   "trigger": "OnCampKill",
+   "target": "Owner",
+   "timing": "Once",
+   "basic_effects": [
+    {
+     "CampReward": {
+      "xp": 80,
+      "first_xp": 150,
+      "delay_ms": 300,
+      "hp": 90,
+      "hp_per_level": 20,
+      "hp_max_level": 9,
+      "mana": 19,
+      "mana_per_level": 4,
+      "missing_multiplier": 1.25
+     }
+    }
+   ]
+  },
+  {
+   "key": "smite_upgrade",
+   "trigger": "OnSmite",
+   "target": "HitTarget",
+   "timing": "Duration",
+   "duration_ms": 2000,
+   "stacking": {
+    "scope": "SourceTarget",
+    "max": 1,
+    "on_reapply": "Refresh"
+   },
+   "basic_effects": [
+    {
+     "SmiteUpgrade": {
+      "champion_damage": 40,
+      "upgraded_damage": 1000,
+      "evolved_damage": 1400
+     }
+    },
+    {
+     "ModifyStat": {
+      "stat": "Slow",
+      "values": [
+       0.2
+      ]
+     }
+    }
+   ]
+  }
+ ],
  "sources": {
   "Monster": {
    "url": "https://wiki.leagueoflegends.com/en-us/Monster",

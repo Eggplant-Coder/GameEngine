@@ -455,7 +455,13 @@ fn damage_ids_survive_reflection_pulses_and_restore() {
     let ids = |w: &World| w.trace().iter().map(|e| e.event_id).collect::<Vec<_>>();
     assert_eq!(ids(&w), [1, 2]);
     w.s.units[v].reflect = 0.;
-    w.pulse(a, v, crate::periodic::Effect::Torment, 20., [0.5, 0.5, 1.]);
+    w.pulse(
+        a,
+        v,
+        crate::periodic::Effect::Torment(crate::catalog::School::Magic),
+        20.,
+        [0.5, 0.5, 1.],
+    );
     let snap = w.snapshot().unwrap();
     let mut hashes = Vec::new();
     for restore in [false, true] {

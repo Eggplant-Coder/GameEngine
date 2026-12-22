@@ -8,6 +8,9 @@ mod clock;
 #[path = "src/definitions.rs"]
 mod definitions;
 #[allow(dead_code)]
+#[path = "src/item_contracts.rs"]
+mod item_contracts;
+#[allow(dead_code)]
 #[path = "src/spell_contracts.rs"]
 mod spell_contracts;
 use sha2::{Digest, Sha256};
@@ -43,12 +46,24 @@ fn main() {
                 );
             }
         }
+        for item in &tables.items {
+            assert!(
+                item_contracts::valid_item(item),
+                "invalid item effect or attribute on {} ({})",
+                item.name,
+                item.id
+            );
+        }
+        assert!(
+            item_contracts::valid(&tables.items, &tables.jungle.companion_effects),
+            "missing item or invalid companion effects"
+        );
         panic!("missing sources or invalid catalog values");
     }
     let bytes = bincode::serialize(&tables).unwrap();
     let mut out = Vec::new();
-    out.extend(b"LDB7");
-    out.extend(7u32.to_le_bytes());
+    out.extend(b"LDB8");
+    out.extend(8u32.to_le_bytes());
     out.extend(clock::TICK_MS.to_le_bytes());
     out.extend((bytes.len() as u32).to_le_bytes());
     out.extend(Sha256::digest(&bytes));

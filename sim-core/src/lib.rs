@@ -15,6 +15,8 @@ mod objectives;
 pub use lanes::Summary;
 mod catalog;
 mod definitions;
+mod item_contracts;
+mod item_runtime;
 mod spell_contracts;
 pub use catalog::{ItemDefinition, SpellDefinition};
 pub use definitions::{AreaDefinition, BasicEffect, EffectDefinition, Formula, Timing, Trigger};

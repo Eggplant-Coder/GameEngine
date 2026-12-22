@@ -20,7 +20,7 @@
 
 ## 效果定義
 
-LDB7 將 [SpellDefinition、ItemDefinition](../sim-core/src/catalog.rs) 與 [EffectDefinition、BasicEffect](../sim-core/src/definitions.rs) 編入同一份資料包。可在 [abilities.json](abilities.json) 搜尋 `Tormented Shadow`、`Light Binding`、`Hemorrhage`，或在 [items.json](items.json) 搜尋 `2003`、`3071`、`6653`。編輯後執行 `.\run.ps1 release`，舊快照與舊規則回放不沿用。
+LDB8 將 [SpellDefinition、ItemDefinition](../sim-core/src/catalog.rs) 與 [EffectDefinition、BasicEffect](../sim-core/src/definitions.rs) 編入同一份資料包。可在 [abilities.json](abilities.json) 搜尋 `Tormented Shadow`、`Light Binding`、`Hemorrhage`，或在 [items.json](items.json) 搜尋 `2003`、`3071`、`6653`。編輯後執行 `.\run.ps1 release`，舊快照與舊規則回放不沿用。
 
 | 參數 | 意義 |
 |---|---|
@@ -35,7 +35,13 @@ LDB7 將 [SpellDefinition、ItemDefinition](../sim-core/src/catalog.rs) 與 [Eff
 
 新公式以 `by_rank` 或 `by_level` 提供基礎值，係數 `ad`、`bonus_ad`、`ap` 分別乘總物攻、額外物攻及魔攻。魔甘娜 W 使用釋放時的魔攻，每跳重新讀取目標生命缺口。達瑞斯流血在施加或刷新時計算快照，血怒和滿層套用共用血怒的持續時間。`effect_ref` 必須解析到同一來源內的流血定義。
 
-[英雄技能表](abilities.json) 的 50 個欄位共 110 份效果。裝備中有生命藥水、黑切、黎安卓和命定灰燼四件使用此結構。完整清單、算例和驗證結果見[技能效果遷移報告](../docs/EFFECT_MIGRATION.md)。
+[英雄技能表](abilities.json) 的 50 個欄位共 110 份效果。[裝備表](items.json) 的 35 件特殊裝備有 56 份效果。[野區設定](jungle.json) 的 `companion_effects` 另有 4 份打野夥伴共用規則。其餘 41 件維持一般屬性或常駐修正。參閱[裝備效果與測試](../docs/ITEM_EFFECTS.md)和[技能效果遷移報告](../docs/EFFECT_MIGRATION.md)。
+
+### 修改裝備
+
+用 `id` 找到裝備，依 `trigger` 和 `target` 找到作用階段，例如黑切的 `OnPhysicalDamage` 對 `EnemyHero` 疊降防，對 `Owner` 提供加速。`key` 在該裝備內唯一。`cooldown_ms` 是冷卻，`radius` 是範圍半徑，`duration_ms` 是狀態期限。各段的計算係數、傷害種類和額外條件由 `basic_effects` 提供。不同效果可以交換排列，單一效果中的操作組合與順序須符合 [Rust 檢查](../sim-core/src/item_contracts.rs)。
+
+調整裝備屬性仍編輯 `stats`。特殊數值僅保留在效果定義中，例如 `kraken_low`、`kraken_high`、`overheal_low`、`overheal_high`、`hp5` 及兩件增傷裝的 `power`。重複放回 `stats` 會使資料包驗證失敗。
 
 ### 修改一個技能
 
@@ -75,7 +81,7 @@ LDB7 將 [SpellDefinition、ItemDefinition](../sim-core/src/catalog.rs) 與 [Eff
 
 一般規則請使用分組。`Minion` 包含 Melee、Caster、Siege、Super，`Structure` 包含 Turret、Inhibitor、Nexus。要限縮到特定物件時可以直接寫子類。例如 `["Siege", "Structure"]` 只涵蓋砲車與所有建築。各項取聯集。
 
-在 [catalog.rs](../sim-core/src/catalog.rs) 的 `unit_kinds!` 為每種物件指定一個分組。新增成員後，使用該分組的技能會自動納入它，單獨列舉子類的規則則維持原範圍。建置會核對 [通訊協定](../protocol/schema.json) 的類型順序，並匯出相同的分組給前端。LDB7 儲存展開後的子類清單，載入時轉成位元遮罩。
+在 [catalog.rs](../sim-core/src/catalog.rs) 的 `unit_kinds!` 為每種物件指定一個分組。新增成員後，使用該分組的技能會自動納入它，單獨列舉子類的規則則維持原範圍。建置會核對 [通訊協定](../protocol/schema.json) 的類型順序，並匯出相同的分組給前端。LDB8 儲存展開後的子類清單，載入時轉成位元遮罩。
 
 清單只管施法時點選的主要目標。投射物碰撞、範圍效果、彈跳及普攻各自保留原有判定。重建資料包後才會套用這份清單。
 
@@ -116,7 +122,7 @@ LDB7 將 [SpellDefinition、ItemDefinition](../sim-core/src/catalog.rs) 與 [Eff
 2. 調整技能效果時先查看 `program`。直線、去回、光束、區域、定時圓形、護盾、強化普攻及瞬移可沿用既有處理。被動、特殊狀態、位移和指定英雄特例可能需要新增 Rust 程式。
 3. 在引擎倉庫根目錄執行 `.\run.ps1 release`。資料編譯器會拒絕不合法的 ID、修訂、配方、超出階級數量和多種必要效果欄位缺漏。它不會自動上網更改數值。
 
-目前 `play/rules.ldb` 使用 LDB7。起始 4 bytes 為 LDB7，後接版本、tick_ms、payloadBytes 三個 u32，再接 32 bytes 的內容 SHA-256。負載使用 [Rust 型別定義](../sim-core/src/catalog.rs) 經 bincode 1 的固定寬度小端序格式儲存。主機啟動時只反序列化一次並建立索引。英雄、技能和野怪用陣列，道具用有序索引。沒有把 Rust 指標或 struct padding 寫入檔案。較早的 [LDB1 艾希樣本](ashe.ldb) 仍有讀取驗證，正式 W 的數值來自 LDB7。
+目前 `play/rules.ldb` 使用 LDB8。起始 4 bytes 為 LDB8，後接版本、tick_ms、payloadBytes 三個 u32，再接 32 bytes 的內容 SHA-256。負載使用 [Rust 型別定義](../sim-core/src/catalog.rs) 經 bincode 1 的固定寬度小端序格式儲存。主機啟動時只反序列化一次並建立索引。英雄、技能和野怪用陣列，道具用有序索引。沒有把 Rust 指標或 struct padding 寫入檔案。較早的 [LDB1 艾希樣本](ashe.ldb) 仍有讀取驗證，正式 W 的數值來自 LDB8。
 
 ## 明確差異
 

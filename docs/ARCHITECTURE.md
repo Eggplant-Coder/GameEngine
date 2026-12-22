@@ -4,7 +4,7 @@
 
 [執行架構](#1-執行架構) · [操作與選敵](#2-操作與選敵) · [對練時序](#3-對練時序) · [觀測與權限](#4-觀測與權限) · [程式位置](#5-程式位置)
 
-本文對應 LSB2 2.0、LDB7、LSS4 和 [PlayerAdapter V2](../player_adapter/README.md)。瀏覽器、原生主機與玩家介面都在本倉庫內。
+本文對應 LSB2 2.0、LDB8、LSS5 和 [PlayerAdapter V2](../player_adapter/README.md)。瀏覽器、原生主機與玩家介面都在本倉庫內。
 
 ## 1. 執行架構
 
@@ -134,6 +134,12 @@ flowchart TD
 實體傷害套用有效物防，魔法傷害套用有效魔防。抗性為正時，乘數為 `100 / (100 + 抗性)`。真實傷害略過物防和魔防，仍可由一般護盾吸收。控制效果獨立判定。像魔法護盾即使在這次命中被耗盡，仍能擋下同次控制。
 
 命中次數由[技能設定](../content/README.md#同一招能命中幾次)決定。每段飛行或衝刺有自己的 `HitHistory`。選用 `OncePerCast` 時，[CastHits](../sim-core/src/hit_history.rs) 另外記住同一發技能已命中的物件，直到最後的飛行物消失且結算結束。底層 [resolve](../sim-core/src/resolution.rs) 的 `Proposal.once` 只在單次呼叫內有效，不能取代跨 Tick 的紀錄。
+
+### 裝備與打野夥伴
+
+[裝備表](../content/items.json) 內的 35 件特殊道具共用技能的 `EffectDefinition`。載入時由 [item_contracts.rs](../sim-core/src/item_contracts.rs) 核對觸發、作用對象、計時、公式及疊層。[item_runtime.rs](../sim-core/src/item_runtime.rs) 依觸發與作用對象選取定義。[economy.rs](../sim-core/src/economy.rs) 在屬性刷新時合併常用的命中、反傷、咒刃和減傷參數。
+
+三種打野裝備共用 [jungle.json](../content/jungle.json) 中的 `companion_effects`。[equipment.rs](../sim-core/src/equipment.rs) 處理使用、命中及定時事件。[jungle.rs](../sim-core/src/jungle.rs) 和 [trinkets.rs](../sim-core/src/trinkets.rs) 處理獎勵與重擊。進化後仍以 `Gear.jungle` 追蹤原來的購買項目。各局的裝備狀態、目標、期限及特殊命中次數都包含在快照內。詳見[裝備設定與驗證](ITEM_EFFECTS.md)。
 
 ### World 內的 EffectSystem
 

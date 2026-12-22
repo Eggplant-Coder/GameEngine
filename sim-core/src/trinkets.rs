@@ -196,7 +196,7 @@ impl World {
                 }
                 let v = &self.s.units[target];
                 if !(v.kind.minion()
-                    || v.kind == Kind::Hero && h.gear.treats >= 15
+                    || v.kind == Kind::Hero && h.gear.treats >= r.progress_rule().upgrade
                     || v.kind == Kind::Summon
                     || v.monster.is_some_and(|k| {
                         !matches!(
@@ -231,32 +231,40 @@ impl World {
     }
     pub(crate) fn release_smites(&mut self, hits: &mut Vec<Impact>) {
         let Some(b) = &mut self.s.battle else { return };
+        if b.jungle.smites.is_empty() {
+            return;
+        }
+        let progress = self.rules.jungle.progress_rule();
+        let rule = self.rules.jungle.companion(Trigger::OnSmite);
+        let BasicEffect::SmiteUpgrade(smite) = rule.basic_effects[0] else {
+            unreachable!()
+        };
         for (id, target) in b.jungle.smites.drain(..) {
             let treats = self.s.heroes[self.s.units[id].seat.unwrap() as usize]
                 .gear
                 .treats;
             let v = &mut self.s.units[target];
             let dmg = if matches!(v.kind, Kind::Hero | Kind::Summon) {
-                if treats >= 15 && v.magic_until <= self.s.tick {
+                if treats >= progress.upgrade && v.magic_until <= self.s.tick {
                     self.s.effects.slow(
                         target,
                         v,
                         id,
                         self.s.tick,
-                        0.2,
-                        sec(2),
+                        rule.modifier(StatChange::Slow, 1),
+                        rule.duration(),
                         SlowCurve::Constant,
                     )
                 }
-                40.
-            } else if treats >= 35 {
-                1400.
-            } else if treats >= 15 {
-                1000.
+                smite.champion_damage
+            } else if treats >= progress.evolve {
+                smite.evolved_damage
+            } else if treats >= progress.upgrade {
+                smite.upgraded_damage
             } else {
                 self.rules.jungle.smite_damage
             };
-            if treats >= 35 && v.kind == Kind::Monster {
+            if treats >= progress.evolve && v.kind == Kind::Monster {
                 let site = v.site;
                 for (other, m) in self.s.units.iter() {
                     if other != target && m.kind == Kind::Monster && m.site == site && m.alive() {

@@ -480,3 +480,5 @@ fn every_published_item_is_atomic_at_the_price_boundary_and_replays() {
         }
     }
 }
+
+mod migration;

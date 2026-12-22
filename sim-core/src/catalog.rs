@@ -181,18 +181,11 @@ impl Catalog {
                     && self.champions.iter().any(|c| c.key == k.key)
                     && k.spells.iter().enumerate().all(|(i, s)| s.valid(&k.key, i))
             })
-            && [BLACK_CLEAVER, 2003, 6653, 2508]
-                .into_iter()
-                .all(|id| self.items.iter().any(|i| i.id == id))
+            && crate::item_contracts::valid(&self.items, &self.jungle.companion_effects)
             && self.items.iter().all(|i| {
                 i.id != 0
-                    && i.valid_effects()
                     && i.cost > 0.
                     && i.sell <= i.cost
-                    && (i.id != 2055
-                        || i.stats
-                            .get("regen_interval")
-                            .is_some_and(|v| valid_period(*v)))
                     && i.source.verified()
                     && i.recipe
                         .iter()
@@ -335,7 +328,7 @@ unit_kinds! {
     Summon => Summon,
 }
 
-/// JSON accepts groups and individual kinds. LDB7 stores concrete kinds only.
+/// JSON accepts groups and individual kinds. LDB8 stores concrete kinds only.
 #[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]
 pub struct TargetKinds(u32);
 const _: () = assert!(Kind::ALL.len() <= u32::BITS as usize);
@@ -406,6 +399,7 @@ pub struct SpellDefinition {
     pub stats: BTreeMap<String, Vec<f64>>,
 }
 #[derive(Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ItemDefinition {
     #[serde(default)]
     pub effects: Vec<EffectDefinition>,
@@ -427,15 +421,6 @@ impl ItemDefinition {
     #[allow(dead_code)] // Runtime lookup; the build script only validates.
     pub fn effect(&self, event: Trigger) -> &EffectDefinition {
         definitions::binding(&self.effects, event)
-    }
-    fn valid_effects(&self) -> bool {
-        let expected: &[Trigger] = match self.id {
-            BLACK_CLEAVER => &[Trigger::OnPhysicalDamage],
-            2003 => &[Trigger::OnUse],
-            6653 | 2508 => &[Trigger::OnAbilityDamage],
-            _ => &[],
-        };
-        definitions::valid_bindings(&self.effects, expected)
     }
 }
 impl SpellDefinition {
@@ -489,6 +474,7 @@ pub enum MonsterKind {
 }
 #[derive(Debug, Serialize, Deserialize)]
 pub struct JungleRules {
+    pub companion_effects: Vec<EffectDefinition>,
     pub sources: BTreeMap<String, Source>,
     pub monsters: Vec<MonsterDef>,
     pub blue_haste: [f64; 18],

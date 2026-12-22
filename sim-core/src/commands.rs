@@ -172,6 +172,7 @@ impl World {
                 u.stone = 0.;
                 u.overheal = 0.;
                 u.wounds = 0;
+                u.healing_reduction = 0.;
                 u.shield_until = 0;
                 u.magic_shield = 0.;
                 u.magic_until = 0;

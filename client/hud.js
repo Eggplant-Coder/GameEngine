@@ -39,10 +39,22 @@ const RiftHUD=(()=>{
  const itemNames=['長劍','速度之靴','匕首','布甲','紅水晶','暴風之劍','十字鎬','狂戰士護脛','吸血鬼權杖','增幅典籍','爆裂魔杖','巨型魔棒','藍水晶','仙女護符','抗魔斗篷','鎖子甲','巨人腰帶','生命藥水','多蘭之劍','反曲弓','控制守衛','多蘭之戒','多蘭之盾','靈巧披風','無盡之刃','死亡之帽','黑色切割者','步履破壞者','殞落王者之劍','荊棘之甲','日炎聖盾','中婭沙漏','盧登回音','日輪的加冕','法師之靴','鍍板鋼蓋','水星之靴','愛歐尼亞之靴','嗜血者','海妖殺手','幻影之舞','星蝕','閃耀劍','疾風雛幼','踏苔蜥幼苗','焰爪小狼','淨蝕','燃燒寶石','海神之斧','荊棘之背心','斑比的熔渣','探索者護腕','失落之章','海克斯科技發電機','發光微粒','縛爐之斧','狂熱','考菲爾德的戰錘','三相之力','迅捷之羽','負極斗篷','惡魔法典','殘暴之力','多明尼克的問候','妖夢鬼刀','史特拉克手套','虛空之杖','黎安卓的折磨','自然之力','最後耳語','正午箭袋','掘道者','枯萎珠寶','幽魂面具','命定灰燼','翼月甲板'];
  const gear=new Map(RiftContent.items.map((it,i)=>[it.id,{...it,cn:itemNames[i]||it.name}]));
  const champs=RiftContent.champions.map((h,i)=>({...h,index:i,skin:url(h.key),cn:names[i],title:en[i],role:roles[i%5],passiveIcon:passiveIcons[i],icons:skills[i],skills:labels[i],kit:RiftContent.abilities[i].spells.slice(1)}));
- const stats={hp:'生命',hp5:'生命回復',ad:'攻擊',ap:'魔攻',mr:'魔防',armor:'物防',mana:'魔力',haste:'技能加速',ms:'跑速',
-   attack_speed:'攻速',lifesteal:'吸血',omnivamp:'全能吸血',on_hit:'命中傷害',crit:'暴擊',crit_bonus:'暴擊傷害',
+ const stats={hp:'生命',ad:'攻擊',ap:'魔攻',mr:'魔防',armor:'物防',mana:'魔力',haste:'技能加速',ms:'跑速',
+   attack_speed:'攻速',lifesteal:'吸血',omnivamp:'全能吸血',crit:'暴擊',crit_bonus:'暴擊傷害',
    magic_pen:'魔法穿透',armor_pen:'物理穿透',pct_magic_pen:'魔法穿透',lethality:'物理致命',tenacity:'韌性',ms_percent:'跑速',mana_regen:'魔力回復',ap_ratio:'魔攻增幅'};
- const details={2003:'持續回復生命。',2055:'放置一支控制守衛，揭露並停用附近敵方守衛。',3157:'使用後進入 2.5 秒停滯狀態。',2420:'使用一次，進入 2.5 秒停滯狀態。',3153:'普攻附加目前生命值比例傷害。',3078:'施放技能後強化下一次普攻。',3057:'施放技能後強化下一次普攻。',3075:'反彈普攻傷害。',3071:'物理傷害可疊加破甲。',3190:'使用後為附近友軍加盾。',6631:'使用後傷害並緩速附近敵人。',3077:'使用後傷害附近敵人。',6655:'技能命中時對附近敵人發射額外魔法彈。',6672:'第三次命中造成額外傷害。',3046:'無視一般單位碰撞。',3068:'戰鬥中持續灼燒身旁敵人。',1101:'打野夥伴，需重擊。',1102:'打野夥伴，需重擊。',1103:'打野夥伴，需重擊。'};
+ const details={2003:'持續回復生命。',2055:'放置一支控制守衛，揭露並停用附近敵方守衛。',3153:'普攻附加目前生命值比例傷害。',3078:'施放技能後強化下一次普攻。',3057:'施放技能後強化下一次普攻。',3075:'反彈普攻傷害。',3071:'物理傷害可疊加破甲。',3190:'使用後為附近友軍加盾。',6631:'使用後傷害並緩速附近敵人。',3077:'使用後傷害附近敵人。',6655:'技能命中時對附近敵人發射額外魔法彈。',3046:'無視一般單位碰撞。',3068:'戰鬥中持續灼燒身旁敵人。',1101:'打野夥伴，需重擊。',1102:'打野夥伴，需重擊。',1103:'打野夥伴，需重擊。'};
+ const companionLimit=RiftContent.jungle.companion_effects.find(e=>e.trigger==='OnPurchase').basic_effects[0].CompanionProgress.evolve;
+ for(const item of gear.values()){
+   const effect=trigger=>item.effects?.find(e=>e.trigger===trigger);
+   const use=effect('OnUse');
+   if(use?.basic_effects[0].Control?.kind==='Stasis'){
+     const once=use.basic_effects.find(op=>op.UseLimit).UseLimit.once;
+     details[item.id]=(once?'限用一次，':'使用後')+'進入 '+use.duration_ms/1000+' 秒停滯狀態。';
+   }
+   if(item.id===1043)details[item.id]='普攻命中附加 '+effect('OnHit').basic_effects[0].Damage.amount.by_rank[0]+' 點物理傷害。';
+   if(item.id===1054)details[item.id]='每 5 秒回復 '+effect('OnRegenPulse').basic_effects[0].HealthRegen.hp5+' 生命。受傷後增加回復量。';
+   if(item.id===6672)details[item.id]='每 '+effect('OnHit').stacking.max+' 次命中造成額外傷害。';
+ }
  const failed={InvalidTarget:'無法指定這個目標',OutOfRange:'距離過遠',Unlearned:'請先升級技能',Cooldown:'尚在冷卻',NoResource:'魔力、充能或層數不足',Disabled:'目前無法行動',Unavailable:'目前無法使用',Full:'背包已滿',NoSkillPoint:'沒有可分配的技能點',Dead:'等待復活',InsufficientGold:'金錢不足',InvalidPoint:'請選擇有效落點',UnknownItem:'這個欄位沒有道具'};
  const statsText=i=>Object.entries(i.stats).filter(([k])=>stats[k]).map(([k,v])=>stats[k]+' +'+(v>0&&v<1?+(100*v).toFixed(2)+'%':v)).join('　');
  const icon=id=>icons.has(String(id))?`<img draggable="false" alt="" src="${url(id)}">`:`<small class="missing">${gear.get(+id)?.cn.slice(0,2)||'◇'}</small>`;
@@ -238,7 +250,7 @@ bind(i){
      if(h.casting)buffs.push('施放中  '+h.casting);
      if(this.hero.key==='ashe'&&h.rank[0])buffs.push('專注  '+h.focus+' / 4');
      if(['ashe','vi'].includes(this.hero.key)&&h.rank[2])buffs.push('E  × '+h.e_charges);
-     if(this.jungle)buffs.push('重擊  × '+h.smites+'　夥伴 '+h.treats+' / 35');
+     if(this.jungle)buffs.push('重擊  × '+h.smites+'　夥伴 '+h.treats+' / '+companionLimit);
      if(self)for(const [id,label] of [['blue','藍'],['red','紅'],['baron','巴龍'],['elder','遠古巨龍']])if(self.effects[id]>t)buffs.push(label+' '+Math.ceil((self.effects[id]-t)*tickMs/1000));
      txt($('status'),buffs.join('　 '));
      $('death').hidden=h.hp>0;

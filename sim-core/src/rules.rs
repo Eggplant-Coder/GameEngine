@@ -26,8 +26,8 @@ pub fn read_catalog(bytes: &[u8]) -> Result<Catalog, Reject> {
     use bincode::Options;
     if bytes.len() < 48
         || bytes.len() > 64 * 1024 * 1024
-        || &bytes[..4] != b"LDB7"
-        || bytes[4..8] != 7u32.to_le_bytes()
+        || &bytes[..4] != b"LDB8"
+        || bytes[4..8] != 8u32.to_le_bytes()
         || bytes[8..12] != TICK_MS.to_le_bytes()
     {
         return Err(Reject::WrongVersion);

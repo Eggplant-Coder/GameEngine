@@ -11,7 +11,7 @@ fn wounds(w: &mut World, source: EntityId, target: EntityId) {
         w.s.tick,
         Status::Wounds,
         w.s.tick + sec(3),
-        0.,
+        0.4,
     );
     close(w.s.units[target].healing(w.tick()), 0.60);
 }

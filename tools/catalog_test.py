@@ -35,6 +35,18 @@ with sync_playwright() as pw:
                       if(!skill.includes(effect.key))throw Error('Missing effect: '+effect.key);
                     }
                  }
+                 if(i===1){
+                   const item=RiftContent.items[j];
+                   const body=document.querySelector('#data').innerText;
+                   const defs=[...(item.effects??[]),...(item.stats.jungle?RiftContent.jungle.companion_effects:[])];
+                   for(const e of defs){
+                     if(!body.includes(e.key)||!body.includes(e.trigger)||!body.includes(e.target))
+                       throw Error('Missing item effect '+item.id+' '+e.key);
+                     if(e.cooldown_ms&&!body.includes(String(e.cooldown_ms/1000)))throw Error('Cooldown '+item.id);
+                     if(e.radius&&!body.includes(String(e.radius)))throw Error('Radius '+item.id);
+                   }
+                   if(body.includes('[object Object]'))throw Error('Nested data not rendered '+item.id);
+                 }
                  const text=document.querySelector('article').innerText;
                  if(text.includes('NaN')||text.includes('undefined'))throw Error(i+':'+j);
                  if(i===0 || (i===3 && j!==7 && j!==9)){

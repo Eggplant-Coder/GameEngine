@@ -69,7 +69,13 @@ fn refresh_at_exact_deadline_preserves_phase_and_no_duplicate_hits() {
     let mut times = vec![];
     for t in 0..=125 {
         if [0, 16, 31].contains(&t) {
-            w.pulse(a, b, crate::periodic::Effect::Torment, 10., [0.5, 0.5, 3.]);
+            w.pulse(
+                a,
+                b,
+                crate::periodic::Effect::Torment(crate::catalog::School::Magic),
+                10.,
+                [0.5, 0.5, 3.],
+            );
         }
         go(&mut w, 1);
         for e in w.trace().iter().filter(|e| e.target == b) {
@@ -130,7 +136,13 @@ fn refresh_in_tail_preserves_next_deadline_even_when_it_was_outside_the_old_wind
         // First refresh extends the window to 3.33s. The next pulse at 3.5s
         // becomes eligible only if we keep the phase until the second refresh.
         if [0, 10, 98].contains(&t) {
-            w.pulse(a, b, crate::periodic::Effect::Torment, 10., [0.5, 0.5, 3.]);
+            w.pulse(
+                a,
+                b,
+                crate::periodic::Effect::Torment(crate::catalog::School::Magic),
+                10.,
+                [0.5, 0.5, 3.],
+            );
         }
         if t == 97 {
             w = World::restore(w.route(), &w.snapshot().unwrap()).unwrap();

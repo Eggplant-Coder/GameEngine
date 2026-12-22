@@ -201,7 +201,12 @@ impl EffectSystem {
             Immune => u.immune_until = entries.map(|e| e.until).max().unwrap_or(0),
             Untargetable => u.untargetable = entries.map(|e| e.until).max().unwrap_or(0),
             SlowImmune => u.slow_immune = entries.map(|e| e.until).max().unwrap_or(0),
-            Wounds => u.wounds = entries.map(|e| e.until).max().unwrap_or(0),
+            Wounds => {
+                let strongest = entries
+                    .max_by(|a, b| a.amount.total_cmp(&b.amount).then(a.until.cmp(&b.until)));
+                u.wounds = strongest.map_or(0, |e| e.until);
+                u.healing_reduction = strongest.map_or(0., |e| e.amount);
+            }
             Shield | MagicShield => {
                 let mut capacity = 0.;
                 let mut end = 0;
@@ -666,6 +671,7 @@ impl EffectSystem {
                     && e.shared.is_none_or(|s| s.count > 0 && s.count <= s.limit)
                     && e.curve.valid(t)
                     && (e.kind == Slow || e.curve == SlowCurve::Constant)
+                    && (e.kind != Wounds || e.amount <= 1.)
                     && e.amount.is_finite()
                     && e.decay.is_finite()
                     && e.amount >= 0.

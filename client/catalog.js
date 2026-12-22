@@ -15,18 +15,30 @@
  function effectFields(def) {
    const rows={};
    const effectLabels={
+     kraken_low:'低等級傷害',kraken_high:'高等級傷害',overheal_low:'低等級護盾上限',overheal_high:'高等級護盾上限',
+     from_level:'成長起始等級',to_level:'成長上限等級',power:'每層增傷比例',max_stacks:'最多層數',
+     hp5:'每五秒回復生命',in_combat:'戰鬥中回復魔力',no_mana_ratio:'無魔力英雄治療比例',
+     ranged:'遠程',melee:'近戰',outgoing:'造成傷害倍率',incoming:'承受傷害倍率',once:'限用一次',
+     bonus_armor:'額外物防係數',base_ad:'基礎物攻係數',bonus_resist:'額外雙防係數',bonus_hp:'額外生命係數',
+     interval_ms:'間隔毫秒',delay_ms:'延遲毫秒',magic_lockout_ms:'魔傷疊層間隔毫秒',magic:'魔傷疊層',control:'控制疊層',
+     regen_delay_ms:'回復延遲毫秒',regen_interval_ms:'回復間隔毫秒',initial_ms:'初始延遲毫秒',per_hp:'每點生命增傷',cap:'上限',
+     unused_bonus:'每顆剩餘彈體增傷比例',ratio:'倍率',fraction:'比例',low:'低等級護盾',high:'高等級護盾',health:'生命',radius:'半徑',
+     first_ms:'首次毫秒',evolved_ms:'進化後間隔毫秒',evolve:'進化餵食數',upgrade:'重擊升級餵食數',bonus_gold:'額外金錢',
+     final_cost:'進化後消耗數',xp:'經驗',first_xp:'首次額外經驗',hp_per_level:'每級生命回復',mana_per_level:'每級魔力回復',
+     hp_max_level:'生命回復成長上限等級',missing_multiplier:'已損資源倍率',growth:'滿級成長',heal_growth:'滿級治療成長',
+     upgraded_damage:'升級重擊傷害',evolved_damage:'進化重擊傷害',champion_damage:'英雄傷害',
      by_level:'每級基礎值',by_rank:'基礎值',ad_by_rank:'總物攻係數',bonus_ad:'額外物攻係數',target_max_hp:'目標最大生命係數',
      monster_cap:'對野怪上限',monster_bonus:'對野怪加值',monster_bonus_by_rank:'對野怪加值',monster_multiplier:'對野怪倍率',
      missing_hp_multiplier:'已損生命加成',missing_hp_by_rank:'已損生命係數',max_hp_by_rank:'最大生命係數',owner_max_hp:'自身最大生命係數',
      hp_per_bonus_ad:'每點額外物攻的生命係數',non_hero_cap:'非英雄上限',damage_dealt:'傷害轉治療比例',per_stack:'逐層計算',
-     threshold:'門檻',hits:'命中次數',max:'上限',limit:'上限',fraction:'返還比例',flat_ms:'返還毫秒',ms:'延長毫秒',
+     threshold:'門檻',hits:'命中次數',max:'上限',limit:'上限',flat_ms:'返還毫秒',ms:'延長毫秒',
      min_ms:'最短毫秒',ms_per_unit:'每單位距離毫秒',per_stack_resist:'每層雙防',multiplier:'倍率',effect_ref:'作用效果',
      refund_cost:'退還消耗',amount:'數值'
    };
    const statLabels={Slow:'緩速',ArmorReduction:'降防比例',AttackDamageBonus:'額外物攻',AttackSpeed:'攻速加成',MoveSpeed:'移速加成',
      DecayingMoveSpeed:'遞減移速加成',DamageReduction:'減傷',Tenacity:'韌性',Resistances:'雙防',BonusResistRatio:'額外雙防係數',
      ArmorPenetration:'物理穿透',FlatReduction:'固定減傷',ReductionLimit:'減傷上限',MaxHealthRegenPercentPer5:'每五秒最大生命回復（%）',
-     InitialReduction:'初始減傷',TurretScale:'塔傷減免倍率'};
+     FlatMoveSpeed:'固定移速',HealingReduction:'減療比例',MagicResist:'魔防',BaseAttackDamageRatio:'基礎物攻轉換率',InitialReduction:'初始減傷',TurretScale:'塔傷減免倍率'};
    if(def.area){
      rows.radius=[def.area.radius];
      rows.duration=[def.area.duration_ms/1000];
@@ -35,6 +47,12 @@
    for(const e of def.effects??[]){
      const add=(key,value)=>{rows[e.key+' · '+key]=Array.isArray(value)?value:[value]};
      add('觸發',e.trigger);
+     if(def.id){
+       add('作用對象',e.target);
+       add('效果',e.basic_effects.map(op=>Object.keys(op)[0]).join('、'));
+       if(e.cooldown_ms)add('冷卻秒數',e.cooldown_ms/1000);
+       if(e.radius)add('範圍半徑',e.radius);
+     }
      if(e.duration_ms)add('持續秒數',e.duration_ms/1000);
      if(e.duration_by_rank_ms)add('持續秒數',e.duration_by_rank_ms.map(n=>n/1000));
      if(e.interval_ms){
@@ -45,7 +63,10 @@
      for(const op of e.basic_effects){
        const [kind,body]=Object.entries(op)[0];
        if(kind==='ModifyStat'){
-         add(statLabels[body.stat]??body.stat,body.values);
+         const label=statLabels[body.stat]??body.stat;
+         if(def.id&&body.values.length===2){
+           add(label+'（近戰）',body.values[0]);add(label+'（遠程）',body.values[1]);
+         }else add(label,body.values);
          continue;
        }
        if(body.kind)add(kind==='Shield'?'護盾類型':'控制',body.kind);
@@ -58,7 +79,9 @@
        for(let [key,v] of Object.entries(values)){
          if(key==='kind'||key==='damage_type')continue;
          if(key==='per_stack'&&kind==='GainResists')key='per_stack_resist';
-         add(effectLabels[key]??labels[key]??key,typeof v==='boolean'?(v?'是':'否'):v);
+         const label=key==='ms'&&kind!=='ExtendDuration'?({CombatGrace:'脫戰提前毫秒',CombatDelay:'戰鬥延遲毫秒',RangedDuration:'遠程持續毫秒'}[kind]??kind)
+          :key==='fraction'&&kind!=='HealthThreshold'?'返還比例':effectLabels[key]??labels[key]??key;
+         add(label,typeof v==='boolean'?(v?'是':'否'):v);
        }
      }
    }
@@ -149,8 +172,12 @@ function item(v){
    if(v.recipe.length)panel+='<h3>合成材料</h3><section class="parts">'+v.recipe.map(id=>{
      const b=RiftHUD.gear.get(id);return `<button data-item="${id}">${icon(id,id)} ${b.cn}　${b.cost}</button>`
    }).join('')+'</section>';
-   const entries=Object.entries({...v.stats,...effectFields(v)}).map(([k,v])=>[k,Array.isArray(v)?v[0]:v]);
+   const entries=Object.entries({...v.stats,...effectFields(v)}).map(([k,value])=>[k,Array.isArray(value)?value.map(num).join(' / '):value]);
    panel+='<h3>數值欄位</h3>'+(entries.length?stats(entries,true):'<p>此道具的作用由使用事件處理。</p>');
+   if(v.stats.jungle){
+     const shared=effectFields({id:v.id,effects:tables.jungle.companion_effects});
+     panel+='<h3>打野夥伴共用效果</h3>'+stats(Object.entries(shared).map(([k,values])=>[k,values.map(num).join(' / ')]),true);
+   }
    if(v.group)panel+=`<p class="description">互斥群組　${v.group}</p>`;
    $('data').innerHTML=panel;
    for(const el of document.querySelectorAll('[data-item]'))el.onclick=()=>{selection=list[1].findIndex(x=>x.row.id===+el.dataset.item);$('find').value='';update()}

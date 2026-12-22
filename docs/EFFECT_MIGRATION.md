@@ -2,6 +2,8 @@
 
 [技能設定](../content/abilities.json) · [編輯指南](../content/README.md#效果定義) · [建置驗證](../sim-core/src/spell_contracts.rs) · [實戰測試](../sim-core/src/spells_test/skill_review/migration.rs) · [第一批審查](SKILL_REVIEW.md)
 
+> 這份報告保留技能遷移時的版本與回放。後續已完成[裝備效果遷移](ITEM_EFFECTS.md)，當前使用 LDB8 和 LSS5。
+
 ## 結果
 
 本次補齊 40 個欄位，也把第一批 10 個欄位尚未移出的主要公式接到相同結構。十位英雄都有 P、Q、W、E、R，合計 50 個欄位、110 份 `EffectDefinition`、128 個 `BasicEffect`。每個欄位至少有一份定義。資料包升為 `LDB7`，對局快照升為 `LSS4`。每 Tick 仍為 33 ms，PlayerAdapter V2 的操作、觀測、批次和時序介面不變。

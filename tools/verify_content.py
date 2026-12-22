@@ -48,7 +48,7 @@ def verify():
         assert sha(unpacked)==stamp['sha256']==sha(src.read_bytes()),key
     ldb=(PLAY/'rules.ldb').read_bytes()
     magic,ver,tick_ms,n,digest=struct.unpack_from('<4sIII32s',ldb)
-    assert (magic,ver,tick_ms,n)==(b'LDB7',7,v['tick_ms'],len(ldb)-48)
+    assert (magic,ver,tick_ms,n)==(b'LDB8',8,v['tick_ms'],len(ldb)-48)
     assert hashlib.sha256(ldb[48:]).digest()==digest and sha(ldb)==v['ldb']
     wiki=v['wiki']
     for url,meta in wiki.items():
@@ -72,10 +72,19 @@ def verify():
             effects+=len(bindings)
     by_id={i['id']:i for i in items}
     assert len(items)==len(by_id)
+    item_effects=0
+    specials=0
     for item in items:
+        bindings=item.get('effects',[])
+        if bindings:
+            specials+=1
+            item_effects+=len(bindings)
+            assert len({(e['trigger'],e['target']) for e in bindings})==len(bindings),item['id']
+            assert all(e['basic_effects'] for e in bindings),item['id']
         assert all(k in by_id and by_id[k]['cost']<item['cost'] for k in item['recipe'])
         assert sum(by_id[k]['cost']for k in item['recipe'])<=item['cost']
     result=dict(models=len(models),champions=len(heroes),items=len(items),abilities=sum(len(c['spells']) for c in abilities),
+         special_items=specials,item_effects=item_effects,companion_effects=len(tables['jungle']['companion_effects']),
          spell_effects=effects,sources=len(wiki),tables_bytes=len(ldb),map=v['map'],rules=v['rules'],wasm=v['wasm'])
     return result
 if __name__=='__main__':print(json.dumps(verify(),indent=2))

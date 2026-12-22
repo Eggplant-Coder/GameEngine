@@ -125,7 +125,11 @@ impl World {
                 .seat
                 .map(|i| &self.s.heroes[i as usize])
                 .filter(|h| h.items.contains(&3072))
-                .map_or(0., |h| 165. + 15. * h.level.saturating_sub(8) as f64),
+                .map_or(0., |h| {
+                    self.rules.items[&3072]
+                        .effect(Trigger::OnLifesteal)
+                        .level_shield(h.level)
+                }),
             cap: u.max_hp,
             shield: u.stone
                 + if u.shield_until > self.tick() {
@@ -141,8 +145,17 @@ impl World {
             lifeline: u.seat.and_then(|i| {
                 let h = &self.s.heroes[i as usize];
                 if h.items.contains(&3053) && h.gear.active_until(3053) <= self.s.tick {
-                    let d = &self.rules.items[&3053];
-                    Some((d.number("threshold"), d.number("barrier") * h.bonus_hp))
+                    let d = self.rules.items[&3053].effect(Trigger::OnLowHealth);
+                    let BasicEffect::HealthThreshold { fraction } = d.basic_effects[1] else {
+                        unreachable!()
+                    };
+                    Some((
+                        fraction,
+                        d.amount().eval(Inputs {
+                            bonus_hp: h.bonus_hp,
+                            ..Default::default()
+                        }),
+                    ))
                 } else {
                     None
                 }
@@ -320,7 +333,7 @@ impl World {
         if kind != DamageType::True {
             if u.monster.is_some_and(|m| !m.epic()) && attacker.is_some_and(|a| a.gear.jungle != 0)
             {
-                raw *= 1.1
+                raw *= self.rules.jungle.hunt().0
             }
             if self
                 .s
@@ -331,7 +344,7 @@ impl World {
                 && u.seat
                     .is_some_and(|i| self.s.heroes[i as usize].gear.jungle != 0)
             {
-                raw *= 0.5
+                raw *= self.rules.jungle.hunt().1
             }
         }
         if kind != DamageType::True
@@ -340,14 +353,21 @@ impl World {
             && let Some(i) = u.seat
         {
             let bonus = self.s.heroes[i as usize].bonus_hp;
-            raw *= 1. + (bonus * 0.0001).min(self.rules.items[&3036].number("giant"))
+            let rule = self.rules.items[&3036].effect(Trigger::OnDamage);
+            let BasicEffect::BonusHealthAmp { per_hp, cap } = rule.basic_effects[0] else {
+                unreachable!()
+            };
+            raw *= 1. + (bonus * per_hp).min(cap)
         }
         if kind != DamageType::True {
             if let Some(a) = attacker
                 && let Some(start) = a.gear.madness_start
-                && a.items.iter().any(|id| matches!(id, 6653 | 3147))
+                && let Some(id) = item_runtime::ramp(&a.items)
             {
-                raw *= 1. + 0.02 * (elapsed_ms(self.s.tick - start) / 1000).min(3) as f64
+                raw *= 1.
+                    + self.rules.items[&id]
+                        .effect(Trigger::WhileInCombat)
+                        .ramp(elapsed_ms(self.s.tick - start))
             }
             let c = &self.rules.objectives.souls;
             if let Some(attacker) = attacker
@@ -570,13 +590,13 @@ impl World {
                     && balance.lifeline.is_none()
                     && let Some(i) = u.seat
                 {
-                    let d = &self.rules.items[&3053];
-                    let ticks = at(d.number("duration"));
+                    let d = self.rules.items[&3053].effect(Trigger::OnLowHealth);
+                    let ticks = d.duration();
                     let t = self.s.tick;
                     self.s.heroes[i as usize]
                         .gear
                         .ready
-                        .insert(3053, t + at(d.number("cooldown")));
+                        .insert(3053, t + d.cooldown());
                     if ordinary > remaining {
                         self.s.effects.decaying(
                             *id,
@@ -742,7 +762,7 @@ impl World {
         }
         if self.s.units[e.target].kind == Kind::Ward {
             self.s.units[e.target].regen_at_ms =
-                elapsed_ms(t) + millis(self.rules.items[&2055].number("regen_delay"));
+                elapsed_ms(t) + self.rules.items[&2055].ward_spec().regen_delay_ms;
         }
         self.jungle_event(e, credit);
         let help = origin.is_some_and(|h| {

@@ -59,6 +59,22 @@ pub enum Trigger {
     OnTetherHit,
     WhileTethered,
     OnTetherEnd,
+    OnPurchase,
+    OnHitReceived,
+    OnDamage,
+    OnLowHealth,
+    OnCombat,
+    WhileInCombat,
+    OutOfCombat,
+    OnDamageReceived,
+    OnChampionHit,
+    OnProc,
+    OnLifesteal,
+    OnMonsterHit,
+    OnCampKill,
+    OnSmite,
+    OnChargedHit,
+    InBrush,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Recipient {
@@ -68,6 +84,9 @@ pub enum Recipient {
     AreaEnemies,
     Ground,
     AllyHero,
+    Attacker,
+    Minion,
+    Monster,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Timing {
@@ -115,12 +134,110 @@ pub struct EffectDefinition {
     pub first_pulse_ms: u32,
     #[serde(default)]
     pub stacking: Option<Stacking>,
+    #[serde(default)]
+    pub cooldown_ms: u32,
+    #[serde(default)]
+    pub radius: f64,
     pub basic_effects: Vec<BasicEffect>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub enum BasicEffect {
+    // Additional operations used by equipment. Cooldowns and pulse clocks
+    // belong to the binding, while each operation owns its actual coefficients.
+    DamageRamp {
+        power: f64,
+        interval_ms: u32,
+        max_stacks: u8,
+    },
+    HealthRegen {
+        hp5: f64,
+        interval_ms: u32,
+        melee: f64,
+        ranged: f64,
+    },
+    ResourceRegen {
+        mana: f64,
+        in_combat: f64,
+        no_mana_ratio: f64,
+        interval_ms: u32,
+    },
+    PlaceWard(WardSpec),
+    UseLimit {
+        once: bool,
+    },
+    BonusHealthAmp {
+        per_hp: f64,
+        cap: f64,
+    },
+    MinionScale {
+        ratio: f64,
+    },
+    RangedScale {
+        ratio: f64,
+    },
+    RangedDuration {
+        ms: u32,
+    },
+    HealthThreshold {
+        fraction: f64,
+    },
+    Overheal {
+        overheal_low: f64,
+        overheal_high: f64,
+        from_level: u8,
+        to_level: u8,
+    },
+    CombatGrace {
+        ms: u32,
+    },
+    CombatDelay {
+        ms: u32,
+        initial_ms: u32,
+    },
+    CurrentHealthDamage {
+        melee: f64,
+        ranged: f64,
+        non_hero_cap: f64,
+    },
+    LevelShield {
+        low: f64,
+        high: f64,
+        from_level: u8,
+        to_level: u8,
+    },
+    ChargeOnContact {
+        magic: u8,
+        control: u8,
+        magic_lockout_ms: u32,
+    },
+    Bounce {
+        unused_bonus: f64,
+        delay_ms: u32,
+    },
+    LevelDamage {
+        damage_type: School,
+        kraken_low: f64,
+        kraken_high: f64,
+        from_level: u8,
+        to_level: u8,
+        missing_hp_multiplier: f64,
+    },
+    BindCompanion {},
+    Recharge {
+        amount: u8,
+        limit: u8,
+        interval_ms: u32,
+    },
+    CompanionProgress(CompanionProgress),
+    Hunt {
+        outgoing: f64,
+        incoming: f64,
+    },
+    CompanionStrike(CompanionStrike),
+    CampReward(CampReward),
+    SmiteUpgrade(SmiteUpgrade),
     Damage {
         damage_type: School,
         amount: Formula,
@@ -201,6 +318,7 @@ pub enum ControlKind {
     SlowImmunity,
     CleanseSlow,
     ControlImmunity,
+    Stasis,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
@@ -223,10 +341,72 @@ pub enum StatChange {
     MaxHealthRegenPercentPer5,
     InitialReduction,
     TurretScale,
+    FlatMoveSpeed,
+    BaseAttackDamageRatio,
+    MagicResist,
+    HealingReduction,
     Resistances,
     BonusResistRatio,
     FlatReduction,
     ReductionLimit,
+}
+
+#[derive(Debug, Copy, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WardSpec {
+    pub health: f64,
+    pub range: f64,
+    pub bounty: f64,
+    pub regen_delay_ms: u32,
+    pub regen_interval_ms: u32,
+}
+
+#[derive(Debug, Copy, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CompanionProgress {
+    pub first_ms: u32,
+    pub interval_ms: u32,
+    pub evolved_ms: u32,
+    pub upgrade: u8,
+    pub evolve: u8,
+    pub bonus_gold: f64,
+    pub final_cost: u8,
+}
+
+#[derive(Debug, Copy, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CompanionStrike {
+    pub damage_type: School,
+    pub base: f64,
+    pub growth: f64,
+    pub bonus_ad: f64,
+    pub ap: f64,
+    pub bonus_resist: f64,
+    pub bonus_hp: f64,
+    pub heal: f64,
+    pub heal_growth: f64,
+}
+
+#[derive(Debug, Copy, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CampReward {
+    pub xp: f64,
+    pub first_xp: f64,
+    pub delay_ms: u32,
+    pub hp: f64,
+    pub hp_per_level: f64,
+    pub hp_max_level: u8,
+    pub mana: f64,
+    pub mana_per_level: f64,
+    pub missing_multiplier: f64,
+}
+
+#[derive(Debug, Copy, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SmiteUpgrade {
+    pub champion_damage: f64,
+    pub upgraded_damage: f64,
+    pub evolved_damage: f64,
 }
 
 fn one() -> f64 {
@@ -245,6 +425,8 @@ pub struct Inputs {
     pub damage_dealt: f64,
     pub non_hero: bool,
     pub ad: f64,
+    pub base_ad: f64,
+    pub bonus_armor: f64,
     pub bonus_ad: f64,
     pub ap: f64,
     pub max_hp: f64,
@@ -256,6 +438,10 @@ pub struct Inputs {
 #[derive(Debug, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Formula {
+    #[serde(default)]
+    pub base_ad: f64,
+    #[serde(default)]
+    pub bonus_armor: f64,
     #[serde(default)]
     pub ad_by_rank: Vec<f64>,
     #[serde(default)]
@@ -331,6 +517,8 @@ pub(crate) fn valid_values(a: &[f64], size: usize) -> bool {
 /// constants and rank tables. Only used when validating a content pack.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Operand {
+    BaseAd,
+    BonusArmor,
     Level,
     Ad,
     BonusAd,
@@ -352,6 +540,8 @@ impl Formula {
         let has = |input| inputs.contains(&input);
         (self.by_level.is_empty() || has(Level))
             && (self.ad_by_rank.is_empty() && self.ad == 0. || has(Ad))
+            && (self.base_ad == 0. || has(BaseAd))
+            && (self.bonus_armor == 0. || has(BonusArmor))
             && (self.bonus_ad == 0. || has(BonusAd))
             && (self.ap == 0. || has(Ap))
             && (self.hp_per_bonus_ad == 0. || has(BonusAd) && has(MaxHp))
@@ -410,6 +600,8 @@ impl Formula {
                 self.monster_bonus,
                 self.damage_dealt,
                 self.hp_per_bonus_ad,
+                self.base_ad,
+                self.bonus_armor,
                 self.owner_max_hp,
                 self.bonus_hp,
             ]
@@ -422,6 +614,8 @@ impl Formula {
             && (tables.iter().any(|v| !v.is_empty())
                 || !self.by_level.is_empty()
                 || self.ad > 0.
+                || self.base_ad > 0.
+                || self.bonus_armor > 0.
                 || self.ap > 0.
                 || self.bonus_ad > 0.
                 || self.target_max_hp > 0.
@@ -433,6 +627,8 @@ impl Formula {
         let mut result = value(&self.by_rank, ctx.rank)
             + value(&self.by_level, ctx.level)
             + self.attack_ratio(ctx.rank) * ctx.ad
+            + self.base_ad * ctx.base_ad
+            + self.bonus_armor * ctx.bonus_armor
             + self.bonus_ad * ctx.bonus_ad
             + self.ap * ctx.ap
             + (self.target_max_hp
@@ -480,7 +676,7 @@ pub struct AreaDefinition {
     pub first_pulse_ms: u32,
     pub overlap: Overlap,
 }
-const MAX_MS: u32 = 14_400_000;
+pub(crate) const MAX_MS: u32 = 14_400_000;
 
 impl AreaDefinition {
     pub fn valid(&self, pulse: bool) -> bool {
@@ -648,7 +844,7 @@ impl EffectDefinition {
         }
         !self.basic_effects.is_empty()
     }
-    fn valid_item(&self) -> bool {
+    pub(crate) fn valid_standard_item(&self) -> bool {
         if !self.valid_header(1) || !self.duration_by_rank_ms.is_empty() {
             return false;
         }
@@ -719,14 +915,6 @@ impl EffectDefinition {
             _ => false,
         }
     }
-}
-
-pub fn valid_bindings(effects: &[EffectDefinition], expected: &[Trigger]) -> bool {
-    effects.len() == expected.len()
-        && effects
-            .iter()
-            .zip(expected)
-            .all(|(e, t)| e.trigger == *t && e.valid_item())
 }
 
 pub fn binding(effects: &[EffectDefinition], event: Trigger) -> &EffectDefinition {
