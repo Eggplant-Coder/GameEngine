@@ -65,8 +65,8 @@ fn main() {
     }
     let bytes = bincode::serialize(&tables).unwrap();
     let mut out = Vec::new();
-    out.extend(b"LDB9");
-    out.extend(9u32.to_le_bytes());
+    out.extend(catalog::PACK_MAGIC);
+    out.extend(catalog::PACK_VERSION.to_le_bytes());
     out.extend(clock::TICK_MS.to_le_bytes());
     out.extend((bytes.len() as u32).to_le_bytes());
     out.extend(Sha256::digest(&bytes));

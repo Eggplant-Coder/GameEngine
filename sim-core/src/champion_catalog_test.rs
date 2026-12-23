@@ -168,7 +168,45 @@ fn binary_catalog_capacity_is_independent_of_the_one_byte_pick_id() {
             Champion::ALL.get(usize::from(n)).copied()
         );
     }
-    bytes[..4].copy_from_slice(b"LDB8");
-    bytes[4..8].copy_from_slice(&8u32.to_le_bytes());
+    bytes[..4].copy_from_slice(b"LDB9");
+    bytes[4..8].copy_from_slice(&9u32.to_le_bytes());
     assert!(matches!(read_catalog(&bytes), Err(Reject::WrongVersion)));
+}
+
+#[test]
+fn wiki_catalog_preserves_missing_projectiles_resources_and_real_zeroes() {
+    let rules = shared_rules();
+    let row = |name: &str| {
+        serde_json::to_value(rules.champion_by_key(name).expect("missing wiki champion")).unwrap()
+    };
+    assert!(rules.champions.len() >= 173);
+    for key in ["jinx", "jayce", "aphelios"] {
+        let entry = row(key);
+        assert_eq!(entry.get("missile"), Some(&Value::Null), "{key}");
+    }
+    assert_eq!(row("senna")["missile"], json!(0.));
+    assert_eq!(row("jhin")["as_ratio"], json!(0.));
+    assert_eq!(row("ashe")["missile"], json!(2500.));
+    assert_eq!(row("akali")["mana"], json!(0.));
+    assert_eq!(row("akali")["other_resource"]["kind"], "Energy");
+    assert_eq!(row("akali")["other_resource"]["base"], json!(200.));
+    assert_eq!(row("akali")["other_resource"]["regen5"], json!(50.));
+    assert_eq!(row("kled")["hp"], json!(810.));
+    assert_eq!(row("gnar")["range"], json!(175.));
+    assert!(rules.champion_by_key("megagnar").is_none());
+    assert!(rules.champion_by_key("kledandskaarl").is_none());
+}
+
+#[test]
+fn unavailable_missile_is_rejected_for_a_playable_champion() {
+    let mut c = pack_with_spare_stats().unwrap();
+    let mut raw = serde_json::to_value(&c.champions[0]).unwrap();
+    raw["missile"] = Value::Null;
+    c.champions[0] = serde_json::from_value(raw).unwrap();
+    assert!(c.valid());
+    let index = c.champions.iter().position(|d| d.key == "ashe").unwrap();
+    let mut raw = serde_json::to_value(&c.champions[index]).unwrap();
+    raw["missile"] = Value::Null;
+    c.champions[index] = serde_json::from_value(raw).unwrap();
+    assert!(!c.valid());
 }

@@ -1,4 +1,10 @@
 //! Shared schema used by the content compiler and by native/WASM loaders.
+
+// Keep the header at 48 bytes. Starting at LDB10 the version lives in the
+// existing u32 after the magic, without a second single-digit version.
+pub(crate) const PACK_MAGIC: &[u8; 4] = b"LDB\0";
+pub(crate) const PACK_VERSION: u32 = 10;
+
 use crate::definitions::{self, AreaDefinition, EffectDefinition, Trigger};
 #[derive(Debug, Serialize, Deserialize)]
 pub struct LaneRules {
@@ -218,6 +224,24 @@ impl Catalog {
                     && c.ms > 0.
                     && c.hp > 0.
                     && c.base_as > 0.
+                    && c.range_up.is_finite()
+                    && c.range_up >= 0.
+                    && match c.missile {
+                        Some(speed) => speed.is_finite() && speed >= 0.,
+                        None => crate::roster::Champion::from_key(&c.key).is_none(),
+                    }
+                    && c.other_resource.as_ref().is_none_or(|r| {
+                        c.mana == 0.
+                            && c.mana_up == 0.
+                            && c.mp5 == 0.
+                            && c.mp5_up == 0.
+                            && !r.kind.trim().is_empty()
+                            && r.kind != "Mana"
+                            && r.kind != "None"
+                            && [r.base, r.growth, r.regen5, r.regen5_up]
+                                .into_iter()
+                                .all(|v| v.is_finite() && v >= 0.)
+                    })
                     && (0.0..1.0).contains(&c.windup)
             })
             && crate::roster::Champion::ALL
@@ -225,6 +249,18 @@ impl Catalog {
                 .all(|id| keys.contains(id.key()))
     }
 }
+/// Non-mana resource values from the PC data table. Retained for reference,
+/// without enabling resource mechanics for an unregistered champion.
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct OtherResource {
+    pub kind: String,
+    pub base: f64,
+    pub growth: f64,
+    pub regen5: f64,
+    pub regen5_up: f64,
+}
+
 #[derive(Debug, Serialize, Deserialize)]
 pub struct ChampionDef {
     pub key: String,
@@ -250,7 +286,12 @@ pub struct ChampionDef {
     pub as_up: f64,
     pub windup: f64,
     pub windup_mod: f64,
-    pub missile: f64,
+    /// Some(0) has no missile. None is an unlisted or weapon-dependent speed.
+    pub missile: Option<f64>,
+    #[serde(default)]
+    pub other_resource: Option<OtherResource>,
+    #[serde(default)]
+    pub range_up: f64,
     pub radius: f64,
     pub path_radius: f64,
     pub selection_radius: f64,
@@ -335,7 +376,7 @@ unit_kinds! {
     Summon => Summon,
 }
 
-/// JSON accepts groups and individual kinds. LDB9 stores concrete kinds only.
+/// JSON accepts groups and individual kinds. The compiled pack stores concrete kinds only.
 #[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]
 pub struct TargetKinds(u32);
 const _: () = assert!(Kind::ALL.len() <= u32::BITS as usize);

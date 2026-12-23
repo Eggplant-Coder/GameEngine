@@ -49,7 +49,7 @@ def verify():
         assert sha(unpacked)==stamp['sha256']==sha(src.read_bytes()),key
     ldb=(PLAY/'rules.ldb').read_bytes()
     magic,ver,tick_ms,n,digest=struct.unpack_from('<4sIII32s',ldb)
-    assert (magic,ver,tick_ms,n)==(b'LDB9',9,v['tick_ms'],len(ldb)-48)
+    assert (magic,ver,tick_ms,n)==(b'LDB\0',10,v['tick_ms'],len(ldb)-48)
     assert hashlib.sha256(ldb[48:]).digest()==digest and sha(ldb)==v['ldb']
     wiki=v['wiki']
     for url,meta in wiki.items():

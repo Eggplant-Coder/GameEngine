@@ -20,7 +20,7 @@ mod definitions;
 mod item_contracts;
 mod item_runtime;
 mod spell_contracts;
-pub use catalog::{ItemDefinition, SpellDefinition};
+pub use catalog::{ItemDefinition, OtherResource, SpellDefinition};
 pub use definitions::{AreaDefinition, BasicEffect, EffectDefinition, Formula, Timing, Trigger};
 pub(crate) use definitions::{ControlKind, Inputs, Overlap, StatChange};
 mod collision;

@@ -323,7 +323,7 @@ impl Hero {
         u.armor = kit.armor;
         u.mr = kit.mr;
         u.attack_speed = kit.base_as;
-        u.missile = kit.missile;
+        u.missile = kit.missile.expect("validated playable basic attack");
         u.windup = kit.windup / kit.base_as;
         u.sight = rules.general.champ_sight;
         let id = pool.insert(u);
