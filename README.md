@@ -62,7 +62,7 @@ Windows 本機 5v5 模擬器。Rust 負責對局規則，瀏覽器以 Three.js �
 | 野怪數值、拉脫、增益效果 | [jungle.json](content/jungle.json) | `monsters`、`soft_time`、`soft_heal`、`reset_grace`、`baron_time` |
 | 龍魂、遠古龍、巴龍強化、召喚物 | [objectives.json](content/objectives.json) | `souls`、`elder_execute`、`baron_`、`merc_`、`mite_` |
 | 召喚平台 | [lane.json](content/lane.json) 的 `assumptions.shop_radius` | 回血、回魔與交易共用隊伍出生點為圓心，半徑 1,150，依地圖樓梯估算。家園衛士移速效果另由 [general.json](content/general.json) 設定 |
-| 出生點、路線、建築與營地座標 | [geometry.json](content/geometry.json) | `spawns`、`paths`、`forts`、`camps`。依 [rift-layout.json](client/assets/maps/rift-layout.json) 和 [rift-camps.json](client/assets/maps/rift-camps.json) 執行 [geometry.py](content/geometry.py) 重建 |
+| 出生點、路線、建築與營地座標 | [geometry.json](content/geometry.json) | 英雄泉水 `spawns`、主堡旁出兵點 `minion_spawns`、兵線路點 `paths`、建築 `forts` 與營地 `camps`。依 [rift-layout.json](client/assets/maps/rift-layout.json) 和 [rift-camps.json](client/assets/maps/rift-camps.json) 執行 [geometry.py](content/geometry.py) 重建 |
 | 導航網格、場景、模型和圖示 | [地圖資源](client/assets/maps/) · [素材清單](client/ASSETS.md) | `rift-layout.json`、`rift-nav.bin`、`rift-nav.json`、`scene/`、`client/assets/models/` |
 
 ### 鏡頭、介面與啟動參數

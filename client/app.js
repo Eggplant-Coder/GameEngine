@@ -1,7 +1,7 @@
 'use strict';
 (()=>{
  const $=id=>document.getElementById(id);
- const pointer={x:innerWidth/2,y:innerHeight/2,onWorld:false};
+ const pointer={x:innerWidth/2,y:innerHeight/2,onWorld:false,inViewport:false};
  const query=new URLSearchParams(location.search),live=query.has('live');
  const instrumentation=query.has('measure');
  const start=performance.now();
@@ -12,7 +12,7 @@
  let game=null,view,ui,worker,chosen=0,prepared=false,viewReady=false,playing=false,readOnly=false,paused=false,finished=false;
  let viCharge=false,aim='',drag=null,miniDrag=false,held=false,timer=-1,latest=0,previous=null,entered=0;
  let fov=40,counter=0,stamp=performance.now(),fps=0,frames=0,baseTick=0,lastSample=0,tickHz=0;
- let last=performance.now(),lastMove=null,scrollEdge=false,waiting=false;
+ let last=performance.now(),lastMove=null,waiting=false;
  let socket;
  const stats={started:start,loaded:0,errors:[],frames:[],ticks:[],receipts:[],applied:[],inputs:[],lost:0,firstFrame:0,gameClock:null};
  const decode=s=>Uint8Array.fromBase64?Uint8Array.fromBase64(s):Uint8Array.from(atob(s),c=>c.charCodeAt(0));
@@ -149,7 +149,14 @@
    if(!playing||finished)return;
    tell({op:'pause',value});
  }
- function cursor(e){pointer.x=e.clientX;pointer.y=e.clientY;pointer.onWorld=e.target===view.world}
+ function cursor(e){
+   pointer.x=e.clientX;pointer.y=e.clientY;
+   // Picking belongs to the canvas. Edge scrolling uses the entire viewport,
+   // including the HUD, minimap and its border.
+   pointer.onWorld=e.target===view.world;
+   pointer.inViewport=e.pointerType!=='touch'&&pointer.x>=0&&pointer.x<innerWidth&&pointer.y>=0&&pointer.y<innerHeight;
+ }
+ function leaveViewport(){pointer.onWorld=false;pointer.inViewport=false}
  function locationAtPointer(){
    const r=$('mini').getBoundingClientRect();
    return pointer.x>r.left&&pointer.y>r.top&&pointer.x<r.right&&pointer.y<r.bottom?
@@ -240,7 +247,9 @@
 function inputs(){
    window.addEventListener('resize',()=>view.resize());
    view.world.addEventListener('pointerenter',cursor);
-   view.world.addEventListener('pointerleave',()=>{pointer.onWorld=false;scrollEdge=false});
+   view.world.addEventListener('pointerleave',()=>{pointer.onWorld=false});
+   document.documentElement.addEventListener('pointerleave',leaveViewport);
+   window.addEventListener('pointercancel',()=>{drag=null;held=miniDrag=false;leaveViewport()});
    document.addEventListener('contextmenu',e=>e.preventDefault());
    // During play, keyboard input belongs to the game or the shop search.
    // Delegation also covers buttons rebuilt on seat and inventory changes.
@@ -259,10 +268,9 @@ function inputs(){
      }else if(held&&performance.now()-timer>85&&e.target===view.world){
         order(e,true);timer=performance.now()
      }
-     scrollEdge=e.target===view.world
    });
    window.addEventListener('pointerup',e=>{if(e.button===2)held=false;if(e.button===1)drag=null;if(!e.button)miniDrag=false});
-   window.addEventListener('blur',()=>{drag=null;held=false;scrollEdge=miniDrag=false;setAim('')});
+   window.addEventListener('blur',()=>{drag=null;held=false;miniDrag=false;leaveViewport();setAim('')});
    view.world.onpointerdown=e=>{
      e.preventDefault();cursor(e);
      if(!playing||paused||!game)return;
@@ -365,8 +373,10 @@ function inputs(){
  function animate(now){
     const dt=Math.max(0,Math.min(.09,(now-last)*.001));last=now;
     if(playing&&game){
-      if(!view.locked&&scrollEdge&&!drag&&!miniDrag&&!paused){
-         const dx=(pointer.x>innerWidth-7?1:pointer.x<7?-1:0),dy=(pointer.y>innerHeight-7?1:pointer.y<7?-1:0);
+      if(!view.locked&&pointer.inViewport&&!drag&&!miniDrag&&!paused){
+         const edge=7;
+         const dx=pointer.x>=innerWidth-edge?1:pointer.x<edge?-1:0;
+         const dy=pointer.y>=innerHeight-edge?1:pointer.y<edge?-1:0;
          view.focus.x=clamp(view.focus.x+dx*dt*1900);view.focus.y=clamp(view.focus.y+dy*dt*1900)
       }
       const canOrder=!!(active()&&game.me.hp>0&&!aim&&!drag&&!miniDrag);

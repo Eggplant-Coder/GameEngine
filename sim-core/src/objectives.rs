@@ -734,3 +734,67 @@ fn mirrored_minions_take_range_before_movement_and_scan_by_wave_age() {
         assert_eq!(aa.finish, bb.finish);
     }
 }
+
+#[test]
+fn lane_waves_start_on_the_six_map_pads_and_reach_the_lane() {
+    let layout: serde_json::Value =
+        serde_json::from_str(include_str!("../../client/assets/maps/rift-layout.json")).unwrap();
+    let mut w = game();
+    w.s.tick = at(w.rules.lane.first_wave);
+    w.map_upkeep();
+    let mut leaders = Vec::new();
+    for (lane, name) in ["top", "mid", "bot"].into_iter().enumerate() {
+        let source = layout["lanes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|x| x["name"] == name)
+            .unwrap();
+        for (team, color) in [(Team::Blue, "blue"), (Team::Red, "red")] {
+            let pad: Point = serde_json::from_value(source["spawns"][color].clone()).unwrap();
+            let (id, unit) =
+                w.s.units
+                    .iter()
+                    .find(|(_, u)| {
+                        u.kind == Kind::Melee && u.team == team && u.lane == Some(lane as u8)
+                    })
+                    .unwrap();
+            let path = &rift().geo.paths[lane];
+            let first = if team == Team::Blue {
+                path[0]
+            } else {
+                *path.last().unwrap()
+            };
+            assert_eq!(unit.pos, pad, "{team:?} {name}");
+            for stats in &w.rules.lane.minions {
+                assert!(
+                    rift().walkable(pad, stats.path_radius, team),
+                    "{team:?} {name} {}",
+                    stats.path_radius
+                );
+            }
+            leaders.push((id, pad, first));
+        }
+    }
+    w.rebuild_index();
+    let mut nearest = [f64::INFINITY; 6];
+    for _ in 0..sec(8) {
+        w.step_ticks(1).unwrap();
+        for (i, &(id, _, first)) in leaders.iter().enumerate() {
+            let u = &w.s.units[id];
+            assert!(rift().walkable(u.pos, u.path_radius, u.team));
+            nearest[i] = nearest[i].min(u.pos.distance(first));
+        }
+    }
+    for (i, &(id, pad, first)) in leaders.iter().enumerate() {
+        let u = &w.s.units[id];
+        assert!(
+            nearest[i] < 200. && u.pos.distance(pad) > pad.distance(first),
+            "{:?} {:?} {:?} nearest {}",
+            u.team,
+            u.lane,
+            u.pos,
+            nearest[i]
+        );
+    }
+}

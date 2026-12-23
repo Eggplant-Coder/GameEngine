@@ -55,6 +55,102 @@ fn space_minions(a: &Unit, b: &Unit, first: bool, tick: u32) -> (Point, Point) {
 }
 
 impl World {
+    // Choose a shared tangent around the nearby wave before entering a
+    // pocket between two bodies. Endpoints alone cannot detect a blocked ray.
+    pub(crate) fn steer_wave(
+        &mut self,
+        id: EntityId,
+        goal: Point,
+        step: f64,
+        incoming: Point,
+    ) -> Point {
+        let hero = &self.s.units[id];
+        let start = hero.pos;
+        let direct = start.towards(goal, step);
+        let tick = self.tick();
+        if direct == start || hero.ghost > tick || hero.pass_through {
+            return direct;
+        }
+        let forward = (goal - start).unit();
+        // Roughly half a second of walking. Keep the avoidance local and
+        // never look past the current static path corner.
+        let horizon = start.distance(goal).min((step * 16.).clamp(140., 240.));
+        self.grid.query(
+            Bounds::disc(start, horizon + hero.path_radius),
+            &mut self.candidates,
+        );
+        self.candidates.retain(|&key| {
+            self.s
+                .units
+                .get(key)
+                .is_some_and(|u| u.kind.minion() && solid(u) && u.ghost <= tick && !u.pass_through)
+        });
+        if self.candidates.is_empty() {
+            return direct;
+        }
+
+        let obstacles = || {
+            self.candidates.iter().map(|&key| {
+                let u = &self.s.units[key];
+                (u.pos - start, hero.path_radius + u.path_radius)
+            })
+        };
+        let clearance = |dir: Point, length: f64| {
+            let mut free = length;
+            for (offset, r) in obstacles() {
+                let along = offset.dot(dir);
+                if along <= 0. || along >= free + r {
+                    continue;
+                }
+                let cross = offset.dot(dir.perp());
+                let chord = r * r - cross * cross;
+                if chord > 1e-6 {
+                    free = free.min((along - chord.sqrt()).max(0.));
+                }
+            }
+            free
+        };
+        let room = clearance(forward, horizon);
+        if room >= horizon {
+            return direct;
+        }
+        let stop = start + forward * (room - 1e-4).clamp(0., step);
+        // An occupied destination can only be approached up to contact.
+        if obstacles().any(|(delta, r)| (goal - start - delta).len2() < r * r) {
+            return stop;
+        }
+        // Bias only the choice between detours. An unobstructed command
+        // always takes effect immediately, including a complete reversal.
+        let preferred = forward + incoming.unit() * 0.45;
+        let mut best = None;
+        let mut score = f64::NEG_INFINITY;
+        for (offset, r) in obstacles() {
+            let distance = offset.len();
+            if distance < 1e-7 || distance > horizon + r {
+                continue;
+            }
+            let axis = offset * (1. / distance);
+            let sin = ((r + 0.5) / distance).min(1.);
+            let along = axis * (1. - sin * sin).sqrt();
+            for sign in [1., -1.] {
+                let dir = along + axis.perp() * (sign * sin);
+                let progress = dir.dot(preferred);
+                if progress <= score || clearance(dir, horizon) < horizon {
+                    continue;
+                }
+                // Allow a short tangent beside a lane wall. The static route
+                // still owns the next corner and is rechecked each step.
+                let probe = (distance + step).min(horizon);
+                if !rift().clear(start, start + dir * probe, hero.path_radius, hero.team) {
+                    continue;
+                }
+                best = Some(start + dir * step.min(horizon));
+                score = progress;
+            }
+        }
+        best.unwrap_or(stop)
+    }
+
     pub(crate) fn separate(&mut self) {
         if self.s.battle.is_none() {
             return;
@@ -140,7 +236,14 @@ impl World {
                 };
                 let tangent = normal.perp();
                 let step = |u: &Unit, delta: Point| {
-                    let p = u.pos + delta;
+                    let mut p = u.pos + delta;
+                    // Never accumulate multiple slide impulses into a jump.
+                    if (a.kind == Kind::Hero && b.kind.minion())
+                        || (b.kind == Kind::Hero && a.kind.minion())
+                    {
+                        let budget = (u.moving_speed(tick) * DT).max(u.pos.distance(u.previous));
+                        p = u.previous.towards(p, budget);
+                    }
                     if nav.walkable(p, u.path_radius, u.team) {
                         p
                     } else {

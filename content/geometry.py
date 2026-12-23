@@ -9,8 +9,11 @@ def read(p):
 layout=read(maps/'rift-layout.json')
 meta=read(maps/'rift-nav.json')
 assert meta['output']['sha256']==hashlib.sha256((maps/'rift-nav.bin').read_bytes()).hexdigest()
-obj={'version':meta['referenceVersion'],'spawns':[layout['spawns'][t] for t in ('blue','red')],
-     'paths':[[p for p in next(l for l in layout['lanes'] if l['name']==lane)['points']] for lane in ('top','mid','bot')],
+teams=('blue','red')
+lanes=[next(l for l in layout['lanes'] if l['name']==name) for name in ('top','mid','bot')]
+obj={'version':meta['referenceVersion'],'spawns':[layout['spawns'][t] for t in teams],
+     'minion_spawns':[[lane['spawns'][t] for lane in lanes] for t in teams],
+     'paths':[lane['points'] for lane in lanes],
      'forts':[],'camps':[]}
 for v in layout['turrets']+layout['structures']:
     s=v['structure']

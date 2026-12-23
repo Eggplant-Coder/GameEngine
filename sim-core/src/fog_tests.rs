@@ -391,3 +391,5 @@ fn moving_speed_opener_recall_and_combat_lock() {
         .unwrap();
     assert_eq!(w.observe(0).unwrap().me.ms, base)
 }
+
+mod crowd;

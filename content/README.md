@@ -181,6 +181,8 @@ LDB11 將 [SpellDefinition、ItemDefinition](../sim-core/src/catalog.rs) 與 [Ef
 
 ## 兵線與建築規則
 
+- [地圖布局](../client/assets/maps/rift-layout.json) 的 `lanes[].spawns` 指定主堡旁的出兵石板。[匯入程式](geometry.py) 依藍、紅兩隊和上、中、下三路排列成 `minion_spawns[team][lane]`。出兵後先走向己方兵營旁的路點，藍方從 `paths[lane]` 的第一點開始，紅方從最後一點反向行進。根層 `spawns` 仍是英雄的泉水位置。
+
 生成間隔、兵種成長與建築傷害係數集中在 [lane.json](lane.json)。小兵選敵與行軍由 [lanes.rs](../sim-core/src/lanes.rs) 處理，防禦塔鎖定及求援由 [forts.rs](../sim-core/src/forts.rs) 處理。
 
 - [Minion，修訂 4094439](https://wiki.leagueoflegends.com/en-us/Minion) 於 14:00 和 30:00 改變兵線階段。判斷下一波間隔與當前波兵種組成分開。29:50 的波仍含三名遠程兵，下一波 30:10 才減為兩名。

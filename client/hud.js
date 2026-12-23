@@ -308,12 +308,16 @@ drawMap(){
        c.strokeStyle=f.seat===u.seat?'#fff7bb':u.team===v.team?'#4bdaf4':'#ff6868';c.lineWidth=5;c.stroke();
        c.clip();const img=this.portraits[this.lineup[u.seat].index];if(img.naturalWidth)c.drawImage(img,x-r,y-r,2*r,2*r);c.restore()
      }
-     c.beginPath();let start=true;
-     for(const [x,y]of [[0,0],[v.w,0],[v.w,v.h],[0,v.h]]){
-       const p=v.ground(x,y);
-       if(start)c.moveTo(q(p.x),q(p.y));else c.lineTo(q(p.x),q(p.y));start=false
-     }
-     c.closePath();c.strokeStyle='#f2f7ecdc';c.lineWidth=2.5;c.stroke();
+     // Fixed width in world units. Only height follows the camera footprint.
+     const {camera,focus}=v,eye=camera.position;
+     const distance=Math.hypot(eye.x-focus.x,eye.y,eye.z-focus.y);
+     const span=2*distance*Math.tan(camera.fov*Math.PI/360)*n/14850;
+     c.strokeStyle='#f2f7ecdc';c.lineWidth=2.5;
+     const inset=c.lineWidth/2,limit=n-c.lineWidth;
+     const width=3000*n/14850;
+     const height=Math.min(limit,span*distance/eye.y);
+     const origin=(center,size)=>Math.max(inset,Math.min(n-inset-size,q(center)-size/2));
+     c.strokeRect(origin(focus.x,width),origin(focus.y,height),width,height);
    }
    mapPos(e){
      const r=$('mini').getBoundingClientRect(),u=x=>Math.max(-7425,Math.min(7425,(x-.5)*14850));

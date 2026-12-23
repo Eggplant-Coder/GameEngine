@@ -196,12 +196,7 @@ impl State {
         let cfg = &r.lane;
         let b = self.battle.as_mut().unwrap();
         let d = &cfg.minions[index(kind)];
-        let path = &rift().geo.paths[lane as usize];
-        let start = path[if team == Team::Blue {
-            0
-        } else {
-            path.len() - 1
-        }];
+        let start = rift().geo.minion_spawns[team.side()][lane as usize];
         let pos = rift().reachable(start, d.path_radius, team);
         self.serial += 1;
         let mut u = Unit::blank(kind, team, pos, self.serial);
@@ -256,7 +251,8 @@ impl State {
             born,
             wave: b.waves,
             opening_approach: b.waves == 1,
-            wp: 1,
+            // First travel from the nexus pad to the first waypoint on our side.
+            wp: 0,
             upgrade,
         });
     }

@@ -2,7 +2,13 @@ use crate::{state::*, *};
 impl World {
     pub(crate) fn movement(&mut self) {
         let t = self.tick();
+        // A small preference for the previous tangent prevents changing sides
+        // every tick inside a row of minions. No persistent path state is needed.
+        let mut incoming = [Point::ZERO; SEATS];
         for (_, u) in self.s.units.iter_mut() {
+            if let Some(seat) = u.seat {
+                incoming[seat as usize] = u.pos - u.previous;
+            }
             u.previous = u.pos;
         }
         // Resolve attack eligibility on the same positions for both teams.
@@ -72,11 +78,15 @@ impl World {
         }
         for (i, point) in goals.into_iter().enumerate() {
             if let Some(p) = point {
-                self.walk(self.s.heroes[i].id, p)
+                self.walk_with_heading(self.s.heroes[i].id, p, incoming[i])
             }
         }
     }
     pub(crate) fn walk(&mut self, id: EntityId, p: Point) {
+        self.walk_with_heading(id, p, Point::ZERO);
+    }
+
+    fn walk_with_heading(&mut self, id: EntityId, p: Point, incoming: Point) {
         let u = &mut self.s.units[id];
         if u.root > self.s.tick {
             return;
@@ -117,7 +127,12 @@ impl World {
             u.path.next += 1;
         }
         if let Some(&point) = u.path.points.get(u.path.next) {
-            let q = u.pos.towards(point, step);
+            let q = if u.kind == Kind::Hero {
+                self.steer_wave(id, point, step, incoming)
+            } else {
+                u.pos.towards(point, step)
+            };
+            let u = &mut self.s.units[id];
             if nav.walkable(q, r, u.team) {
                 u.pos = q;
                 if u.pos == point {
@@ -131,6 +146,7 @@ impl World {
                 return;
             }
         }
+        let u = &mut self.s.units[id];
         if u.path.next >= u.path.points.len() && matches!(u.order, Order::Move(_)) {
             u.order = Order::Idle
         }

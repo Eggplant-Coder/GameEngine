@@ -36,6 +36,8 @@ pub struct Camp {
 pub struct Geometry {
     pub version: String,
     pub spawns: [Point; 2],
+    /// Nexus pads by team, then top / mid / bottom. Paths start at the inhibitors.
+    pub minion_spawns: [[Point; 3]; 2],
     pub paths: [Vec<Point>; 3],
     pub forts: Vec<Fort>,
     pub camps: Vec<Camp>,
