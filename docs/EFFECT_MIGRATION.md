@@ -2,7 +2,7 @@
 
 [技能設定](../content/abilities.json) · [編輯指南](../content/README.md#效果定義) · [建置驗證](../sim-core/src/spell_contracts.rs) · [實戰測試](../sim-core/src/spells_test/skill_review/migration.rs) · [第一批審查](SKILL_REVIEW.md)
 
-> 這份報告保留技能遷移時的版本與回放。後續已完成[裝備效果遷移](ITEM_EFFECTS.md)，當前使用 LDB8 和 LSS5。
+> 這份報告保留技能遷移時的版本與回放。後續已完成[裝備效果遷移](ITEM_EFFECTS.md)，新版的事件與動作格式見[編輯指南](../content/README.md#效果定義)。
 
 ## 結果
 

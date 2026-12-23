@@ -280,7 +280,7 @@ const RiftView=(()=>{
           if(model)model.lock=0;
           continue
         }
-        if((actor.champion==='Garen'&&slot==='Q')||def?.program.delivery==='Empower'){
+        if((actor.champion==='Garen'&&slot==='Q')||def?.effects.some(e=>e.basic_effects[0].EmpowerAttack)){
           // Arming an attack resets the previous pose. The swing starts on Basic.
           this.triggers.delete(id);
           const model=this.actors.get(id);

@@ -64,7 +64,13 @@ impl World {
         if t < actor.stunned {
             return Err(Reject::Disabled);
         }
-        if self.s.heroes[seat].cast.is_some() {
+        if let Some(cast) = self.s.heroes[seat].cast
+            && !(matches!(c.kind, CommandKind::Move(_) | CommandKind::Stop)
+                && self
+                    .rules
+                    .spell(self.s.heroes[seat].champion, cast.slot)
+                    .is_some_and(|s| s.can_move_during_cast))
+        {
             return Err(Reject::Disabled);
         }
         if matches!(c.kind, CommandKind::Cast { .. }) && actor.silence > t {

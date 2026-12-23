@@ -1,0 +1,334 @@
+{
+  "P": {
+    "name": "Phenomenal Evil Power",
+    "target": "Passive",
+    "cast": 0,
+    "cost": [
+      0
+    ],
+    "cd": [
+      0
+    ],
+    "stats": {},
+    "effects": [
+      {
+        "key": "ability_hit_stack",
+        "trigger": "OnSpellHit",
+        "target": "Owner",
+        "timing": "Once",
+        "basic_effects": [
+          {
+            "GainStacks": {
+              "amount": 1
+            }
+          }
+        ]
+      },
+      {
+        "key": "takedown_stacks",
+        "trigger": "OnTakedown",
+        "target": "Owner",
+        "timing": "Once",
+        "basic_effects": [
+          {
+            "GainStacks": {
+              "amount": 5
+            }
+          }
+        ]
+      },
+      {
+        "key": "ability_power",
+        "trigger": "OnStats",
+        "target": "Owner",
+        "timing": "Once",
+        "basic_effects": [
+          {
+            "ModifyStat": {
+              "stat": "AbilityPower",
+              "values": [
+                1
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "Q": {
+    "name": "Baleful Strike",
+    "target": "Direction",
+    "cast": 0.25,
+    "cost": [
+      30,
+      35,
+      40,
+      45,
+      50
+    ],
+    "cd": [
+      6,
+      5.5,
+      5,
+      4.5,
+      4
+    ],
+    "stats": {
+      "range": [
+        1050
+      ],
+      "radius": [
+        70
+      ],
+      "speed": [
+        2200
+      ],
+      "contacts": [
+        2
+      ]
+    },
+    "effects": [
+      {
+        "key": "damage",
+        "trigger": "OnProjectileHit",
+        "target": "HitTarget",
+        "timing": "Once",
+        "basic_effects": [
+          {
+            "Damage": {
+              "damage_type": "Magic",
+              "amount": {
+                "by_rank": [
+                  80,
+                  120,
+                  160,
+                  200,
+                  240
+                ],
+                "ap_by_rank": [
+                  0.5,
+                  0.55,
+                  0.6,
+                  0.65,
+                  0.7
+                ]
+              }
+            }
+          }
+        ]
+      },
+      {
+        "key": "kill_stacks",
+        "trigger": "OnKill",
+        "target": "Owner",
+        "timing": "Once",
+        "basic_effects": [
+          {
+            "GainStacks": {
+              "amount": 1,
+              "large_amount": 3
+            }
+          }
+        ]
+      },
+      {
+        "key": "launch",
+        "trigger": "OnRelease",
+        "target": "Owner",
+        "timing": "Once",
+        "basic_effects": [
+          {
+            "SendProjectile": {
+              "trajectory": "Linear"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "W_without_vision": {
+    "name": "Dark Matter",
+    "target": "Ground",
+    "cast": 0.25,
+    "cost": [
+      60,
+      65,
+      70,
+      75,
+      80
+    ],
+    "cd": [
+      8
+    ],
+    "stats": {
+      "range": [
+        950
+      ],
+      "radius": [
+        240
+      ]
+    },
+    "effects": [
+      {
+        "key": "cooldown_scaling",
+        "trigger": "OnStats",
+        "target": "Owner",
+        "timing": "Once",
+        "basic_effects": [
+          {
+            "ScaleCooldown": {
+              "stack_step": 50,
+              "multiplier_per_step": 0.9
+            }
+          }
+        ]
+      },
+      {
+        "key": "damage",
+        "trigger": "OnImpact",
+        "target": "AreaEnemies",
+        "timing": "Once",
+        "basic_effects": [
+          {
+            "Damage": {
+              "damage_type": "Magic",
+              "amount": {
+                "by_rank": [
+                  85,
+                  140,
+                  195,
+                  250,
+                  305
+                ],
+                "ap_by_rank": [
+                  0.7,
+                  0.8,
+                  0.9,
+                  1,
+                  1.1
+                ]
+              }
+            }
+          }
+        ]
+      },
+      {
+        "key": "impact_point",
+        "trigger": "OnCast",
+        "target": "Ground",
+        "timing": "Once",
+        "basic_effects": [
+          {
+            "QueryArea": {
+              "shape": "Circle",
+              "delay_from": "CastStart",
+              "delay_ms": 1200
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "E": {
+    "name": "Event Horizon",
+    "target": "Ground",
+    "cast": 0.25,
+    "cost": [
+      70,
+      75,
+      80,
+      85,
+      90
+    ],
+    "cd": [
+      20,
+      18.5,
+      17,
+      15.5,
+      14
+    ],
+    "indicator": "ring",
+    "stats": {
+      "range": [
+        725
+      ]
+    },
+    "effects": [
+      {
+        "key": "cage",
+        "trigger": "OnRelease",
+        "target": "Ground",
+        "timing": "Once",
+        "basic_effects": [
+          {
+            "CreateArea": {
+              "radius": 411,
+              "duration_ms": 3000,
+              "overlap": "Independent",
+              "shape": {
+                "Ring": {
+                  "inner_radius": 290,
+                  "delay_ms": 500,
+                  "target_rehit_lock_ms": 4500,
+                  "credit_radius": 390
+                }
+              }
+            }
+          }
+        ]
+      },
+      {
+        "key": "knockdown",
+        "trigger": "OnAreaHit",
+        "target": "HitTarget",
+        "timing": "Once",
+        "basic_effects": [
+          {
+            "Control": {
+              "kind": "KnockDown"
+            }
+          }
+        ]
+      },
+      {
+        "key": "stun",
+        "trigger": "OnAreaHit",
+        "target": "HitTarget",
+        "timing": "Duration",
+        "duration_by_rank_ms": [
+          1500,
+          1750,
+          2000,
+          2250,
+          2500
+        ],
+        "stacking": {
+          "scope": "Independent",
+          "max": 1,
+          "on_reapply": "NewInstance"
+        },
+        "basic_effects": [
+          {
+            "Control": {
+              "kind": "Stun"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "R_damage_only": {
+    "by_rank": [
+      175,
+      250,
+      325
+    ],
+    "ap_by_rank": [
+      0.65,
+      0.7,
+      0.75
+    ],
+    "missing_hp_multiplier": 1.5,
+    "missing_hp_cap": 2
+  }
+}

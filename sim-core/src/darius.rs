@@ -48,6 +48,7 @@ impl World {
                 let p = inv.pos;
                 let dir = inv.dir;
                 self.s.zones.push(Zone {
+                    area_cast: None,
                     kind: ZoneKind::Sight,
                     center: p + dir * (v("radius") * 0.5),
                     radius: inv.read(&self.rules).effect(Trigger::OnRelease).radius(),

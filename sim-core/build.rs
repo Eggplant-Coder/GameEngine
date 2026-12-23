@@ -1,4 +1,7 @@
 #![forbid(unsafe_code)]
+#[allow(dead_code)]
+#[path = "src/actions.rs"]
+mod actions;
 #[path = "src/catalog.rs"]
 mod catalog;
 #[allow(dead_code)]

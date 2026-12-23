@@ -13,6 +13,7 @@ mod lanes;
 #[cfg(test)]
 mod objectives;
 pub use lanes::Summary;
+mod actions;
 mod catalog;
 #[cfg(test)]
 mod champion_catalog_test;
@@ -21,7 +22,10 @@ mod item_contracts;
 mod item_runtime;
 mod spell_contracts;
 pub use catalog::{ItemDefinition, OtherResource, SpellDefinition};
-pub use definitions::{AreaDefinition, BasicEffect, EffectDefinition, Formula, Timing, Trigger};
+pub use definitions::{
+    AreaDefinition, BasicEffect, Condition, DelayFrom, Destination, EffectDefinition, FlightMode,
+    Formula, ProjectileSpec, Selection, Shape, Timing, Trajectory, Trigger,
+};
 pub(crate) use definitions::{ControlKind, Inputs, Overlap, StatChange};
 mod collision;
 mod combat;
@@ -83,7 +87,7 @@ mod yi;
 pub use api::Session;
 pub use arena::Pool;
 pub use catalog::{
-    Ability, Aim, Applies, Catalog, ChampionDef, Delivery, General, Item, Kit, Modifier, School,
+    Ability, Aim, AmmoDefinition, Applies, Catalog, ChampionDef, General, Item, Kit, School,
 };
 pub use combat::contact;
 pub use grid::{Bounds, Grid};

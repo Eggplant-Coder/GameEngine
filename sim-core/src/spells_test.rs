@@ -78,7 +78,8 @@ fn fan_policy_is_separate_from_blocking_and_damage_school() {
         data["effects"][0]["basic_effects"][0]["Damage"]["damage_type"] =
             serde_json::json!("Magic");
         if !once {
-            data["program"]["effects"] = serde_json::json!([]);
+            data["effects"].as_array_mut().unwrap().last_mut().unwrap()["basic_effects"][0]["SendProjectile"]
+                ["once_per_cast"] = serde_json::json!(false);
         }
         table.kits[lux].spells[1] = serde_json::from_value(data).unwrap();
         crate::duels::install_test_catalog(&mut w, table);
@@ -111,10 +112,22 @@ fn restricted_hit_policy_does_not_silently_clamp_other_skill_types() {
     for (champ, slot) in [("morgana", Slot::W), ("lux", Slot::W), ("ashe", Slot::Q)] {
         let mut table = read_catalog(PACK).unwrap();
         let kit = table.kits.iter_mut().find(|k| k.key == champ).unwrap();
-        kit.spells[slot.index() + 1]
-            .program
-            .effects
-            .push(Modifier::OncePerCast);
+        let spell = &mut kit.spells[slot.index() + 1];
+        if let Some(p) = spell.projectile_mut() {
+            p.once_per_cast = true;
+        } else {
+            let mut rule: EffectDefinition =
+                serde_json::from_value(serde_json::to_value(&spell.effects[0]).unwrap()).unwrap();
+            rule.key = "duplicate_launch".into();
+            rule.trigger = Trigger::OnRelease;
+            rule.target = definitions::Recipient::Owner;
+            rule.timing = Timing::Once;
+            rule.basic_effects = vec![BasicEffect::SendProjectile(ProjectileSpec {
+                once_per_cast: true,
+                ..Default::default()
+            })];
+            spell.effects.push(rule);
+        }
         assert!(!table.valid());
     }
     for count in [1., 7.5, 257.] {
@@ -146,7 +159,7 @@ fn once_per_cast_is_opt_in_for_a_returning_projectile() {
     let mut w = game();
     let mut table = read_catalog(PACK).unwrap();
     let ahri = table.kits.iter_mut().find(|k| k.key == "ahri").unwrap();
-    ahri.spells[1].program.effects.push(Modifier::OncePerCast);
+    ahri.spells[1].projectile_mut().unwrap().once_per_cast = true;
     crate::duels::install_test_catalog(&mut w, table);
     at_pos(&mut w, 3, 0., 0.);
     let foe = at_pos(&mut w, 5, 440., 0.);
@@ -943,7 +956,8 @@ fn a_composed_projectile_uses_the_existing_command_and_event_schema() {
     row["effects"].as_array_mut().unwrap().push(control);
     catalog.kits[kit].spells[1] = serde_json::from_value(row.clone()).unwrap();
     assert!(!catalog.valid(), "stun must specify its duration");
-    row["effects"][2]["duration_ms"] = serde_json::json!(stun);
+    row["effects"].as_array_mut().unwrap().last_mut().unwrap()["duration_ms"] =
+        serde_json::json!(stun);
     catalog.kits[kit].spells[1] = serde_json::from_value(row).unwrap();
     let mut w = game();
     let caster = at_pos(&mut w, 8, 0., 0.);
@@ -995,6 +1009,7 @@ fn a_composed_projectile_uses_the_existing_command_and_event_schema() {
 }
 
 mod cadence;
+mod flat;
 mod interaction_audit;
 mod shared_stacks;
 mod single_match;

@@ -11,6 +11,8 @@ impl General {
 }
 #[derive(Debug)]
 pub struct Rules {
+    #[cfg(test)]
+    pub(crate) isolated: [Option<Ability>; 5],
     /// Stable wire-ID prefix, followed by unregistered stat rows sorted by key.
     pub champions: Box<[ChampionDef]>,
     pub general: General,
@@ -77,7 +79,12 @@ impl Rules {
         champions
             .sort_unstable_by(|a, b| id(&a.key).cmp(&id(&b.key)).then_with(|| a.key.cmp(&b.key)));
         kits.sort_unstable_by_key(|kit| id(&kit.key));
+        for spell in kits.iter_mut().flat_map(|k| &mut k.spells) {
+            spell.index = Some(Box::new(crate::actions::EventIndex::build(&spell.effects)));
+        }
         Self {
+            #[cfg(test)]
+            isolated: Default::default(),
             champions: champions.into_boxed_slice(),
             kits: kits.into_boxed_slice(),
             carve: effects::SharedStackRule::carve(&items),
@@ -100,6 +107,10 @@ impl Rules {
             .map(|i| &extra[i])
     }
     pub fn spell(&self, c: Champion, slot: Slot) -> Option<&Ability> {
+        #[cfg(test)]
+        if c as usize >= Champion::COUNT {
+            return self.isolated[slot.index() + 1].as_ref();
+        }
         self.kits
             .get(c as usize)
             .map(|k| &k.spells[slot.index() + 1])
@@ -108,8 +119,15 @@ impl Rules {
         let e = self.spell(Champion::Garen, Slot::E).unwrap();
         spin.start + at(e.stat("recast", spin.rank))
     }
+    pub(crate) fn try_passive(&self, c: Champion) -> Option<&Ability> {
+        #[cfg(test)]
+        if c as usize >= Champion::COUNT {
+            return self.isolated[0].as_ref();
+        }
+        self.kits.get(c as usize).map(|k| &k.spells[0])
+    }
     pub fn passive(&self, c: Champion) -> &Ability {
-        &self.kits[c as usize].spells[0]
+        self.try_passive(c).expect("playable passive")
     }
 }
 fn ranked(values: &[f64], rank: u8) -> f64 {
@@ -205,7 +223,22 @@ impl Ability {
         self.cooldown_with_haste(rank, 0.)
     }
     pub fn cooldown_with_haste(&self, rank: u8, haste: f64) -> u32 {
-        at(ranked(&self.cd, rank) * 100. / (100. + haste))
+        self.cooldown_at(rank, haste, 0)
+    }
+    pub(crate) fn cooldown_at(&self, rank: u8, haste: f64, stacks: u32) -> u32 {
+        let mut seconds = ranked(&self.cd, rank);
+        if stacks != 0 {
+            for rule in self.matching(&[Trigger::OnStats]) {
+                if let BasicEffect::ScaleCooldown {
+                    stack_step,
+                    multiplier_per_step,
+                } = rule.basic_effects[0]
+                {
+                    seconds *= multiplier_per_step.powf((stacks / u32::from(stack_step)) as f64);
+                }
+            }
+        }
+        at(seconds * 100. / (100. + haste))
     }
 }
 pub fn resisted(raw: f64, armor: f64) -> f64 {

@@ -45,10 +45,10 @@ impl World {
         if self
             .rules
             .spell(champion, slot)
-            .is_some_and(|a| a.has(Modifier::Recast))
-            && self.can_burst(id)
+            .is_some_and(|a| a.recastable())
+            && let Some(cast) = self.burst_cast(id, slot)
         {
-            self.detonate(id);
+            self.detonate(id, cast);
             return Ok(());
         }
         if champion == Champion::Morgana && slot == Slot::R {
@@ -96,6 +96,13 @@ impl World {
             .ok_or(Reject::Unavailable)?;
         if def.target == Aim::Passive {
             return Err(Reject::Unavailable);
+        }
+        if def
+            .ammo
+            .as_ref()
+            .is_some_and(|ammo| !h.stock[k].available(t, ammo.max))
+        {
+            return Err(Reject::Cooldown);
         }
         let mana = if recast { 0. } else { def.mana(rank) };
         if h.mana < mana {
@@ -193,8 +200,19 @@ impl World {
             haste += 5. * b.jungle.drakes[u.team.side()][4] as f64
         }
         if !recast {
-            let cooldown = def.cooldown_with_haste(rank, haste);
-            h.ready[k] = t + cooldown;
+            let cooldown = def.cooldown_at(rank, haste, h.permanent_stacks);
+            h.ready[k] = if let Some(ammo) = &def.ammo {
+                let seconds = ammo.recharge[usize::from(rank - 1).min(ammo.recharge.len() - 1)];
+                let duration = millis(seconds * 100. / (100. + haste)).max(TICK_MS);
+                let lockout = if ammo.static_cd {
+                    def.cooldown(rank)
+                } else {
+                    cooldown
+                };
+                h.stock[k].consume(t, ammo.max, duration, lockout)
+            } else {
+                t + cooldown
+            };
             if champion == Champion::Morgana && slot == Slot::W {
                 h.runtime.puddle_cooldown = cooldown;
             }
@@ -219,6 +237,28 @@ impl World {
         }
         if self.s.heroes[i].runtime.meditation.is_some() {
             self.end_meditation(i);
+        }
+        // Register start-anchored ground impacts on acceptance. Death or a
+        // cancelled windup must not add another release delay or erase them.
+        if let Some(BasicEffect::QueryArea {
+            delay_from: DelayFrom::CastStart,
+            delay_ms,
+            ..
+        }) = self
+            .rules
+            .spell(champion, slot)
+            .unwrap()
+            .action(Trigger::OnCast)
+        {
+            let inv = self.invocation(i, c);
+            let start = t + ms(*delay_ms);
+            self.s.magic.areas.push(crate::spellbook::Area {
+                spell: inv,
+                point: inv.pos.towards(inv.point, inv.stat(&self.rules, "range")),
+                start,
+                until: start + 1,
+                pulses: None,
+            });
         }
         if c.finish > t {
             self.s.heroes[i].cast = Some(c)
@@ -393,7 +433,7 @@ impl World {
                     ));
                 }
             }
-            _ => self.program_release(i, c, hits),
+            _ => self.release_actions(i, c, hits),
         }
         self.emit(EventKind::Release(c.slot), id, c.target, 0.)
     }

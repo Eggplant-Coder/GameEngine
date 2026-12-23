@@ -49,7 +49,7 @@ def verify():
         assert sha(unpacked)==stamp['sha256']==sha(src.read_bytes()),key
     ldb=(PLAY/'rules.ldb').read_bytes()
     magic,ver,tick_ms,n,digest=struct.unpack_from('<4sIII32s',ldb)
-    assert (magic,ver,tick_ms,n)==(b'LDB\0',10,v['tick_ms'],len(ldb)-48)
+    assert (magic,ver,tick_ms,n)==(b'LDB\0',11,v['tick_ms'],len(ldb)-48)
     assert hashlib.sha256(ldb[48:]).digest()==digest and sha(ldb)==v['ldb']
     wiki=v['wiki']
     for url,meta in wiki.items():
@@ -72,13 +72,17 @@ def verify():
     for kit in abilities:
         for slot,spell in zip("PQWER", kit['spells']):
             where=(kit['key'],slot)
-            assert 'school' not in spell['program'],where
+            assert not {'program','delivery','area'}.intersection(spell),where
             bindings=spell['effects']
             assert bindings and len({e['key'] for e in bindings})==len(bindings),where
             for effect in bindings:
                 assert effect['basic_effects'],(where,effect['key'])
-                if effect['trigger']=='OnAreaPulse':
-                    assert spell['area']['interval_ms']>0 and effect['timing']=='Once',where
+                assert ('trigger' in effect) != ('triggers' in effect), where
+                tags = [effect['trigger']] if 'trigger' in effect else effect['triggers']
+                assert tags and len(set(tags)) == len(tags), where
+                if 'OnAreaPulse' in tags:
+                    fields = [op['CreateArea'] for e in bindings for op in e['basic_effects'] if 'CreateArea' in op]
+                    assert len(fields)==1 and fields[0]['interval_ms']>0 and effect['timing']=='Once',where
             effects+=len(bindings)
     by_id={i['id']:i for i in items}
     assert len(items)==len(by_id)

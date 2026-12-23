@@ -83,6 +83,7 @@ pub(crate) struct Unit {
     pub reduced_until: u32,
     pub reduction: f64,
     pub slow_curve: SlowCurve,
+    pub tracked: bool,
     pub revealed_until: [u32; 2],
     pub slow_until: u32,
     pub slow_immune: u32,
@@ -168,6 +169,7 @@ impl Unit {
             reduced_until: 0,
             reduction: 0.,
             slow_curve: SlowCurve::Constant,
+            tracked: false,
             revealed_until: [0; 2],
             slow_until: 0,
             slow_immune: 0,
@@ -298,6 +300,8 @@ pub(crate) struct Hero {
     pub e_charges: u8,
     pub e_next_ms: u32,
     pub passive_until: u32,
+    pub permanent_stacks: u32,
+    pub stock: [SpellStock; 4],
     pub courage: u16,
     pub spin: Option<Spin>,
     pub buffs: crate::trinkets::Buffs,
@@ -366,6 +370,8 @@ impl Hero {
             e_charges: 0,
             e_next_ms: 0,
             passive_until: 0,
+            permanent_stacks: 0,
+            stock: Default::default(),
             courage: 0,
             spin: None,
             buffs: crate::trinkets::Buffs::new(rules),
@@ -436,6 +442,7 @@ pub(crate) enum ZoneKind {
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub(crate) struct Zone {
+    pub area_cast: Option<u64>,
     pub center: Point,
     pub until: u32,
     pub radius: f64,
@@ -515,5 +522,36 @@ impl State {
             winner: None,
             paused: false,
         }
+    }
+}
+
+/// Recharge advances in absolute milliseconds, independent of the short
+/// cast-to-cast lockout. Materialize available charges only when spending.
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
+pub(crate) struct SpellStock {
+    spent: u8,
+    next_ms: u32,
+}
+impl SpellStock {
+    pub fn consume(&mut self, tick: u32, max: u8, interval_ms: u32, lockout: u32) -> u32 {
+        let now = elapsed_ms(tick);
+        while self.spent > 0 && self.next_ms <= now {
+            self.spent -= 1;
+            self.next_ms = self.next_ms.saturating_add(interval_ms);
+        }
+        if self.spent == 0 {
+            self.next_ms = now.saturating_add(interval_ms);
+        }
+        debug_assert!(self.spent < max);
+        self.spent = self.spent.saturating_add(1);
+        let ready = tick + lockout;
+        if self.spent == max {
+            ready.max(ms(self.next_ms))
+        } else {
+            ready
+        }
+    }
+    pub fn available(self, tick: u32, max: u8) -> bool {
+        self.spent < max || self.next_ms <= elapsed_ms(tick)
     }
 }

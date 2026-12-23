@@ -185,7 +185,7 @@ fn ashe_slow_focus_and_destination_use_edited_effects() {
     change(&mut w, 0, 3, |s| {
         s.effects
             .iter_mut()
-            .find(|e| e.trigger == Trigger::OnArrival)
+            .find(|e| e.trigger == Trigger::OnProjectileArrival)
             .unwrap()
             .duration_ms = 990;
     });
@@ -407,7 +407,7 @@ fn definition_rejects_unavailable_inputs_and_unused_rules() {
                 let s = spell(&mut c, "vi", 2);
                 s.effects[0].stacking.as_mut().unwrap().max = 1;
             }
-            6 => spell(&mut c, "lux", 1).program.effects.push(Modifier::Flux),
+            6 => spell(&mut c, "lux", 1).projectile_mut().unwrap().mode = FlightMode::Ground,
             7 => spell(&mut c, "garen", 2).effects[2].target = definitions::Recipient::EnemyHero,
             8 => {
                 let e = &mut spell(&mut c, "darius", 3).effects[0];
@@ -444,7 +444,7 @@ fn spell_schema_does_not_ignore_legacy_school_or_unknown_fields() {
     let mut c = read_catalog(PACK).unwrap();
     let row = serde_json::to_value(spell(&mut c, "lux", 1)).unwrap();
     for path in [
-        "/program",
+        "/effects/2/basic_effects/0/SendProjectile",
         "/effects/0",
         "/effects/0/basic_effects/0/Damage/amount",
         "",
@@ -615,8 +615,8 @@ fn attack_buff_ranked_haste_and_silence_have_separate_clocks() {
 fn snapshots_reject_prior_layout_and_invalid_slow_cache() {
     let (mut w, _, b) = duel(0, 220.);
     let mut previous = w.snapshot().unwrap();
-    assert_eq!(&previous[..4], b"LSS5");
-    previous[..4].copy_from_slice(b"LSS4");
+    assert_eq!(&previous[..4], b"LSS6");
+    previous[..4].copy_from_slice(b"LSS5");
     assert!(matches!(
         World::restore(w.route(), &previous),
         Err(Reject::InvalidSnapshot)

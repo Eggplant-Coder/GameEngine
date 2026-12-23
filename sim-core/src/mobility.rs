@@ -8,6 +8,7 @@ pub(crate) struct Dash {
     pub end: Point,
     pub speed: f64,
     pub target: Option<EntityId>,
+    pub follow_life: Option<u32>,
     pub gain: f64,
     pub contacts: crate::hit_history::HitHistory,
 }
@@ -29,9 +30,54 @@ impl World {
             end,
             speed,
             target: None,
+            follow_life: None,
             gain: 1.,
             contacts: Default::default(),
         })
+    }
+    /// A collision can pull its caster even if a spell shield cancels damage.
+    /// This branch never broadcasts a skill key to matching heroes.
+    pub(crate) fn follow_contact(&mut self, inv: Invocation, target: EntityId) {
+        let Some(owner) = self.s.units.get(inv.owner) else {
+            return;
+        };
+        let Some(seat) = owner.seat else {
+            return;
+        };
+        if !owner.alive()
+            || owner.life != inv.owner_life
+            || owner.stunned > self.s.tick
+            || owner.root > self.s.tick
+        {
+            return;
+        }
+        let end = self.s.units[target].pos;
+        let life = self.s.units[target].life;
+        self.dash_to(inv, end, inv.stat(&self.rules, "dash_speed"));
+        self.s.units[target].tracked = true;
+        if let Some(dash) = &mut self.s.heroes[seat as usize].runtime.dash {
+            dash.target = Some(target);
+            dash.follow_life = Some(life);
+        }
+    }
+    pub(crate) fn dash_reveals(&self, team: Team, v: &state::Unit) -> bool {
+        v.tracked
+            && v.alive()
+            && self.s.heroes.iter().any(|hero| {
+                let Some(d) = &hero.runtime.dash else {
+                    return false;
+                };
+                d.source.team == team
+                    && d.follow_life == Some(v.life)
+                    && self
+                        .s
+                        .units
+                        .get(hero.id)
+                        .is_some_and(|a| a.alive() && a.life == d.source.owner_life)
+                    && d.target
+                        .and_then(|id| self.s.units.get(id))
+                        .is_some_and(|u| u.serial == v.serial)
+            })
     }
     pub(crate) fn follow_blade(&mut self, inv: Invocation, target: EntityId) {
         let u = &self.s.units[inv.owner];
@@ -84,6 +130,9 @@ impl World {
             };
             let spell = dash.source;
             let champ = spell.key.champion;
+            if spell.owner != id || spell.owner_life != u.life {
+                continue;
+            }
             if u.stunned > t && u.immune_until <= t {
                 continue;
             }
@@ -93,17 +142,33 @@ impl World {
                 }
                 continue;
             }
+            if let (Some(target), Some(life)) = (dash.target, dash.follow_life) {
+                let Some(v) = self
+                    .s
+                    .units
+                    .get(target)
+                    .filter(|v| v.alive() && v.life == life && v.untargetable <= t)
+                else {
+                    continue;
+                };
+                if v.pos.distance(spell.pos) > spell.stat(&self.rules, "follow_limit_estimate") {
+                    continue;
+                }
+                dash.end = v.pos;
+            }
             let u = &mut self.s.units[id];
             u.pos = u.pos.towards(dash.end, dash.speed * DT);
             u.ghost = t + 2;
             let landed = u.pos == dash.end;
 
             if landed {
-                if champ == Champion::Ahri {
-                    let mut inv = spell;
-                    inv.pos = self.s.units[id].pos;
-                    self.shoot_nearby(inv, true);
+                if let (Some(target), Some(_)) = (dash.target, dash.follow_life) {
+                    u.order = Order::Attack(target);
                 }
+                self.movement_arrived(Invocation {
+                    pos: self.s.units[id].pos,
+                    ..spell
+                });
             } else {
                 self.s.heroes[i].runtime.dash = Some(dash)
             }
@@ -303,7 +368,7 @@ impl World {
             return;
         }
         let empowered = inv.hit(&self.rules, h.target);
-        if inv.read(&self.rules).has(Modifier::Cone) {
+        if inv.read(&self.rules).cone() {
             self.vi_cone(inv, h, hits);
             return;
         }

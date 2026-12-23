@@ -1,7 +1,7 @@
 //! Contracts for the triggers consumed by each execution path. Values live in
 //! JSON. A pack with a missing, unused or ambiguous effect is rejected before play.
 use crate::{
-    catalog::{Ability, Aim, Applies, Delivery, Modifier, School},
+    catalog::{Ability, Aim, Applies, Route, School},
     definitions::*,
 };
 
@@ -27,6 +27,8 @@ enum Op {
     Mana,
     ManaRatio,
     RefreshMark,
+    Grant,
+    Scale,
 }
 
 fn positive(v: f64) -> bool {
@@ -73,6 +75,18 @@ fn op_kind(op: &BasicEffect, ranks: usize, def: &EffectDefinition) -> Option<Op>
         Control { kind } => Op::Control(*kind),
         Vision { radius } if positive(*radius) => Op::Sight,
         Counter {} => Op::Counter,
+        GainStacks {
+            amount,
+            large_amount,
+        } if *amount > 0
+            && large_amount.is_none_or(|v| v > 0 && def.trigger == Trigger::OnKill) =>
+        {
+            Op::Grant
+        }
+        ScaleCooldown {
+            stack_step,
+            multiplier_per_step,
+        } if *stack_step > 0 && fraction(*multiplier_per_step) => Op::Scale,
         Threshold { hits } if *hits > 0 => Op::Threshold,
         TargetCap { max } if *max > 0 => Op::Cap,
         AmplifySlow { multiplier } if multiplier.is_finite() && *multiplier >= 1. => Op::CritSlow,
@@ -180,7 +194,7 @@ struct Bindings<'a> {
 impl Bindings<'_> {
     fn check(&mut self, trigger: Trigger, target: Recipient, timing: Timing, ops: &[Op]) -> bool {
         for (i, e) in self.effects.iter().enumerate() {
-            if e.trigger == trigger
+            if e.listens(trigger)
                 && e.target == target
                 && e.timing == timing
                 && self.used & (1 << i) == 0
@@ -199,8 +213,8 @@ impl Bindings<'_> {
 // different program with the same stats (e.g. a passive with a projectile).
 fn valid_route(a: &Ability, champ: &str, slot: usize) -> bool {
     use Aim::*;
-    use Delivery::*;
-    let d = a.program.delivery;
+    use Route::*;
+    let d = a.route();
     if matches!(a.target, Enemy | Ally | Any) == a.target_kinds.is_empty() {
         return false;
     }
@@ -217,7 +231,7 @@ fn valid_route(a: &Ability, champ: &str, slot: usize) -> bool {
         ("garen" | "darius" | "vi", 4) | ("masteryi", 1) => Some((Custom, Enemy)),
         ("leona", 1) | ("darius", 2) | ("vi", 3) => Some((Empower, SelfCast)),
         ("ezreal", 2) => Some((Projectile, Direction)),
-        ("morgana", 2) => Some((Instant, Ground)),
+        ("morgana", 2) | ("veigar", 3) => Some((Instant, Ground)),
         _ => None,
     };
     if let Some(route) = required {
@@ -226,7 +240,7 @@ fn valid_route(a: &Ability, champ: &str, slot: usize) -> bool {
         }
     } else {
         let aim = match d {
-            Projectile if a.area.is_some() => Ground,
+            Projectile if a.area().is_some() => Ground,
             Projectile | Fan | Return | Ray => Direction,
             Circle | Blink => Ground,
             Barrier => Ally,
@@ -238,48 +252,116 @@ fn valid_route(a: &Ability, champ: &str, slot: usize) -> bool {
     }
     let flux = (champ, slot) == ("ezreal", 2);
     let cone = (champ, slot) == ("vi", 3);
-    let field = d == Projectile && a.area.is_some();
-    if a.has(Modifier::Flux) != flux
-        || a.has(Modifier::Cone) != cone
-        || a.has(Modifier::Recast) != field
-        || a.has(Modifier::Vision) != (field || d == Circle)
-    {
+    let field = d == Projectile && a.area().is_some();
+    if a.cone() != cone || a.recastable() != field || a.mode(FlightMode::Ground) != field {
         return false;
     }
-    let recipients = if flux {
-        Applies::Major
-    } else if d == Barrier || a.has(Modifier::Shield) {
-        Applies::Allies
-    } else {
-        Applies::Enemies
-    };
-    a.program.applies == recipients
-        && a.program.effects.iter().enumerate().all(|(i, flag)| {
-            if a.program.effects[..i].contains(flag) {
-                return false;
+    // The compiler owns this mapping. No action can be silently ignored by a
+    // champion-specific branch and no event may launch the same action twice.
+    let mut seen = Vec::new();
+    for e in a.effects.iter().filter(|e| e.is_action()) {
+        if e.timing != Timing::Once || e.basic_effects.len() != 1 || seen.contains(&e.trigger) {
+            return false;
+        }
+        seen.push(e.trigger);
+        use BasicEffect as B;
+        use Recipient as R;
+        use Trigger as T;
+        let valid = match (&e.basic_effects[0], e.trigger, e.target) {
+            (B::SendProjectile(p), T::OnRelease, R::Owner) => {
+                p.trajectory == Trajectory::Linear
+                    && p.selection == Selection::Collision
+                    && (!p.on_hit || d == Projectile && !field && !flux)
+                    && (!p.once_per_cast || !field && !flux && p.mode != FlightMode::ReturnShield)
+                    && p.travel_ms.is_none_or(|ms| {
+                        field && (1..=MAX_MS).contains(&ms) && !a.stats.contains_key("speed")
+                    })
             }
-            match flag {
-                Modifier::Shield => d == Return,
-                Modifier::FollowLast | Modifier::SightTrail | Modifier::OnHit => {
-                    d == Projectile && !field && !flux
-                }
-                Modifier::OncePerCast => {
-                    matches!(d, Fan | Projectile | Return)
-                        && !a.has(Modifier::Shield)
-                        && !field
-                        && !flux
-                }
-                _ => true,
+            (B::SendProjectile(p), T::OnArrival, R::Owner) => {
+                p.trajectory == Trajectory::Homing
+                    && matches!(
+                        (d, p.selection),
+                        (Blink, Selection::MarkedFirst) | (Custom, Selection::Nearby)
+                    )
+                    && (d == Blink || (champ, slot) == ("ahri", 4))
+                    && p.mode == FlightMode::Direct
+                    && !p.on_hit
+                    && !p.once_per_cast
+                    && p.travel_ms.is_none()
             }
-        })
+            (B::CreateArea(_), T::OnProjectileArrival, R::Ground) => field,
+            (B::CreateArea(_), T::OnRelease, R::Ground) => d == Instant,
+            (B::EndArea {}, T::OnRecast, R::Ground) => field,
+            (
+                B::Dash {
+                    destination: Destination::CastPoint,
+                },
+                T::OnRelease,
+                R::Owner,
+            ) => (champ, slot) == ("ahri", 4),
+            (
+                B::Dash {
+                    destination: Destination::HitTarget,
+                },
+                T::OnProjectileHit,
+                R::Owner,
+            ) => {
+                d == Projectile
+                    && a.mode(FlightMode::Direct)
+                    && !flux
+                    && a.stats
+                        .get("contacts")
+                        .is_some_and(|n| n.as_slice() == [1.])
+            }
+            (
+                B::Dash {
+                    destination: Destination::LastChampion,
+                },
+                T::OnLastChampionHit,
+                R::Owner,
+            ) => d == Projectile && !field && !flux,
+            (B::Blink {}, T::OnRelease, R::Owner) => d == Blink,
+            (B::Ray {}, T::OnRelease, R::Owner) => d == Ray,
+            (B::EmpowerAttack { .. }, T::OnRelease, R::Owner) => d == Empower,
+            (
+                B::QueryArea {
+                    shape: Shape::Circle,
+                    delay_ms,
+                    delay_from: DelayFrom::Release,
+                },
+                T::OnRelease,
+                R::Ground,
+            ) => d == Circle && !a.cast_query() && *delay_ms <= MAX_MS,
+            (
+                B::QueryArea {
+                    shape: Shape::Circle,
+                    delay_ms,
+                    delay_from: DelayFrom::CastStart,
+                },
+                T::OnCast,
+                R::Ground,
+            ) => d == Circle && *delay_ms <= MAX_MS && a.action(T::OnRelease).is_none(),
+            _ => false,
+        };
+        if !valid {
+            return false;
+        }
+    }
+    let homing = d == Blink || (champ, slot) == ("ahri", 4);
+    (!homing || seen.contains(&Trigger::OnArrival) && seen.contains(&Trigger::OnRelease))
+        && (a.follows_last() == ((champ, slot) == ("leona", 3)))
+        && a.flux() == flux
+        && (!a.mode(FlightMode::ReturnShield) || d == Return)
+        && (!a.once_per_cast() || matches!(d, Fan | Projectile | Return))
+        && (!a.can_move_during_cast || a.cast > 0.)
 }
 
 /// Spell geometry and special sequence parameters. Only accept parameters
 /// consumed by the delivery, its modifiers, or an explicit presentation hint.
 /// In particular, a stale stats.base or stats.stun can never shadow effects.
 fn valid_parameters(a: &Ability, champ: &str, slot: usize, ranks: usize) -> bool {
-    use Delivery::*;
-    let d = a.program.delivery;
+    use Route::*;
+    let d = a.route();
     let common: &[&str] = match d {
         Custom => &[],
         Fan => &[
@@ -291,19 +373,22 @@ fn valid_parameters(a: &Ability, champ: &str, slot: usize, ranks: usize) -> bool
             "origin",
             "origin_width",
         ],
-        Projectile if a.area.is_some() => &["range", "speed", "sight"],
+        Projectile if a.projectile().is_some_and(|p| p.travel_ms.is_some()) => &["range", "sight"],
+        Projectile if a.area().is_some() => &["range", "speed", "sight"],
         Projectile | Return | Blink => &["range", "speed", "radius"],
         Instant | Barrier => &["range"],
-        Circle => &["range", "radius", "inner", "delay"],
+        Circle if a.cast_query() => &["range", "radius"],
+        Circle => &["range", "radius", "inner"],
         Ray => &["range", "radius"],
         Empower => &["range_bonus"],
     };
     let special: &[&str] = match d {
-        Projectile if a.has(Modifier::FollowLast) => &["offset", "dash_estimate"],
-        Return if !a.has(Modifier::Shield) => {
+        Projectile if a.follow_contact() => &["dash_speed", "follow_limit_estimate"],
+        Projectile if a.follows_last() => &["offset", "dash_estimate"],
+        Return if !a.mode(FlightMode::ReturnShield) => {
             &["return_min", "return_max", "return_accel_estimate"]
         }
-        Empower if a.has(Modifier::Cone) => &["radius", "angle_estimate", "charges", "recharge"],
+        Empower if a.cone() => &["radius", "angle_estimate", "charges", "recharge"],
         Custom => match (champ, slot) {
             ("ashe", 1) => &["arrows", "falloff"],
             ("ashe", 3) => &["charges", "recharge", "trail_step", "speed"],
@@ -389,8 +474,9 @@ fn valid_parameters(a: &Ability, champ: &str, slot: usize, ranks: usize) -> bool
     a.stats.iter().all(|(name, values)| {
         let key = name.as_str();
         let optional = match key {
-            "contacts" => d == Projectile && a.area.is_none(),
+            "contacts" => d == Projectile && a.area().is_none(),
             "queue" => true,
+
             "center_range" => d == Projectile,
             "origin" | "attack_window" | "fallback" => (champ, slot) == ("ahri", 2),
             _ => false,
@@ -426,7 +512,7 @@ pub(crate) fn valid_spell(a: &Ability, champ: &str, slot: usize, ranks: usize) -
     use StatChange::*;
     use Timing::*;
     use Trigger::*;
-    if !valid_route(a, champ, slot) {
+    if a.effects.len() > 31 || !valid_route(a, champ, slot) {
         return false;
     }
     if !valid_parameters(a, champ, slot, ranks) {
@@ -439,6 +525,12 @@ pub(crate) fn valid_spell(a: &Ability, champ: &str, slot: usize, ranks: usize) -
             if e.cooldown_ms != 0
                 || e.radius != 0.
                 || !e.valid_header(ranks)
+                || (e.triggers.contains(&Trigger::OnHit) && !a.on_hit())
+                || (!e.is_action() && e.basic_effects.iter().any(BasicEffect::world_action))
+                || ((!e.conditions.is_empty() || !e.triggers.is_empty())
+                    && (!matches!(a.route(), Route::Projectile | Route::Return | Route::Blink)
+                        || a.area().is_some()
+                        || a.flux()))
                 || defs[..i].iter().any(|x| x.key == e.key)
             {
                 return false;
@@ -491,48 +583,65 @@ pub(crate) fn valid_spell(a: &Ability, champ: &str, slot: usize, ranks: usize) -
         champ,
         effects: defs,
         ranks,
-        used: 0,
+        used: defs
+            .iter()
+            .enumerate()
+            .fold(0, |m, (i, e)| if e.is_action() { m | (1 << i) } else { m }),
     };
     let mut req = |tr, to, when, ops: &[Op]| rules.check(tr, to, when, ops);
-    let d = a.program.delivery;
-    if a.area.is_some() && !matches!(d, Delivery::Instant | Delivery::Projectile) {
+    let d = a.route();
+    if a.area().is_some() && !matches!(d, Route::Instant | Route::Projectile) {
         return false;
     }
-    if a.has(Modifier::Recast) && a.area.is_none() {
+    if a.recastable() && a.area().is_none() {
         return false;
     }
     let ok = match d {
-        Delivery::Fan => {
+        Route::Fan => {
             req(OnProjectileHit, HitTarget, Once, &[Damage(Physical)])
                 || req(OnProjectileHit, HitTarget, Once, &[Damage(Magic)])
         }
-        Delivery::Instant | Delivery::Projectile if a.area.is_some() => {
-            let zone = a.area.as_ref().unwrap();
-            if a.target != Aim::Ground
-                || a.program.applies != Applies::Enemies
-                || a.has(Modifier::OncePerCast)
-            {
+        Route::Instant | Route::Projectile if a.area().is_some() => {
+            let zone = a.area().unwrap();
+            if a.target != Aim::Ground || a.applies() != Applies::Enemies || a.once_per_cast() {
                 return false;
             }
-            if d == Delivery::Instant {
+            if let Shape::Ring {
+                inner_radius,
+                delay_ms,
+                target_rehit_lock_ms,
+                credit_radius,
+            } = zone.shape
+            {
+                d == Route::Instant
+                    && zone.valid(false)
+                    && positive(inner_radius)
+                    && inner_radius < zone.radius
+                    && credit_radius.is_finite()
+                    && (0.0..=zone.radius).contains(&credit_radius)
+                    && delay_ms <= MAX_MS
+                    && (1..=MAX_MS).contains(&target_rehit_lock_ms)
+                    && req(OnAreaHit, HitTarget, Once, &[Control(KnockDown)])
+                    && req(OnAreaHit, HitTarget, Duration, &[Control(Stun)])
+            } else if d == Route::Instant {
                 zone.valid(true)
-                    && !a.has(Modifier::Recast)
+                    && !a.recastable()
                     && req(OnAreaPulse, AreaEnemies, Once, &[Damage(Magic)])
                     && req(OnSiphon, Owner, Once, &[RefundPercent])
             } else {
                 zone.valid(false)
-                    && a.has(Modifier::Recast)
+                    && a.recastable()
                     && req(WhileInsideArea, AreaEnemies, Duration, &[Stat(Slow)])
                     && req(OnAreaEnd, AreaEnemies, Once, &[Damage(Magic)])
             }
         }
-        Delivery::Instant => false,
-        Delivery::Projectile if a.has(Modifier::Flux) => {
+        Route::Instant => false,
+        Route::Projectile if a.flux() => {
             req(OnMark, HitTarget, Duration, &[Damage(Magic)])
                 && req(OnSpellDetonate, Owner, Once, &[Mana])
         }
-        Delivery::Projectile => {
-            if a.target != Aim::Direction || a.has(Modifier::Shield) {
+        Route::Projectile => {
+            if a.target != Aim::Direction || a.mode(FlightMode::ReturnShield) {
                 return false;
             }
             if !(req(OnProjectileHit, HitTarget, Once, &[Damage(Physical)])
@@ -540,6 +649,17 @@ pub(crate) fn valid_spell(a: &Ability, champ: &str, slot: usize, ranks: usize) -
             {
                 return false;
             }
+            if a.follow_contact()
+                && !req(
+                    OnProjectileHit,
+                    HitTarget,
+                    Once,
+                    &[Control(RevealDuringDash)],
+                )
+            {
+                return false;
+            }
+            req(OnKill, Owner, Once, &[Grant]);
             // Effects on a direct hit are composable. Each type may appear once.
             req(OnProjectileHit, HitTarget, Duration, &[Control(Root)]);
             req(OnProjectileHit, HitTarget, Duration, &[Control(Stun)]);
@@ -550,40 +670,43 @@ pub(crate) fn valid_spell(a: &Ability, champ: &str, slot: usize, ranks: usize) -
                 &[Stat(Slow), Control(Charm)],
             );
             req(OnSpellHit, Owner, Once, &[Refund]);
-            (!a.has(Modifier::FollowLast)
-                || req(OnLastChampionHit, EnemyHero, Duration, &[Control(Root)]))
-                && (!a.has(Modifier::SightTrail)
+            (!a.follows_last() || req(OnLastChampionHit, EnemyHero, Duration, &[Control(Root)]))
+                && (!a.sight_trail()
                     || (req(OnMinorHit, HitTarget, Once, &[Damage(Magic)])
                         && req(OnTrail, Ground, Duration, &[Sight])))
         }
-        Delivery::Barrier => req(
+        Route::Barrier => req(
             OnRelease,
             AllyHero,
             Duration,
             &[Shield(ShieldKind::Magic), Control(ControlImmunity)],
         ),
-        Delivery::Return if a.has(Modifier::Shield) => {
+        Route::Return if a.mode(FlightMode::ReturnShield) => {
             req(OnShieldPass, AllyHero, Duration, &[Shield(ShieldKind::All)])
         }
-        Delivery::Return => {
+        Route::Return => {
             req(OnProjectileHit, HitTarget, Once, &[Damage(Magic)])
                 && req(OnReturnHit, HitTarget, Once, &[Convert])
         }
-        Delivery::Blink => {
+        Route::Blink => {
             req(OnProjectileHit, HitTarget, Once, &[Damage(Magic)])
                 && req(OnSpellHit, HitTarget, Duration, &[Control(Reveal)])
         }
-        Delivery::Ray => {
+        Route::Ray => {
             req(OnAreaHit, AreaEnemies, Once, &[Damage(Magic)])
                 && req(OnSpellHit, HitTarget, Duration, &[Control(Reveal)])
         }
-        Delivery::Circle => {
+        Route::Circle if a.cast_query() => {
+            req(OnStats, Owner, Once, &[Scale]);
+            req(OnImpact, AreaEnemies, Once, &[Damage(Magic)])
+        }
+        Route::Circle => {
             req(OnAreaHit, AreaEnemies, Once, &[Damage(Magic)])
                 && req(OnSpellHit, HitTarget, Duration, &[Stat(Slow)])
                 && req(OnCenterHit, HitTarget, Duration, &[Control(Stun)])
                 && req(OnRelease, Ground, Duration, &[Sight])
         }
-        Delivery::Empower => match champ {
+        Route::Empower => match champ {
             "leona" => {
                 req(OnNextAttack, HitTarget, Duration, &[Damage(Magic)])
                     && req(OnSpellHit, HitTarget, Duration, &[Control(Stun)])
@@ -596,7 +719,7 @@ pub(crate) fn valid_spell(a: &Ability, champ: &str, slot: usize, ranks: usize) -
             }
             _ => false,
         },
-        Delivery::Custom => check_custom(a, champ, slot, &mut rules),
+        Route::Custom => check_custom(a, champ, slot, &mut rules),
     };
     ok && rules.used.count_ones() as usize == defs.len()
 }
@@ -619,6 +742,11 @@ fn check_custom(a: &Ability, champ: &str, slot: usize, rules: &mut Bindings<'_>)
     let defs = &a.effects;
     let mut req = |tr, to, when, ops: &[Op]| rules.check(tr, to, when, ops);
     match (champ, slot) {
+        ("veigar", 0) => {
+            req(OnSpellHit, Owner, Once, &[Grant])
+                && req(OnTakedown, Owner, Once, &[Grant])
+                && req(OnStats, Owner, Once, &[Stat(AbilityPower)])
+        }
         ("ashe", 0) => {
             req(OnHit, HitTarget, Duration, &[Stat(Slow)])
                 && req(OnCriticalHit, HitTarget, Duration, &[CritSlow])
@@ -629,7 +757,8 @@ fn check_custom(a: &Ability, champ: &str, slot: usize, rules: &mut Bindings<'_>)
                 && req(OnEmpoweredHit, HitTarget, Once, &[Damage(Physical)])
         }
         ("ashe", 3) => {
-            req(OnTrail, Ground, Duration, &[Sight]) && req(OnArrival, Ground, Duration, &[Sight])
+            req(OnTrail, Ground, Duration, &[Sight])
+                && req(OnProjectileArrival, Ground, Duration, &[Sight])
         }
         ("ashe", 4) => {
             req(OnAreaHit, AreaEnemies, Once, &[Damage(Magic)])

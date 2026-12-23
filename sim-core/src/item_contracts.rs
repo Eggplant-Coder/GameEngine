@@ -78,7 +78,9 @@ fn header(
     cd: bool,
     area: bool,
 ) -> bool {
-    e.valid_header(1)
+    e.conditions.is_empty()
+        && e.triggers.is_empty()
+        && e.valid_header(1)
         && e.duration_by_rank_ms.is_empty()
         && e.timing == when
         && if cd {
@@ -103,6 +105,9 @@ fn header(
 }
 
 fn valid_binding(id: u16, e: &EffectDefinition) -> bool {
+    if !e.triggers.is_empty() || !e.conditions.is_empty() {
+        return false;
+    }
     use BasicEffect::*;
     use ControlKind::{Ghost, Stasis};
     use Operand::*;

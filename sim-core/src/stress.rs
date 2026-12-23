@@ -18,6 +18,7 @@ fn arrow(w: &mut World, cast: u64) -> Payload {
         returning: false,
         homing: None,
         last: None,
+        arrive_at: None,
         burst: false,
     }))
 }
@@ -40,6 +41,7 @@ fn stress_world() -> World {
     w.s.serial = 746;
     for n in 0..128 {
         w.s.zones.push(Zone {
+            area_cast: None,
             center: Point::new(n as f64, 0.),
             radius: 75.,
             until: w.tick() + 2 + n,
@@ -250,6 +252,7 @@ fn terrain_stress(dense: bool) -> World {
         w.s.units.insert(u);
         if k < 128 {
             w.s.zones.push(Zone {
+                area_cast: None,
                 center: p,
                 radius: 75.,
                 until: 10 + k as u32,

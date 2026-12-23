@@ -4,7 +4,7 @@
 
 [執行架構](#1-執行架構) · [操作與選敵](#2-操作與選敵) · [對練時序](#3-對練時序) · [觀測與權限](#4-觀測與權限) · [程式位置](#5-程式位置)
 
-本文對應 LSB2 2.0、LDB10、LSS5 和 [PlayerAdapter V2](../player_adapter/README.md)。瀏覽器、原生主機與玩家介面都在本倉庫內。
+本文對應 LSB2 2.0、LDB11、LSS6 和 [PlayerAdapter V2](../player_adapter/README.md)。瀏覽器、原生主機與玩家介面都在本倉庫內。
 
 ## 1. 執行架構
 

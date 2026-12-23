@@ -30,6 +30,21 @@ impl World {
         let old_max = u.max_hp;
         let old_mana = h.max_mana;
         h.ap = stat(r, h, "ap");
+        if h.permanent_stacks > 0
+            && let Some(passive) = r.try_passive(h.champion)
+        {
+            for rule in passive.matching(&[Trigger::OnStats]) {
+                if matches!(
+                    rule.basic_effects[0],
+                    BasicEffect::ModifyStat {
+                        stat: StatChange::AbilityPower,
+                        ..
+                    }
+                ) {
+                    h.ap += rule.stat(h.level) * f64::from(h.permanent_stacks);
+                }
+            }
+        }
         h.bonus_ad = stat(r, h, "ad");
         if h.champion == Champion::Darius && h.runtime.expires > t {
             h.bonus_ad += r
@@ -341,6 +356,7 @@ impl World {
         let contributions = self.s.heroes[v].contributors;
         for (i, record) in contributions.iter().enumerate() {
             if record.is_some_and(|when| t - when <= ms(self.rules.general.kill_window_ms)) {
+                self.gain_stacks(i, None, Trigger::OnTakedown, false);
                 self.yi_takedown(i)
             }
             if record.is_some_and(|when| {

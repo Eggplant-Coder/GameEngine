@@ -13,14 +13,20 @@ macro_rules! champions {
     ($($name:ident => $key:literal),+ $(,)?) => {
         #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
         #[repr(u8)]
-        pub enum Champion { $($name),+ }
+        pub enum Champion { $($name),+,
+            // Single-skill fixtures use reserve stat rows without allocating wire IDs.
+            #[cfg(test)]
+            Amumu,
+            #[cfg(test)]
+            Veigar,
+        }
 
         impl Champion {
             pub const COUNT: usize = [$($key),+].len();
             pub const ALL: [Self; Self::COUNT] = [$(Self::$name),+];
 
             pub const fn key(self) -> &'static str {
-                match self { $(Self::$name => $key),+ }
+                match self { $(Self::$name => $key),+, #[cfg(test)] Self::Amumu=>"amumu", #[cfg(test)] Self::Veigar=>"veigar" }
             }
 
             pub fn from_key(key: &str) -> Option<Self> {

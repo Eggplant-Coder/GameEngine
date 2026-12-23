@@ -39,14 +39,10 @@
      DecayingMoveSpeed:'遞減移速加成',DamageReduction:'減傷',Tenacity:'韌性',Resistances:'雙防',BonusResistRatio:'額外雙防係數',
      ArmorPenetration:'物理穿透',FlatReduction:'固定減傷',ReductionLimit:'減傷上限',MaxHealthRegenPercentPer5:'每五秒最大生命回復（%）',
      FlatMoveSpeed:'固定移速',HealingReduction:'減療比例',MagicResist:'魔防',BaseAttackDamageRatio:'基礎物攻轉換率',InitialReduction:'初始減傷',TurretScale:'塔傷減免倍率'};
-   if(def.area){
-     rows.radius=[def.area.radius];
-     rows.duration=[def.area.duration_ms/1000];
-     if(def.area.interval_ms){rows.period=[def.area.interval_ms/1000];rows['首跳秒數']=[def.area.first_pulse_ms/1000]}
-   }
    for(const e of def.effects??[]){
      const add=(key,value)=>{rows[e.key+' · '+key]=Array.isArray(value)?value:[value]};
-     add('觸發',e.trigger);
+     add('觸發',e.trigger??e.triggers?.join(' / '));
+     if(e.conditions?.length)add('條件',e.conditions.join(' + '));
      if(def.id){
        add('作用對象',e.target);
        add('效果',e.basic_effects.map(op=>Object.keys(op)[0]).join('、'));
@@ -62,6 +58,12 @@
      if(e.stacking?.max>1)add('最多層數',e.stacking.max);
      for(const op of e.basic_effects){
        const [kind,body]=Object.entries(op)[0];
+       if(kind==='CreateArea'){
+         rows.radius=[body.radius];rows.duration=[body.duration_ms/1000];
+         if(body.interval_ms){rows.period=[body.interval_ms/1000];rows['首跳秒數']=[body.first_pulse_ms/1000]}
+         continue;
+       }
+       if(!def.id)add('動作',kind);
        if(kind==='ModifyStat'){
          const label=statLabels[body.stat]??body.stat;
          if(def.id&&body.values.length===2){
@@ -138,7 +140,7 @@
    if(!isP)panel+='<div id="ranks">技能階級 '+Array.from({length:cap},(_,j)=>`<button data-r="${j+1}" class="${j===rank-1?'active':''}">${j+1}</button>`).join('')+'</div>';
    const pick=arr=>arr[Math.min((isP?level:rank)-1,arr.length-1)];
    const fields={cast:[d.cast],cast_tick:[Math.ceil(1000*d.cast/tables.tick_ms-1e-8)||0],cd:d.cd,cost:d.cost,...d.stats,...effectFields(d)};
-   if(d.program.delivery==='Fan')panel+=arrows(d,pick);
+   if(d.effects.some(e=>e.basic_effects[0].SendProjectile?.mode==='Fan'))panel+=arrows(d,pick);
    if(isP){
      panel+=stats(Object.entries(fields).map(([k,a])=>[k,a.length===2?num(a[0])+' – '+num(a[1]):pick(a)]))
    }else{

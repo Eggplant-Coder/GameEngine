@@ -4,7 +4,7 @@ use sha2::{Digest, Sha256};
 use std::sync::Arc;
 pub const MAX_FUTURE: u32 = 3600;
 const SNAP_LIMIT: u64 = 32 * 1024 * 1024;
-const MAGIC: &[u8] = b"LSS5";
+const MAGIC: &[u8] = b"LSS6";
 
 #[derive(Clone)]
 pub struct World {
@@ -40,7 +40,7 @@ impl World {
         }
         Ok(world)
     }
-    fn from_state(key: Route, s: State, rules: Arc<Rules>) -> Self {
+    pub(crate) fn from_state(key: Route, s: State, rules: Arc<Rules>) -> Self {
         let mut world = Self {
             key,
             s,
@@ -217,7 +217,9 @@ impl World {
         if u.kind == Kind::Super && self.s.battle.is_some() {
             return true;
         }
-        if team != Team::Neutral && u.revealed_until[team.side()] > self.s.tick {
+        if team != Team::Neutral
+            && (u.revealed_until[team.side()] > self.s.tick || self.dash_reveals(team, u))
+        {
             return true;
         }
         if u.stealth_at.is_some_and(|t| t <= self.s.tick) {
@@ -716,6 +718,13 @@ impl World {
     }
     /// Snapshots are for the trusted match host. Never accept arbitrary files from controller traffic.
     pub fn restore(key: Route, bytes: &[u8]) -> Result<Self, Reject> {
+        Self::restore_using(key, bytes, shared_rules())
+    }
+    pub(crate) fn restore_using(
+        key: Route,
+        bytes: &[u8],
+        rules: Arc<Rules>,
+    ) -> Result<Self, Reject> {
         if key.generation == 0
             || bytes.len() < 68
             || bytes.len() as u64 > SNAP_LIMIT + 68
@@ -723,7 +732,6 @@ impl World {
         {
             return Err(Reject::InvalidSnapshot);
         }
-        let rules = shared_rules();
         if bytes[4..36] != rules.hash {
             return Err(Reject::WrongVersion);
         }

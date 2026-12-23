@@ -9,6 +9,8 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Trigger {
+    OnProjectileArrival,
+    OnRecast,
     OnProjectileHit,
     OnUse,
     OnPhysicalDamage,
@@ -75,6 +77,83 @@ pub enum Trigger {
     OnSmite,
     OnChargedHit,
     InBrush,
+    // Only used when the plural, ordered form is supplied.
+    Multiple,
+}
+fn plural() -> Trigger {
+    Trigger::Multiple
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Condition {
+    Hero,
+    Minion,
+    Monster,
+    HealthLost,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Trajectory {
+    #[default]
+    Linear,
+    Homing,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum FlightMode {
+    #[default]
+    Direct,
+    Ground,
+    Fan,
+    Return,
+    ReturnShield,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Selection {
+    #[default]
+    Collision,
+    Nearby,
+    MarkedFirst,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ProjectileSpec {
+    pub trajectory: Trajectory,
+    #[serde(default)]
+    pub mode: FlightMode,
+    #[serde(default)]
+    pub selection: Selection,
+    #[serde(default)]
+    pub once_per_cast: bool,
+    #[serde(default)]
+    pub on_hit: bool,
+    /// Ground shots only. Speed and a fixed travel deadline are exclusive.
+    #[serde(default)]
+    pub travel_ms: Option<u32>,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Destination {
+    CastPoint,
+    LastChampion,
+    HitTarget,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub enum Shape {
+    Circle,
+    Ring {
+        inner_radius: f64,
+        delay_ms: u32,
+        target_rehit_lock_ms: u32,
+        credit_radius: f64,
+    },
+}
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum DelayFrom {
+    #[default]
+    Release,
+    CastStart,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Recipient {
@@ -121,7 +200,12 @@ pub struct Stacking {
 #[serde(deny_unknown_fields)]
 pub struct EffectDefinition {
     pub key: String,
+    #[serde(default = "plural")]
     pub trigger: Trigger,
+    #[serde(default)]
+    pub triggers: Vec<Trigger>,
+    #[serde(default)]
+    pub conditions: Vec<Condition>,
     pub target: Recipient,
     pub timing: Timing,
     #[serde(default)]
@@ -144,6 +228,34 @@ pub struct EffectDefinition {
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub enum BasicEffect {
+    SendProjectile(ProjectileSpec),
+    CreateArea(AreaDefinition),
+    EndArea {},
+    QueryArea {
+        shape: Shape,
+        delay_ms: u32,
+        #[serde(default)]
+        delay_from: DelayFrom,
+    },
+    Ray {},
+    GainStacks {
+        amount: u16,
+        #[serde(default)]
+        large_amount: Option<u16>,
+    },
+    ScaleCooldown {
+        stack_step: u16,
+        multiplier_per_step: f64,
+    },
+    Dash {
+        destination: Destination,
+    },
+    Blink {},
+    EmpowerAttack {
+        reset_attack: bool,
+        #[serde(default)]
+        cone: bool,
+    },
     // Additional operations used by equipment. Cooldowns and pulse clocks
     // belong to the binding, while each operation owns its actual coefficients.
     DamageRamp {
@@ -307,6 +419,8 @@ pub enum BasicEffect {
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 pub enum ControlKind {
+    KnockDown,
+    RevealDuringDash,
     Root,
     Stun,
     Silence,
@@ -329,6 +443,7 @@ pub enum ShieldKind {
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 pub enum StatChange {
+    AbilityPower,
     ArmorReduction,
     AttackDamageBonus,
     Slow,
@@ -439,6 +554,10 @@ pub struct Inputs {
 #[serde(deny_unknown_fields)]
 pub struct Formula {
     #[serde(default)]
+    pub ap_by_rank: Vec<f64>,
+    #[serde(default)]
+    pub missing_hp_cap: Option<f64>,
+    #[serde(default)]
     pub base_ad: f64,
     #[serde(default)]
     pub bonus_armor: f64,
@@ -543,7 +662,7 @@ impl Formula {
             && (self.base_ad == 0. || has(BaseAd))
             && (self.bonus_armor == 0. || has(BonusArmor))
             && (self.bonus_ad == 0. || has(BonusAd))
-            && (self.ap == 0. || has(Ap))
+            && (self.ap == 0. && self.ap_by_rank.is_empty() || has(Ap))
             && (self.hp_per_bonus_ad == 0. || has(BonusAd) && has(MaxHp))
             && (self.max_hp_by_rank.is_empty() && self.target_max_hp == 0. || has(MaxHp))
             && (self.missing_hp_by_rank.is_empty() || has(MissingHp))
@@ -578,6 +697,7 @@ impl Formula {
         let tables = [
             &self.by_rank,
             &self.ad_by_rank,
+            &self.ap_by_rank,
             &self.missing_hp_by_rank,
             &self.max_hp_by_rank,
             &self.monster_bonus_by_rank,
@@ -588,6 +708,10 @@ impl Formula {
             && (self.by_level.is_empty() || valid_values(&self.by_level, 18))
             && (self.by_rank.is_empty() || self.by_level.is_empty())
             && (self.ad_by_rank.is_empty() || self.ad == 0.)
+            && (self.ap_by_rank.is_empty() || self.ap == 0.)
+            && self
+                .missing_hp_cap
+                .is_none_or(|cap| cap.is_finite() && cap >= 1. && self.missing_hp_multiplier > 0.)
             && (self.max_hp_by_rank.is_empty() || self.target_max_hp == 0.)
             && (self.monster_bonus_by_rank.is_empty() || self.monster_bonus == 0.)
             && [
@@ -630,7 +754,7 @@ impl Formula {
             + self.base_ad * ctx.base_ad
             + self.bonus_armor * ctx.bonus_armor
             + self.bonus_ad * ctx.bonus_ad
-            + self.ap * ctx.ap
+            + (self.ap + value(&self.ap_by_rank, ctx.rank)) * ctx.ap
             + (self.target_max_hp
                 + value(&self.max_hp_by_rank, ctx.rank)
                 + self.hp_per_bonus_ad * ctx.bonus_ad)
@@ -639,7 +763,8 @@ impl Formula {
             + self.bonus_hp * ctx.bonus_hp
             + self.owner_max_hp * ctx.owner_max_hp
             + self.damage_dealt * ctx.damage_dealt;
-        result *= 1. + self.missing_hp_multiplier * ctx.missing_fraction.clamp(0., 1.);
+        result *= (1. + self.missing_hp_multiplier * ctx.missing_fraction.clamp(0., 1.))
+            .min(self.missing_hp_cap.unwrap_or(f64::INFINITY));
         if self.per_stack {
             result *= f64::from(ctx.stacks);
         }
@@ -668,6 +793,7 @@ pub enum Overlap {
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct AreaDefinition {
+    pub shape: Shape,
     pub radius: f64,
     pub duration_ms: u32,
     #[serde(default)]
@@ -807,6 +933,9 @@ impl EffectDefinition {
     }
 
     pub(crate) fn valid_header(&self, ranks: usize) -> bool {
+        if !self.valid_selector() {
+            return false;
+        }
         use Timing::*;
         let ranked = !self.duration_by_rank_ms.is_empty();
         if ranked
@@ -918,7 +1047,9 @@ impl EffectDefinition {
 }
 
 pub fn binding(effects: &[EffectDefinition], event: Trigger) -> &EffectDefinition {
-    let mut matches = effects.iter().filter(|e| e.trigger == event);
+    let mut matches = effects
+        .iter()
+        .filter(|e| e.listens(event) && !e.is_action());
     let first = matches.next().expect("validated binding");
     debug_assert!(
         matches.next().is_none(),

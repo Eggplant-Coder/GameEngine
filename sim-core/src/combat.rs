@@ -24,6 +24,7 @@ pub(crate) enum AttackTag {
 }
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 pub(crate) struct Impact {
+    pub projectile: bool,
     pub skill: Option<crate::spellbook::SpellKey>,
     pub window: Option<hit_history::Window>,
     pub shield_ticks: u32,
@@ -45,6 +46,7 @@ impl Impact {
             target,
             damage,
             damage_type,
+            projectile: false,
             skill: None,
             window: None,
             shield_ticks: 0,
@@ -283,6 +285,7 @@ impl World {
                     let spacing = e.stat("trail_step", 1);
                     let mut reveal = |center, rule: &EffectDefinition| {
                         self.s.zones.push(Zone {
+                            area_cast: None,
                             center,
                             owner: p.owner,
                             kind: ZoneKind::Sight,
@@ -300,7 +303,7 @@ impl World {
                     p.pos = p.pos + p.dir * distance;
                     p.left -= distance;
                     if p.left <= 0. {
-                        reveal(p.pos, e.effect(Trigger::OnArrival));
+                        reveal(p.pos, e.effect(Trigger::OnProjectileArrival));
                         return false;
                     }
                     true
@@ -332,6 +335,7 @@ impl World {
                         let center = units[id].pos;
                         let stun = r.effect(Trigger::OnProjectileHit).distance_stun(distance);
                         self.s.zones.push(Zone {
+                            area_cast: None,
                             center,
                             radius: r.effect(Trigger::OnImpact).radius(),
                             owner: p.owner,

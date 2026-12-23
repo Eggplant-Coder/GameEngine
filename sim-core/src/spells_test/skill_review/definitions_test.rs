@@ -26,8 +26,7 @@ fn invalid_bindings_fail_before_world_creation() {
             0 => spell(&mut c, "morgana", 2).effects[0].interval_ms = 500,
             1 => {
                 spell(&mut c, "morgana", 2)
-                    .area
-                    .as_mut()
+                    .area_mut()
                     .unwrap()
                     .first_pulse_ms = 5000
             }
@@ -54,7 +53,9 @@ fn invalid_bindings_fail_before_world_creation() {
                     .unwrap()
                     .on_reapply = Reapply::Refresh
             }
-            _ => spell(&mut c, "lux", 3).area = None,
+            _ => spell(&mut c, "lux", 3)
+                .effects
+                .retain(|e| e.trigger != Trigger::OnProjectileArrival),
         }
         assert!(!c.valid(), "invalid case {case} was accepted");
     }
@@ -91,7 +92,7 @@ fn potion_amount_period_and_lifetime_come_from_content() {
 fn pulse_and_formula_follow_modified_area_without_doubling() {
     let mut c = read_catalog(PACK).unwrap();
     let w_spell = spell(&mut c, "morgana", 2);
-    let area = w_spell.area.as_mut().unwrap();
+    let area = w_spell.area_mut().unwrap();
     area.radius = 120.;
     area.duration_ms = 1000;
     area.interval_ms = 250;

@@ -127,12 +127,48 @@ impl State {
         }) {
             return false;
         }
+        // Owner generation, seat and champion must still describe the spell
+        // which spawned this action. A projectile may outlive the caster.
+        let context_ok = |ctx: &crate::spellbook::CastContext| {
+            self.units.get(ctx.owner).is_some_and(|u| {
+                u.seat.is_some_and(|seat| {
+                    self.heroes
+                        .get(seat as usize)
+                        .is_some_and(|h| h.id == ctx.owner && h.champion == ctx.key.champion)
+                }) && u.team == ctx.team
+                    && ctx.owner_life > 0
+                    && ctx.owner_life <= u.life
+            }) && ctx.key.rank > 0
+                && ctx.key.rank <= if ctx.key.slot == Slot::R { 3 } else { 5 }
+                && ctx.pos.valid()
+                && ctx.point.valid()
+                && ctx.dir.valid()
+                && [ctx.ad, ctx.ap, ctx.bad].iter().all(|n| n.is_finite())
+                && r.spell(ctx.key.champion, ctx.key.slot).is_some()
+        };
         for p in self.shots.iter() {
-            if let Payload::Spell(k) = p.kind
-                && self.magic.flights.get(k).is_none()
-            {
-                return false;
+            if let Payload::Spell(k) = p.kind {
+                let Some(f) = self.magic.flights.get(k) else {
+                    return false;
+                };
+                if p.owner != f.spell.owner || p.team != f.spell.team || !context_ok(&f.spell) {
+                    return false;
+                }
             }
+        }
+        if self.magic.areas.iter().any(|area| {
+            !context_ok(&area.spell)
+                || !area.point.valid()
+                || area.start > area.until
+                || area.pulses.is_some_and(|clock| !clock.valid())
+        }) || self.heroes.iter().any(|h| {
+            h.runtime.dash.as_ref().is_some_and(|d| {
+                d.source.owner != h.id
+                    || !context_ok(&d.source)
+                    || d.follow_life.is_some() && d.target.is_none()
+            })
+        }) {
+            return false;
         }
         if self.zones.iter().any(|v| {
             ![v.center.x, v.center.y, v.radius]

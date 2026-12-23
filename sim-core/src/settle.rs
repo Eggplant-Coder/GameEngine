@@ -188,12 +188,8 @@ impl World {
             .and_then(|x| x.seat)
             .map(|s| &self.s.heroes[s as usize]);
         let applies_hit = (matches!(h.tag, AttackTag::Basic | AttackTag::Echo)
-            || h.skill.is_some_and(|k| {
-                self.rules
-                    .spell(k.champion, k.slot)
-                    .unwrap()
-                    .has(Modifier::OnHit)
-            }))
+            || h.skill
+                .is_some_and(|k| self.rules.spell(k.champion, k.slot).unwrap().on_hit()))
             && caps.on_hit();
         let on_hit = if applies_hit {
             attacker.map_or(0., |a| a.on_hit + self.item_attack(h, a, u))
@@ -707,6 +703,16 @@ impl World {
                 .effects
                 .apply(id, u, h.owner, t, Status::Shred, t + duration, shred)
         }
+        if h.stun > 0
+            && let Some(k) = h.skill
+            && self
+                .rules
+                .spell(k.champion, k.slot)
+                .is_some_and(|s| s.controls(ControlKind::KnockDown))
+            && let Some(seat) = u.seat
+        {
+            self.s.heroes[seat as usize].runtime.dash = None;
+        }
         if h.stun > 0 {
             self.s.effects.apply(
                 id,
@@ -771,7 +777,7 @@ impl World {
                 AttackTag::Basic | AttackTag::Flurry | AttackTag::Echo
             ) || h.skill.is_some_and(|k| {
                 self.rules.spell(k.champion, k.slot).is_some_and(|spell| {
-                    matches!(spell.target, Aim::Enemy | Aim::Any) || spell.has(Modifier::OnHit)
+                    matches!(spell.target, Aim::Enemy | Aim::Any) || spell.on_hit()
                 })
             })
         });

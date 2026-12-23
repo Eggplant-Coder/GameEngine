@@ -81,7 +81,7 @@ def main():
     # Same build output as the unit groups and native rules pack.
     with groups.with_name('rules.ldb').open('rb') as src:
         header=src.read(12)
-    if header[:4]!=b'LDB\0' or int.from_bytes(header[4:8],'little')!=10:raise ValueError('Invalid rules pack')
+    if header[:4]!=b'LDB\0' or int.from_bytes(header[4:8],'little')!=11:raise ValueError('Invalid rules pack')
     tables['tick_ms']=int.from_bytes(header[8:12],'little')
     tables['models']=records
     tables['champion_display']=load(SOURCE/'models/champion-display.json')

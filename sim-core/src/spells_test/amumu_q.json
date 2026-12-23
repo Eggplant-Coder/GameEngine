@@ -1,0 +1,126 @@
+{
+  "name": "Bandage Toss",
+  "target": "Direction",
+  "cast": 0.25,
+  "cost": [
+    50
+  ],
+  "cd": [
+    3
+  ],
+  "stats": {
+    "range": [
+      1100
+    ],
+    "radius": [
+      80
+    ],
+    "speed": [
+      2000
+    ],
+    "dash_speed": [
+      1800
+    ],
+    "contacts": [
+      1
+    ],
+    "follow_limit_estimate": [
+      2000
+    ]
+  },
+  "effects": [
+    {
+      "key": "bandage",
+      "trigger": "OnRelease",
+      "target": "Owner",
+      "timing": "Once",
+      "basic_effects": [
+        {
+          "SendProjectile": {
+            "trajectory": "Linear",
+            "once_per_cast": true
+          }
+        }
+      ]
+    },
+    {
+      "key": "hook_hit",
+      "trigger": "OnProjectileHit",
+      "target": "HitTarget",
+      "timing": "Once",
+      "basic_effects": [
+        {
+          "Damage": {
+            "damage_type": "Magic",
+            "amount": {
+              "by_rank": [
+                70,
+                95,
+                120,
+                145,
+                170
+              ],
+              "ap": 0.85
+            }
+          }
+        }
+      ]
+    },
+    {
+      "key": "stun",
+      "trigger": "OnProjectileHit",
+      "target": "HitTarget",
+      "timing": "Duration",
+      "duration_ms": 1000,
+      "stacking": {
+        "scope": "Independent",
+        "max": 1,
+        "on_reapply": "NewInstance"
+      },
+      "basic_effects": [
+        {
+          "Control": {
+            "kind": "Stun"
+          }
+        }
+      ]
+    },
+    {
+      "key": "dash_to_target",
+      "trigger": "OnProjectileHit",
+      "target": "Owner",
+      "timing": "Once",
+      "basic_effects": [
+        {
+          "Dash": {
+            "destination": "HitTarget"
+          }
+        }
+      ]
+    },
+    {
+      "key": "reveal",
+      "trigger": "OnProjectileHit",
+      "target": "HitTarget",
+      "timing": "Once",
+      "basic_effects": [
+        {
+          "Control": {
+            "kind": "RevealDuringDash"
+          }
+        }
+      ]
+    }
+  ],
+  "ammo": {
+    "max": 2,
+    "recharge": [
+      16,
+      15,
+      14,
+      13,
+      12
+    ],
+    "static_cd": true
+  }
+}

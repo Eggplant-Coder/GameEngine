@@ -82,29 +82,23 @@ impl World {
                 }
             }
         }
-        if inv.key.champion == Champion::Ahri {
-            match c.slot {
-                Slot::W => {
-                    let r = &mut self.s.heroes[i].runtime;
-                    r.pending = Some((inv, t + at(inv.stat(&self.rules, "delay"))));
-                    r.expires = t + at(inv.stat(&self.rules, "orbit"));
-                    let a = &mut self.s.units[inv.owner];
-                    self.s.effects.decaying(
-                        inv.owner,
-                        a,
-                        inv.owner,
-                        t,
-                        Status::Haste,
-                        inv.read(&self.rules)
-                            .modifier(StatChange::DecayingMoveSpeed, inv.key.rank),
-                        inv.read(&self.rules)
-                            .effect(Trigger::OnRelease)
-                            .duration_at(inv.key.rank),
-                    );
-                }
-                Slot::R => self.spirit_rush(i, inv),
-                _ => {}
-            }
+        if inv.key.champion == Champion::Ahri && c.slot == Slot::W {
+            let r = &mut self.s.heroes[i].runtime;
+            r.pending = Some((inv, t + at(inv.stat(&self.rules, "delay"))));
+            r.expires = t + at(inv.stat(&self.rules, "orbit"));
+            let a = &mut self.s.units[inv.owner];
+            self.s.effects.decaying(
+                inv.owner,
+                a,
+                inv.owner,
+                t,
+                Status::Haste,
+                inv.read(&self.rules)
+                    .modifier(StatChange::DecayingMoveSpeed, inv.key.rank),
+                inv.read(&self.rules)
+                    .effect(Trigger::OnRelease)
+                    .duration_at(inv.key.rank),
+            );
         }
         if inv.key.champion == Champion::Leona && c.slot == Slot::W {
             let r = &mut self.s.heroes[i].runtime;
@@ -116,9 +110,8 @@ impl World {
             self.refresh_stats(i);
         }
     }
-    pub(crate) fn blink_bolt(&mut self, mut inv: Invocation) {
+    pub(crate) fn blink(&mut self, mut inv: Invocation) {
         let range = inv.stat(&self.rules, "range");
-        let radius = inv.stat(&self.rules, "radius");
         let u = &mut self.s.units[inv.owner];
         let mut p = inv.pos.towards(inv.point, range);
         if self.s.battle.is_some() {
@@ -129,6 +122,31 @@ impl World {
         u.path = Default::default();
         inv.pos = p;
         self.rebuild_index();
+        self.movement_arrived(inv);
+    }
+    pub(crate) fn movement_arrived(&mut self, inv: Invocation) {
+        if !self
+            .s
+            .units
+            .get(inv.owner)
+            .is_some_and(|u| u.alive() && u.life == inv.owner_life)
+        {
+            return;
+        }
+        let Some(BasicEffect::SendProjectile(p)) = inv.read(&self.rules).action(Trigger::OnArrival)
+        else {
+            return;
+        };
+        match p.selection {
+            Selection::Nearby => {
+                self.shoot_nearby(inv, true);
+                return;
+            }
+            Selection::MarkedFirst => {}
+            Selection::Collision => return,
+        }
+        let p = inv.pos;
+        let radius = inv.stat(&self.rules, "radius");
         let target = self
             .s
             .units
@@ -248,6 +266,40 @@ impl World {
         p.tag = AttackTag::Proc;
         p
     }
+    pub(crate) fn gain_stacks(
+        &mut self,
+        i: usize,
+        slot: Option<Slot>,
+        event: Trigger,
+        large: bool,
+    ) {
+        let c = self.s.heroes[i].champion;
+        let Some(def) = (match slot {
+            Some(s) => self.rules.spell(c, s),
+            None => self.rules.try_passive(c),
+        }) else {
+            return;
+        };
+        let mut bonus = 0;
+        for e in def.matching(&[event]) {
+            if let BasicEffect::GainStacks {
+                amount,
+                large_amount,
+            } = e.basic_effects[0]
+            {
+                bonus += u32::from(if large {
+                    large_amount.unwrap_or(amount)
+                } else {
+                    amount
+                });
+            }
+        }
+        if bonus > 0 {
+            let hero = &mut self.s.heroes[i];
+            hero.permanent_stacks = hero.permanent_stacks.saturating_add(bonus);
+            self.refresh_stats(i);
+        }
+    }
     pub(crate) fn skill_contact(&mut self, e: &Applied, h: &Impact, bonus: &mut Vec<Impact>) {
         let Some(i) = self
             .s
@@ -265,6 +317,26 @@ impl World {
         if v.kind == Kind::Ward || v.team == team {
             return;
         }
+        if let Some(key) = h.skill {
+            let large = matches!(v.kind, Kind::Siege | Kind::Super)
+                || v.monster.is_some_and(|m| {
+                    !matches!(
+                        m,
+                        MonsterKind::Pup
+                            | MonsterKind::Chick
+                            | MonsterKind::Krug
+                            | MonsterKind::MiniKrug
+                    )
+                });
+            let hero_hit = v.kind == Kind::Hero;
+            if hero_hit {
+                self.gain_stacks(i, None, Trigger::OnSpellHit, false);
+            }
+            if e.lethal && h.projectile {
+                self.gain_stacks(i, Some(key.slot), Trigger::OnKill, large);
+            }
+        }
+        let v = &self.s.units[target];
         let hero = &self.s.heroes[i];
         let champ = hero.champion;
         let rank = hero.level;
@@ -285,12 +357,28 @@ impl World {
                 && !u.monster.is_some_and(|m| m.epic());
             // Contact effects share one resolution point. A blocked control
             // does not prevent an independent reveal or a caster-side refund.
-            for rule in &d.effects {
-                if !matches!(rule.trigger, Trigger::OnProjectileHit | Trigger::OnSpellHit) {
+            let events = if h.projectile && d.on_hit() {
+                &[
+                    Trigger::OnProjectileHit,
+                    Trigger::OnSpellHit,
+                    Trigger::OnHit,
+                ][..]
+            } else if h.projectile {
+                &[Trigger::OnProjectileHit, Trigger::OnSpellHit][..]
+            } else {
+                &[Trigger::OnSpellHit][..]
+            };
+            for rule in d.matching(events) {
+                if !rule.conditions.iter().all(|c| match c {
+                    Condition::HealthLost => e.loss > 0.,
+                    Condition::Hero => vkind == Kind::Hero,
+                    Condition::Monster => vkind == Kind::Monster,
+                    Condition::Minion => vkind.minion(),
+                }) {
                     continue;
                 }
                 if rule.target == definitions::Recipient::Owner
-                    && rule.trigger == Trigger::OnSpellHit
+                    && rule.listens(Trigger::OnSpellHit)
                     && let BasicEffect::CooldownRefund { flat_ms, .. } = rule.basic_effects[0]
                 {
                     for ready in &mut self.s.heroes[i].ready {

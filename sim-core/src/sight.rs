@@ -112,6 +112,14 @@ impl World {
             if !free || u.silence > t || h.rank[s] == 0 {
                 return false;
             }
+            if self
+                .rules
+                .spell(h.champion, Slot::ALL[s])
+                .and_then(|rule| rule.ammo.as_ref())
+                .is_some_and(|ammo| !h.stock[s].available(t, ammo.max))
+            {
+                return false;
+            }
             if h.champion == Champion::Vi {
                 if s == 0 && h.runtime.charge.is_some() {
                     return u.root <= t;
@@ -130,8 +138,8 @@ impl World {
             if self
                 .rules
                 .spell(h.champion, Slot::ALL[s])
-                .is_some_and(|a| a.has(Modifier::Recast))
-                && self.can_burst(h.id)
+                .is_some_and(|a| a.recastable())
+                && self.burst_cast(h.id, Slot::ALL[s]).is_some()
             {
                 return true;
             }
@@ -162,7 +170,18 @@ impl World {
         });
         let jungle = matches!(i, 2 | 7);
         Actions {
-            locomotion: free && u.root <= t && h.runtime.lock <= t && h.runtime.dash.is_none(),
+            locomotion: (free
+                || !self.done()
+                    && u.alive()
+                    && u.stunned <= t
+                    && h.cast.is_some_and(|c| {
+                        self.rules
+                            .spell(h.champion, c.slot)
+                            .is_some_and(|s| s.can_move_during_cast)
+                    }))
+                && u.root <= t
+                && h.runtime.lock <= t
+                && h.runtime.dash.is_none(),
             attack: free
                 && h.spin.is_none()
                 && h.runtime.dash.is_none()
@@ -203,7 +222,11 @@ impl World {
             blue: h.map_or(0, |h| active(h.buffs.blue)),
             baron: h.map_or(0, |h| active(h.buffs.baron)),
             elder: h.map_or(0, |h| active(h.buffs.elder)),
-            revealed: active(v.revealed_until[team.side()]),
+            revealed: active(v.revealed_until[team.side()]).max(if self.dash_reveals(team, v) {
+                t + 1
+            } else {
+                0
+            }),
         }
     }
     pub(crate) fn visible_id(&self, team: Team, id: EntityId) -> Option<EntityId> {
@@ -226,7 +249,7 @@ impl World {
                 let (kind, target) = match p.kind {
                     Payload::Spell(key) => {
                         let f = self.s.magic.flights.get(key)?;
-                        let kind = if f.spell.read(&self.rules).program.delivery == Delivery::Fan {
+                        let kind = if f.spell.read(&self.rules).mode(FlightMode::Fan) {
                             ProjectileKind::Volley
                         } else {
                             ProjectileKind::Spell(f.spell.key.champion, f.spell.key.slot)
@@ -293,8 +316,7 @@ impl World {
                     radius: f
                         .spell
                         .read(&self.rules)
-                        .area
-                        .as_ref()
+                        .area()
                         .map_or_else(|| f.spell.stat(&self.rules, "radius"), |area| area.radius),
                     until: f.until,
                     kind: 10 + key.champion as u16 * 4 + key.slot as u16,
@@ -314,6 +336,7 @@ impl World {
             && !self.visible(v.team, a)
         {
             self.s.zones.push(Zone {
+                area_cast: None,
                 center: a.pos,
                 owner: target,
                 until: self.s.tick + at(self.rules.objectives.attack_reveal),

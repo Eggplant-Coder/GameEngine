@@ -3,9 +3,9 @@
 // Keep the header at 48 bytes. Starting at LDB10 the version lives in the
 // existing u32 after the magic, without a second single-digit version.
 pub(crate) const PACK_MAGIC: &[u8; 4] = b"LDB\0";
-pub(crate) const PACK_VERSION: u32 = 10;
+pub(crate) const PACK_VERSION: u32 = 11;
 
-use crate::definitions::{self, AreaDefinition, EffectDefinition, Trigger};
+use crate::definitions::{self, EffectDefinition, Trigger};
 #[derive(Debug, Serialize, Deserialize)]
 pub struct LaneRules {
     pub push_start: f64,
@@ -431,11 +431,14 @@ impl<'de> Deserialize<'de> for TargetKinds {
 #[serde(deny_unknown_fields)]
 pub struct SpellDefinition {
     #[serde(default)]
+    pub ammo: Option<AmmoDefinition>,
+    #[serde(default)]
     pub indicator: Option<String>,
     #[serde(default)]
-    pub area: Option<AreaDefinition>,
+    pub can_move_during_cast: bool,
+    #[serde(skip)]
+    pub(crate) index: Option<Box<crate::actions::EventIndex>>,
     pub effects: Vec<EffectDefinition>,
-    pub program: Program,
     pub name: String,
     pub target: Aim,
     /// Allowed primary units for a targeted cast. Area and projectile hits are separate.
@@ -483,7 +486,15 @@ impl SpellDefinition {
             4 => 3,
             _ => 5,
         };
-        self.cost.iter().chain(&self.cd).all(|v| *v >= 0.)
+        self.ammo.as_ref().is_none_or(|a| {
+            slot != 0
+                && self.target != Aim::Passive
+                && a.max > 0
+                && (a.recharge.len() == 1 || a.recharge.len() == max)
+                && a.recharge.iter().copied().all(valid_period)
+                && !self.stats.contains_key("charges")
+                && !self.stats.contains_key("recharge")
+        }) && self.cost.iter().chain(&self.cd).all(|v| *v >= 0.)
             && crate::spell_contracts::valid_spell(self, champ, slot, max)
             && self.cast.is_finite()
             && self.cast >= 0.
@@ -650,7 +661,7 @@ pub struct ObjectiveEstimates {
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
-pub enum Delivery {
+pub(crate) enum Route {
     Custom,
     Return,
     Projectile,
@@ -674,33 +685,10 @@ pub enum Applies {
     Major,
     Allies,
 }
-#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
-pub enum Modifier {
-    FollowLast,
-    Vision,
-    OnHit,
-    Flux,
-    SightTrail,
-    Cone,
-    Shield,
-    Recast,
-    OncePerCast,
-}
-
-#[derive(Debug, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Program {
-    pub delivery: Delivery,
-    pub applies: Applies,
-    pub effects: Vec<Modifier>,
-}
 #[allow(dead_code)] // Shared with the standalone content compiler.
 impl Ability {
     pub fn controls(&self, kind: definitions::ControlKind) -> bool {
         self.effects.iter().any(|e|matches!(e.basic_effects.first(),Some(definitions::BasicEffect::Control{kind:k}) if *k==kind))
-    }
-    pub fn has(&self, flag: Modifier) -> bool {
-        self.program.effects.contains(&flag)
     }
 }
 
@@ -750,4 +738,12 @@ pub struct TravelRules {
     pub spawn_radius_estimate: f64,
     pub base_radius_estimate: f64,
     pub lane_width_estimate: f64,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AmmoDefinition {
+    pub max: u8,
+    pub recharge: Vec<f64>,
+    pub static_cd: bool,
 }

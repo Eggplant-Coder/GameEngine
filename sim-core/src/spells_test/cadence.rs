@@ -233,6 +233,6 @@ fn catalog_rejects_periods_shorter_than_a_world_tick() {
     c.objectives.void_tick = DT;
     assert!(c.valid());
     let kit = c.kits.iter().position(|k| k.key == "morgana").unwrap();
-    c.kits[kit].spells[2].area.as_mut().unwrap().interval_ms = 10;
+    c.kits[kit].spells[2].area_mut().unwrap().interval_ms = 10;
     assert!(!c.valid());
 }

@@ -44,7 +44,7 @@ Windows 本機 5v5 模擬器。Rust 負責對局規則，瀏覽器以 Three.js �
 | 基礎血量、物攻、雙防與成長 | [champions.json](content/champions.json) | 用 `key` 找英雄。基礎值為 `hp`、`ad`、`armor`、`mr`，成長值以 `_up` 結尾 |
 | 跑速、射程、攻速與普攻前搖 | [champions.json](content/champions.json) | `ms`、`range`、`base_as`、`as_ratio`、`windup`、`missile` |
 | 滑鼠點選範圍 | [selection.json](content/selection.json) 和 [champions.json](content/champions.json) | 小兵與防禦塔的 `selection_radius`、`selection_height` 以及英雄的 `champion_heights` 在前者，英雄半徑在後者。詳見[點選設定](content/README.md#滑鼠點選範圍) |
-| 技能消耗、冷卻、前搖與每級效果 | [abilities.json](content/abilities.json) | `spells` 依被動、Q、W、E、R 排列。`cost` 為魔力，`cd` 和 `cast` 為秒，幾何、位移和特殊段數放在 `stats`，傷害類型、各級公式、控制、護盾與疊層放在 `effects`，持續地面區域放在 `area` |
+| 技能消耗、冷卻、前搖與每級效果 | [abilities.json](content/abilities.json) | `spells` 依被動、Q、W、E、R 排列。`cost` 為魔力，`cd` 和 `cast` 為秒，幾何、位移和特殊段數放在 `stats`，傷害類型、各級公式、控制、護盾與疊層放在 `effects`，持續地面區域由 `CreateArea` 建立 |
 | 指定技能選得到誰 | [abilities.json](content/abilities.json) | `target` 選陣營，`target_kinds` 選物件類型。可填 `Minion`、`Structure` 等分組，或用 `Siege` 單獨指定砲車 |
 | 價格、賣價、配方與屬性 | [items.json](content/items.json) | 用 `id` 找道具，修改 `cost`、`sell`、`recipe`、`stats`、`group`。35 件特殊裝備的觸發、冷卻與公式見 `effects`。打野夥伴共用規則見 [jungle.json](content/jungle.json) 的 `companion_effects` |
 | 閃現、治癒、重擊、插眼 | [jungle.json](content/jungle.json) | 搜尋 `flash_`、`heal_`、`smite_`、`ward_` 開頭的欄位 |

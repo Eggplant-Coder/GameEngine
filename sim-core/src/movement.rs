@@ -13,7 +13,12 @@ impl World {
             let id = hero.id;
             let u = &self.s.units[id];
             if !u.alive()
-                || hero.cast.is_some()
+                || hero.cast.is_some_and(|c| {
+                    !self
+                        .rules
+                        .spell(hero.champion, c.slot)
+                        .is_some_and(|s| s.can_move_during_cast)
+                })
                 || hero.runtime.lock > t
                 || hero.runtime.dash.is_some()
                 || hero.runtime.meditation.is_some()
@@ -21,6 +26,14 @@ impl World {
                 || u.stunned > t
                 || u.swing.is_some()
             {
+                continue;
+            }
+            if hero.cast.is_some() {
+                // Walking through a windup does not authorize a basic attack.
+                *goal = match u.order {
+                    Order::Move(p) | Order::AttackMove(p) => Some(p),
+                    _ => None,
+                };
                 continue;
             }
             *goal = match u.order {

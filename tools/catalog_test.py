@@ -30,7 +30,7 @@ with sync_playwright() as pw:
                     const skill=document.querySelector('#data').innerText;
                     const def=RiftContent.abilities[j].spells[k];
                     if(/NaN|undefined/.test(skill))throw Error('Invalid skill table: '+def.name);
-                    if(def.area&&!skill.includes(String(def.area.radius)))throw Error('Area radius: '+def.name);
+                    const area=def.effects.find(e=>e.basic_effects[0].CreateArea)?.basic_effects[0].CreateArea; if(area&&!skill.includes(String(area.radius)))throw Error('Area radius: '+def.name);
                     for(const effect of def.effects??[]){
                       if(!skill.includes(effect.key))throw Error('Missing effect: '+effect.key);
                     }

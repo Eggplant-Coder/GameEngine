@@ -364,12 +364,8 @@ impl World {
         };
         let v = &self.s.units[h.target];
         let on_hit = matches!(h.tag, AttackTag::Basic | AttackTag::Echo)
-            || h.skill.is_some_and(|k| {
-                self.rules
-                    .spell(k.champion, k.slot)
-                    .unwrap()
-                    .has(Modifier::OnHit)
-            });
+            || h.skill
+                .is_some_and(|k| self.rules.spell(k.champion, k.slot).unwrap().on_hit());
         if v.kind == Kind::Ward {
             return;
         }
@@ -521,12 +517,8 @@ impl World {
         let p = u.pos;
         let team = a.team;
         let basic = matches!(h.tag, AttackTag::Basic | AttackTag::Echo)
-            || h.skill.is_some_and(|key| {
-                self.rules
-                    .spell(key.champion, key.slot)
-                    .unwrap()
-                    .has(Modifier::OnHit)
-            });
+            || h.skill
+                .is_some_and(|key| self.rules.spell(key.champion, key.slot).unwrap().on_hit());
         let ability = h.skill.is_some() || matches!(h.tag, AttackTag::Volley | AttackTag::Spell);
         let hero = &mut self.s.heroes[i];
         let g = &mut hero.gear;
@@ -1036,12 +1028,8 @@ impl World {
         let hero = &mut self.s.heroes[i];
         if hero.gear.thorns > 0.
             && (matches!(h.tag, AttackTag::Basic | AttackTag::Echo)
-                || h.skill.is_some_and(|k| {
-                    self.rules
-                        .spell(k.champion, k.slot)
-                        .unwrap()
-                        .has(Modifier::OnHit)
-                }))
+                || h.skill
+                    .is_some_and(|k| self.rules.spell(k.champion, k.slot).unwrap().on_hit()))
             && let Some(item) = items::thorns(&hero.items)
         {
             let wounds = self.rules.items[&item].effect(OnHitReceived);
