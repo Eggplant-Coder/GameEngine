@@ -1,0 +1,1566 @@
+{
+  "ashe.P": {
+    "signature": "91e6ea794b595c949161008300970d90c7f5ec39e00421de3d8d392be9f30ab9",
+    "world": {
+      "spells_test::skill_review::ashe::p_frost_slow_level_endpoints_refresh_without_adding": [
+        "frost"
+      ],
+      "spells_test::skill_review::migration::critical_frost_decays_from_configured_multiplier_and_preserves_the_deadline": [
+        "critical_slow"
+      ]
+    }
+  },
+  "ashe.Q": {
+    "signature": "729e1188fcda3511e155aee803b95ff7630b4d59bbc5cd997fd6e41c93465b3b",
+    "world": {
+      "spells_test::skill_review::ashe::q_four_stacks_one_attack_five_arrows_one_on_hit": [
+        "stacks",
+        "focus",
+        "flurry"
+      ],
+      "spells_test::skill_review::interactions::ashe_q_flurry_five_carve_stacks_one_attack": [
+        "flurry"
+      ]
+    }
+  },
+  "ashe.W": {
+    "signature": "e70e680fca579478a80a7c77941e74f929e1dac5c12b9d9f44f5f468729b0c71",
+    "world": {
+      "spells_test::skill_review::ashe::w_all_ranks_fan_count_and_one_contact_per_cast": [
+        "launch",
+        "damage"
+      ]
+    }
+  },
+  "ashe.E": {
+    "signature": "cf5588bdac7bcbae830204fd4e921185cef0aa6f4eb74ab6cb7309bee4402c46",
+    "world": {
+      "spells_test::skill_review::ashe::e_grants_temporary_vision_without_damage_or_extra_charge": [
+        "native",
+        "destination"
+      ]
+    }
+  },
+  "ashe.R": {
+    "signature": "29421fb6b0de1d972b1fb49db81ada092815d4fdecb49c50fe2e0882079485e1",
+    "world": {
+      "spells_test::skill_review::ashe::r_passes_minion_and_only_stuns_primary": [
+        "native",
+        "damage",
+        "stun"
+      ]
+    }
+  },
+  "garen.P": {
+    "signature": "998af095431539d0a0b3aa369e319de1645aaa1d337c75806b4c6436095bd1c3",
+    "world": {
+      "spells_test::skill_review::garen::p_minion_does_not_break_regeneration_but_champion_does": [
+        "regeneration"
+      ]
+    }
+  },
+  "garen.Q": {
+    "signature": "64b32f3096d0a47836a90b5d4e6437bbcb5a0132a2401c6917f26249895b80c8",
+    "world": {
+      "spells_test::skill_review::garen::q_silence_is_applied_by_attack_not_activation": [
+        "strike",
+        "silence"
+      ],
+      "spells_test::skill_review::migration::attack_buff_ranked_haste_and_silence_have_separate_clocks": [
+        "haste"
+      ]
+    }
+  },
+  "garen.W": {
+    "signature": "78d7675a9d1aacb8c6190d36e01651f39f951246cf2d730bfe757fe7edf0b8a6",
+    "world": {
+      "spells_test::skill_review::garen::w_short_defenses_end_before_damage_reduction": [
+        "guard",
+        "reduction"
+      ],
+      "spells_test::v3_support::courage_changes_both_resists_and_stops_at_the_limit": [
+        "courage"
+      ]
+    }
+  },
+  "garen.E": {
+    "signature": "1731353df4f52769f144f74be59ba693d52a50fd0acfeb2f0612543effd7bd94",
+    "world": {
+      "spells_test::skill_review::garen::e_nearest_bonus_and_shred_only_after_six_contacts": [
+        "damage",
+        "judgment_shred"
+      ]
+    }
+  },
+  "garen.R": {
+    "signature": "ff27f4ce2be43e715a14b84c64b34277cdd226370b4e54319e0a67cd7be4e959",
+    "world": {
+      "spells_test::skill_review::garen::r_true_damage_scales_with_missing_health_not_max_hp": [
+        "damage"
+      ]
+    }
+  },
+  "masteryi.P": {
+    "signature": "be2f412b7a67de59f730f19a2cc5cd58412f6aecdec622fc4b11718522756238",
+    "world": {
+      "spells_test::skill_review::master_yi::p_fourth_attack_generates_exactly_one_half_ad_echo": [
+        "stacks",
+        "second_strike"
+      ]
+    }
+  },
+  "masteryi.Q": {
+    "signature": "b6884eaa50bdcae74cf148f5480410614d820b898a35ec364cecc67907607636",
+    "world": {
+      "spells_test::skill_review::master_yi::q_single_victim_four_marks_60_percent_total_ad_per_primary": [
+        "damage"
+      ],
+      "spells_test::yi_alpha_vanish_reappear_and_kill_reduces_cooldown": [
+        "damage",
+        "cooldown"
+      ]
+    }
+  },
+  "masteryi.W": {
+    "signature": "18969dc25b050c00f844ad91074d38211ae4aef31bf349531dba6c6cb79bd6c4",
+    "world": {
+      "spells_test::skill_review::master_yi::w_first_half_second_reduces_more_then_channels_and_heals": [
+        "meditation",
+        "defenses"
+      ]
+    }
+  },
+  "masteryi.E": {
+    "signature": "1baadeaeec34c3b348f47b01b2b1b8921198926c553b0cdb9d14233f9444bb5c",
+    "world": {
+      "spells_test::skill_review::master_yi::e_bonus_true_damage_ignores_armor_then_expires": [
+        "wuju"
+      ]
+    }
+  },
+  "masteryi.R": {
+    "signature": "c160ea8b9d3f19dbe520863fbd6f4d242b501d8d229df26be99ac3b82cbf5cc4",
+    "world": {
+      "spells_test::skill_review::master_yi::r_champion_kill_reduces_remaining_basic_cooldowns_only": [
+        "highlander",
+        "takedown"
+      ],
+      "spells_test::skill_review::regressions::master_yi_r_extension_keeps_haste_and_slow_immunity": [
+        "highlander",
+        "takedown"
+      ]
+    }
+  },
+  "ahri.P": {
+    "signature": "0acbddcb0bd39aa4d944982349a1f6d7ebc7be0320d1d37f611a52cb45f5066e",
+    "world": {
+      "spells_test::skill_review::ahri::p_ninth_minion_kill_heals_and_resets_fragment_count": [
+        "fragment"
+      ],
+      "spells_test::skill_review::interactions::ahri_p_kill_credit_window_for_both_heal_and_additional_r_cast": [
+        "champion_essence"
+      ]
+    }
+  },
+  "ahri.Q": {
+    "signature": "df737ccfd11421067acf414c30709a428eb1af1f21179955e0a517168fbf66a9",
+    "world": {
+      "spells_test::skill_review::ahri::q_outbound_magic_return_true_scale_once_per_pass": [
+        "damage",
+        "launch",
+        "return"
+      ],
+      "spells_test::skill_review::wiki_v3::ahri_orb_returns_with_wiki_acceleration": [
+        "launch"
+      ]
+    }
+  },
+  "ahri.W": {
+    "signature": "a76cd53764f3efa28ac965b98fbc55fcb61de9275725d07b3fad67b55f0f8239",
+    "world": {
+      "spells_test::skill_review::ahri::w_three_flames_repeats_use_forty_percent": [
+        "flames",
+        "damage"
+      ],
+      "spells_test::skill_review::wiki_v3::ahri_w_delays_unprioritized_targets_until_400ms": [
+        "flames"
+      ],
+      "spells_test::skill_review::wiki_v3::ahri_w_prioritizes_last_released_attack_for_three_seconds_only": [
+        "flames"
+      ]
+    }
+  },
+  "ahri.E": {
+    "signature": "153628be7755e63c97048ce58a0528f2c2d8c2b6e3ee22bc30f3c5aa07d1a1dd",
+    "world": {
+      "spells_test::skill_review::ahri::e_first_target_walks_towards_caster_no_pierce": [
+        "charm",
+        "launch",
+        "damage"
+      ]
+    }
+  },
+  "ahri.R": {
+    "signature": "1f34e6e58c401c8845fb9f17ab2ab71dd3f22b586427bd1331ba229f11111ec9",
+    "world": {
+      "spells_test::skill_review::ahri::r_first_dash_one_bolt_each_at_most_three_targets": [
+        "rush",
+        "volley",
+        "damage"
+      ],
+      "spells_test::v3_examples::credit_window_extension_keeps_longer_remainder_and_clamps_grants": [
+        "extra_cast"
+      ]
+    }
+  },
+  "leona.P": {
+    "signature": "a6fbc0e4b5f339520e62e837d702292802ce086f0bb808b759854364bd03c5d6",
+    "world": {
+      "spells_test::skill_review::leona::p_only_ally_can_consume_sunlight_once": [
+        "sunlight"
+      ]
+    }
+  },
+  "leona.Q": {
+    "signature": "be53ad267c2b674423ac4950b03988f1c1252e973fa1c11822ea113204d0ae8f",
+    "world": {
+      "spells_test::skill_review::leona::q_stun_and_ap_damage_require_attack": [
+        "arm",
+        "empowered_attack",
+        "stun"
+      ]
+    }
+  },
+  "leona.W": {
+    "signature": "7c7bbccb29b86c3b2f7bc82287adcaf022359a792d3f31cbfdf44da3ffb979ce",
+    "world": {
+      "spells_test::skill_review::leona::w_burst_extends_defenses_only_when_it_connects": [
+        "native",
+        "defenses",
+        "damage",
+        "extension"
+      ]
+    }
+  },
+  "leona.E": {
+    "signature": "504fe7648efbbb5b8d67824a985ffef52b43724f4e21688d46ca4bd04485c40c",
+    "world": {
+      "spells_test::skill_review::leona::e_hits_both_but_follows_only_last_champion": [
+        "launch",
+        "damage",
+        "last_root",
+        "follow"
+      ],
+      "spells_test::skill_review::wiki_v3::leona_e_rechecks_follow_distance_when_the_sword_expires": [
+        "follow",
+        "last_root"
+      ]
+    }
+  },
+  "leona.R": {
+    "signature": "e8ba72dcf0c6a6c6037379154b8cbb8244b37b1ac71fa4e9f971e07355a33e3a",
+    "world": {
+      "spells_test::skill_review::leona::r_center_stuns_outer_ring_only_slows": [
+        "impact",
+        "center_stun",
+        "slow",
+        "damage"
+      ],
+      "spells_test::skill_review::wiki_v3::leona_r_uses_center_distance_for_both_rings": [
+        "impact",
+        "center_stun",
+        "slow"
+      ]
+    }
+  },
+  "ezreal.P": {
+    "signature": "d16e07f8e0c33545c36b82dd4b973ab5a6db05f6981b30a651da91afd6a9bd19",
+    "world": {
+      "spells_test::skill_review::ezreal::p_each_enemy_grants_one_stack_capped_at_five_then_expires": [
+        "attack_speed"
+      ]
+    }
+  },
+  "ezreal.Q": {
+    "signature": "9b0fc98b61fde57ffbe2a1e7e173c1e7d737f5a33cc82c2652692a75b6057eda",
+    "world": {
+      "spells_test::skill_review::ezreal::q_only_first_unit_takes_damage_and_all_four_cooldowns_refund": [
+        "launch",
+        "damage",
+        "refund"
+      ]
+    }
+  },
+  "ezreal.W": {
+    "signature": "03727c3e66e2fe34a36ebbffc31188ee07e2d057f542b1d95995198b5d3dd308",
+    "world": {
+      "spells_test::skill_review::ezreal::w_mark_has_no_initial_damage_and_only_one_detonation": [
+        "launch",
+        "flux"
+      ],
+      "spells_test::skill_review::interactions::ezreal_w_detonating_q_refunds_cost_plus_sixty_mana": [
+        "mana"
+      ]
+    }
+  },
+  "ezreal.E": {
+    "signature": "b520976b25f9aae7f5207d4f57c7e65bb1cac0f01f05c361a74d8b18243acf8e",
+    "world": {
+      "spells_test::skill_review::ezreal::e_targets_marked_champion_over_nearer_enemy": [
+        "shift",
+        "volley",
+        "damage"
+      ]
+    }
+  },
+  "ezreal.R": {
+    "signature": "b610b4f46817d6b118c06bfc846bd3eb462d5e9fd580e6c6088c60a00f8c8cdd",
+    "world": {
+      "spells_test::skill_review::ezreal::r_penetrates_minion_and_hits_champions_for_full_damage": [
+        "launch",
+        "damage",
+        "minor_damage"
+      ],
+      "spells_test::skill_review::wiki_v3::ezreal_r_trail_is_distinct_from_collision_width": [
+        "trail"
+      ]
+    }
+  },
+  "darius.P": {
+    "signature": "60f436c65ba1a76ef7f6d1f9614c4d2697763478530512968bb7b0199af1f987",
+    "world": {
+      "spells_test::skill_review::darius::p_one_stack_four_pulses_total_25_percent_bonus_ad": [
+        "bleed"
+      ],
+      "spells_test::darius_handle_blade_bleed_and_might": [
+        "noxian_might"
+      ]
+    }
+  },
+  "darius.Q": {
+    "signature": "7ca4d9518311a17daba41d6d07d550f739c92dbab6880392a3f2215a0a68c72b",
+    "world": {
+      "spells_test::skill_review::darius::q_inner_handle_no_bleed_blade_bleeds_once": [
+        "damage",
+        "native"
+      ],
+      "spells_test::skill_review::regressions::darius_q_wounds_reduce_outer_heal_without_changing_hit": [
+        "heal"
+      ]
+    }
+  },
+  "darius.W": {
+    "signature": "6c7d52804ebf88fac56ac6062098347418ce8dc565967ae67884c523dd477835",
+    "world": {
+      "spells_test::skill_review::darius::w_empowered_basic_slows_and_consumes_once": [
+        "empowered_attack",
+        "arm",
+        "slow"
+      ]
+    }
+  },
+  "darius.E": {
+    "signature": "b1bf1604bf9db15fb8c7787cdc397fb6dc9b9cd099dcee320d9ae25b78dc96a6",
+    "world": {
+      "spells_test::skill_review::darius::e_only_front_is_pulled_and_no_direct_damage": [
+        "slow"
+      ],
+      "spells_test::skill_review::migration::darius_penetration_changes_physical_settlement": [
+        "penetration"
+      ]
+    }
+  },
+  "darius.R": {
+    "signature": "4d300fb424be199a366e0a9bba5e14e510f87c544135ab4f68a73088b2c8bab6",
+    "world": {
+      "spells_test::skill_review::darius::r_two_stacks_multiply_base_and_bonus_ad_despite_resists": [
+        "damage"
+      ],
+      "spells_test::v3_support::execution_fears_and_slows_only_nearby_enemy_minions": [
+        "fear"
+      ]
+    }
+  },
+  "vi.P": {
+    "signature": "aa84da1293448920a903bb47cd9cf2ca72a3c7acac77f1fc7614828399d77be4",
+    "world": {
+      "spells_test::skill_review::vi::p_ability_grants_ten_percent_max_health_and_w_refunds_four_seconds": [
+        "shield",
+        "refund"
+      ]
+    }
+  },
+  "vi.Q": {
+    "signature": "875e8e6f2e3fdb006773d6f21287fa34006d2ef10476752cd987496da7d7428b",
+    "world": {
+      "spells_test::skill_review::vi::q_max_charge_stops_on_first_champion": [
+        "native",
+        "charge",
+        "damage"
+      ],
+      "spells_test::vi_expire_charge_partial_refund": [
+        "refund"
+      ]
+    }
+  },
+  "vi.W": {
+    "signature": "1fec910f0e6920732f9f120cdbff8f0a08cfedd68ad2d99faaf87270c015ffeb",
+    "world": {
+      "spells_test::skill_review::vi::w_counter_is_per_victim_and_only_third_hit_consumes": [
+        "dent",
+        "damage",
+        "armor"
+      ]
+    }
+  },
+  "vi.E": {
+    "signature": "455dc17f511903c3a8b1c71bb1c83b65654fa3ca51018d7617111b7dde6f15c2",
+    "world": {
+      "spells_test::skill_review::vi::e_charged_punch_hits_primary_and_cone_but_not_behind": [
+        "arm",
+        "empowered_attack"
+      ]
+    }
+  },
+  "vi.R": {
+    "signature": "3f9296785759560c20ed7a8d619ce5b54762a8b35c67db294a317b583d331abe",
+    "world": {
+      "spells_test::skill_review::vi::r_path_hits_once_before_main_target": [
+        "native",
+        "damage"
+      ],
+      "spells_test::v3_support::vi_path_stuns_before_primary_contact": [
+        "aside_stun"
+      ],
+      "spells_test::vi_cone_charges_and_ultimate": [
+        "knock"
+      ]
+    }
+  },
+  "lux.P": {
+    "signature": "c65a1ae754cdcf0619d0c879608269bc8dba0e8e8861d2ceaacbcda8ec850f4a",
+    "world": {
+      "spells_test::skill_review::lux::p_unconsumed_mark_expires_and_cannot_deal_late_damage": [
+        "illumination"
+      ],
+      "spells_test::skill_review::regressions::lux_r_protects_illumination_from_expiring_during_windup": [
+        "preserve_mark"
+      ]
+    }
+  },
+  "lux.Q": {
+    "signature": "c5336bed80fd91d6684de3b60933c482353def85fb7d1128a8a6d03b87ecb26d",
+    "world": {
+      "spells_test::skill_review::lux::q_two_roots_have_separate_hit_times_third_untouched": [
+        "launch",
+        "root",
+        "damage"
+      ]
+    }
+  },
+  "lux.W": {
+    "signature": "632208d5b9a93b1117953b69236461ffcf5ca50986aca681f6cf1a2620af2de8",
+    "world": {
+      "spells_test::skill_review::lux::w_outbound_and_return_stack_twice_never_grant_to_enemies": [
+        "launch",
+        "shield"
+      ]
+    }
+  },
+  "lux.E": {
+    "signature": "d63bfb7c6ed38e8882cf2652d6873c77ee1fcfee93ef6b5d28d41c1443ed81d8",
+    "world": {
+      "spells_test::skill_review::lux::e_flight_recast_detonates_at_destination_once_not_on_passage": [
+        "launch",
+        "field",
+        "detonate",
+        "damage"
+      ],
+      "spells_test::system_graph::area_refreshes_slow_then_movement_reads_it_next_tick": [
+        "slow"
+      ],
+      "spells_test::system_graph::lux_e_expiry_and_duplicate_recast_cannot_emit_two_blasts": [
+        "detonate",
+        "damage"
+      ],
+      "spells_test::v3_dispatch::q1_q2_arrival_dispatches_once_after_flight_before_area_scan": [
+        "launch",
+        "field",
+        "vision"
+      ]
+    }
+  },
+  "lux.R": {
+    "signature": "0283a86a2521f30882c12b9be823867e25984a8f89a86338529c01481f51bbf7",
+    "world": {
+      "spells_test::skill_review::lux::r_detonates_then_reapplies_illumination": [
+        "beam",
+        "damage"
+      ]
+    }
+  },
+  "morgana.P": {
+    "signature": "15a23c1a6cdabe9906c734584c10581a3c6f11b0425fabb89df5e92f0181eed3",
+    "world": {
+      "spells_test::skill_review::morgana::p_siphon_heals_from_champion_not_melee_minion": [
+        "siphon"
+      ]
+    }
+  },
+  "morgana.Q": {
+    "signature": "b0fcc1f8ee523f737160e7d50dfb7988145193af68a5a4c97ab275f929b82a3b",
+    "world": {
+      "spells_test::skill_review::morgana::q_every_rank_stops_at_first_and_roots_for_its_rank": [
+        "launch",
+        "damage",
+        "root"
+      ]
+    }
+  },
+  "morgana.W": {
+    "signature": "ac9a05ef69ad7ea11c53241053a8309660bf4d8bb5505fe786797fed82eb7ef6",
+    "world": {
+      "spells_test::skill_review::morgana::w_rechecks_occupancy_and_missing_health_each_pulse": [
+        "field",
+        "damage"
+      ],
+      "spells_test::skill_review::regressions::morgana_w_refund_tracks_total_cooldown_after_haste": [
+        "refund"
+      ]
+    }
+  },
+  "morgana.E": {
+    "signature": "5684cbca261157ec56034f54f679699e2f2f6c26527ff386eac6408a52018bab",
+    "world": {
+      "spells_test::skill_review::morgana::e_physical_damage_bypasses_shield_then_magic_consumes_it": [
+        "black_shield"
+      ]
+    }
+  },
+  "morgana.R": {
+    "signature": "d450c70002b6ad8d5f9bb743b6329dea54737a98d02c2be4bd2547fa69cdf99b",
+    "world": {
+      "spells_test::skill_review::morgana::r_broken_link_cannot_reconnect_or_stun": [
+        "tether",
+        "stun",
+        "damage"
+      ],
+      "spells_test::v3_support::tether_slow_and_reveal_stop_after_exit": [
+        "slow"
+      ]
+    }
+  },
+  "veigar.P": {
+    "signature": "bcad50572d68dde25adebc9d6fbd477b107dd056e2d5b25b44dd46f753ea6636",
+    "world": {
+      "spells_test::flat::two_kills_grant_two_sets_of_hit_kill_and_takedown_stacks": [
+        "ability_hit_stack",
+        "takedown_stacks",
+        "ability_power"
+      ]
+    },
+    "checks": [
+      "spells_test::v3_reserve::no_drift_between_original_isolated_inputs_and_reserve"
+    ]
+  },
+  "veigar.Q": {
+    "signature": "1376895d4d027b9b630d61f14c62821d98218c76b752b0da829d6739e186b133",
+    "world": {
+      "spells_test::flat::two_kills_grant_two_sets_of_hit_kill_and_takedown_stacks": [
+        "launch",
+        "damage",
+        "kill_stacks"
+      ]
+    },
+    "checks": [
+      "spells_test::v3_reserve::no_drift_between_original_isolated_inputs_and_reserve"
+    ]
+  },
+  "veigar.W": {
+    "signature": "0708c5a97cff977faed9e83bbdf5704ed1d46875a9268ce3c95e2ecae5ff49f0",
+    "world": {
+      "spells_test::flat::released_at_cast_start_does_not_add_windup_twice": [
+        "cooldown_scaling",
+        "damage",
+        "impact_point"
+      ]
+    },
+    "checks": [
+      "spells_test::v3_reserve::no_drift_between_original_isolated_inputs_and_reserve"
+    ],
+    "gaps": {
+      "telegraph_vision": "預警視野半徑未提供，舊案例只驗證起手至傷害。"
+    }
+  },
+  "veigar.E": {
+    "signature": "27e92672fbaea25f67bb87b8e8e7c3e9a3a50d0e90623c146bd4cb1350f30579",
+    "world": {
+      "spells_test::v3_scenarios::ring_catches_an_entire_step_through_both_edges": [
+        "cage",
+        "stun"
+      ],
+      "spells_test::flat::ring_checks_sweep_and_consumes_contact_even_on_immunity": [
+        "cage",
+        "stun"
+      ]
+    },
+    "checks": [
+      "spells_test::v3_reserve::no_drift_between_original_isolated_inputs_and_reserve"
+    ]
+  },
+  "veigar.R": {
+    "signature": "bc0318b159ce748168513b8138a4cffc3b6618919c94af64012146a868c22fb8",
+    "rejections": [
+      "spells_test::v3_scenarios::missing_flight_speed_fails_before_spending"
+    ],
+    "checks": [
+      "spells_test::flat::capped_missing_health_and_ranked_ap_without_inventing_r_speed"
+    ],
+    "gaps": {
+      "launch": "追蹤彈缺速度，原始技能在消耗前被拒絕。"
+    }
+  },
+  "malphite.P": {
+    "signature": "3139e00706ef1792d8b4d5f8eaa56886445523078da8607adf823f96f54ecb4f",
+    "world": {
+      "spells_test::v3_scenarios::personal_shield_not_ally_shield_controls_armor": [
+        "granite_shield",
+        "shield_recharge"
+      ]
+    },
+    "gaps": {
+      "size": "體型上限、物防來源排除與碰撞尚無對局驗證。"
+    },
+    "note": "check_custom 尚無護盾重置與物防成長的被動組合。"
+  },
+  "malphite.Q": {
+    "signature": "72c717756fff235cc7cfa461facc665812d366d68453083851ec208eade49d88",
+    "world": {
+      "spells_test::v3_scenarios::targeted_projectile_uses_target_life_and_raw_speed_before_caps": [
+        "launch",
+        "damage",
+        "slow",
+        "speed_steal"
+      ]
+    },
+    "note": "正式指定飛行物規格未接納 CastTarget 與顯式速度的組合。"
+  },
+  "malphite.W": {
+    "signature": "46792812b8dea4cca5a6c9a0fa3e9f02c3d5d374d24e3f8001ed58a15715113e",
+    "world": {
+      "spells_test::v3_scenarios::personal_shield_not_ally_shield_controls_armor": [
+        "bonus_armor"
+      ],
+      "spells_test::v3_scenarios::self_buff_first_hit_uses_correct_bound_damage": [
+        "empower_attack",
+        "first_hit"
+      ]
+    },
+    "gaps": {
+      "cone": "缺少錐形角度及距離，首擊通過不能證明後續錐傷。"
+    }
+  },
+  "malphite.E": {
+    "signature": "d4d229e715ab0914962fd7ff6e26bcff47fbe48e989ade1e8266a9c6cbad9df6",
+    "world": {
+      "spells_test::v3_scenarios::armor_counts_for_area_damage_with_magic_resist_applied_only_once": [
+        "search",
+        "damage",
+        "cripple"
+      ]
+    },
+    "note": "Circle 的正式入口要求 Ground 與中心暈眩分支，這招是自身圓形傷害及降攻速。"
+  },
+  "malphite.R": {
+    "signature": "058967c755e7534e1d21f16ce526c7faf22f988fe13e2eb72c1c02d5c63cefbd",
+    "world": {
+      "spells_test::v3_scenarios::leap_emits_one_area_only_on_successful_arrival": [
+        "dash",
+        "damage",
+        "knockup"
+      ]
+    },
+    "note": "有速度和距離的單次位移與現有可重施位移的條件不同。"
+  },
+  "amumu.P": {
+    "signature": "17fd83d33087486f47e504668c0c8972295dbee7ab4ba6ee9e3032d107d07dc1",
+    "world": {
+      "spells_test::v3_scenarios::passive_incoming_magic_uses_raw_and_does_not_recurse": [
+        "curse",
+        "bonus_true_damage"
+      ],
+      "spells_test::v3_scenarios::aura_mark_from_ultimate_does_not_boost_the_applying_hit": [
+        "curse_from_ultimate",
+        "bonus_true_damage"
+      ]
+    },
+    "note": "需區分先上印記、傷害後上印記與刷新印記的時序。"
+  },
+  "amumu.Q": {
+    "signature": "a46a5945bd5cb4b96fac81a588bc8894a520a4c48c75c0d8f45bbb44aa316069",
+    "world": {
+      "spells_test::flat::amumu_q_five_casts_only_the_contact_owner_moves": [
+        "bandage",
+        "hook_hit",
+        "stun",
+        "dash_to_target"
+      ],
+      "spells_test::flat::amumu_q_spell_block_and_recycled_lives": [
+        "bandage",
+        "dash_to_target"
+      ]
+    },
+    "checks": [
+      "spells_test::v3_reserve::no_drift_between_original_isolated_inputs_and_reserve"
+    ]
+  },
+  "amumu.W": {
+    "signature": "328a75806f16973bc6c11a1388b4a31ef41c8dc2cff41cedee628d446fb53082",
+    "rejections": [
+      "spells_test::v3_scenarios::unavailable_pulse_phase_keeps_the_ability_out_of_live_play"
+    ],
+    "gaps": {
+      "toggle": "需要實際開關、持續扣魔及耗盡關閉的單局證據。",
+      "despair_damage": "首跳時點未核定，公式測試不等於週期執行。"
+    }
+  },
+  "amumu.E": {
+    "signature": "f4d3d515964630c2cbfff3a2e655fdb9fc4cbc877250006489db411496c64ef7",
+    "world": {
+      "spells_test::v3_scenarios::physical_reduction_and_incoming_basic_refund_have_independent_eligibility": [
+        "physical_reduction",
+        "cooldown_refund"
+      ]
+    },
+    "note": "自身範圍傷害與普攻受擊減傷、退冷卻在同一欄，未符合正式 Circle 綁定。"
+  },
+  "amumu.R": {
+    "signature": "8a513a7dc586743e921ff8a944ab5d4ccaf0eff7e682114c4d5ca9737d73dde9",
+    "world": {
+      "spells_test::v3_scenarios::aura_mark_from_ultimate_does_not_boost_the_applying_hit": [
+        "search",
+        "damage/Damage",
+        "stun"
+      ]
+    },
+    "note": "自身圓形查詢附帶擊落與暈眩，未符合正式 Circle 的 Ground 入口。"
+  },
+  "soraka.P": {
+    "signature": "83710f36ada95c86654668f674cdb2023b1798a7575a9797540728c47941623b",
+    "world": {
+      "spells_test::v3_scenarios::move_towards_low_ally_only_and_cancel_when_direction_reverses": [
+        "salvation_speed"
+      ]
+    }
+  },
+  "soraka.Q": {
+    "signature": "6a4d5e8b3e8346755896a9189a7bc6396ae380d2c6c585ad03bfed82a05557e1",
+    "world": {
+      "spells_test::v3_scenarios::fixed_time_delays_and_distance_scaled_travel_have_distinct_anchors": [
+        "travel/QueryArea",
+        "damage",
+        "slow"
+      ]
+    },
+    "gaps": {
+      "travel": "缺少視野半徑，場景只保留落點查詢。",
+      "rejuvenation_return": "回程彈速度未提供，缺少攔截到回復的完整案例。",
+      "rejuvenation_heal": "已核對權重總和，尚未驗證回程後的首跳與完整 12 跳。"
+    }
+  },
+  "soraka.W": {
+    "signature": "74de2081e990299a546d29e38210861f24df2f854fb96c879730725a90d350d8",
+    "world": {
+      "spells_test::v3_scenarios::health_cost_is_checked_before_payment_and_heals_are_capped": [
+        "health_cost",
+        "heal"
+      ]
+    },
+    "gaps": {
+      "transfer_rejuvenation": "必須驗證回春來源、複製條件與到期時間。"
+    },
+    "note": "友方指定被分類為 Barrier，正式綁定只接受魔法盾與免控，尚未涵蓋支付生命與治療。"
+  },
+  "soraka.E": {
+    "signature": "ab190d65d925ba06a29f16b1bc8d23a5cde622f3cae391443ddad89728543c94",
+    "world": {
+      "spells_test::v3_scenarios::silence_is_scoped_to_area_while_root_uses_only_final_members": [
+        "field",
+        "silence",
+        "eruption_damage",
+        "root"
+      ]
+    },
+    "note": "Instant 地面區域未涵蓋沉默區與結束定身的組合。"
+  },
+  "soraka.R": {
+    "signature": "f5100af163ab488817dbbefa2a50134ed4b4516b32343cd7565938a62aaed546",
+    "world": {
+      "spells_test::v3_scenarios::health_cost_is_checked_before_payment_and_heals_are_capped": [
+        "global_heal"
+      ]
+    },
+    "note": "Custom 未登錄全圖低血量增幅治療。"
+  },
+  "kassadin.P": {
+    "signature": "868f5fd75d5fe0ab9fae4fc1c26b78fdc51a0824e4456cfa0da1371b0f91ea4e",
+    "world": {
+      "spells_test::v3_scenarios::magic_only_shield_does_not_grant_control_immunity": [
+        "void_stone/ModifyStat"
+      ]
+    },
+    "gaps": {
+      "void_stone": "減傷有案例，仍需幽靈化與碰撞案例。"
+    },
+    "note": "check_custom 未登錄魔法減傷與幽靈化的被動組合。"
+  },
+  "kassadin.Q": {
+    "signature": "650fb794d00ce9b9dfda8ad1f5a2a789cb847ababc95d26aa66bdb1205796a1b",
+    "world": {
+      "spells_test::v3_scenarios::magic_only_shield_does_not_grant_control_immunity": [
+        "magic_shield"
+      ]
+    },
+    "checks": [
+      "spells_test::v3_scenarios::targeted_flight_must_not_lock_recycled_target_during_windup"
+    ],
+    "gaps": {
+      "impact": "仍需命中並中斷引導的正例，目標生命輪次失效只驗證取消。"
+    },
+    "note": "指定追蹤彈與施放時自身魔法盾共存，不能以一般直線碰撞彈處理。"
+  },
+  "kassadin.W": {
+    "signature": "4b7c92a1cd9b5c31c2711820d5fae7a872ebb1338441645590c827955fb47f93",
+    "world": {
+      "spells_test::v3_scenarios::enhanced_magic_attack_restores_missing_mana_after_a_valid_hit": [
+        "empower_attack",
+        "empowered_damage",
+        "mana_restore"
+      ]
+    },
+    "gaps": {
+      "passive_damage": "需分開驗證普通附傷和強化時排除被動。"
+    },
+    "note": "強化普攻帶有額外使用限制，尚須處理被動與強化的互斥。"
+  },
+  "kassadin.E": {
+    "signature": "5504486a722509e8743058589194e4b7bf610b9dcbd479f8eae30599f307ad80",
+    "world": {
+      "spells_test::v3_scenarios::cone_filters_rear_and_refunds_only_nearby_casts": [
+        "search",
+        "nearby_cast_refund",
+        "damage",
+        "slow"
+      ]
+    },
+    "note": "附近施法的條件尚未納入正式選擇器，局部測試已驗證範圍與退冷卻。"
+  },
+  "kassadin.R": {
+    "signature": "4aad7c39939f534a5aa2279a2f52585b8c6d84470662c4a749fc1289cdc245a3",
+    "world": {
+      "spells_test::v3_scenarios::mana_cost_reads_precast_stack_and_failed_payment_does_not_advance_it": [
+        "stack_mana_cost",
+        "blink",
+        "stack"
+      ]
+    },
+    "gaps": {
+      "damage": "需驗證施放前層數的傷害以及疊層上限。"
+    },
+    "note": "Blink 入口要求抵達後發射追蹤彈，這招是疊層耗魔與落點傷害。"
+  },
+  "nasus.P": {
+    "signature": "198c3bb6eaf75720fb7d07ace36e1140512767998f17ad34baf3112406b257b0",
+    "world": {
+      "spells_test::v3_scenarios::level_scaled_passives_use_hero_level_not_skill_rank": [
+        "life_steal"
+      ]
+    },
+    "note": "check_custom 未登錄按等級增加吸血的被動組合。"
+  },
+  "nasus.Q": {
+    "signature": "c07063e2a0449c22bb3c6a3daf1fe225bfde5ddcae3fb3f7cb96bce0d57ab551",
+    "world": {
+      "spells_test::v3_scenarios::empowered_last_hit_awards_once_and_survives_stat_refresh": [
+        "empower_attack",
+        "bonus_damage",
+        "kill_stacks"
+      ]
+    },
+    "note": "需支援強化普攻擊殺後依目標群組累加的條件。"
+  },
+  "nasus.W": {
+    "signature": "cf668b55764b8ca92b6d93ecfaf729cd4e7ec2028f2e000a60286790b15cb91c",
+    "world": {
+      "spells_test::v3_scenarios::wither_changes_both_speeds_and_expires": [
+        "wither"
+      ]
+    },
+    "note": "單體緩速與攻速降低隨時間增加，此 Custom 指定技不在正式路由。"
+  },
+  "nasus.E": {
+    "signature": "68ad58b550f0bc5795f3074d733ee6c1a0bb19eb5d04e2d3367b9185d4dd0b3b",
+    "world": {
+      "spells_test::v3_scenarios::zone_first_hit_then_five_pulses_final_once_and_lingering_shred": [
+        "field",
+        "initial_damage",
+        "burn",
+        "burn_final",
+        "armor_reduction"
+      ]
+    },
+    "note": "正式區域參數驗證不接受延遲建立。現有測試已隔離首擊與末跳。"
+  },
+  "nasus.R": {
+    "signature": "ca6f114a170b8267fa8c7c34ebe898736db1a74fad6dcc31f0f4af93c5fb9a33",
+    "rejections": [
+      "spells_test::v3_scenarios::unavailable_pulse_phase_keeps_the_ability_out_of_live_play"
+    ],
+    "gaps": {
+      "aura": "首跳時點未核定，尚未通過施放驗證。",
+      "empower": "需驗證光環存在期間的冷卻倍率及到期還原。"
+    }
+  },
+  "blitzcrank.P": {
+    "signature": "08a984c4e1b15bcc8494fc39125b41c626ead92e5b3019ae1927b5898286314e",
+    "world": {
+      "spells_test::v3_scenarios::threshold_barrier_absorbs_only_damage_below_threshold": [
+        "mana_barrier"
+      ]
+    },
+    "note": "需要一併處理傷害跨越生命門檻與冷卻就緒。"
+  },
+  "blitzcrank.Q": {
+    "signature": "625f0aac08bc4ac296a331ea1b9d4af4f46a79a8f0afaa32847874f70955422d",
+    "world": {
+      "spells_test::v3_scenarios::pulling_projectile_locks_until_end_and_pulls_only_first_body": [
+        "launch",
+        "pull_reveal/Displace",
+        "cast_lock"
+      ]
+    },
+    "gaps": {
+      "launch": "需驗證末端矩形與大目標邊界。"
+    }
+  },
+  "blitzcrank.W": {
+    "signature": "528b67020b5232077cee46b5b75e3b06f2d08711d2738008bafafa08d2edca97",
+    "world": {
+      "spells_test::v3_scenarios::overdrive_curves_and_on_end_slow_do_not_repeat": [
+        "attack_speed",
+        "movement_speed",
+        "self_slow"
+      ]
+    },
+    "note": "Custom 未登錄加攻速、移速衰減與結束後自我緩速。"
+  },
+  "blitzcrank.E": {
+    "signature": "5d12150acf659c6c8a08e41e8cd97fe653a410b6582407b52e578156a0f206c2",
+    "world": {
+      "spells_test::v3_scenarios::empowered_fist_consumes_only_on_eligible_knockup": [
+        "empower_attack",
+        "knockup"
+      ]
+    },
+    "note": "擊飛免疫與強化消耗條件必須同時通過。"
+  },
+  "blitzcrank.R": {
+    "signature": "7204d8f20d73d08efacecb499334938d2306aeb17fa84ae7725b46f0651ad6f3",
+    "world": {
+      "spells_test::v3_scenarios::barrier_break_is_before_its_own_hit_and_independent_of_silence": [
+        "search",
+        "destroy_shields",
+        "active_damage",
+        "silence"
+      ]
+    },
+    "gaps": {
+      "lightning": "缺少被動落雷疊層、延時與消耗的完整案例。"
+    }
+  },
+  "gragas.P": {
+    "signature": "096ebd51ac05aea43c10b0442f6e83049ab4413d4ceee21861befdf0382e78ac",
+    "world": {
+      "spells_test::v3_scenarios::on_cast_self_heal_and_cooldown_cannot_double_fire": [
+        "happy_hour_heal"
+      ]
+    },
+    "note": "需處理技能啟動並且被動冷卻已結束的條件。"
+  },
+  "gragas.Q": {
+    "signature": "1b27998d72d4d02de20d1fa913f0cddae6dc5c334332d7a84bf57bc633c3f889",
+    "world": {
+      "spells_test::v3_scenarios::gragas_waits_for_impact_and_fermentation_then_only_detonates_once": [
+        "roll",
+        "field",
+        "ferment",
+        "detonate",
+        "detonation_damage",
+        "detonation_slow"
+      ]
+    },
+    "gaps": {
+      "vision": "落地視野半徑未提供，測試移除此項。"
+    }
+  },
+  "gragas.W": {
+    "signature": "7ecc830ee55956b85a73d9468a626e0b4fcb5aa7abed64201f4857382ff6cbe7",
+    "world": {
+      "spells_test::v3_scenarios::charge_completion_grants_one_empowered_attack_unless_interrupted": [
+        "channel",
+        "damage_reduction",
+        "empower_attack"
+      ]
+    },
+    "note": "引導完成後產生的強化普攻帶有額外使用限制。"
+  },
+  "gragas.E": {
+    "signature": "0a839f4d6d074e38a14d3208f45155b4bc963ff16577a3b37723939f01a201ff",
+    "world": {
+      "spells_test::v3_scenarios::collision_dash_stops_at_first_enemy_and_refunds_once": [
+        "dash",
+        "collision_damage/Damage",
+        "stun",
+        "cooldown_refund"
+      ]
+    },
+    "gaps": {
+      "collision_damage": "缺少擊退參數，碰撞傷害與退款的測試移除位移操作。"
+    }
+  },
+  "gragas.R": {
+    "signature": "11ab8a8f03060c1da2b6cefd4967b9051d4d9f7d1822124eac529489ed205be9",
+    "world": {
+      "spells_test::v3_scenarios::fixed_time_delays_and_distance_scaled_travel_have_distinct_anchors": [
+        "cask_travel",
+        "explosion/Damage"
+      ]
+    },
+    "gaps": {
+      "explosion": "缺少擊退速度，固定飛行時間測試只驗傷害路徑。",
+      "vision": "爆炸視野半徑未提供。"
+    }
+  },
+  "tristana.P": {
+    "signature": "d9f058beb3c4fc90505f0be7cb47fca2cc27f54ecffd6db73455a2ee18af9abd",
+    "world": {
+      "spells_test::v3_scenarios::level_scaled_passives_use_hero_level_not_skill_rank": [
+        "range"
+      ]
+    },
+    "note": "check_custom 未登錄同時修改普攻與兩個技能射程的被動組合。"
+  },
+  "tristana.Q": {
+    "signature": "f6c0b7c0a4fb0d49da1ac602a7fe59284588108a75e2a96251bbb0161cc14986",
+    "world": {
+      "spells_test::v3_scenarios::attack_speed_buff_expires_and_uses_cast_rank": [
+        "attack_speed"
+      ]
+    },
+    "note": "Custom 未登錄保存施放等級的攻速增益。"
+  },
+  "tristana.W": {
+    "signature": "2f1875fff9b8226cc1d1ea407daa708120a2c197e88a56ac326373bf29996e7e",
+    "world": {
+      "spells_test::v3_scenarios::leap_emits_one_area_only_on_successful_arrival": [
+        "jump",
+        "landing_damage",
+        "landing_slow"
+      ],
+      "spells_test::v3_scenarios::stack_deadline_is_not_refreshed_and_one_detonation_owns_reset": [
+        "bomb_reset"
+      ]
+    },
+    "gaps": {
+      "jump": "距離與地形對速度的影響尚未完整驗收。"
+    }
+  },
+  "tristana.E": {
+    "signature": "f4c12e5c920e25f452fa57429490c4f4455e001b7f085af831f9aa1e56f0b15c",
+    "world": {
+      "spells_test::v3_scenarios::stack_deadline_is_not_refreshed_and_one_detonation_owns_reset": [
+        "cast_windup",
+        "launch",
+        "bomb",
+        "bomb_stacks",
+        "bomb_damage"
+      ]
+    },
+    "gaps": {
+      "passive_explosion": "尚需驗證尾刀爆炸及建築目標分支。"
+    },
+    "note": "定向標記彈、擊殺濺射及普攻疊層仍需正式路由。"
+  },
+  "tristana.R": {
+    "signature": "660476320dea4801b84058fe37b25c45f8ec3166d29bcd80ccb698c5b1574b04",
+    "world": {
+      "spells_test::v3_scenarios::knockback_keeps_primary_damage_and_secondary_control_separate": [
+        "launch",
+        "knockback/Displace"
+      ]
+    },
+    "gaps": {
+      "knockback": "擊退已有案例，仍需控制免疫與落地揭露驗證。"
+    },
+    "note": "指定追蹤彈與周圍擊退分屬不同作用對象，尚須覆蓋控制免疫。"
+  },
+  "chogath.P": {
+    "signature": "0ce611893df3561ff40d41f5da8741aca1d5ceffca95a2e3f75d59b8952f6486",
+    "checks": [
+      "spells_test::v3_reserve::submitted_branches_keep_units_counters_and_cross_slot_links"
+    ],
+    "gaps": {
+      "kill_sustain": "需驗證擊殺目標排除、依等級回魔和溢補上限。"
+    }
+  },
+  "chogath.Q": {
+    "signature": "6dcd5faf5689e0688aecb8dc438280e2509f994820a92ec47a10dc2470982a4f",
+    "checks": [
+      "spells_test::v3_reserve::three_new_kits_keep_cast_inputs_and_explicit_producers"
+    ],
+    "gaps": {
+      "slow": "需驗證擊飛免疫、淨化與落地緩速的區別。"
+    }
+  },
+  "chogath.W": {
+    "signature": "557971c59a61161e91148e18889868fc27a9c8cd300977336adca0f5b1004d6e",
+    "checks": [
+      "spells_test::v3_reserve::three_new_kits_keep_cast_inputs_and_explicit_producers"
+    ],
+    "gaps": {
+      "silence": "缺少英雄與河蟹以外目標不受沉默的案例。"
+    }
+  },
+  "chogath.E": {
+    "signature": "049d6bf43d36b16e75d724abe0ceb9e487e7309787138fd65e9c74fe7f597c63",
+    "checks": [
+      "spells_test::v3_reserve::submitted_branches_keep_units_counters_and_cross_slot_links",
+      "spells_test::v3_reserve::draft_damage_separates_current_hp_max_hp_and_cast_counters"
+    ],
+    "gaps": {
+      "launch_spikes": "需驗證穿透彈與體型門檻，最後兩段容差重疊。"
+    }
+  },
+  "chogath.R": {
+    "signature": "83b4ff61ee235bb0f21245dc0d100b25b326d5e6dddcfe50277ce8664e0ce721",
+    "checks": [
+      "spells_test::v3_reserve::three_new_kits_keep_cast_inputs_and_explicit_producers",
+      "spells_test::v3_reserve::submitted_branches_keep_units_counters_and_cross_slot_links"
+    ],
+    "gaps": {
+      "feast_stacks": "需驗證有限來源共用六層及永久成長。",
+      "lethal_indicator": "確認提示僅讀生命，實際傷害仍須正常結算護盾。"
+    }
+  },
+  "xinzhao.P": {
+    "signature": "b8de0c9be1927497a88999641f780ddd0013647c8bef280fbde61ba27b057733",
+    "checks": [
+      "spells_test::v3_reserve::submitted_branches_keep_units_counters_and_cross_slot_links"
+    ],
+    "gaps": {
+      "determination_stacks": "傷害與治療獨立計數，需驗證攻擊與命中的不同消耗時點。"
+    }
+  },
+  "xinzhao.Q": {
+    "signature": "b5e41b7080f4ffe0394ae52df9b017bf2d8447ed4f0f7a84102f14513b2ece42",
+    "gaps": {
+      "other_cooldowns": "缺少僅減少其他技能冷卻的對局案例。"
+    }
+  },
+  "xinzhao.W": {
+    "signature": "75942d53d01bbd0adf02a6caab3737725646d28787e90fdffea8b6c07e53c34a",
+    "checks": [
+      "spells_test::v3_reserve::three_new_kits_keep_cast_inputs_and_explicit_producers",
+      "spells_test::v3_reserve::submitted_branches_keep_units_counters_and_cross_slot_links",
+      "spells_test::v3_reserve::draft_damage_separates_current_hp_max_hp_and_cast_counters",
+      "spells_test::v3_reserve::xin_zhao_w_slashes_start_on_cast_and_finish_before_thrust"
+    ],
+    "gaps": {
+      "slash_sequence": "只有四次期限排程測試，尚未驗證每刀查詢、命中與獨立傷害。",
+      "thrust_challenge": "缺少突刺結束選最遠命中者及唯一印記替換的案例。"
+    }
+  },
+  "xinzhao.E": {
+    "signature": "5994dd08e4c4c6f042b7a93e156577f9d95dc15cccbed494345e88fa43583063",
+    "checks": [
+      "spells_test::v3_reserve::three_new_kits_keep_cast_inputs_and_explicit_producers"
+    ],
+    "gaps": {
+      "dash": "需驗證挑戰印記擴大射程與途中施法。"
+    }
+  },
+  "xinzhao.R": {
+    "signature": "437e935987831509a0c2d1e1b684fa4b8d5ee69a76ab52d57bed4b6b4433c246",
+    "checks": [
+      "spells_test::v3_reserve::draft_damage_separates_current_hp_max_hp_and_cast_counters"
+    ],
+    "gaps": {
+      "displace": "擊退速度曲線未提供，原始動作被標記為不完整。",
+      "guard": "需依結算時來源位置分開驗證直擊、持續傷害與召喚物。"
+    }
+  },
+  "jax.P": {
+    "signature": "b888e2853caaf2e89e85913895ce6f4412974ac72501eb7cad4f93990f6f182f",
+    "gaps": {
+      "angling": "漁獲分布未提供，只有平均間隔。"
+    }
+  },
+  "jax.Q": {
+    "signature": "1cd6c72e746f06e762e8ca626d7af4e826bb95aeb71bf25aa355bb7505f0dd8f",
+    "checks": [
+      "spells_test::v3_reserve::three_new_kits_keep_cast_inputs_and_explicit_producers",
+      "spells_test::v3_reserve::submitted_branches_keep_units_counters_and_cross_slot_links"
+    ],
+    "gaps": {
+      "leap": "缺少跳躍速度與落地命中距離。"
+    }
+  },
+  "jax.W": {
+    "signature": "7544ca009c0f3fd3f6e4b5e71798eb44dc8145ec26582285baffefc5f6884fe1",
+    "gaps": {
+      "empower_attack_or_leap": "缺少普攻與跳躍同時符合時只消耗一次的案例。"
+    }
+  },
+  "jax.E": {
+    "signature": "0ab9b951b770155b18cb46a836e70203f97fd2f750bdb1ac5cd33f6fdb0c429a",
+    "checks": [
+      "spells_test::v3_reserve::three_new_kits_keep_cast_inputs_and_explicit_producers",
+      "spells_test::v3_reserve::submitted_branches_keep_units_counters_and_cross_slot_links",
+      "spells_test::v3_reserve::draft_damage_separates_current_hp_max_hp_and_cast_counters"
+    ],
+    "gaps": {
+      "evasion": "需驗證普攻閃避、塔彈例外與範圍減傷的分流。",
+      "end_evasion": "重施和到期已共用圖節點，仍需驗證同 Tick 只反擊一次。"
+    }
+  },
+  "jax.R": {
+    "signature": "9eb8580203785bf6b8096c3767f53b360d349e09e64f6c6fec765d2fd7c82119",
+    "checks": [
+      "spells_test::v3_reserve::three_new_kits_keep_cast_inputs_and_explicit_producers"
+    ],
+    "gaps": {
+      "resistances": "需按實際命中英雄數量驗證雙防、觸發閾值與狀態還原。"
+    }
+  },
+  "item.2003": {
+    "signature": "ebcf472b5e6285b4af5f1ffd6d540333cc2dad8fd6aaa7d4fc913e901d7e46e4",
+    "world": {
+      "equipment_test::migration::burn_and_potion_have_independent_clocks": [
+        "regeneration"
+      ]
+    }
+  },
+  "item.1043": {
+    "signature": "ca92121d2ddd3788b810336ac7ff00910c22a21c5d74c5e0035fdb01bb099578",
+    "world": {
+      "equipment_test::migration::bow_and_minion_bonus_only_apply_on_hit": [
+        "sting"
+      ]
+    }
+  },
+  "item.2055": {
+    "signature": "cf8db92db5ceacdab95d5bab3b6bba77f5400ee456ed274e89d3edc8911f341d",
+    "world": {
+      "equipment_test::migration::ward_health_sight_regen_and_placement_use_item_values": [
+        "place_ward"
+      ]
+    }
+  },
+  "item.1056": {
+    "signature": "d7c2fce8d995872234046e076250a5dde6f1438be66e1cd3385c8cdd87ad28a2",
+    "world": {
+      "equipment_test::migration::bow_and_minion_bonus_only_apply_on_hit": [
+        "helping_hand"
+      ],
+      "equipment_test::migration::ring_drain_uses_distinct_resource_paths": [
+        "drain"
+      ]
+    }
+  },
+  "item.1054": {
+    "signature": "3f6034ae290d3fd935e2545079ab3bdb1912addee16241cd775f485feb55154f",
+    "world": {
+      "equipment_test::migration::bow_and_minion_bonus_only_apply_on_hit": [
+        "helping_hand"
+      ],
+      "equipment_test::migration::doran_hp5_drives_out_of_combat_regen": [
+        "endure"
+      ]
+    }
+  },
+  "item.3071": {
+    "signature": "c1740ef55ab2591ee0f39b6aae56283463d09941bfe4ae5a38654221160e3856",
+    "world": {
+      "equipment_test::migration::parameters::physical_hit_grants_rage_without_replacing_carve": [
+        "carve",
+        "rage"
+      ]
+    }
+  },
+  "item.6631": {
+    "signature": "a19e5d207bf3f1950f761e82736c45f2b21d745eddb306d658ffd978e80cda88",
+    "world": {
+      "equipment_test::migration::both_hydras_distinguish_primary_hit_splash_and_manual_use": [
+        "cleave",
+        "breaking_shockwave",
+        "breaking_haste"
+      ]
+    }
+  },
+  "item.3153": {
+    "signature": "95a7cead65a1ec12ee6442683e0580556a96670c9aec0eb43eb4d649e6aa26b0",
+    "world": {
+      "equipment_test::migration::consecutive_hits_use_current_hp_and_same_victim": [
+        "mist",
+        "claw",
+        "claw_slow"
+      ]
+    }
+  },
+  "item.3075": {
+    "signature": "f8245d78646f8ce0eb011aca62ebce16e0adcfd579a2504578a89f6c85536983",
+    "world": {
+      "equipment_test::migration::steelcaps_thorns_and_wounds_are_independent": [
+        "thorns"
+      ]
+    }
+  },
+  "item.3068": {
+    "signature": "d0d1ba17775be8cf1d6c3c9a4b52922102ab22a8fd816c0fb61ae9096d5cfec3",
+    "world": {
+      "equipment_test::migration::sunfire_and_cinder_share_a_cadence_not_a_damage_amount": [
+        "immolate"
+      ]
+    }
+  },
+  "item.3157": {
+    "signature": "a85c1f3f91e22be9fa6856efd3d789c00e937f4850d713d3e88f8804a95a5dde",
+    "world": {
+      "equipment_test::migration::stasis_uses_duration_and_reusable_or_spent_policy": [
+        "stasis"
+      ]
+    }
+  },
+  "item.6655": {
+    "signature": "38b8cd112e7ff6daeba4808c5cfc57c5fda95c06b8bc829f1e28be959ccbac12",
+    "world": {
+      "equipment_test::migration::alternator_and_echo_use_distinct_cooldown_keys": [
+        "echo"
+      ]
+    }
+  },
+  "item.3190": {
+    "signature": "95acd58d2ab297a02c2801f432430e0e16c2f66d78334741b4099190640fc23b",
+    "world": {
+      "equipment_test::migration::locket_scales_with_recipient_and_leaves_enemies_out": [
+        "devotion"
+      ]
+    }
+  },
+  "item.3047": {
+    "signature": "01302f04e67864ba498bc18f41c634bd0203a02fb9ba877374a1040753a8ecea",
+    "world": {
+      "equipment_test::migration::steelcaps_thorns_and_wounds_are_independent": [
+        "plating"
+      ]
+    }
+  },
+  "item.3072": {
+    "signature": "8e82668681cb369a3e0da35373fdfdb2c6cee7865ea6b7469fea8a392b5fad53",
+    "world": {
+      "equipment_test::migration::bloodthirster_low_drives_absorption": [
+        "ichorshield"
+      ]
+    }
+  },
+  "item.6672": {
+    "signature": "497eadfeca7519e9807ae4d6641c51bf6c870c691784e8ed000999b0d57d3331",
+    "world": {
+      "equipment_test::migration::kraken_low_drives_third_hit": [
+        "bring_it_down",
+        "kraken_strike"
+      ]
+    }
+  },
+  "item.6692": {
+    "signature": "8e62f4142a1aebec1b17b015b7a3d641b6398642aa7d4386ec1c03a83a20404a",
+    "world": {
+      "equipment_test::migration::double_contact_shield_requires_same_target_and_expires": [
+        "ever_rising_moon",
+        "moon_damage",
+        "moon_shield"
+      ]
+    }
+  },
+  "item.3057": {
+    "signature": "24564919b8ba8036da808bcc6b2fc381c2c70817294ac8a71208469af9008e03",
+    "world": {
+      "equipment_test::migration::parameters::changed_spellblade_is_armed_once_and_consumed_by_a_single_hit": [
+        "spellblade"
+      ]
+    }
+  },
+  "item.1102": {
+    "signature": "57ce5333897737f9e421a6aed81b9109e7bb5a0d7bb984e826592fa5ab24e24b",
+    "world": {
+      "equipment_test::migration::jungle_evolutions_keep_effects_after_leaving_inventory": [
+        "companion",
+        "gust"
+      ]
+    }
+  },
+  "item.1103": {
+    "signature": "6f51435cc2c2b435af8876fa013326c918b4ac1e8d5bf2829c6efdf9971c0c27",
+    "world": {
+      "equipment_test::migration::jungle_evolutions_keep_effects_after_leaving_inventory": [
+        "companion",
+        "courage"
+      ]
+    }
+  },
+  "item.1101": {
+    "signature": "de7e1f88d9587e6104df7c3dd48f314866d55acb8bd8ad2107d410fe137707c3",
+    "world": {
+      "equipment_test::migration::jungle_evolutions_keep_effects_after_leaving_inventory": [
+        "companion",
+        "embers",
+        "scorch",
+        "scorch_slow"
+      ]
+    }
+  },
+  "item.3044": {
+    "signature": "10169b05f4f6103a210b41edbc071c2788012b68aa2919492e75695accd9713a",
+    "world": {
+      "equipment_test::migration::spellblade_and_rage_have_separate_triggers": [
+        "rage"
+      ]
+    }
+  },
+  "item.3077": {
+    "signature": "41f8d726c901e978e4b82fd468fcb935ef2d336a099baf67cd14d43b684f5d6c",
+    "world": {
+      "equipment_test::migration::both_hydras_distinguish_primary_hit_splash_and_manual_use": [
+        "cleave",
+        "crescent"
+      ]
+    }
+  },
+  "item.3076": {
+    "signature": "1daaa66ce0454cb2e28a4d25c751c3dd31b82b571ef1b96d889eb7b6e5e4476a",
+    "world": {
+      "equipment_test::migration::steelcaps_thorns_and_wounds_are_independent": [
+        "thorns"
+      ]
+    }
+  },
+  "item.6660": {
+    "signature": "5283884bcb11a7f3440ce7abbe0f0edd50ac1d085482b4d710dce2c669f5f80b",
+    "world": {
+      "equipment_test::migration::sunfire_and_cinder_share_a_cadence_not_a_damage_amount": [
+        "immolate"
+      ]
+    }
+  },
+  "item.2420": {
+    "signature": "ecb15549adc76f16706115359c98a537d073ad70ef3f25ea91e1b6b21147aaa6",
+    "world": {
+      "equipment_test::migration::stasis_uses_duration_and_reusable_or_spent_policy": [
+        "stasis"
+      ]
+    }
+  },
+  "item.3145": {
+    "signature": "8e60fcc0e1ca143e072804a3fe9b7446253bc4a65cc125b82eafe969283032ba",
+    "world": {
+      "equipment_test::migration::alternator_and_echo_use_distinct_cooldown_keys": [
+        "revved"
+      ]
+    }
+  },
+  "item.3078": {
+    "signature": "21ac2fa241c736500db4393fa10b5bf2ca2214e573b1ad733688d5b72ba31ec1",
+    "world": {
+      "equipment_test::migration::spellblade_and_rage_have_separate_triggers": [
+        "spellblade",
+        "rage"
+      ]
+    }
+  },
+  "item.3036": {
+    "signature": "db1e315cf67247edc23546c398aa1a65c65fbbc5746c7d12e65751c056c2d6a1",
+    "world": {
+      "equipment_test::migration::bonus_health_amplification_is_capped_and_lifeline_only_spends_once": [
+        "giant_slayer"
+      ]
+    }
+  },
+  "item.3142": {
+    "signature": "2c7f581b9017902693d685795623c4359cced4985694c50b1de9e7f05da372b9",
+    "world": {
+      "equipment_test::migration::ghostblade_active_distinguishes_melee_and_ranged": [
+        "wraith_step",
+        "haunt/ModifyStat"
+      ],
+      "spells_test::v3_support::ghostblade_grace_changes_speed_at_the_deadline": [
+        "haunt"
+      ]
+    }
+  },
+  "item.3053": {
+    "signature": "b422149583fd5d75275b5cc2cdd55fda2bd95f8e95bbded22acc5ef87fb9cc90",
+    "world": {
+      "equipment_test::migration::bonus_health_amplification_is_capped_and_lifeline_only_spends_once": [
+        "claws",
+        "lifeline"
+      ]
+    }
+  },
+  "item.6653": {
+    "signature": "2f3f80ae41da2a9ba6cd97b2d5c9aac556e8b8977e20d3cf1c9fda545d7edf99",
+    "world": {
+      "equipment_test::migration::burn_and_potion_have_independent_clocks": [
+        "torment"
+      ],
+      "equipment_test::migration::liandry_power_controls_combat_ramp": [
+        "suffering"
+      ]
+    }
+  },
+  "item.4401": {
+    "signature": "d80c41d80fee07cde144978415c26736b3dd68ac9d8497cdc400934ff8ded9e4",
+    "world": {
+      "equipment_test::migration::force_of_nature_gains_distinct_magic_and_control_stacks": [
+        "absorb",
+        "dissipate"
+      ]
+    }
+  },
+  "item.3147": {
+    "signature": "857bb346ddc23818a434c748aaf4dc47b89dec943fdbed8b7d0472eea0880b8b",
+    "world": {
+      "equipment_test::migration::guise_power_controls_combat_ramp": [
+        "suffering"
+      ]
+    }
+  },
+  "item.2508": {
+    "signature": "6e01a5e14f06251de1d41621ea400a2de99f6e16ea71390e37a06d6d6dbc55d5",
+    "world": {
+      "equipment_test::migration::burn_and_potion_have_independent_clocks": [
+        "inflame"
+      ]
+    }
+  },
+  "companion": {
+    "signature": "7a37a4c602d7610eca60dbc11c852831a4f146108d2a0e592a739ba0f128ee57",
+    "world": {
+      "equipment_test::migration::parameters::evolved_smite_camp_reward_and_pet_threshold_follow_shared_bindings": [
+        "treats",
+        "hunting",
+        "meal",
+        "smite_upgrade"
+      ]
+    }
+  }
+}

@@ -1,4 +1,4 @@
-param([ValidateSet('test','build','check','verify','bench','fmt','release','package')][string]$Task='verify',
+param([ValidateSet('test','build','check','verify','bench','fmt','release','package','support')][string]$Task='verify',
       [string]$Python=$env:ENGINE_PYTHON)
 $ErrorActionPreference='Stop'
 $env:PATH = "$env:USERPROFILE\.cargo\bin;$env:PATH"
@@ -21,6 +21,10 @@ function Invoke-EnginePython {
 Push-Location -LiteralPath $PSScriptRoot
 try {
     Invoke-EnginePython .\tools\storage.py --check-gb 0.6
+    if ($Task -eq 'support') {
+        Invoke-EnginePython tools/v3_support.py --write
+        return
+    }
     if ($Task -eq 'fmt') {
         Invoke-EngineTool cargo.exe fmt --all
         return
@@ -39,6 +43,9 @@ try {
     }
     if ($Task -in 'test','verify','release') {
         Invoke-EngineTool cargo.exe test --locked --offline --workspace
+    }
+    if ($Task -eq 'verify') {
+        Invoke-EnginePython tools/test_v3_support.py
     }
     if ($Task -in 'build','verify','bench','release','package') {
         Invoke-EngineTool cargo.exe build --locked --offline --release -p sim-host

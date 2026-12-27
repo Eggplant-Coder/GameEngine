@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="zh-Hant"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>V3 · 技能執行支援矩陣</title>
+<style>
+:root{color-scheme:dark;--base:#08161f;--surface:#102530;--line:#29414c;--text:#e6f2f6;--dim:#a2bdc9;--aqua:#67e0d6;--amber:#f3cb83;--red:#ffa18e}
+*{box-sizing:border-box}
+body{margin:0;background:var(--base);color:var(--text);font:15px/1.55 "Segoe UI","Microsoft JhengHei",sans-serif}
+main{max-width:1520px;margin:auto;padding:24px clamp(15px,3vw,46px)}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(22px,3vw,31px);letter-spacing:.04em}h2{font-size:21px}h3{font-size:16px}
+header,nav,.line,.chips,.tabbar,footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,.line,footer{justify-content:space-between}header{margin-bottom:19px}
+header p{margin-top:4px}header b{color:var(--aqua);font-size:15px;vertical-align:middle;letter-spacing:.1em}
+p,small,footer,td span{color:var(--dim)}
+code,.mono{font:14px/1.6 Consolas,monospace;overflow-wrap:anywhere}
+button,input,select{border:1px solid var(--line);border-radius:6px;color:inherit;background:var(--surface);font:inherit;padding:9px 12px;min-width:0}
+button{cursor:pointer}button:hover,button:focus-visible,summary:hover{color:var(--aqua)}
+button[aria-pressed=true]{background:#143b42;border-color:var(--aqua);color:var(--aqua)}
+nav{border-block:1px solid var(--line);padding:14px 0}
+#q{flex:1;min-width:min(230px,100%)}#q::placeholder{color:var(--dim)}
+#layout{display:grid;grid-template-columns:minmax(370px,43fr) minmax(0,57fr);gap:22px;margin-top:18px}
+.pane{min-width:0;max-height:calc(100vh - 245px);min-height:380px;overflow:auto;scrollbar-color:#42616e transparent}
+table{width:100%;border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums}
+th{text-align:left;position:sticky;top:0;z-index:1;background:#17303c;color:var(--dim);font-size:13px;white-space:nowrap}
+td,th{padding:10px 9px;border-bottom:1px solid var(--line)}
+td:not(:first-child),th:not(:first-child){text-align:center}
+td:first-child{overflow-wrap:anywhere}td span{font-size:12px;display:block}
+tbody tr{cursor:pointer}tbody tr:hover{background:var(--surface)}tr.selected{background:#12363e;box-shadow:inset 3px 0 var(--aqua)}
+td button{padding:0;background:none;border:none;text-align:left;color:var(--text);font-weight:600}
+#detail{padding:3px 12px 20px 3px;overflow-wrap:anywhere}
+.chips{gap:6px;margin:10px 0}.tag{background:var(--surface);border:1px solid var(--line);font-size:13px;padding:3px 8px;border-radius:4px}
+.good{color:var(--aqua)}.warn{color:var(--amber)}.bad{color:var(--red)}
+.note{border-left:2px solid var(--amber);padding:8px 12px;background:#282723;color:#eddcbf;margin:10px 0}
+article{padding:13px 0;border-top:1px solid var(--line);margin-top:12px}
+article code{display:block}summary{cursor:pointer;color:var(--aqua);padding:7px 0}
+details code{font-size:13px;color:var(--dim);padding-left:10px}
+.jump{display:block;text-align:left;width:100%;margin:7px 0;overflow-wrap:anywhere}
+footer{margin-top:16px;border-top:1px solid var(--line);padding-top:12px;font-size:13px}
+a{color:var(--aqua)}#message{margin:10px 0}
+@media(max-width:950px){#layout{grid-template-columns:1fr;gap:16px}.pane{min-height:0;max-height:38vh}#detail{max-height:none}td,th{padding:8px 5px}main{padding-top:16px}}
+@media(max-width:560px){button,select,input{padding:7px 8px;font-size:14px}.tabbar{gap:6px}body,code,.mono{font-size:13px}.tag{font-size:12px}td{font-size:13px}#q{flex-basis:100%}td span{font-size:11px}}
+</style>
+<main>
+<header><div><h1><b>V3 / P0</b>　技能執行支援矩陣</h1><p id="counts"></p></div><div class="tabbar" id="tabs"></div></header>
+<nav>
+<input type="search" id="q" aria-label="搜尋" placeholder="搜尋英雄、技能、規則鍵或能力">
+<select id="domain" aria-label="資料來源"><option value="reserve">候選技能</option><option value="live">正式技能</option><option value="item">裝備與夥伴</option><option value="">所有來源</option></select>
+<select id="status" aria-label="篩選狀態"></select><button id="clear">清除篩選</button>
+</nav>
+<p id="message" role="status"></p>
+<div id="layout"><section class="pane" id="list" aria-label="核對清單"></section><section class="pane" id="detail" aria-live="polite"></section></div>
+<footer><span>正例按規則與案例人工對應。未連結案例不代表沒有實作。候選稿不開放選角。</span>
+<span><a href="v3-support.json">JSON</a>　<a href="../docs/V3_SUPPORT.md">判讀方式</a></span></footer>
+</main>
+<script>
+const data=/*AUDIT_DATA*/;
+const $=id=>document.getElementById(id), entries=data.entries, summary=data.summary;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const tag=(s,cls='')=>'<span class="tag '+cls+'">'+esc(s)+'</span>';
+const ok=(yes,label,no)=>tag(yes?label:no,yes?'good':'warn');
+const text=s=>'<code>'+esc(s)+'</code>';
+const tests=(title,names)=>names.length?'<details><summary>'+esc(title)+' · '+names.length+'</summary>'+names.map(text).join('')+'</details>':'';
+const source={live:'正式',reserve:'候選',item:'裝備'};
+const reasons={incomplete:'原圖資料或時序不完整',plan:'動作參數組合',selector:'事件、條件或目標選擇',header:'規則標頭或週期',contract:'其他正式驗證，需逐項定位'};
+const kinds=['項目',...Object.keys(data.matrix)];
+const statusLists=[
+  {'':'全部狀態',contract:'未過正式驗證',incomplete:'原圖不完整',plan:'動作參數',selector:'選擇條件',header:'規則標頭',none:'無單局正例',rejected:'有拒絕案例',review:'需要重審',ready:'已發行且證據齊'},
+  {'':'全部狀態',none:'無單局正例',pending:'尚未發行',unused:'尚未引用'}];
+let kind=kinds[0],current='',visible=[];
+const capName=tag=>typeof tag==='string'?tag:tag[0];
+const pathKey=path=>path.slice(0,path.lastIndexOf('.'));
+const ruleName=path=>path.slice(path.lastIndexOf('.')+1);
+const countLabel=n=>n||'–';
+const sCount=Object.values(data.matrix).reduce((n,t)=>n+Object.keys(t).length,0);
+$('counts').textContent=summary.live.entries+' 正式技能　'+summary.reserve.entries+' 候選技能　'+summary.item.entries+' 裝備與夥伴規則組　'+sCount+' 種能力';
+const index=Object.fromEntries(Object.entries(entries).map(([k,v])=>[k,[k,v.name,v.label,...Object.keys(v.rules),
+  ...Object.values(v.rules).flatMap(r=>[...r.triggers,...r.conditions,...r.operations].map(capName))].join(' ').toLowerCase()]));
+function setTab(t,reset=false){
+ kind=t;current='';
+ if(reset){$('domain').value='';$('q').value=''}
+ $('tabs').innerHTML=kinds.map(k=>'<button aria-pressed="'+(k===t)+'">'+k+'</button>').join('');
+ $('status').innerHTML=Object.entries(statusLists[+(t!==kinds[0])]).map(([v,k])=>'<option value="'+v+'">'+k+'</option>').join('');
+ render();
+}
+function entryBox(key,v,only=''){
+ const positive=v.world_tests.length, rules=Object.entries(v.rules);
+ let result='<div class="line"><h2>'+esc(key)+'</h2>'+tag(source[v.domain])+'</div><p>'+esc([v.label,v.name,v.route].filter(Boolean).join(' · '))+'</p>';
+ result+='<div class="chips">'+tag('Schema ✓','good')+tag((v.domain==='item'?'裝備合約':'Event Graph')+' ✓','good')+
+ ok(v.contract,'正式驗證通過','正式驗證拒絕')+ok(v.released,'已發行','未發行')+
+ tag(positive+' 個單局案例',positive?'good':'warn')+ok(v.ready,'證據齊','待補證據')+'</div>';
+ if(!v.reviewed)result+='<p class="note">缺少審查紀錄或內容已變更，未沿用舊案例。</p>';
+ if(v.gate.length)result+='<p class="note">'+v.gate.map(g=>esc(reasons[g])).join(' · ')+'</p>';
+ if(v.review_note)result+='<p>'+esc(v.review_note)+'</p>';
+ if(v.note)result+='<p>'+esc(v.note)+'</p>';
+ result+=tests('資料、公式與其他檢查',v.checks)+tests('預期拒絕',v.rejections);
+ if(only)result+='<button class="jump" data-go="'+esc(key)+'">顯示這一項的全部規則</button>';
+ for(const [k,r] of rules){
+  if(only&&k!==only)continue;
+  const trig=r.triggers.map(([t,s])=>s+' · '+t).join(' 或 ');
+  result+='<article><div class="line"><h3>'+esc(k)+'</h3>'+ok(r.world_tests.length,'有正例','無正例')+'</div>'+
+    text((r.from?'from '+r.from+' → ':'')+trig)+(r.conditions.length?text('條件　'+r.conditions.join(' + ')):'')+
+    r.operations.map(([op,system])=>'<code class="'+(r.tested_ops.includes(op)?'good':'warn')+'">'+esc(op)+' → '+esc(system)+(r.tested_ops.includes(op)?'':'　未連結正例')+'</code>').join('');
+  if(v.blockers?.[k])result+='<p class="bad">'+esc(reasons[v.blockers[k]])+' 未通過</p>';
+  for(const gap of r.gaps)result+='<p class="warn">'+esc(gap)+'</p>';
+  result+=tests('單局測試',r.world_tests)+'</article>';
+ }
+ return result;
+}
+function capBox(key,v){
+  const rows=v.uses.map(path=>{
+   const id=pathKey(path), row=entries[id],r=row.rules[ruleName(path)];
+   return '<button class="jump" data-go="'+esc(id)+'" data-rule="'+esc(ruleName(path))+'">'+tag(source[row.domain])+'　'+esc(path)+'　'+
+   ok(v.world.includes(path),'有正例','無正例')+(row.blockers?.[ruleName(path)]?'　'+esc(row.blockers[ruleName(path)]):'')+'</button>';
+ });
+ return '<h2>'+esc(key)+'</h2><p>'+esc(v.systems.join(' · ')||kind)+'</p><div class="chips">'+tag('Schema ✓','good')+
+ tag(v.uses.length+' 條規則')+tag(v.world.length+' 條有單局正例','good')+tag(v.released.length+' 條已發行')+'</div>'+
+ '<p>點擊規則可檢查該次引用的事件來源、操作與測試。</p>'+rows.join('');
+}
+function select(key,only=''){
+ current=key;
+ for(const tr of $('list').querySelectorAll('tr[data-id]'))tr.classList.toggle('selected',tr.dataset.id===key);
+ $('detail').innerHTML=!key?'<p>沒有符合的項目，請調整搜尋或篩選。</p>':kind===kinds[0]?entryBox(key,entries[key],only):capBox(key,visible.find(v=>v[0]===key)[1]);
+ $('detail').scrollTop=0;
+}
+function render(){
+ const items=kind===kinds[0],dom=$('domain').value,q=$('q').value.trim().toLowerCase(),st=$('status').value;
+ const belongs=p=>!dom||entries[pathKey(p)].domain===dom;
+ if(items){
+   visible=Object.entries(entries).filter(([k,v])=>(!dom||v.domain===dom)&&index[k].includes(q)&&(!st||
+    ({contract:!v.contract,none:!v.world_tests.length,rejected:v.rejections.length,review:!v.reviewed,ready:v.ready})[st]||v.gate.includes(st)));
+ }else{
+   visible=Object.entries(data.matrix[kind]).map(([k,v])=>[k,{...v,uses:v.uses.filter(belongs),world:v.world.filter(belongs),released:v.released.filter(belongs)}])
+     .filter(([k,v])=>(!dom||v.uses.length)&&(!q||k.toLowerCase().includes(q)||v.uses.some(p=>p.toLowerCase().includes(q)))
+       &&(!st||({none:!v.world.length,pending:!v.released.length,unused:!v.uses.length})[st]));
+ }
+ const headings=items?['項目','正式驗證','正例規則','發行']:['能力','引用','單局','發行'];
+ $('list').innerHTML='<table><thead><tr>'+headings.map(s=>'<th>'+s+'</th>').join('')+'</tr></thead><tbody>'+visible.map(([k,v])=>{
+   const values=items?[v.contract?'通過':'拒絕',Object.values(v.rules).filter(r=>r.world_tests.length).length+'/'+Object.keys(v.rules).length,v.released?'✓':'–']:[v.uses.length,countLabel(v.world.length),countLabel(v.released.length)];
+   return '<tr data-id="'+esc(k)+'"><td><button>'+esc(k)+'</button><span>'+esc(items?(v.label||v.name):v.systems.join(' · '))+'</span></td>'+
+     values.map((v,i)=>'<td class="'+(!i&&items?(v==='通過'?'good':'warn'):'')+'">'+v+'</td>').join('')+'</tr>';
+ }).join('')+'</tbody></table>';
+ $('message').textContent=visible.length+(items?' 個項目　·　正例規則數／規則總數':' 種能力　·　按不同規則鍵計數');
+ $('list').scrollTop=0;
+ select(visible.some(([k])=>k===current)?current:visible[0]?.[0]);
+}
+$('tabs').onclick=e=>{if(e.target.tagName==='BUTTON')setTab(e.target.textContent,true)};
+$('clear').onclick=()=>setTab(kind,true);
+$('list').onclick=e=>{const id=e.target.closest('tr')?.dataset.id;if(id)select(id)};
+$('detail').onclick=e=>{
+ const btn=e.target.closest('[data-go]');if(!btn)return;
+ $('q').value=btn.dataset.go;$('domain').value='';setTab(kinds[0]);select(btn.dataset.go,btn.dataset.rule)
+};
+$('domain').onchange=render;$('status').onchange=render;$('q').oninput=render;
+setTab(kinds[0]);
+</script>
+</html>

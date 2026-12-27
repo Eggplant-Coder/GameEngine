@@ -1,6 +1,6 @@
 # V3 技能規則與執行
 
-[110 欄技能來源核對與衝突裁決](V3_SKILL_AUDIT.md)
+[110 欄技能來源核對與衝突裁決](V3_SKILL_AUDIT.md) · [執行支援矩陣與候選診斷](V3_SUPPORT.md)
 
 [正式技能](../content/abilities.json) · [候選草案](../content/reserve/abilities.json) · [資料缺口](../content/reserve/manifest.json) · [引擎數值](../引擎數值.html)
 

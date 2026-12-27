@@ -1,0 +1,128 @@
+"""P0 evidence accounting. Exercise real bindings, not a shadow game model."""
+import copy
+import unittest
+
+from v3_report import markdown
+from v3_support import DOC, decorate, inventory, matrix, parse_run, read_reviews, run_probe, unresolved
+
+
+class Support(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.probe, cls.passed = run_probe()
+        cls.reviews = read_reviews()
+        cls.report = decorate(matrix(cls.probe, cls.reviews, cls.passed))
+
+    def test_checked_in_summary_matches_current_artifacts(self):
+        self.assertFalse(self.report['obsolete'])
+        self.assertFalse(unresolved(self.report), 'Review changed slots in tools/v3_evidence.json')
+        self.assertTrue(DOC.is_file() and DOC.read_text(encoding='utf-8') == markdown(self.report),
+                        'Refresh docs/V3_SUPPORT.md using ./run.ps1 support')
+
+    def test_full_inventory_is_namespaced_and_exhaustive(self):
+        r = self.report
+        for family, names in self.probe['schema'].items():
+            self.assertEqual(set(names), set(r['matrix'][family]))
+        self.assertIn('Counter', r['matrix']['BasicEffect'])
+        self.assertIn('Counter', r['matrix']['Condition'])
+        self.assertNotEqual(r['matrix']['BasicEffect']['Counter']['uses'],
+                            r['matrix']['Condition']['Counter']['uses'])
+        self.assertEqual(set(inventory()), set(r['entries']))
+        self.assertIn('item.2003', r['entries'])
+        self.assertIn('companion', r['entries'])
+        self.assertFalse(r['matrix']['BasicEffect']['CombatGrace']['spell_graph'])
+        self.assertTrue(r['matrix']['BasicEffect']['CombatGrace']['item_contract'])
+        self.assertEqual(r['matrix']['Condition']['HealthLost']['uses'], [])
+        self.assertEqual(r['matrix']['Condition']['HealthLost']['runtime'], 'unverified')
+        self.assertEqual(r['entries']['lux.E']['domain'], 'live')
+        self.assertTrue(r['entries']['lux.E']['released'])
+        self.assertFalse(any(e['released'] for e in r['entries'].values()
+                             if e['domain'] == 'reserve'))
+
+    def test_ignored_tests_and_old_console_text_are_not_evidence(self):
+        output = ('test spells_test::v3_support::support_inventory ... ok\n'
+                  'test spells_test::v3_support::tether_slow_and_reveal_stop_after_exit ... ignored\n'
+                  'V3_SUPPORT_JSON {}\n')
+        self.assertEqual(parse_run(output)[1], {'spells_test::v3_support::support_inventory'})
+        with self.assertRaises(ValueError):
+            parse_run(output + output)
+
+    def test_numeric_changes_invalidate_only_their_own_binding_reviews(self):
+        from unittest.mock import patch
+        rows = inventory()
+        rows['veigar.W'][1]['cast'] += 0.1
+        with patch('v3_support.inventory', return_value=rows):
+            report = matrix(self.probe, self.reviews, self.passed)
+        self.assertEqual(unresolved(report), ['veigar.W'])
+        self.assertFalse(report['entries']['veigar.W']['world_tests'])
+        self.assertTrue(report['entries']['veigar.Q']['world_tests'])
+
+    def test_full_graph_is_not_full_execution(self):
+        rows = self.report['entries']
+        for name in ('veigar.R', 'amumu.W', 'nasus.R'):
+            self.assertTrue(rows[name]['incomplete'])
+            self.assertTrue(rows[name]['rejections'])
+            self.assertFalse(rows[name]['world_tests'])
+        w = rows['xinzhao.W']
+        self.assertFalse(w['released'])
+        self.assertIn('plan', w['gate'])
+        self.assertFalse(w['world_tests'])
+        self.assertTrue(w['checks'])
+        sequence = self.report['matrix']['BasicEffect']['QuerySequence']
+        self.assertFalse(sequence['world'])
+        self.assertFalse(sequence['released'])
+        self.assertIn('xinzhao.W.slash_sequence', sequence['uses'])
+
+    def test_partial_case_cannot_certify_omitted_effect(self):
+        w = self.report['entries']['veigar.W']
+        self.assertTrue(w['incomplete'])
+        self.assertTrue(w['world_tests'])
+        self.assertTrue(w['rules']['telegraph_vision']['gaps'])
+        self.assertFalse(w['rules']['telegraph_vision']['world_tests'])
+        self.assertFalse(w['released'])
+        cap = self.report['matrix']['BasicEffect']
+        self.assertIn('soraka.Q.travel', cap['QueryArea']['world'])
+        self.assertNotIn('soraka.Q.travel', cap['Vision']['world'])
+
+    def test_direct_contract_is_independent_from_the_isolated_world(self):
+        rows = self.report['entries']
+        self.assertTrue(rows['veigar.Q']['contract'])
+        self.assertFalse(rows['veigar.Q']['released'])
+        self.assertTrue(rows['kassadin.E']['world_tests'])
+        self.assertIn('nearby_cast_refund', rows['kassadin.E']['blockers'])
+        self.assertFalse(rows['kassadin.E']['contract'])
+
+    def test_new_or_changed_kit_does_not_inherit_a_verified_sibling(self):
+        reviews = copy.deepcopy(self.reviews)
+        del reviews['lux.E']
+        reviews['ahri.W']['signature'] = 'stale'
+        entries = matrix(self.probe, reviews, self.passed)['entries']
+        for key in ('lux.E', 'ahri.W'):
+            self.assertFalse(entries[key]['reviewed'])
+            self.assertFalse(entries[key]['ready'])
+            self.assertFalse(entries[key]['world_tests'])
+        self.assertTrue(entries['lux.Q']['reviewed'])
+
+    def test_broken_test_reference_or_missing_binding_fails_closed(self):
+        reviews = copy.deepcopy(self.reviews)
+        world = reviews['lux.E']['world']
+        case = next(iter(world))
+        with self.assertRaisesRegex(ValueError, 'lux.E'):
+            matrix(self.probe, reviews, self.passed - {case})
+        world[case].append('unresolved_key')
+        with self.assertRaisesRegex(ValueError, 'lux.E'):
+            matrix(self.probe, reviews, self.passed)
+
+    def test_probe_and_json_cannot_silently_diverge(self):
+        probe = copy.deepcopy(self.probe)
+        del probe['entries']['jax.E']
+        with self.assertRaisesRegex(ValueError, 'jax.E'):
+            matrix(probe, self.reviews, self.passed)
+        probe = copy.deepcopy(self.probe)
+        probe['entries']['ahri.W']['rules']['flames']['operations'].clear()
+        with self.assertRaisesRegex(ValueError, 'ahri.W'):
+            matrix(probe, self.reviews, self.passed)
+
+
+if __name__ == '__main__':
+    unittest.main()
