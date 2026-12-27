@@ -11,8 +11,16 @@ mod clock;
 #[path = "src/definitions.rs"]
 mod definitions;
 #[allow(dead_code)]
+#[path = "src/graph.rs"]
+mod graph;
+#[allow(dead_code)]
 #[path = "src/item_contracts.rs"]
 mod item_contracts;
+#[allow(dead_code)]
+#[path = "src/parameters.rs"]
+mod parameters;
+#[path = "src/reserve.rs"]
+mod reserve;
 #[allow(dead_code)]
 #[path = "src/roster.rs"]
 mod roster;
@@ -26,6 +34,53 @@ fn content(path: &str) -> Vec<u8> {
     println!("cargo:rerun-if-changed={path}");
     fs::read(path).unwrap_or_else(|e| panic!("cannot load {path}: {e}"))
 }
+// Emit presentation metadata from the same checked edges and typed operations.
+// The runtime pack and every World remain independent of this display file.
+fn skill_graphs(kits: &[catalog::Kit], hash: &str) -> serde_json::Value {
+    use serde_json::json;
+    let mut spells = Vec::new();
+    for kit in kits {
+        for (slot, spell) in kit.spells.iter().enumerate() {
+            let idx = graph::EventIndex::build(&spell.effects);
+            let rules: Vec<_> = spell
+                .effects
+                .iter()
+                .enumerate()
+                .map(|(id, e)| {
+                    let operations: Vec<_> = e
+                        .basic_effects
+                        .iter()
+                        .map(|op| {
+                            let value = serde_json::to_value(op).unwrap();
+                            let kind = value.as_object().unwrap().keys().next().unwrap();
+                            json!({"kind":kind,"system":op.system()})
+                        })
+                        .collect();
+                    let mut rule = serde_json::to_value(idx.rules[id]).unwrap();
+                    let fields = rule.as_object_mut().unwrap();
+                    fields.insert("id".into(), json!(id));
+                    fields.insert("key".into(), json!(e.key));
+                    fields.insert("triggers".into(), json!(e.triggers));
+                    fields.insert(
+                        "listeners".into(),
+                        json!(
+                            e.events()
+                                .map(definitions::Trigger::owner)
+                                .collect::<Vec<_>>()
+                        ),
+                    );
+                    fields.insert("operations".into(), json!(operations));
+                    rule
+                })
+                .collect();
+            spells.push(
+                json!({"champion":kit.key,"slot":(["P","Q","W","E","R"][slot]),"rules":rules}),
+            );
+        }
+    }
+    json!({"schema_version":3,"rules_hash":hash,"spells":spells})
+}
+
 fn main() {
     let champions = content("../content/champions.json");
     let general = content("../content/general.json");
@@ -39,6 +94,17 @@ fn main() {
         champions: serde_json::from_slice(&champions).unwrap(),
         general: serde_json::from_slice(&general).unwrap(),
     };
+    for kit in &tables.kits {
+        for (i, spell) in kit.spells.iter().enumerate() {
+            graph::EventIndex::compile(&spell.effects).unwrap_or_else(|e| {
+                panic!(
+                    "content/abilities.json {}.{}: {e}",
+                    kit.key,
+                    ["P", "Q", "W", "E", "R"][i]
+                )
+            });
+        }
+    }
     if !tables.valid() {
         for kit in &tables.kits {
             for (slot, spell) in kit.spells.iter().enumerate() {
@@ -122,6 +188,20 @@ fn main() {
     )
     .unwrap();
     fs::write(dir.join("rules.ldb"), out).unwrap();
+    let draft_bytes = content("../content/reserve/abilities.json");
+    let drafts: Vec<catalog::Kit> =
+        serde_json::from_slice(&draft_bytes).expect("invalid reserve skills");
+    reserve::validate(&drafts, &tables).expect("reserve graph contract");
+    let encoded = bincode::serialize(&drafts).unwrap();
+    let revision = format!("{:x}", Sha256::digest(&encoded));
+    fs::write(dir.join("reserve.ldb"), &encoded).unwrap();
+    let mut preview = skill_graphs(&drafts, &revision);
+    preview["source_hash"] = format!("{:x}", Sha256::digest(&draft_bytes)).into();
+    fs::write(
+        dir.join("reserve_graphs.json"),
+        serde_json::to_vec(&preview).unwrap(),
+    )
+    .unwrap();
     // Any change to the simulation, numeric inputs or embedded terrain invalidates old snapshots.
     // A change to a unit-test-only module cannot change a normal match.
     // Keep all non-test Rust source bytes, including module declarations.
@@ -141,7 +221,7 @@ fn main() {
         .collect();
     paths.sort();
     let mut hash = Sha256::new();
-    hash.update(b"lanesight-v2-tick-ms");
+    hash.update(b"lanesight-v3-tick-ms");
     for source in [
         "../content/geometry.json",
         "../client/assets/maps/rift-nav.bin",
@@ -176,5 +256,12 @@ fn main() {
         hash.update(Sha256::digest(source));
     }
     hash.update(Sha256::digest(fs::read(dir.join("rules.ldb")).unwrap()));
-    fs::write(dir.join("rules.hash"), hash.finalize()).unwrap();
+    let digest = hash.finalize();
+    fs::write(dir.join("rules.hash"), digest).unwrap();
+    let graphs = skill_graphs(&tables.kits, &format!("{digest:x}"));
+    fs::write(
+        dir.join("skill_graphs.json"),
+        serde_json::to_vec(&graphs).unwrap(),
+    )
+    .unwrap();
 }

@@ -7,7 +7,7 @@ impl World {
         }
         if let Some(c) = h.cast {
             let def = self.rules.spell(h.champion, c.slot)?;
-            let facing = match def.target {
+            let facing = match def.aim() {
                 Aim::Direction | Aim::Ground => Some((c.point - u.pos).unit()),
                 Aim::Enemy | Aim::Ally | Aim::Any => c
                     .target
@@ -105,7 +105,7 @@ impl World {
             if self
                 .rules
                 .spell(h.champion, Slot::ALL[s])
-                .is_some_and(|a| a.target == Aim::Passive)
+                .is_some_and(|a| a.aim() == Aim::Passive)
             {
                 return false;
             }
@@ -128,7 +128,11 @@ impl World {
                     return false;
                 }
             }
-            if matches!(h.champion, Champion::Ahri | Champion::Darius)
+            if (h.champion == Champion::Darius
+                || self
+                    .rules
+                    .spell(h.champion, Slot::R)
+                    .is_some_and(|a| a.recast.is_some()))
                 && s == 3
                 && h.runtime.recast_until > t
                 && h.runtime.recasts > 0
@@ -163,10 +167,16 @@ impl World {
                 return false;
             }
             h.ready[s] <= t
-                && self
-                    .rules
-                    .spell(h.champion, Slot::ALL[s])
-                    .is_some_and(|a| a.mana(h.rank[s]) <= h.mana)
+                && self.rules.spell(h.champion, Slot::ALL[s]).is_some_and(|a| {
+                    a.active_cost(
+                        if h.runtime.expires > t {
+                            h.runtime.stacks
+                        } else {
+                            0
+                        },
+                        h.rank[s],
+                    ) <= h.mana
+                })
         });
         let jungle = matches!(i, 2 | 7);
         Actions {
@@ -207,7 +217,11 @@ impl World {
         let t = self.tick();
         let active = |until| if until > t { until } else { 0 };
         Effects {
-            magic_shield: if v.magic_until > t {
+            magic_shield: (if v.magic_only_until > t {
+                v.magic_only
+            } else {
+                0.
+            }) + if v.magic_until > t {
                 v.magic_shield
             } else {
                 0.

@@ -99,7 +99,7 @@ impl World {
                         .rules
                         .spell(self.s.cfg.roster[seat as usize], slot)
                         .unwrap();
-                    let target = match a.target {
+                    let target = match a.aim() {
                         Aim::Enemy => Some(other),
                         Aim::Ally => Some(self.actor(seat)),
                         _ => None,

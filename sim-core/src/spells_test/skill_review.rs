@@ -436,6 +436,122 @@ mod leona {
     }
 }
 
+mod wiki_v3 {
+    use super::*;
+
+    #[test]
+    fn leona_e_rechecks_follow_distance_when_the_sword_expires() {
+        for (distance, follow) in [(3000., true), (3001., false)] {
+            let (mut w, a, b) = duel(4, 300.);
+            aim(&mut w, 4, Slot::E, 900., 0.);
+            go(&mut w, ms(250) + 7);
+            assert!(w.s.units[b].hp < 5000.);
+            assert_eq!(w.s.units[b].root, 0);
+            at_pos(&mut w, 5, distance, 0.);
+            go(&mut w, 10);
+            assert_eq!(w.s.units[b].root > w.tick(), follow);
+            assert_eq!(w.s.units[a].pos.x > 0., follow);
+        }
+    }
+
+    #[test]
+    fn vi_r_stops_chasing_beyond_the_estimated_limit() {
+        let (mut w, a, b) = duel(7, 720.);
+        targeted(&mut w, 7, Slot::R, b);
+        go(&mut w, ms(250) + 2);
+        assert!(w.s.heroes[7].runtime.dash.is_some());
+        let x = w.s.units[a].pos.x;
+        at_pos(&mut w, 0, x + 1501., 0.);
+        go(&mut w, 1);
+        assert!(w.s.heroes[7].runtime.dash.is_none());
+        close(w.s.units[a].pos.x, x);
+        close(w.s.units[b].hp, 5000.);
+    }
+
+    #[test]
+    fn ahri_orb_returns_with_wiki_acceleration() {
+        let (mut w, owner, _) = duel(3, 2100.);
+        aim(&mut w, 3, Slot::Q, 900., 0.);
+        for _ in 0..35 {
+            go(&mut w, 1);
+            if w.s.shots.iter().any(|p| p.owner == owner && p.speed == 60.) {
+                go(&mut w, 1);
+                let orb = w.s.shots.iter().find(|p| p.owner == owner).unwrap();
+                close(orb.speed, 60. + 1900. * DT);
+                return;
+            }
+        }
+        panic!("orb never returned");
+    }
+
+    #[test]
+    fn ahri_w_delays_unprioritized_targets_until_400ms() {
+        let (mut w, _, _) = duel(3, 2100.);
+        let b = creep(&mut w, Team::Red, 315., 0.);
+        aim(&mut w, 3, Slot::W, 0., 0.);
+        go(&mut w, ms(400));
+        assert!(w.s.magic.flights.is_empty());
+        go(&mut w, 1);
+        assert_eq!(
+            w.s.magic
+                .flights
+                .iter()
+                .filter(|(_, f)| f.homing.is_some_and(|p| p.0 == b))
+                .count(),
+            3
+        );
+    }
+
+    #[test]
+    fn ahri_w_prioritizes_last_released_attack_for_three_seconds_only() {
+        for age in [0, sec(3) + 1] {
+            let (mut w, a, _) = duel(3, 2100.);
+            let minion = creep(&mut w, Team::Red, 315., 0.);
+            w.s.units[a].order = Order::Attack(minion);
+            go(&mut w, 25);
+            w.s.units[a].order = Order::Idle;
+            if age > 0 {
+                go(&mut w, age);
+            }
+            aim(&mut w, 3, Slot::W, 0., 0.);
+            go(&mut w, ms(250) + 1);
+            assert_eq!(
+                w.s.magic.flights.iter().count(),
+                if age == 0 { 3 } else { 0 }
+            );
+        }
+    }
+
+    #[test]
+    fn leona_r_uses_center_distance_for_both_rings() {
+        let (mut w, _, center) = duel(4, 550.);
+        let other = at_pos(&mut w, 6, 550., 176.);
+        let outside = at_pos(&mut w, 7, 550., 326.);
+        w.s.units[center].pos.y = 175.;
+        w.s.units[center].radius = 48.;
+        w.s.units[other].radius = 90.;
+        w.rebuild_index();
+        aim(&mut w, 4, Slot::R, 550., 0.);
+        go(&mut w, 32);
+        assert!(w.s.units[center].stunned > w.tick());
+        assert_eq!(w.s.units[other].stunned, 0);
+        close(w.s.units[other].slow, 0.8);
+        close(w.s.units[outside].hp, 5000.);
+    }
+
+    #[test]
+    fn ezreal_r_trail_is_distinct_from_collision_width() {
+        let (mut w, owner, _) = duel(5, 2000.);
+        aim(&mut w, 5, Slot::R, 2000., 0.);
+        go(&mut w, 39);
+        let shot = w.s.shots.iter().find(|p| p.owner == owner).unwrap();
+        close(shot.radius, 160.);
+        let zone = w.s.zones.iter().find(|z| z.owner == owner).unwrap();
+        close(zone.radius, 650.);
+        close(shot.left + shot.pos.x, 25000.);
+    }
+}
+
 mod ezreal {
     use super::*;
     #[test]

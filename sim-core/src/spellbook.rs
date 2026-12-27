@@ -17,6 +17,12 @@ pub(crate) struct SpellKey {
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 /// Carried by value across launch, hit, movement and area lifetimes.
 pub(crate) struct CastContext {
+    pub producer: Option<u8>,
+    pub selected: Option<(EntityId, u32)>,
+    pub precast_stacks: u8,
+    pub armor: f64,
+    pub max_mana: f64,
+    pub path: dispatch::Path,
     pub owner_life: u32,
     pub key: SpellKey,
     pub cast: u64,
@@ -43,27 +49,53 @@ impl CastContext {
     pub fn inputs(self) -> Inputs {
         Inputs {
             rank: self.key.rank,
+            armor: self.armor,
+            max_mana: self.max_mana,
             ad: self.ad,
             bonus_ad: self.bad,
             ap: self.ap,
             ..Default::default()
         }
     }
+    pub fn primary(self, r: &Rules) -> &EffectDefinition {
+        let a = self.read(r);
+        if let Some(id) = self.producer {
+            if let Some(base) = a.index.as_ref().unwrap().rules[id as usize].base_hit {
+                return &a.effects[base as usize];
+            }
+            if let Some(rule) = a
+                .listeners(Some(id), &[Trigger::OnProjectileHit, Trigger::OnShieldPass])
+                .find(|d| {
+                    matches!(
+                        d.basic_effects.first(),
+                        Some(BasicEffect::Damage { .. } | BasicEffect::Shield { .. })
+                    )
+                })
+            {
+                return rule;
+            }
+        }
+        a.primary()
+    }
     pub fn power(self, r: &Rules) -> f64 {
-        self.read(r).primary().amount().eval(self.inputs())
+        self.primary(r).amount().eval(self.inputs())
     }
     pub fn hit(self, r: &Rules, id: EntityId) -> Impact {
         self.hit_with(r, id, self.inputs())
     }
     pub fn hit_with(self, r: &Rules, id: EntityId, ctx: Inputs) -> Impact {
         let a = self.read(r);
-        let def = a.primary();
+        let def = self.primary(r);
         let school = match def.basic_effects[0] {
             BasicEffect::Shield { .. } => DamageType::True, // carries a grant, never dealt
             _ => def.damage_school().into(),
         };
         let mut h = Impact::spell(self.owner, id, def.amount().eval(ctx), school);
         h.skill = Some(self.key);
+        h.cast = Some(self.cast);
+        h.producer = self.producer;
+        h.origin = Some(self.pos);
+        h.cause = self.path.child();
         if a.once_per_cast() {
             h.window = Some(hit_history::Window::cast(self.cast));
         }
@@ -72,6 +104,7 @@ impl CastContext {
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub(crate) struct Flight {
+    pub cancelled: bool,
     pub spell: Invocation,
     pub returning: bool,
     pub contacts: crate::hit_history::HitHistory,
@@ -82,6 +115,7 @@ pub(crate) struct Flight {
 }
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 pub(crate) struct Area {
+    pub manual: bool,
     pub spell: Invocation,
     pub point: Point,
     pub start: u32,
@@ -98,6 +132,12 @@ pub(crate) struct Link {
 }
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 pub(crate) enum MarkKind {
+    Passive(u8),
+    Attached {
+        key: SpellKey,
+        cast: u64,
+        caster_life: u32,
+    },
     Illumination,
     Sunlight,
     Flux,
@@ -119,6 +159,7 @@ pub(crate) struct Mark {
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub(crate) struct Magic {
+    pub guards: Vec<(u64, intercept::Barrier)>,
     pub flights: Pool<Flight>,
     pub areas: Vec<Area>,
     pub links: Vec<Link>,
@@ -129,6 +170,7 @@ impl Default for Magic {
     fn default() -> Self {
         Self {
             flights: Pool::new(12),
+            guards: vec![],
             areas: vec![],
             links: vec![],
             immediate: vec![],
@@ -140,7 +182,18 @@ impl World {
     pub(crate) fn invocation(&self, i: usize, c: CastState) -> Invocation {
         let h = &self.s.heroes[i];
         let u = &self.s.units[h.id];
+        let def = self.rules.spell(h.champion, c.slot).unwrap();
         Invocation {
+            path: Default::default(),
+            selected: c.target.zip(c.target_life),
+            armor: u.armor,
+            max_mana: h.max_mana,
+            precast_stacks: c.precast_stacks,
+            producer: def.producer(if def.cast_query() {
+                Trigger::OnCast
+            } else {
+                Trigger::OnRelease
+            }),
             key: SpellKey {
                 champion: h.champion,
                 slot: c.slot,
@@ -203,6 +256,7 @@ impl World {
             last: None,
             arrive_at,
             burst: false,
+            cancelled: false,
         });
         self.s.shots.push(Shot {
             owner: inv.owner,
@@ -216,7 +270,7 @@ impl World {
             kind: Payload::Spell(f),
         })
     }
-    fn launch_fan(&mut self, inv: Invocation) {
+    pub(crate) fn launch_fan(&mut self, inv: Invocation) {
         let v = |name| inv.stat(&self.rules, name);
         let angle = v("angle").to_radians();
         let n = v("count") as usize;
@@ -250,21 +304,29 @@ impl World {
         let v = |k| inv.value(&self.rules, k);
         let action = a.action(Trigger::OnRelease);
         match action {
-            Some(BasicEffect::SendProjectile(p)) if p.mode == FlightMode::Fan => {
-                self.launch_fan(inv)
+            Some(BasicEffect::Channel{}|BasicEffect::SendProjectile(_)) => {
+                self.dispatch_entry(inv, Trigger::OnRelease, hits)
             }
-            Some(BasicEffect::SendProjectile(p)) if p.mode == FlightMode::Ground => {
-                // Travel to the ground point. Area damage is evaluated on detonation.
-                self.launch(inv, None, 0.);
+            None if a.listeners(None, &[Trigger::OnRelease]).any(|rule| {
+                matches!(
+                    rule.basic_effects.first(),
+                    Some(BasicEffect::ModifyStat {
+                        stat: StatChange::AttackSpeed,
+                        ..
+                    })
+                )
+            }) =>
+            {
+                self.dispatch_entry(inv, Trigger::OnRelease, hits);
             }
-            Some(BasicEffect::SendProjectile(_)) => {
-                let power = inv.power(&self.rules);
-                if a.follows_last() {
-                    self.s.heroes[i].runtime.lock = t + at(v("range") / v("speed"))
-                }
-                self.launch(inv, None, power);
+            None if a
+                .listeners(None, &[Trigger::OnCast])
+                .any(|e| matches!(e.basic_effects[0], BasicEffect::Heal { .. })) => {}
+            None if a.aim()==Aim::Enemy && a.listeners(None,&[Trigger::OnRelease]).any(|e|e.basic_effects.iter().any(|op|
+                matches!(op,BasicEffect::ModifyStat{scaling:Some(curve),..} if !curve.ramp_per_second_by_rank.is_empty()))) =>{
+                self.apply_ramp(inv)
             }
-            None if a.target == Aim::Ally => {
+            None if a.aim() == Aim::Ally => {
                 let Some(id) = c.target else { return };
                 let u = &mut self.s.units[id];
                 self.s.effects.apply(
@@ -278,19 +340,33 @@ impl World {
                 );
             }
             Some(BasicEffect::CreateArea(_) | BasicEffect::QueryArea { .. }) => {
-                let p = inv.pos.towards(inv.point, v("range"));
+                let p = if a.aim() == Aim::SelfCast
+                    || matches!(
+                        action,
+                        Some(BasicEffect::QueryArea {
+                            shape: Shape::Cone,
+                            ..
+                        })
+                    ) {
+                    inv.pos
+                } else {
+                    inv.pos.towards(inv.point, v("range"))
+                };
                 let start = match action {
                     Some(BasicEffect::QueryArea {
                         delay_ms,
                         delay_from,
+                        travel,
                         ..
                     }) => {
                         let base = match delay_from {
                             DelayFrom::Release => t,
                             DelayFrom::CastStart => t.saturating_sub(at(a.cast)),
                         };
-                        (base + ms(*delay_ms)).max(t)
+                        let delay=travel.map_or(*delay_ms,|p2|p2.delay(inv.pos.distance(p)).ceil() as u32);
+                        (base + ms(delay)).max(t)
                     }
+                    Some(BasicEffect::CreateArea(zone)) => t + ms(zone.delay_ms),
                     _ => t,
                 };
                 if let Some(zone) = a.area()
@@ -298,6 +374,7 @@ impl World {
                 {
                     let start = t + ms(delay_ms);
                     self.s.magic.areas.push(Area {
+                        manual: false,
                         spell: inv,
                         point: p,
                         start,
@@ -306,7 +383,7 @@ impl World {
                     });
                     return;
                 }
-                let pulses = a.area().map(|zone| {
+                let pulses = a.area().filter(|a| a.interval_ms > 0).map(|zone| {
                     PulseSchedule::from_ms(
                         start,
                         zone.first_pulse_ms,
@@ -314,21 +391,27 @@ impl World {
                         zone.duration_ms,
                     )
                 });
-                let until = pulses.map_or_else(
-                    || start + a.stat_rule(StatChange::Slow).duration_at(inv.key.rank),
-                    |p| p.end(),
-                );
-                if matches!(action, Some(BasicEffect::QueryArea { .. })) {
-                    self.s.zones.push(Zone {
-                        area_cast: None,
-                        owner: inv.owner,
-                        center: p,
-                        until: start + a.effect(Trigger::OnRelease).duration_at(inv.key.rank),
-                        radius: a.effect(Trigger::OnRelease).radius(),
-                        kind: ZoneKind::Sight,
-                    })
+                let until = a
+                    .area()
+                    .map_or(start + 1, |zone| start + ms(zone.duration_ms));
+                for rule in a.listeners(None, &[Trigger::OnRelease]) {
+                    if let Some(BasicEffect::Vision {
+                        radius: Some(radius),
+                        ..
+                    }) = rule.basic_effects.first()
+                    {
+                        self.s.zones.push(Zone {
+                            area_cast: None,
+                            owner: inv.owner,
+                            center: p,
+                            until: start + rule.duration_at(inv.key.rank),
+                            radius: *radius,
+                            kind: ZoneKind::Sight,
+                        })
+                    }
                 }
                 self.s.magic.areas.push(Area {
+                    manual: false,
                     spell: inv,
                     point: p,
                     start,
@@ -349,10 +432,13 @@ impl World {
             }
             Some(BasicEffect::EmpowerAttack { reset_attack, .. }) => {
                 let h = &mut self.s.heroes[i];
-                h.runtime.empowered = Some((
-                    inv,
-                    t + a.effect(Trigger::OnNextAttack).duration_at(inv.key.rank),
-                ));
+                let arm = &a.effects[inv.producer.unwrap() as usize];
+                let lifetime = if arm.timing == Timing::Duration {
+                    arm
+                } else {
+                    a.effect(Trigger::OnNextAttack)
+                };
+                h.runtime.empowered = Some((inv, t + lifetime.duration_at(inv.key.rank)));
                 let u = &mut self.s.units[h.id];
                 if *reset_attack {
                     u.attacks_at = t;
@@ -361,10 +447,18 @@ impl World {
             }
             Some(BasicEffect::Blink {}) => self.blink(inv),
             Some(BasicEffect::Dash {
-                destination: Destination::CastPoint,
-            }) => self.spirit_rush(i, inv),
+                destination: Destination::CastPoint | Destination::CastDirection,
+                ..
+            }) => {
+                let event = if self.s.heroes[i].runtime.recast_until > t {
+                    Trigger::OnRecast
+                } else {
+                    Trigger::OnRelease
+                };
+                self.dispatch_entry(inv, event, hits)
+            }
             None if a.cast_query() => {}
-            None => self.custom_spell(i, c, inv, hits),
+            Some(BasicEffect::NativeAction { .. }) | None => self.custom_spell(i, c, inv, hits),
             _ => unreachable!("invalid release binding"),
         }
     }
@@ -380,7 +474,17 @@ impl World {
             .magic
             .flights
             .iter()
-            .filter(|(_, f)| !f.burst && valid(f.spell))
+            .filter(|(_, f)| {
+                !f.burst
+                    && !f.cancelled
+                    && valid(f.spell)
+                    && matches!(
+                        f.spell.read(&self.rules).action(Trigger::OnRecast),
+                        Some(BasicEffect::EndArea {
+                            if_in_flight: definitions::InFlight::QueueUntilCreated
+                        })
+                    )
+            })
             .map(|(_, f)| f.spell.cast)
             .chain(
                 self.s
@@ -393,15 +497,40 @@ impl World {
             .max()
     }
     pub(crate) fn detonate(&mut self, id: EntityId, cast: u64) {
+        // Resolve target.ref in this cast's namespace. A flight can reserve
+        // only the area it will create, never an unrelated active field.
+        let signature = |inv: Invocation, in_flight: bool| {
+            if inv.owner != id || inv.cast != cast || inv.owner_life != self.s.units[id].life {
+                return false;
+            }
+            let def = inv.read(&self.rules);
+            let ir = def.index.as_ref().unwrap();
+            let Some(end) = def.producer(Trigger::OnRecast) else {
+                return false;
+            };
+            let Some(field) = ir.rules[end as usize].target_ref else {
+                return false;
+            };
+            if in_flight {
+                ir.rules[field as usize].from == inv.producer
+            } else {
+                inv.producer == Some(field)
+            }
+        };
         for (_, f) in self.s.magic.flights.iter_mut() {
-            if f.spell.owner == id && f.spell.cast == cast {
+            if !f.burst && signature(f.spell, true) {
                 f.burst = true;
+                #[cfg(test)]
+                self.dispatch.entries.push(Trigger::OnRecast);
                 return;
             }
         }
         for a in &mut self.s.magic.areas {
-            if a.spell.owner == id && a.spell.cast == cast {
+            if a.until > self.s.tick && signature(a.spell, false) {
+                a.manual = true;
                 a.until = self.s.tick;
+                #[cfg(test)]
+                self.dispatch.entries.push(Trigger::OnRecast);
                 return;
             }
         }
@@ -411,6 +540,7 @@ impl World {
     pub(crate) fn spell_areas(&mut self, hits: &mut Vec<Impact>) {
         let t = self.s.tick;
         self.s.magic.ring_locks.retain(|_, until| *until > t);
+        self.s.effects.begin_area_scan(&mut self.s.units, t);
         let mut areas = std::mem::take(&mut self.s.magic.areas);
         let mut kept = 0;
         for i in 0..areas.len() {
@@ -426,25 +556,74 @@ impl World {
                         continue;
                     }
                     self.ring_contacts(&area, hits);
-                } else if def.cast_query() {
+                } else if def.cast_query()
+                    || def
+                        .listeners(area.spell.producer, &[Trigger::OnImpact])
+                        .next()
+                        .is_some()
+                        && def.area().is_none()
+                {
                     self.area_contacts(&area, &[], Some(Trigger::OnImpact), hits);
                     keep = false;
-                } else if let Some(clock) = &mut area.pulses {
-                    // A zone that pulses on placement excludes the end boundary.
-                    if t >= area.until {
-                        continue;
-                    }
-                    if clock.pop(t).is_some() {
-                        self.area_contacts(&area, &areas[..kept], Some(Trigger::OnAreaPulse), hits);
-                    }
-                } else if area.spell.read(&self.rules).recastable() {
+                } else if def.area().is_some() {
                     keep = t < area.until;
+                    let has = |event| {
+                        def.listeners(area.spell.producer, &[event])
+                            .next()
+                            .is_some()
+                    };
+                    let start = t == area.start && has(Trigger::OnAreaStart);
+                    let end = !keep && has(Trigger::OnAreaEnd);
+                    let inside = has(Trigger::WhileInsideArea);
+                    // The zone owns the only pulse clock. An explicit end
+                    // listener, not the half-open clock, owns the final hit.
+                    let pulse = keep && area.pulses.as_mut().is_some_and(|p| p.pop(t).is_some());
                     if !keep {
                         self.s.zones.retain(|p| {
                             p.area_cast != Some(area.spell.cast) || p.owner != area.spell.owner
-                        });
+                        })
                     }
-                    self.area_contacts(&area, &[], (!keep).then_some(Trigger::OnAreaEnd), hits);
+                    if start || pulse || end || inside {
+                        let event = if end {
+                            Some(Trigger::OnAreaEnd)
+                        } else if pulse {
+                            Some(Trigger::OnAreaPulse)
+                        } else if start {
+                            Some(Trigger::OnAreaStart)
+                        } else {
+                            None
+                        };
+                        self.area_contacts(&area, &areas[..kept], event, hits);
+                    }
+                } else if matches!(
+                    def.action(Trigger::OnRelease),
+                    Some(BasicEffect::Blink {} | BasicEffect::Dash { .. })
+                ) {
+                    let hit = def
+                        .listeners(area.spell.producer, &[Trigger::OnDashHit])
+                        .next()
+                        .is_some();
+                    self.area_contacts(
+                        &area,
+                        &[],
+                        Some(if hit {
+                            Trigger::OnDashHit
+                        } else {
+                            Trigger::OnArrival
+                        }),
+                        hits,
+                    );
+                    keep = false;
+                } else if matches!(
+                    def.action(Trigger::OnRelease),
+                    Some(BasicEffect::QueryArea {
+                        shape: Shape::Cone,
+                        ..
+                    })
+                ) || def.aim() == Aim::SelfCast
+                {
+                    self.area_contacts(&area, &[], Some(Trigger::OnAreaHit), hits);
+                    keep = false;
                 } else {
                     // Delayed, single-hit circles (e.g. Solar Flare).
                     self.area_contacts(&area, &[], None, hits);
@@ -519,6 +698,8 @@ impl World {
                 .insert(lock, t + ms(target_rehit_lock_ms));
             let mut h = Impact::spell(inv.owner, id, 0., DamageType::Magic);
             h.skill = Some(inv.key);
+            h.cast = Some(inv.cast);
+            h.producer = inv.producer;
             h.stun = def
                 .control_rule(ControlKind::Stun)
                 .duration_at(inv.key.rank);
@@ -538,24 +719,44 @@ impl World {
     ) {
         let t = self.s.tick;
         let inv = zone.spell;
-        let a = inv.read(&self.rules);
-        let v = |k| inv.value(&self.rules, k);
-        let rad = a.area().map_or_else(|| v("radius"), |area| area.radius);
+        let rules = self.rules.clone();
+        let a = inv.read(&rules);
+        let v = |k| inv.value(&rules, k);
+        let rad = if event == Some(Trigger::OnDashHit) {
+            v("end_collision_radius")
+        } else {
+            a.area().map_or_else(|| v("radius"), |area| area.radius)
+        };
         let exclusive = a
             .area()
             .is_some_and(|r| r.overlap == Overlap::OldestPerCaster);
-        let slow = a.recastable().then(|| a.effect(Trigger::WhileInsideArea));
-        let damage = event.map(|trigger| a.effect(trigger));
+        let inside = a
+            .listeners(inv.producer, &[Trigger::WhileInsideArea])
+            .next()
+            .is_some();
+        let center_rings = a.effects.iter().any(|e| e.listens(Trigger::OnCenterHit));
         self.grid
             .query(Bounds::disc(zone.point, rad), &mut self.candidates);
-        for &id in &self.candidates {
+        for idx in 0..self.candidates.len() {
+            let id = self.candidates[idx];
             let u = &self.s.units[id];
             if !self.spell_candidate(u, inv.team, a.applies()) {
                 continue;
             }
+            if matches!(
+                a.action(Trigger::OnRelease),
+                Some(BasicEffect::QueryArea {
+                    shape: Shape::Cone,
+                    ..
+                })
+            ) && (u.pos - inv.pos).unit().dot(inv.dir) < (v("angle") * 0.5).to_radians().cos()
+            {
+                continue;
+            }
             let dist = u.pos.distance(zone.point);
-            let unit_radius = u.radius;
-            if dist > rad + u.radius {
+            // Both radii of a center-range query measure to the target center.
+            let padding = if center_rings { 0. } else { u.radius };
+            if dist > rad + padding {
                 continue;
             }
             // One active field per caster, spell and victim in the overlap.
@@ -572,43 +773,25 @@ impl World {
             {
                 continue;
             }
-            if let Some(rule) = slow {
-                let u = &mut self.s.units[id];
-                if u.magic_until <= t || u.magic_shield <= 0. {
-                    self.s.effects.slow(
-                        id,
-                        u,
-                        inv.owner,
-                        t,
-                        rule.stat(inv.key.rank),
-                        rule.duration_at(inv.key.rank),
-                        SlowCurve::Constant,
-                    );
-                }
+            let contact = dispatch::Payload::Contact {
+                target: id,
+                life: u.life,
+                start: zone.start,
+                until: zone.until,
+            };
+            if inside {
+                self.route_ops(inv, Trigger::WhileInsideArea, contact, None)
             }
-            if let Some(rule) = damage {
-                let u = &self.s.units[id];
-                let amount = rule.damage(Inputs {
-                    rank: inv.key.rank,
-                    ad: inv.ad,
-                    bonus_ad: inv.bad,
-                    ap: inv.ap,
-                    max_hp: u.max_hp,
-                    missing_fraction: 1. - u.hp / u.max_hp,
-                    monster: u.kind == Kind::Monster,
-                    ..Default::default()
+            if let Some(tag) = event {
+                let reason = (tag == Trigger::OnAreaEnd).then_some(if zone.manual {
+                    definitions::EndReason::Recast
+                } else {
+                    definitions::EndReason::Expired
                 });
-                let school = rule.damage_school().into();
-                let mut h = Impact::spell(inv.owner, id, amount, school);
-                h.skill = Some(inv.key);
-                h.window = Some(hit_history::Window::Area {
-                    cast: inv.cast,
-                    due: t,
-                });
-                hits.push(h);
+                self.route_ops(inv, tag, contact, reason);
             } else if a.area().is_none() {
                 let mut h = inv.hit(&self.rules, id);
-                if dist <= v("inner") + unit_radius {
+                if dist <= v("inner") + padding {
                     h.stun = a.effect(Trigger::OnCenterHit).duration_at(inv.key.rank);
                 }
                 h.window.get_or_insert(hit_history::Window::Area {
@@ -625,8 +808,12 @@ impl World {
         p: &mut Shot,
         id: EntityId,
         hits: &mut Vec<Impact>,
-    ) -> bool {
+    ) -> Option<intercept::End> {
+        use intercept::End;
         let f = &self.s.magic.flights[id];
+        if f.cancelled {
+            return Some(End::Cancelled);
+        }
         let inv = f.spell;
         let a = inv.read(&self.rules);
         let t = self.s.tick;
@@ -643,69 +830,76 @@ impl World {
                 .get(target)
                 .filter(|u| u.alive() && u.untargetable <= t && life == u.life)
             else {
-                return false;
+                return Some(End::TargetLost);
             };
             p.dir = (u.pos - p.pos).unit();
             p.left -= p.speed * DT;
             let d = u.pos.distance(p.pos);
+            let end = p.pos.towards(u.pos, p.speed * DT);
+            if let Some(c) = self.barrier_contact(p, id, f, end) {
+                return Some(c.end());
+            }
             if d <= p.speed * DT {
                 let mut h = inv.hit(&self.rules, target);
                 h.projectile = true;
                 h.window.get_or_insert(leg);
-                h.damage = p.damage;
-                h.at = (d / (p.speed * DT) * 1e6).round() as u32;
+                h.damage = if a
+                    .listeners(inv.producer, &[Trigger::OnProjectileHit])
+                    .any(|e| matches!(e.basic_effects.first(), Some(BasicEffect::Mark { .. })))
+                {
+                    0.
+                } else {
+                    p.damage
+                };
                 hits.push(h);
-                return false;
+                return Some(End::Hit);
             }
             p.pos = p.pos + p.dir * (p.speed * DT);
-            return p.left > 0.;
+            return (p.left <= 0.).then_some(End::Expired);
         }
         if returning {
             let owner = &self.s.units[p.owner];
             if !owner.alive() {
-                return false;
+                return Some(End::TargetLost);
             }
             if let Some(max) = a.value("return_max", 1) {
-                p.speed = (p.speed + v("return_accel_estimate") * DT).min(max)
+                p.speed = (p.speed + v("return_accel") * DT).min(max)
             }
             p.dir = (owner.pos - p.pos).unit();
             p.left = (owner.pos - p.pos).len();
         }
         let dist = (p.speed * DT).min(p.left);
         let end = p.pos + p.dir * dist;
-        if let Some(BasicEffect::CreateArea(zone)) = a.action(Trigger::OnProjectileArrival) {
+        let barrier = self.barrier_contact(p, id, f, end);
+        if a.mode(FlightMode::Ground) {
+            if let Some(c) = barrier {
+                return Some(c.end());
+            }
             p.pos = end;
             p.left -= dist;
             if f.arrive_at.map_or(p.left > 1e-8, |until| t < until) {
-                return true;
+                return None;
             }
             let end = if f.arrive_at.is_some() {
                 inv.pos.towards(inv.point, v("range"))
             } else {
                 end
             };
-            let until = if f.burst { t } else { t + ms(zone.duration_ms) };
-            self.s.magic.areas.push(Area {
-                spell: inv,
-                point: end,
-                start: t,
-                until,
-                pulses: None,
-            });
-            self.s.zones.push(Zone {
-                area_cast: Some(inv.cast),
-                center: end,
-                until,
-                radius: v("sight"),
-                owner: inv.owner,
-                kind: ZoneKind::Sight,
-            });
-            return false;
+            self.route_ops(
+                inv,
+                Trigger::OnProjectileArrival,
+                dispatch::Payload::Create {
+                    at: end,
+                    burst: f.burst,
+                },
+                None,
+            );
+            return Some(End::Arrived);
         }
         if a.sight_trail() && due(t, 100) {
             self.s.zones.push(Zone {
                 area_cast: None,
-                center: end,
+                center: barrier.map_or(end, |b| p.pos + (end - p.pos) * b.fraction),
                 until: t + a.effect(Trigger::OnTrail).duration_at(inv.key.rank),
                 radius: a.effect(Trigger::OnTrail).radius(),
                 owner: inv.owner,
@@ -727,6 +921,9 @@ impl World {
                 continue;
             }
             if let Some(at) = contact(p.pos - u.previous, end - u.pos, p.radius + u.radius) {
+                if barrier.is_some_and(|b| at >= b.fraction) {
+                    continue;
+                }
                 let candidate = (at, u.serial, target);
                 if fan {
                     // No allocation or sorting for single-contact fan missiles.
@@ -740,7 +937,7 @@ impl World {
         }
         contacts.sort_by(|a, b| a.partial_cmp(b).unwrap());
         let f = &mut self.s.magic.flights[id];
-        for (time, _, target) in nearest.into_iter().chain(contacts) {
+        for (_, _, target) in nearest.into_iter().chain(contacts) {
             // A fan missile stops at its first body even if a sibling already
             // hit it. Piercing shots remember contacts for this leg only.
             if !fan && !f.contacts.claim(target, self.s.units[target].life) {
@@ -753,7 +950,6 @@ impl World {
                 grant.tag = AttackTag::Shield;
                 grant.shield_ticks = a.effect(Trigger::OnShieldPass).duration_at(inv.key.rank);
                 grant.damage = p.damage;
-                grant.at = (time * 1e6).round() as u32;
                 hits.push(grant);
                 continue;
             }
@@ -770,7 +966,7 @@ impl World {
             if returning && (a.mode(FlightMode::Return) || a.mode(FlightMode::ReturnShield)) {
                 h.damage_type = a.effect(Trigger::OnReturnHit).damage_school().into()
             }
-            if a.effects.iter().any(|e| e.trigger == Trigger::OnMinorHit)
+            if a.effects.iter().any(|e| e.listens(Trigger::OnMinorHit))
                 && (u.kind.minion() || u.monster.is_some_and(|k| !k.epic()))
             {
                 let minor = a.effect(Trigger::OnMinorHit);
@@ -780,29 +976,31 @@ impl World {
             if a.flux() {
                 h.damage = 0.
             }
-            h.at = (time * 1e6).round() as u32;
             hits.push(h);
             if a.follow_contact() {
                 self.follow_contact(inv, target);
-                return false;
+                return Some(End::Hit);
             }
             if fan
                 || a.value("contacts", 1)
                     .is_some_and(|n| f.contacts.count() >= n as usize)
             {
-                return false;
+                return Some(End::Hit);
             }
+        }
+        if let Some(c) = barrier {
+            return Some(c.end());
         }
         p.pos = end;
         p.left -= dist;
         if p.left > 1e-8 {
-            return p.pos.valid();
+            return (!p.pos.valid()).then_some(End::Expired);
         }
         if !returning && (a.mode(FlightMode::Return) || a.mode(FlightMode::ReturnShield)) {
             f.contacts.next_pass();
             f.returning = true;
             p.speed = a.value("return_min", 1).unwrap_or(p.speed);
-            return true;
+            return None;
         }
         if a.follows_last()
             && let Some((target, life)) = f.last
@@ -815,7 +1013,7 @@ impl World {
         {
             self.follow_blade(inv, target);
         }
-        false
+        Some(End::Expired)
     }
 }
 

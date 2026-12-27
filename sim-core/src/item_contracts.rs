@@ -79,7 +79,8 @@ fn header(
     area: bool,
 ) -> bool {
     e.conditions.is_empty()
-        && e.triggers.is_empty()
+        && e.triggers.len() == 1
+        && e.from.is_none()
         && e.valid_header(1)
         && e.duration_by_rank_ms.is_empty()
         && e.timing == when
@@ -105,7 +106,7 @@ fn header(
 }
 
 fn valid_binding(id: u16, e: &EffectDefinition) -> bool {
-    if !e.triggers.is_empty() || !e.conditions.is_empty() {
+    if e.triggers.len() != 1 || !e.conditions.is_empty() || e.from.is_some() {
         return false;
     }
     use BasicEffect::*;
@@ -148,7 +149,12 @@ fn valid_binding(id: u16, e: &EffectDefinition) -> bool {
         header(e, Timing::Periodic, scope, Reapply::Refresh, false, true)
             && e.first_pulse_ms == e.interval_ms
     };
-    match (id, e.trigger, e.target, e.basic_effects.as_slice()) {
+    match (
+        id,
+        e.triggers[0],
+        e.target.clone(),
+        e.basic_effects.as_slice(),
+    ) {
         (2003, OnUse, Owner, _)
         | (BLACK_CLEAVER, OnPhysicalDamage, EnemyHero, _)
         | (2508 | 6653, OnAbilityDamage, HitTarget, _) => {
@@ -160,6 +166,7 @@ fn valid_binding(id: u16, e: &EffectDefinition) -> bool {
             HitTarget,
             [
                 Damage {
+                    policy: None,
                     damage_type: Physical,
                     amount,
                 },
@@ -171,6 +178,7 @@ fn valid_binding(id: u16, e: &EffectDefinition) -> bool {
             Minion,
             [
                 Damage {
+                    policy: None,
                     damage_type: Physical,
                     amount,
                 },
@@ -233,6 +241,7 @@ fn valid_binding(id: u16, e: &EffectDefinition) -> bool {
             AreaEnemies,
             [
                 Damage {
+                    policy: None,
                     damage_type: True,
                     amount,
                 },
@@ -244,6 +253,7 @@ fn valid_binding(id: u16, e: &EffectDefinition) -> bool {
             AreaEnemies,
             [
                 ModifyStat {
+                    scaling: None,
                     stat: Slow,
                     values: v,
                 },
@@ -255,6 +265,7 @@ fn valid_binding(id: u16, e: &EffectDefinition) -> bool {
             Owner,
             [
                 ModifyStat {
+                    scaling: None,
                     stat: MoveSpeed,
                     values: v,
                 },
@@ -279,7 +290,18 @@ fn valid_binding(id: u16, e: &EffectDefinition) -> bool {
                 && time(*ms)
                 && time(*initial_ms)
         }
-        (2055, OnUse, Ground, [PlaceWard(w), Vision { radius }]) => {
+        (
+            2055,
+            OnUse,
+            Ground,
+            [
+                PlaceWard(w),
+                Vision {
+                    radius: Some(radius),
+                    lifetime: None,
+                },
+            ],
+        ) => {
             once(true, false)
                 && positive(w.health)
                 && w.health.fract() == 0.
@@ -289,9 +311,18 @@ fn valid_binding(id: u16, e: &EffectDefinition) -> bool {
                 && interval(w.regen_interval_ms)
                 && positive(*radius)
         }
-        (2420 | 3157, OnUse, Owner, [Control { kind: Stasis }, UseLimit { once: single }]) => {
-            timed(!*single, false) && *single == (id == 2420)
-        }
+        (
+            2420 | 3157,
+            OnUse,
+            Owner,
+            [
+                Control {
+                    policy: None,
+                    kind: Stasis,
+                },
+                UseLimit { once: single },
+            ],
+        ) => timed(!*single, false) && *single == (id == 2420),
         (3036, OnDamage, EnemyHero, [BonusHealthAmp { per_hp, cap }]) => {
             once(false, false) && ratio(*per_hp) && ratio(*cap)
         }
@@ -301,6 +332,7 @@ fn valid_binding(id: u16, e: &EffectDefinition) -> bool {
             Owner,
             [
                 ModifyStat {
+                    scaling: None,
                     stat: FlatMoveSpeed,
                     values: v,
                 },
@@ -312,6 +344,7 @@ fn valid_binding(id: u16, e: &EffectDefinition) -> bool {
             Owner,
             [
                 ModifyStat {
+                    scaling: None,
                     stat: FlatMoveSpeed,
                     values: v,
                 },
@@ -323,6 +356,7 @@ fn valid_binding(id: u16, e: &EffectDefinition) -> bool {
             Owner,
             [
                 ModifyStat {
+                    scaling: None,
                     stat: DamageReduction,
                     values: v,
                 },
@@ -334,6 +368,7 @@ fn valid_binding(id: u16, e: &EffectDefinition) -> bool {
             Owner,
             [
                 ModifyStat {
+                    scaling: None,
                     stat: BaseAttackDamageRatio,
                     values: v,
                 },
@@ -357,6 +392,7 @@ fn valid_binding(id: u16, e: &EffectDefinition) -> bool {
             Owner,
             [
                 Damage {
+                    policy: None,
                     damage_type: Physical,
                     amount,
                 },
@@ -368,6 +404,7 @@ fn valid_binding(id: u16, e: &EffectDefinition) -> bool {
             AreaEnemies,
             [
                 Damage {
+                    policy: None,
                     damage_type: Magic,
                     amount,
                 },
@@ -395,10 +432,12 @@ fn valid_binding(id: u16, e: &EffectDefinition) -> bool {
             Attacker,
             [
                 Damage {
+                    policy: None,
                     damage_type: Magic,
                     amount,
                 },
                 ModifyStat {
+                    scaling: None,
                     stat: HealingReduction,
                     values: v,
                 },
@@ -410,6 +449,7 @@ fn valid_binding(id: u16, e: &EffectDefinition) -> bool {
             AreaEnemies,
             [
                 Damage {
+                    policy: None,
                     damage_type: Physical,
                     amount,
                 },
@@ -422,6 +462,7 @@ fn valid_binding(id: u16, e: &EffectDefinition) -> bool {
             AreaEnemies,
             [
                 Damage {
+                    policy: None,
                     damage_type: Physical,
                     amount,
                 },
@@ -433,6 +474,7 @@ fn valid_binding(id: u16, e: &EffectDefinition) -> bool {
             Owner,
             [
                 ModifyStat {
+                    scaling: None,
                     stat: FlatMoveSpeed,
                     values: v,
                 },
@@ -445,10 +487,14 @@ fn valid_binding(id: u16, e: &EffectDefinition) -> bool {
             Owner,
             [
                 ModifyStat {
+                    scaling: None,
                     stat: MoveSpeed,
                     values: v,
                 },
-                Control { kind: Ghost },
+                Control {
+                    policy: None,
+                    kind: Ghost,
+                },
                 RangedDuration { ms },
             ],
         ) => timed(true, false) && values(v, 2) && time(*ms),
@@ -458,6 +504,7 @@ fn valid_binding(id: u16, e: &EffectDefinition) -> bool {
             EnemyHero,
             [
                 Damage {
+                    policy: None,
                     damage_type: Magic,
                     amount,
                 },
@@ -494,6 +541,7 @@ fn valid_binding(id: u16, e: &EffectDefinition) -> bool {
             EnemyHero,
             [
                 ModifyStat {
+                    scaling: None,
                     stat: Slow,
                     values: v,
                 },
@@ -530,10 +578,12 @@ fn valid_binding(id: u16, e: &EffectDefinition) -> bool {
             Owner,
             [
                 ModifyStat {
+                    scaling: None,
                     stat: MagicResist,
                     values: a,
                 },
                 ModifyStat {
+                    scaling: None,
                     stat: MoveSpeed,
                     values: b,
                 },
@@ -545,10 +595,12 @@ fn valid_binding(id: u16, e: &EffectDefinition) -> bool {
             AreaEnemies,
             [
                 Damage {
+                    policy: None,
                     damage_type: Physical,
                     amount,
                 },
                 ModifyStat {
+                    scaling: None,
                     stat: Slow,
                     values: v,
                 },
@@ -560,6 +612,7 @@ fn valid_binding(id: u16, e: &EffectDefinition) -> bool {
             Owner,
             [
                 ModifyStat {
+                    scaling: None,
                     stat: MoveSpeed,
                     values: v,
                 },
@@ -571,6 +624,7 @@ fn valid_binding(id: u16, e: &EffectDefinition) -> bool {
             AreaEnemies,
             [
                 Damage {
+                    policy: None,
                     damage_type: Magic,
                     amount,
                 },
@@ -615,6 +669,7 @@ fn valid_binding(id: u16, e: &EffectDefinition) -> bool {
             EnemyHero,
             [
                 Damage {
+                    policy: None,
                     damage_type: Physical,
                     amount,
                 },
@@ -704,6 +759,7 @@ fn valid_binding(id: u16, e: &EffectDefinition) -> bool {
             [
                 SmiteUpgrade(c),
                 ModifyStat {
+                    scaling: None,
                     stat: Slow,
                     values: v,
                 },
@@ -723,7 +779,7 @@ fn valid_set(id: u16, effects: &[EffectDefinition], expected: usize) -> bool {
     effects.len() == expected
         && effects.iter().enumerate().all(|(n, e)| {
             !effects[..n].iter().any(|prev| {
-                prev.key == e.key || (prev.trigger, prev.target) == (e.trigger, e.target)
+                prev.key == e.key || (prev.triggers == e.triggers && prev.target == e.target)
             }) && valid_binding(id, e)
         })
 }

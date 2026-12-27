@@ -77,19 +77,232 @@ pub enum Trigger {
     OnSmite,
     OnChargedHit,
     InBrush,
-    // Only used when the plural, ordered form is supplied.
-    Multiple,
-}
-fn plural() -> Trigger {
-    Trigger::Multiple
+    OnProjectileEnd,
+    OnCooldownReady,
+    OnIncomingMagicDamage,
+    BeforeDamage,
+    OnChannelComplete,
+    OnMarkPulse,
+    OnEffectPulse,
+    OnEffectEnd,
+    WhileToggled,
+    OnAreaStart,
+    OnEmpoweredAttack,
+    OnDodge,
+    WhileIdle,
+    OnCounterConsume,
+    OnAreaResolved,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+impl Trigger {
+    pub const COUNT: usize = Trigger::OnAreaResolved as usize + 1;
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub enum Condition {
+    ActiveEffect(String),
+    InactiveEffect(String),
+    HasMark(String),
+    FromSpell(String),
+    MovingTowardLowAlly {
+        below: f64,
+        radius: f64,
+    },
+    NearbyCast {
+        radius: f64,
+        champion_only: bool,
+        includes_caster: bool,
+        exclude: Vec<crate::parameters::Exclusion>,
+    },
+    Enemy,
+    BasicAttack,
+    BeforeOnHit,
+    AfterDamage,
+    CooldownReady,
+    TargetAlive,
+    AbilityActivation,
+    ExactStacks(u16),
+    KilledWith(crate::parameters::AttackSource),
+    Exclude(Vec<crate::parameters::Exclusion>),
+    CrossesHealthThreshold(f64),
+    MinCount {
+        counter: String,
+        stacks: u16,
+    },
     Hero,
     Minion,
     Monster,
     HealthLost,
+    OwnerAlive,
+    RecastWindowActive,
+    CreditWithin {
+        seconds_ref: String,
+    },
+    EndReasonIn(Vec<EndReason>),
+    TargetKinds(Vec<crate::parameters::HitGroup>),
+    AppliedControl {
+        requires_knockup_applied: bool,
+        delay_from_impact_ms: u32,
+        cleanse_knockup_does_not_cancel: bool,
+    },
+    KillingSpell(String),
+    CounterTiming {
+        counts_blocked_attacks: bool,
+        consume_damage: crate::parameters::AttackPhase,
+        consume_heal: crate::parameters::AttackPhase,
+    },
+    PerPhase {
+        phases: Vec<crate::parameters::HitPhase>,
+        once_per_phase: bool,
+        proc_target: crate::parameters::ProcTarget,
+    },
+    Counter(String),
+    CounterReady(String),
+    AttackNumber(u8),
+    Select(crate::parameters::HitSelection),
+    NearbyEnemyChampion,
+    SpellLearned,
+    UnmarkedAtHit(String),
+    AttackPhase(crate::parameters::AttackPhase),
+    InRiver,
+    OutOfCombatWithChampions,
+    InRange,
+    MinChampionsHit(u8),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum EndReason {
+    Recast,
+    Expired,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum InFlight {
+    QueueUntilCreated,
+    Reject,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Lifetime {
+    SourceArea,
+    Impact,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum DurationScope {
+    RecastWindow,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ExtendMode {
+    AtLeast,
+}
+
+/// Existing non-generic action executors. Their event sources still have a
+/// local key and a statically checked output contract.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum NativeHandler {
+    Hawk,
+    Crystal,
+    GuardBurst,
+    Spin,
+    ChargedDash,
+    TargetDash,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Recast {
+    pub window_ms: u32,
+    pub period_ms: u32,
+    pub initial_recasts: u8,
+    pub max_recasts: u8,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum SpeedTerm {
+    OwnerMoveSpeed,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DashSpeed {
+    pub base: f64,
+    pub add: Option<SpeedTerm>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum LaunchOrigin {
+    OwnerAtLaunch,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Retry {
+    EachTick,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Acquire {
+    pub delay_ms: u32,
+    pub fallback_ms: u32,
+    pub recent_attack_ms: u32,
+    pub retry: Retry,
+    pub deadline_ms: u32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MinionBonus {
+    pub fraction: f64,
+    pub multiplier: f64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum CandidateSet {
+    VisibleEnemies,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Priority {
+    CharmedByOwner,
+    Hero,
+    MinionBelowBaseHit,
+    Other,
+    RecentAttack,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum TieBreak {
+    Distance,
+    SpawnSerial,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Allocation {
+    FillInOrder,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SelectionPlan {
+    pub candidates: CandidateSet,
+    pub priority: Vec<Priority>,
+    pub base_hit_ref: String,
+    pub tie_break: [TieBreak; 2],
+    pub allocation: Allocation,
+    pub radius: f64,
+    #[serde(default)]
+    pub priority_radius: Option<f64>,
+    #[serde(default)]
+    pub priority_groups: Vec<Priority>,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum InterceptPass {
+    #[default]
+    Never,
+    Outbound,
+    Returning,
+    Both,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -99,7 +312,7 @@ pub enum Trajectory {
     Homing,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub enum FlightMode {
     #[default]
     Direct,
@@ -107,23 +320,67 @@ pub enum FlightMode {
     Fan,
     Return,
     ReturnShield,
+    Piercing(Box<crate::parameters::Piercing>),
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub enum Selection {
     #[default]
     Collision,
-    Nearby,
+    Priority(Box<SelectionPlan>),
     MarkedFirst,
+    CastTarget,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+// A priority selection is an object in JSON. The binary pack keeps an
+// explicit enum tag and never uses serde's untagged/deserialize_any path.
+fn read_selection<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Selection, D::Error> {
+    if !d.is_human_readable() {
+        return Selection::deserialize(d);
+    }
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Input {
+        Name(String),
+        Plan(Box<SelectionPlan>),
+    }
+    match Input::deserialize(d)? {
+        Input::Plan(p) => Ok(Selection::Priority(p)),
+        Input::Name(s) if s == "CastTarget" => Ok(Selection::CastTarget),
+        Input::Name(s) if s == "Collision" => Ok(Selection::Collision),
+        Input::Name(s) if s == "MarkedFirst" => Ok(Selection::MarkedFirst),
+        _ => Err(serde::de::Error::custom("unknown projectile selection")),
+    }
+}
+fn write_selection<S: serde::Serializer>(v: &Selection, s: S) -> Result<S::Ok, S::Error> {
+    if s.is_human_readable()
+        && let Selection::Priority(p) = v
+    {
+        return p.serialize(s);
+    }
+    v.serialize(s)
+}
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ProjectileSpec {
+    #[serde(default)]
+    pub interception: InterceptPass,
+    pub range: Option<f64>,
+    pub speed: Option<f64>,
+    pub origin: Option<LaunchOrigin>,
+    pub count: Option<u8>,
+    pub max_per_target: Option<u8>,
+    pub acquire: Option<Acquire>,
+    pub repeat_multiplier: Option<f64>,
+    pub minion_below_hp: Option<MinionBonus>,
     pub trajectory: Trajectory,
     #[serde(default)]
     pub mode: FlightMode,
-    #[serde(default)]
+    #[serde(
+        default,
+        deserialize_with = "read_selection",
+        serialize_with = "write_selection"
+    )]
     pub selection: Selection,
     #[serde(default)]
     pub once_per_cast: bool,
@@ -136,12 +393,14 @@ pub struct ProjectileSpec {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Destination {
     CastPoint,
+    CastDirection,
     LastChampion,
     HitTarget,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub enum Shape {
     Circle,
+    Cone,
     Ring {
         inner_radius: f64,
         delay_ms: u32,
@@ -155,14 +414,17 @@ pub enum DelayFrom {
     Release,
     CastStart,
 }
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Recipient {
+    #[serde(rename = "ref")]
+    Ref(String),
     Owner,
     HitTarget,
     EnemyHero,
     AreaEnemies,
     Ground,
     AllyHero,
+    AlliedHeroes,
     Attacker,
     Minion,
     Monster,
@@ -182,6 +444,8 @@ pub enum Scope {
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Reapply {
+    AddStack,
+    Ignore,
     AddStackAndRefresh,
     ExtendDuration,
     Refresh,
@@ -196,13 +460,12 @@ pub struct Stacking {
     pub on_reapply: Reapply,
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct EffectDefinition {
     pub key: String,
-    #[serde(default = "plural")]
-    pub trigger: Trigger,
-    #[serde(default)]
+    pub from: Option<String>,
+    pub area_query: Option<crate::parameters::AreaQuery>,
     pub triggers: Vec<Trigger>,
     #[serde(default)]
     pub conditions: Vec<Condition>,
@@ -225,14 +488,119 @@ pub struct EffectDefinition {
     pub basic_effects: Vec<BasicEffect>,
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub enum BasicEffect {
+    RestartCooldown {
+        starts_if_health_damage: bool,
+    },
+    StealMovementSpeed {
+        source_effect: String,
+        use_raw_speed_lost: bool,
+        snapshot_on_hit: bool,
+    },
+    EnableEffect {
+        effect: String,
+    },
+    Mark {
+        name: String,
+    },
+    MaintainMark {
+        name: String,
+        #[serde(default)]
+        apply_if_missing: bool,
+    },
+    Toggle {
+        mana_per_second: f64,
+        stop_when_unaffordable: bool,
+    },
+    ReduceDamage {
+        damage_type: School,
+        amount: Formula,
+        max_damage_fraction: f64,
+        pre_mitigation: bool,
+    },
+    ReturnEffect {
+        effect: String,
+        once_per_cast: bool,
+        interceptable: bool,
+    },
+    SpendHealth {
+        max_hp: f64,
+        reduction_if_effect: String,
+        reduction_by_rank: Vec<f64>,
+        minimum_cast_health_fraction: f64,
+        minimum_remaining_health: f64,
+    },
+    CopyEffect {
+        spell: String,
+        effect: String,
+        duration_ms: u32,
+        eligible_from: String,
+    },
+    RestoreMissingMana {
+        missing_mana_by_rank: Vec<f64>,
+        vs_champion_multiplier: f64,
+    },
+    StackScaledManaCost {
+        counter: String,
+        cost_by_stack: Vec<f64>,
+        replaces_base_cost: bool,
+    },
+    UpdateCounter(crate::parameters::CounterChange),
+    Aura {
+        radius: f64,
+        radius_per_bonus_size_percent: f64,
+        interval_ms: u32,
+        duration_ms: u32,
+    },
+    ModifyCooldown {
+        spell: String,
+        multiplier: f64,
+    },
+    Displace(crate::parameters::Displacement),
+    ActionLock {
+        actions: Vec<crate::parameters::Action>,
+        until: crate::parameters::End,
+        post_hit_ms: u32,
+    },
+    RemoveShields {
+        damage_mitigating_only: bool,
+        before_damage: bool,
+        ignores_spell_shield: bool,
+    },
+    RampMultiplier {
+        ramp_ms: u32,
+        min: f64,
+        max: f64,
+        affects: Vec<String>,
+    },
+    Channel {},
+    UseAttackWindup {
+        multiplier: f64,
+    },
+    DetonateMark {
+        at_expiration: bool,
+        at_stacks: u16,
+        delay_for_spell: String,
+        delay_until: crate::parameters::End,
+        expiration_still_detonates: bool,
+    },
     SendProjectile(ProjectileSpec),
     CreateArea(AreaDefinition),
-    EndArea {},
+    EndArea {
+        if_in_flight: InFlight,
+    },
+    NativeAction {
+        handler: NativeHandler,
+    },
+    GrantRecast {
+        amount: u8,
+    },
     QueryArea {
         shape: Shape,
+        travel: Option<crate::parameters::Travel>,
+        #[serde(default)]
         delay_ms: u32,
         #[serde(default)]
         delay_from: DelayFrom,
@@ -248,10 +616,14 @@ pub enum BasicEffect {
         multiplier_per_step: f64,
     },
     Dash {
+        permissions: Option<crate::parameters::DashPermissions>,
+        range: Option<f64>,
+        speed: Option<DashSpeed>,
         destination: Destination,
     },
     Blink {},
     EmpowerAttack {
+        permissions: Option<crate::parameters::AttackPermissions>,
         reset_attack: bool,
         #[serde(default)]
         cone: bool,
@@ -351,10 +723,12 @@ pub enum BasicEffect {
     CampReward(CampReward),
     SmiteUpgrade(SmiteUpgrade),
     Damage {
+        policy: Option<Box<crate::parameters::DamagePolicy>>,
         damage_type: School,
         amount: Formula,
     },
     Heal {
+        policy: Option<Box<crate::parameters::HealPolicy>>,
         #[serde(deserialize_with = "read_amount")]
         amount: Formula,
     },
@@ -370,7 +744,8 @@ pub enum BasicEffect {
         max: u8,
     },
     Vision {
-        radius: f64,
+        lifetime: Option<Lifetime>,
+        radius: Option<f64>,
     },
     AmplifySlow {
         multiplier: f64,
@@ -385,11 +760,15 @@ pub enum BasicEffect {
     },
     CooldownRefund {
         #[serde(default)]
+        once_per_cast: bool,
+        #[serde(default)]
         flat_ms: u32,
         #[serde(default)]
         fraction: f64,
     },
     ExtendDuration {
+        scope: Option<DurationScope>,
+        mode: Option<ExtendMode>,
         ms: u32,
     },
     ConvertDamage {
@@ -406,19 +785,77 @@ pub enum BasicEffect {
         radius: f64,
     },
     Control {
+        policy: Option<crate::parameters::ControlPolicy>,
         kind: ControlKind,
     },
     ModifyStat {
+        scaling: Option<Box<crate::parameters::Scaling>>,
         stat: StatChange,
         values: Vec<f64>,
     },
     ApplyMaxStacks {
         effect_ref: String,
     },
+    RestoreManaByLevel {
+        by_level: Vec<f64>,
+    },
+    LethalIndicator {
+        damage_ref: String,
+        compares: crate::parameters::CompareWith,
+        ignores_shields_and_invulnerability: bool,
+        indicator_only: bool,
+    },
+    RefundOtherCooldowns {
+        flat_ms: u32,
+        exclude_spell: String,
+    },
+    QuerySequence {
+        count: u8,
+        /// Deadlines are offsets from the triggering event, including the window end.
+        first_pulse_ms: u32,
+        interval_ms: u32,
+        window_ms: u32,
+        cone_radius: f64,
+        cone_angle: f64,
+        close_radius: f64,
+        direction: crate::parameters::AimDirection,
+    },
+    SetExclusiveMark {
+        name: String,
+        max_targets_per_caster: u8,
+        replace_previous: bool,
+    },
+    ExtendByCastTime {
+        effects: Vec<crate::parameters::EffectRef>,
+    },
+    PreventDamage {
+        source: crate::parameters::DamageSource,
+        min_source_distance: f64,
+        check_at_damage_time: bool,
+        include_indirect_sources: bool,
+    },
+    RandomCatch {
+        idle_ms: u32,
+        average_interval_ms: u32,
+        rare_probability: f64,
+        rewards: crate::parameters::Rewards,
+        ability_power_duration_ms: u32,
+    },
+    IssueAttackOrder {},
+    Dodge {
+        sources: Vec<crate::parameters::DodgeSource>,
+    },
+    EndEffect {
+        enable_after_ms: u32,
+        auto_at_expiration: bool,
+        mana_cost: f64,
+        manual_counts_as_ability_activation: bool,
+    },
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 pub enum ControlKind {
+    InterruptChannel,
     KnockDown,
     RevealDuringDash,
     Root,
@@ -433,6 +870,7 @@ pub enum ControlKind {
     CleanseSlow,
     ControlImmunity,
     Stasis,
+    UncancellableWindup,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
@@ -443,6 +881,16 @@ pub enum ShieldKind {
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 pub enum StatChange {
+    Size,
+    Armor,
+    AttackSpeedReduction,
+    MagicDamageReduction,
+    LifeSteal,
+    BonusHealth,
+    FlatArmor,
+    FlatMagicResistance,
+    AttackRange,
+    RangeBonus,
     AbilityPower,
     ArmorReduction,
     AttackDamageBonus,
@@ -464,6 +912,7 @@ pub enum StatChange {
     BonusResistRatio,
     FlatReduction,
     ReductionLimit,
+    CastRange,
 }
 
 #[derive(Debug, Copy, Clone, Serialize, Deserialize)]
@@ -532,6 +981,12 @@ fn one() -> f64 {
 /// health at the corresponding contact. Store the evaluated number for a DoT.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct Inputs {
+    pub armor: f64,
+    pub bonus_mr: f64,
+    pub max_mana: f64,
+    pub pre_mitigation_magic: f64,
+    pub minion: bool,
+    pub counter: u32,
     pub rank: u8,
     pub level: u8,
     pub missing_hp: f64,
@@ -550,9 +1005,23 @@ pub struct Inputs {
     pub stacks: u8,
 }
 
-#[derive(Debug, Default, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Formula {
+    #[serde(default)]
+    pub armor: f64,
+    #[serde(default)]
+    pub bonus_mr: f64,
+    #[serde(default)]
+    pub max_mana: f64,
+    #[serde(default)]
+    pub pre_mitigation_magic: f64,
+    #[serde(default)]
+    pub target_max_hp_ap: f64,
+    pub minion_multiplier: Option<f64>,
+    pub counter: Option<String>,
+    #[serde(default)]
+    pub flat_per_stack: f64,
     #[serde(default)]
     pub ap_by_rank: Vec<f64>,
     #[serde(default)]
@@ -677,6 +1146,14 @@ impl Formula {
                 && self.monster_cap.is_none()
                 || has(Monster))
             && self.per_stack == has(Stacks)
+            && self.armor == 0.
+            && self.max_mana == 0.
+            && self.bonus_mr == 0.
+            && self.pre_mitigation_magic == 0.
+            && self.target_max_hp_ap == 0.
+            && self.minion_multiplier.is_none()
+            && self.counter.is_none()
+            && self.flat_per_stack == 0.
     }
 
     // Flurry splits weapon damage across arrows. Only a total-AD ratio is used.
@@ -728,9 +1205,19 @@ impl Formula {
                 self.bonus_armor,
                 self.owner_max_hp,
                 self.bonus_hp,
+                self.armor,
+                self.max_mana,
+                self.bonus_mr,
+                self.pre_mitigation_magic,
+                self.target_max_hp_ap,
+                self.flat_per_stack,
             ]
             .into_iter()
             .all(|n| n.is_finite() && n >= 0.)
+            && self
+                .minion_multiplier
+                .is_none_or(|n| n.is_finite() && n >= 0.)
+            && (self.flat_per_stack > 0.) == self.counter.is_some()
             && [self.monster_cap, self.non_hero_cap]
                 .into_iter()
                 .flatten()
@@ -745,7 +1232,12 @@ impl Formula {
                 || self.target_max_hp > 0.
                 || self.owner_max_hp > 0.
                 || self.damage_dealt > 0.
-                || self.bonus_hp > 0.)
+                || self.bonus_hp > 0.
+                || self.armor > 0.
+                || self.max_mana > 0.
+                || self.bonus_mr > 0.
+                || self.pre_mitigation_magic > 0.
+                || self.target_max_hp_ap > 0.)
     }
     pub fn eval(&self, ctx: Inputs) -> f64 {
         let mut result = value(&self.by_rank, ctx.rank)
@@ -753,11 +1245,17 @@ impl Formula {
             + self.attack_ratio(ctx.rank) * ctx.ad
             + self.base_ad * ctx.base_ad
             + self.bonus_armor * ctx.bonus_armor
+            + self.armor * ctx.armor
+            + self.bonus_mr * ctx.bonus_mr
+            + self.max_mana * ctx.max_mana
+            + self.flat_per_stack * f64::from(ctx.counter)
+            + self.pre_mitigation_magic * ctx.pre_mitigation_magic
             + self.bonus_ad * ctx.bonus_ad
             + (self.ap + value(&self.ap_by_rank, ctx.rank)) * ctx.ap
             + (self.target_max_hp
                 + value(&self.max_hp_by_rank, ctx.rank)
-                + self.hp_per_bonus_ad * ctx.bonus_ad)
+                + self.hp_per_bonus_ad * ctx.bonus_ad
+                + self.target_max_hp_ap * ctx.ap)
                 * ctx.max_hp
             + value(&self.missing_hp_by_rank, ctx.rank) * ctx.missing_hp
             + self.bonus_hp * ctx.bonus_hp
@@ -767,6 +1265,9 @@ impl Formula {
             .min(self.missing_hp_cap.unwrap_or(f64::INFINITY));
         if self.per_stack {
             result *= f64::from(ctx.stacks);
+        }
+        if ctx.minion {
+            result *= self.minion_multiplier.unwrap_or(1.)
         }
         if ctx.monster {
             result = result * self.monster_multiplier
@@ -790,9 +1291,11 @@ pub enum Overlap {
     Independent,
     OldestPerCaster,
 }
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct AreaDefinition {
+    #[serde(default)]
+    pub delay_ms: u32,
     pub shape: Shape,
     pub radius: f64,
     pub duration_ms: u32,
@@ -831,8 +1334,17 @@ impl EffectDefinition {
             ms(self.duration_by_rank_ms[usize::from(rank.saturating_sub(1))])
         }
     }
+    // A counter can be consumed immediately before a heal or damage op.
+    // Keep the declared order; scalar accessors read the actual payload.
+    fn payload(&self) -> &BasicEffect {
+        match self.basic_effects.as_slice() {
+            [BasicEffect::UpdateCounter(_), effect, ..] => effect,
+            [first, ..] => first,
+            [] => unreachable!("validated binding"),
+        }
+    }
     pub fn damage_school(&self) -> School {
-        match &self.basic_effects[0] {
+        match self.payload() {
             BasicEffect::Damage { damage_type, .. }
             | BasicEffect::ConvertDamage { damage_type } => *damage_type,
             _ => unreachable!("validated damage"),
@@ -842,15 +1354,59 @@ impl EffectDefinition {
         self.stacking.expect("validated stacking").max
     }
     pub fn amount(&self) -> &Formula {
-        match &self.basic_effects[0] {
+        match self.payload() {
             BasicEffect::Damage { amount, .. }
-            | BasicEffect::Heal { amount }
+            | BasicEffect::Heal { amount, .. }
             | BasicEffect::Shield { amount, .. } => amount,
             _ => unreachable!("validated formula"),
         }
     }
-    pub fn damage(&self, ctx: Inputs) -> f64 {
-        self.amount().eval(ctx)
+    /// Sparse champion-level tables select a tier, independently of spell rank.
+    pub fn damage(&self, mut ctx: Inputs) -> f64 {
+        let levels = match self.payload() {
+            BasicEffect::Damage {
+                policy: Some(p), ..
+            } => &p.levels,
+            BasicEffect::Heal {
+                policy: Some(p), ..
+            } => {
+                if self.target == Recipient::Owner {
+                    ctx.max_hp = ctx.owner_max_hp;
+                }
+                &p.levels
+            }
+            _ => return self.amount().eval(ctx),
+        };
+        if !levels.is_empty() {
+            ctx.rank = levels.partition_point(|&level| level <= ctx.level).max(1) as u8;
+        }
+        let mut value = self.amount().eval(ctx);
+        if let BasicEffect::Damage {
+            policy: Some(p), ..
+        } = self.payload()
+        {
+            if let Some(ratio) = p.target_max_hp_per_stack {
+                value += ctx.max_hp * f64::from(ctx.counter) * ratio;
+            }
+            if let Some(ratio) = p.target_current_hp {
+                value += (ctx.max_hp - ctx.missing_hp).max(0.) * ratio;
+            }
+            if let Some((per_stack, cap)) = p.multiplier_per_stack.zip(p.max_multiplier) {
+                value *= (1. + per_stack * f64::from(ctx.counter)).min(cap);
+            }
+            if ctx.minion && !p.minion_multiplier_by_level.is_empty() {
+                value *= self::value(&p.minion_multiplier_by_level, ctx.level);
+            }
+            if let Some(caps) = &p.damage_cap_by_target_kind {
+                if ctx.monster {
+                    value = value.min(caps.monster)
+                }
+                if ctx.minion {
+                    value = value.min(caps.minion)
+                }
+            }
+        }
+        value
     }
     pub fn stat(&self, index: u8) -> f64 {
         let BasicEffect::ModifyStat { values, .. } = &self.basic_effects[0] else {
@@ -862,9 +1418,9 @@ impl EffectDefinition {
         self.basic_effects
             .iter()
             .find_map(|op| match op {
-                BasicEffect::ModifyStat { stat: k, values } if *k == stat => {
-                    Some(value(values, index))
-                }
+                BasicEffect::ModifyStat {
+                    stat: k, values, ..
+                } if *k == stat => Some(value(values, index)),
                 _ => None,
             })
             .expect("validated stat")
@@ -874,7 +1430,11 @@ impl EffectDefinition {
     }
     pub fn radius(&self) -> f64 {
         match self.basic_effects[0] {
-            BasicEffect::Vision { radius } | BasicEffect::RefreshMark { radius } => radius,
+            BasicEffect::Vision {
+                radius: Some(radius),
+                ..
+            }
+            | BasicEffect::RefreshMark { radius } => radius,
             _ => unreachable!("validated radius"),
         }
     }
@@ -913,7 +1473,7 @@ impl EffectDefinition {
         self.basic_effects
             .iter()
             .find_map(|op| match op {
-                BasicEffect::ExtendDuration { ms: amount } => Some(ms(*amount)),
+                BasicEffect::ExtendDuration { ms: amount, .. } => Some(ms(*amount)),
                 _ => None,
             })
             .expect("validated extension")
@@ -982,13 +1542,24 @@ impl EffectDefinition {
         use Timing::*;
         use Trigger::*;
         match (
-            self.trigger,
-            self.target,
+            self.triggers[0],
+            self.target.clone(),
             self.timing,
             self.stacking,
             self.basic_effects.as_slice(),
         ) {
-            (OnUse, Owner, Periodic, Some(p), [Heal { amount }]) => {
+            (
+                OnUse,
+                Owner,
+                Periodic,
+                Some(p),
+                [
+                    Heal {
+                        amount,
+                        policy: None,
+                    },
+                ],
+            ) => {
                 p.scope == Scope::Target
                     && p.on_reapply == Reapply::ExtendDuration
                     && p.max == 1
@@ -1003,6 +1574,7 @@ impl EffectDefinition {
                 Some(p),
                 [
                     ModifyStat {
+                        scaling: None,
                         stat: StatChange::ArmorReduction,
                         values,
                     },
@@ -1022,6 +1594,7 @@ impl EffectDefinition {
                 Some(p),
                 [
                     Damage {
+                        policy: None,
                         damage_type: School::Magic,
                         amount,
                     },

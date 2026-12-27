@@ -129,7 +129,7 @@ impl World {
         let rule = item
             .effects
             .iter()
-            .find(|e| e.trigger == OnUse)
+            .find(|e| e.listens(OnUse))
             .ok_or(Reject::Unavailable)?;
         if h.gear.active_until(number) > t {
             return Err(Reject::Cooldown);
@@ -161,7 +161,11 @@ impl World {
                 ward.max_hp = ward.hp;
                 ward.owner = Some(id);
                 ward.radius = 1.;
-                let BasicEffect::Vision { radius } = rule.basic_effects[1] else {
+                let BasicEffect::Vision {
+                    radius: Some(radius),
+                    ..
+                } = rule.basic_effects[1]
+                else {
                     unreachable!()
                 };
                 ward.sight = radius;
@@ -201,6 +205,7 @@ impl World {
                 u.ghost = u.ghost.max(end);
             }
             BasicEffect::Control {
+                policy: None,
                 kind: ControlKind::Stasis,
             } => {
                 let BasicEffect::UseLimit { once } = rule.basic_effects[1] else {
@@ -266,6 +271,7 @@ impl World {
                     h.tag = AttackTag::Proc;
                     self.s.magic.immediate.push(h);
                     if let Some(BasicEffect::ModifyStat {
+                        scaling: None,
                         stat: StatChange::Slow,
                         values,
                     }) = rule.basic_effects.get(1)
@@ -385,7 +391,7 @@ impl World {
                 let rule = self.rules.items[&id].effect(OnHitReceived);
                 let mut thorn =
                     Impact::spell(h.target, h.owner, g.thorns, rule.damage_school().into());
-                thorn.at = h.at;
+                thorn.reflected = true;
                 thorn.tag = AttackTag::Proc;
                 bonus.push(thorn);
             }

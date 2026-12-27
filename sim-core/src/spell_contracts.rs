@@ -23,6 +23,7 @@ enum Op {
     Refund,
     RefundPercent,
     Extension,
+    GrantRecast,
     Convert,
     Mana,
     ManaRatio,
@@ -42,13 +43,21 @@ fn op_kind(op: &BasicEffect, ranks: usize, def: &EffectDefinition) -> Option<Op>
     use BasicEffect::*;
     let k = match op {
         Damage {
+            policy: None,
             damage_type,
             amount,
         } if amount.valid(ranks) => Op::Damage(*damage_type),
-        Heal { amount } if amount.valid(ranks) => Op::Heal,
+        Heal {
+            policy: None,
+            amount,
+        } if amount.valid(ranks) => Op::Heal,
         Shield { kind, amount } if amount.valid(ranks) => Op::Shield(*kind),
-        ModifyStat { stat, values } => {
-            let size = if def.trigger == Trigger::OnHit && *stat == StatChange::Slow {
+        ModifyStat {
+            scaling: None,
+            stat,
+            values,
+        } => {
+            let size = if def.triggers[0] == Trigger::OnHit && *stat == StatChange::Slow {
                 2
             } else {
                 ranks
@@ -72,14 +81,24 @@ fn op_kind(op: &BasicEffect, ranks: usize, def: &EffectDefinition) -> Option<Op>
             }
             Op::Stat(*stat)
         }
-        Control { kind } => Op::Control(*kind),
-        Vision { radius } if positive(*radius) => Op::Sight,
+        Control { policy: None, kind } => Op::Control(*kind),
+        Vision {
+            radius: Some(radius),
+            lifetime,
+        } if positive(*radius)
+            && *lifetime
+                == def
+                    .listens(Trigger::OnAreaStart)
+                    .then_some(Lifetime::SourceArea) =>
+        {
+            Op::Sight
+        }
         Counter {} => Op::Counter,
         GainStacks {
             amount,
             large_amount,
         } if *amount > 0
-            && large_amount.is_none_or(|v| v > 0 && def.trigger == Trigger::OnKill) =>
+            && large_amount.is_none_or(|v| v > 0 && def.triggers[0] == Trigger::OnKill) =>
         {
             Op::Grant
         }
@@ -98,14 +117,23 @@ fn op_kind(op: &BasicEffect, ranks: usize, def: &EffectDefinition) -> Option<Op>
         }
         GainResists { limit, per_stack } if *limit > 0 && positive(*per_stack) => Op::Resists,
         CooldownRefund {
+            once_per_cast: false,
             flat_ms: 0,
             fraction: n,
         } if fraction(*n) => Op::RefundPercent,
         CooldownRefund {
+            once_per_cast: false,
             flat_ms,
             fraction: 0.0,
         } if *flat_ms > 0 => Op::Refund,
-        ExtendDuration { ms } if *ms > 0 => Op::Extension,
+        ExtendDuration { ms, scope, mode }
+            if (1..=MAX_MS).contains(ms)
+                && scope.is_some() == mode.is_some()
+                && scope.is_some() == def.conditions.contains(&Condition::RecastWindowActive) =>
+        {
+            Op::Extension
+        }
+        GrantRecast { amount } if *amount > 0 => Op::GrantRecast,
         ConvertDamage {
             damage_type: School::True,
         } => Op::Convert,
@@ -176,9 +204,12 @@ fn matches_rule(e: &EffectDefinition, ranks: usize, expected: &[Op], champ: &str
             }
             match op {
                 BasicEffect::Damage { amount, .. }
-                | BasicEffect::Heal { amount }
+                | BasicEffect::Heal {
+                    policy: None,
+                    amount,
+                }
                 | BasicEffect::Shield { amount, .. } => {
-                    formula_inputs(amount, e.trigger, kind, champ)
+                    formula_inputs(amount, e.triggers[0], kind, champ)
                 }
                 _ => true,
             }
@@ -215,7 +246,23 @@ fn valid_route(a: &Ability, champ: &str, slot: usize) -> bool {
     use Aim::*;
     use Route::*;
     let d = a.route();
-    if matches!(a.target, Enemy | Ally | Any) == a.target_kinds.is_empty() {
+    let native = match (champ, slot) {
+        ("ashe", 3) => Some(NativeHandler::Hawk),
+        ("ashe", 4) => Some(NativeHandler::Crystal),
+        ("vi", 1) => Some(NativeHandler::ChargedDash),
+        ("vi", 4) => Some(NativeHandler::TargetDash),
+        ("leona", 2) => Some(NativeHandler::GuardBurst),
+        ("darius", 1) => Some(NativeHandler::Spin),
+        _ => None,
+    };
+    let handler = a
+        .effects
+        .iter()
+        .find_map(|e| match e.basic_effects.first() {
+            Some(BasicEffect::NativeAction { handler }) => Some(*handler),
+            _ => None,
+        });
+    if handler != native || !a.valid_plan() {
         return false;
     }
     let required = match (champ, slot) {
@@ -223,19 +270,21 @@ fn valid_route(a: &Ability, champ: &str, slot: usize) -> bool {
         ("ashe", 1)
         | ("garen", 1..=3)
         | ("masteryi", 2..=4)
-        | ("ahri" | "leona", 2)
+        | ("leona", 2)
         | ("darius", 1)
         | ("morgana", 4) => Some((Custom, SelfCast)),
-        ("ashe", 3) | ("ahri", 4) => Some((Custom, Ground)),
+        ("ashe", 3) => Some((Custom, Ground)),
         ("ashe", 4) | ("darius", 3) | ("vi", 1) => Some((Custom, Direction)),
         ("garen" | "darius" | "vi", 4) | ("masteryi", 1) => Some((Custom, Enemy)),
         ("leona", 1) | ("darius", 2) | ("vi", 3) => Some((Empower, SelfCast)),
         ("ezreal", 2) => Some((Projectile, Direction)),
         ("morgana", 2) | ("veigar", 3) => Some((Instant, Ground)),
+        (_, 2) if a.acquires_targets() => Some((Custom, SelfCast)),
+        (_, 4) if a.recast.is_some() => Some((Custom, Ground)),
         _ => None,
     };
     if let Some(route) = required {
-        if route != (d, a.target) {
+        if route != (d, a.aim()) {
             return false;
         }
     } else {
@@ -246,7 +295,7 @@ fn valid_route(a: &Ability, champ: &str, slot: usize) -> bool {
             Barrier => Ally,
             Custom | Empower | Instant => return false,
         };
-        if aim != a.target {
+        if aim != a.aim() {
             return false;
         }
     }
@@ -260,14 +309,23 @@ fn valid_route(a: &Ability, champ: &str, slot: usize) -> bool {
     // champion-specific branch and no event may launch the same action twice.
     let mut seen = Vec::new();
     for e in a.effects.iter().filter(|e| e.is_action()) {
-        if e.timing != Timing::Once || e.basic_effects.len() != 1 || seen.contains(&e.trigger) {
+        let entry = if e.listens(Trigger::OnRelease) {
+            Trigger::OnRelease
+        } else {
+            e.triggers[0]
+        };
+        if e.timing != Timing::Once || e.basic_effects.len() != 1 || seen.contains(&entry) {
             return false;
         }
-        seen.push(e.trigger);
+        seen.push(entry);
         use BasicEffect as B;
         use Recipient as R;
         use Trigger as T;
-        let valid = match (&e.basic_effects[0], e.trigger, e.target) {
+        let valid = match (&e.basic_effects[0], entry, &e.target) {
+            (B::NativeAction { .. }, T::OnRelease, R::Owner) => native.is_some(),
+            (B::SendProjectile(p), T::OnRelease, R::Owner) if p.acquire.is_some() => {
+                d == Custom && slot == 2 && matches!(p.selection, Selection::Priority(_))
+            }
             (B::SendProjectile(p), T::OnRelease, R::Owner) => {
                 p.trajectory == Trajectory::Linear
                     && p.selection == Selection::Collision
@@ -280,10 +338,10 @@ fn valid_route(a: &Ability, champ: &str, slot: usize) -> bool {
             (B::SendProjectile(p), T::OnArrival, R::Owner) => {
                 p.trajectory == Trajectory::Homing
                     && matches!(
-                        (d, p.selection),
-                        (Blink, Selection::MarkedFirst) | (Custom, Selection::Nearby)
+                        (d, &p.selection),
+                        (Blink, Selection::MarkedFirst) | (Custom, Selection::Priority(_))
                     )
-                    && (d == Blink || (champ, slot) == ("ahri", 4))
+                    && (d == Blink || a.recast.is_some())
                     && p.mode == FlightMode::Direct
                     && !p.on_hit
                     && !p.once_per_cast
@@ -291,17 +349,19 @@ fn valid_route(a: &Ability, champ: &str, slot: usize) -> bool {
             }
             (B::CreateArea(_), T::OnProjectileArrival, R::Ground) => field,
             (B::CreateArea(_), T::OnRelease, R::Ground) => d == Instant,
-            (B::EndArea {}, T::OnRecast, R::Ground) => field,
+            (B::EndArea { .. }, T::OnRecast, R::Ref(_)) => field,
             (
                 B::Dash {
                     destination: Destination::CastPoint,
+                    ..
                 },
                 T::OnRelease,
                 R::Owner,
-            ) => (champ, slot) == ("ahri", 4),
+            ) => a.recast.is_some(),
             (
                 B::Dash {
                     destination: Destination::HitTarget,
+                    ..
                 },
                 T::OnProjectileHit,
                 R::Owner,
@@ -316,6 +376,7 @@ fn valid_route(a: &Ability, champ: &str, slot: usize) -> bool {
             (
                 B::Dash {
                     destination: Destination::LastChampion,
+                    ..
                 },
                 T::OnLastChampionHit,
                 R::Owner,
@@ -325,6 +386,7 @@ fn valid_route(a: &Ability, champ: &str, slot: usize) -> bool {
             (B::EmpowerAttack { .. }, T::OnRelease, R::Owner) => d == Empower,
             (
                 B::QueryArea {
+                    travel: None,
                     shape: Shape::Circle,
                     delay_ms,
                     delay_from: DelayFrom::Release,
@@ -334,6 +396,7 @@ fn valid_route(a: &Ability, champ: &str, slot: usize) -> bool {
             ) => d == Circle && !a.cast_query() && *delay_ms <= MAX_MS,
             (
                 B::QueryArea {
+                    travel: None,
                     shape: Shape::Circle,
                     delay_ms,
                     delay_from: DelayFrom::CastStart,
@@ -347,7 +410,7 @@ fn valid_route(a: &Ability, champ: &str, slot: usize) -> bool {
             return false;
         }
     }
-    let homing = d == Blink || (champ, slot) == ("ahri", 4);
+    let homing = d == Blink || a.recast.is_some();
     (!homing || seen.contains(&Trigger::OnArrival) && seen.contains(&Trigger::OnRelease))
         && (a.follows_last() == ((champ, slot) == ("leona", 3)))
         && a.flux() == flux
@@ -373,8 +436,7 @@ fn valid_parameters(a: &Ability, champ: &str, slot: usize, ranks: usize) -> bool
             "origin",
             "origin_width",
         ],
-        Projectile if a.projectile().is_some_and(|p| p.travel_ms.is_some()) => &["range", "sight"],
-        Projectile if a.area().is_some() => &["range", "speed", "sight"],
+        Projectile if a.area().is_some() => &[],
         Projectile | Return | Blink => &["range", "speed", "radius"],
         Instant | Barrier => &["range"],
         Circle if a.cast_query() => &["range", "radius"],
@@ -384,9 +446,9 @@ fn valid_parameters(a: &Ability, champ: &str, slot: usize, ranks: usize) -> bool
     };
     let special: &[&str] = match d {
         Projectile if a.follow_contact() => &["dash_speed", "follow_limit_estimate"],
-        Projectile if a.follows_last() => &["offset", "dash_estimate"],
+        Projectile if a.follows_last() => &["offset", "dash_estimate", "follow_limit"],
         Return if !a.mode(FlightMode::ReturnShield) => {
-            &["return_min", "return_max", "return_accel_estimate"]
+            &["return_min", "return_max", "return_accel"]
         }
         Empower if a.cone() => &["radius", "angle_estimate", "charges", "recharge"],
         Custom => match (champ, slot) {
@@ -419,21 +481,7 @@ fn valid_parameters(a: &Ability, champ: &str, slot: usize, ranks: usize) -> bool
                 "bounces",
             ],
             ("masteryi", 2) => &["mana_pct"],
-            ("ahri", 0) => &["window"],
-            ("ahri", 2) => &[
-                "orbit",
-                "delay",
-                "radius",
-                "priority_range",
-                "speed",
-                "repeat",
-                "minion_hp",
-                "minion_multiplier",
-                "count",
-            ],
-            ("ahri", 4) => &[
-                "range", "radius", "dash", "speed", "window", "period", "count", "charges", "limit",
-            ],
+            (_, 0) if a.collects_fragments() => &["window"],
             ("leona", 2) => &["radius"],
             ("darius", 1) => &["radius", "inner", "delay", "handle"],
             ("darius", 3) => &["angle", "radius", "rebound", "lock", "pull_estimate"],
@@ -457,7 +505,14 @@ fn valid_parameters(a: &Ability, champ: &str, slot: usize, ranks: usize) -> bool
                 "offset_estimate",
             ],
             ("vi", 4) => &[
-                "range", "speed", "distance", "grab", "delay", "aside", "displace",
+                "range",
+                "speed",
+                "distance",
+                "grab",
+                "delay",
+                "aside",
+                "displace",
+                "follow_limit_estimate",
             ],
             ("morgana", 4) => &["radius", "tether", "require"],
             _ => &[],
@@ -477,8 +532,8 @@ fn valid_parameters(a: &Ability, champ: &str, slot: usize, ranks: usize) -> bool
             "contacts" => d == Projectile && a.area().is_none(),
             "queue" => true,
 
-            "center_range" => d == Projectile,
-            "origin" | "attack_window" | "fallback" => (champ, slot) == ("ahri", 2),
+            "edge_range" => d == Projectile,
+            "forgiveness_radius" => a.target_filter.is_some(),
             _ => false,
         };
         if !optional && !common.contains(&key) && !special.contains(&key) {
@@ -512,7 +567,37 @@ pub(crate) fn valid_spell(a: &Ability, champ: &str, slot: usize, ranks: usize) -
     use StatChange::*;
     use Timing::*;
     use Trigger::*;
-    if a.effects.len() > 31 || !valid_route(a, champ, slot) {
+    if crate::graph::EventIndex::compile(&a.effects).is_err() {
+        return false;
+    }
+    // Validate parallel direct shots as independent contracts, keeping one
+    // cast's geometry. An orphan payload must not fall back to a sibling.
+    let launches: Vec<_> = a
+        .effects
+        .iter()
+        .filter(|e| e.is_action() && e.listens(OnRelease))
+        .collect();
+    if launches.len() > 1 {
+        return a.effects.iter().all(|e| {
+            if e.is_action() {
+                matches!(e.basic_effects.first(),Some(BasicEffect::SendProjectile(p))
+                    if p.mode==FlightMode::Direct && p.trajectory==Trajectory::Linear &&
+                       !p.on_hit && !p.once_per_cast && e.listens(OnRelease))
+            } else {
+                e.from.is_some()
+                    && e.events()
+                        .all(|event| matches!(event, OnProjectileHit | OnSpellHit))
+            }
+        }) && launches.iter().all(|source| {
+            let mut single = a.clone();
+            single.index = None;
+            single
+                .effects
+                .retain(|e| e.key == source.key || e.from.as_ref() == Some(&source.key));
+            valid_spell(&single, champ, slot, ranks)
+        });
+    }
+    if !valid_route(a, champ, slot) {
         return false;
     }
     if !valid_parameters(a, champ, slot, ranks) {
@@ -525,9 +610,12 @@ pub(crate) fn valid_spell(a: &Ability, champ: &str, slot: usize, ranks: usize) -
             if e.cooldown_ms != 0
                 || e.radius != 0.
                 || !e.valid_header(ranks)
-                || (e.triggers.contains(&Trigger::OnHit) && !a.on_hit())
+                || (e.triggers.len() > 1 && e.listens(Trigger::OnHit) && !a.on_hit())
                 || (!e.is_action() && e.basic_effects.iter().any(BasicEffect::world_action))
-                || ((!e.conditions.is_empty() || !e.triggers.is_empty())
+                || ((!e.conditions.is_empty() || e.triggers.len() > 1)
+                    && !e.listens(OnAreaEnd)
+                    && !e.listens(OnTakedown)
+                    && !e.listens(OnRecast)
                     && (!matches!(a.route(), Route::Projectile | Route::Return | Route::Blink)
                         || a.area().is_some()
                         || a.flux()))
@@ -543,14 +631,18 @@ pub(crate) fn valid_spell(a: &Ability, champ: &str, slot: usize, ranks: usize) -
             let Some(s) = e.stacking else {
                 return e.timing == Once;
             };
-            let stacks = e.trigger == OnBleedHit
-                || e.trigger == OnShieldPass
+            let stacks = e.triggers[0] == OnBleedHit
+                || e.triggers[0] == OnShieldPass
                 || matches!(e.basic_effects.first(), Some(BasicEffect::Counter {}))
-                || (e.trigger == OnSpellHit && e.target == Owner && champ == "ezreal" && slot == 0);
+                || (e.triggers[0] == OnSpellHit
+                    && e.target == Owner
+                    && champ == "ezreal"
+                    && slot == 0);
             let independent = e.basic_effects.iter().any(|op| {
                 matches!(
                     op,
                     BasicEffect::Control {
+                        policy: None,
                         kind: Root | Stun | Charm | Silence | Ghost | KnockUp
                     } | BasicEffect::DistanceStun { .. }
                 )
@@ -573,8 +665,8 @@ pub(crate) fn valid_spell(a: &Ability, champ: &str, slot: usize, ranks: usize) -
                 && s.on_reapply == mode
                 && s.max > 0
                 && (stacks || s.max == 1)
-                && (e.trigger != OnShieldPass || s.max == 2)
-                && ((champ, slot) != ("vi", 2) || e.trigger != OnHit || s.max >= 2)
+                && (e.triggers[0] != OnShieldPass || s.max == 2)
+                && ((champ, slot) != ("vi", 2) || e.triggers[0] != OnHit || s.max >= 2)
         })
     {
         return false;
@@ -603,7 +695,7 @@ pub(crate) fn valid_spell(a: &Ability, champ: &str, slot: usize, ranks: usize) -
         }
         Route::Instant | Route::Projectile if a.area().is_some() => {
             let zone = a.area().unwrap();
-            if a.target != Aim::Ground || a.applies() != Applies::Enemies || a.once_per_cast() {
+            if a.aim() != Aim::Ground || a.applies() != Applies::Enemies || a.once_per_cast() {
                 return false;
             }
             if let Shape::Ring {
@@ -631,6 +723,7 @@ pub(crate) fn valid_spell(a: &Ability, champ: &str, slot: usize, ranks: usize) -
             } else {
                 zone.valid(false)
                     && a.recastable()
+                    && req(OnAreaStart, Ground, Once, &[Sight])
                     && req(WhileInsideArea, AreaEnemies, Duration, &[Stat(Slow)])
                     && req(OnAreaEnd, AreaEnemies, Once, &[Damage(Magic)])
             }
@@ -641,7 +734,7 @@ pub(crate) fn valid_spell(a: &Ability, champ: &str, slot: usize, ranks: usize) -
                 && req(OnSpellDetonate, Owner, Once, &[Mana])
         }
         Route::Projectile => {
-            if a.target != Aim::Direction || a.mode(FlightMode::ReturnShield) {
+            if a.aim() != Aim::Direction || a.mode(FlightMode::ReturnShield) {
                 return false;
             }
             if !(req(OnProjectileHit, HitTarget, Once, &[Damage(Physical)])
@@ -725,7 +818,7 @@ pub(crate) fn valid_spell(a: &Ability, champ: &str, slot: usize, ranks: usize) -
 }
 
 fn valid_bleed_reference(defs: &[EffectDefinition]) -> bool {
-    let bleed = defs.iter().find(|e| e.trigger == Trigger::OnBleedHit);
+    let bleed = defs.iter().find(|e| e.triggers[0] == Trigger::OnBleedHit);
     defs.iter().flat_map(|e|&e.basic_effects).any(|op| {
         matches!(op,BasicEffect::ApplyMaxStacks{effect_ref} if bleed.is_some_and(|d|d.key==*effect_ref))
     })
@@ -835,17 +928,17 @@ fn check_custom(a: &Ability, champ: &str, slot: usize, rules: &mut Bindings<'_>)
                 &[Stat(MoveSpeed), Stat(AttackSpeed), Control(SlowImmunity)],
             ) && req(OnTakedown, Owner, Once, &[RefundPercent, Extension])
         }
-        ("ahri", 0) => {
+        (_, 0) if a.collects_fragments() => {
             req(OnMinionOrMonsterKill, Owner, Once, &[Heal, Threshold])
                 && req(OnTakedown, Owner, Once, &[Heal])
         }
-        ("ahri", 2) => {
+        (_, 2) if a.acquires_targets() => {
             req(OnProjectileHit, HitTarget, Once, &[Damage(Magic)])
                 && req(OnRelease, Owner, Duration, &[Stat(DecayingMoveSpeed)])
         }
-        ("ahri", 4) => {
+        (_, 4) if a.recast.is_some() => {
             req(OnProjectileHit, HitTarget, Once, &[Damage(Magic)])
-                && req(OnTakedown, Owner, Once, &[Extension])
+                && req(OnTakedown, Owner, Once, &[Extension, GrantRecast])
         }
         ("leona", 0) => req(OnMark, HitTarget, Duration, &[Damage(Magic)]),
         ("leona", 2) => {

@@ -2,7 +2,7 @@
  "companion_effects": [
   {
    "key": "treats",
-   "trigger": "OnPurchase",
+   "triggers": ["OnPurchase"],
    "target": "Owner",
    "timing": "Once",
    "basic_effects": [
@@ -21,7 +21,7 @@
   },
   {
    "key": "hunting",
-   "trigger": "OnMonsterHit",
+   "triggers": ["OnMonsterHit"],
    "target": "Monster",
    "timing": "Periodic",
    "duration_ms": 2000,
@@ -57,7 +57,7 @@
   },
   {
    "key": "meal",
-   "trigger": "OnCampKill",
+   "triggers": ["OnCampKill"],
    "target": "Owner",
    "timing": "Once",
    "basic_effects": [
@@ -78,7 +78,7 @@
   },
   {
    "key": "smite_upgrade",
-   "trigger": "OnSmite",
+   "triggers": ["OnSmite"],
    "target": "HitTarget",
    "timing": "Duration",
    "duration_ms": 2000,

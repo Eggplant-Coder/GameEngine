@@ -143,30 +143,110 @@ impl State {
                 && ctx.pos.valid()
                 && ctx.point.valid()
                 && ctx.dir.valid()
-                && [ctx.ad, ctx.ap, ctx.bad].iter().all(|n| n.is_finite())
-                && r.spell(ctx.key.champion, ctx.key.slot).is_some()
+                && [ctx.ad, ctx.ap, ctx.bad, ctx.armor, ctx.max_mana]
+                    .iter()
+                    .all(|n| n.is_finite())
+                && ctx.path.event <= self.event_serial
+                && ctx.path.root <= ctx.path.event
+                && (ctx.path.root != 0 || (ctx.path.event == 0 && ctx.path.depth == 0))
+                && ctx.path.depth <= dispatch::Budget::default().max_depth
+                && r.spell(ctx.key.champion, ctx.key.slot).is_some_and(|def| {
+                    ctx.producer.is_none_or(|i| {
+                        def.effects
+                            .get(i as usize)
+                            .is_some_and(|e| e.is_action() || e.timing == Timing::Duration)
+                    })
+                })
         };
+        let producer = |ctx: &crate::spellbook::CastContext| {
+            r.spell(ctx.key.champion, ctx.key.slot)?
+                .effects
+                .get(ctx.producer? as usize)?
+                .basic_effects
+                .first()
+        };
+        if self.effects.continuations.iter().any(|job| {
+            !context_ok(&job.inv)
+                || job.due < self.tick
+                || !matches!(
+                    job.trigger,
+                    Trigger::OnChannelComplete | Trigger::OnEffectEnd
+                )
+                || job
+                    .inv
+                    .read(r)
+                    .listeners(job.inv.producer, &[job.trigger])
+                    .next()
+                    .is_none()
+        }) {
+            return false;
+        }
+        let mut handles = std::collections::BTreeSet::new();
+        if self.magic.guards.iter().any(|(id, g)| {
+            *id == 0 || *id > self.event_serial || !handles.insert(*id) || !g.valid(self)
+        }) {
+            return false;
+        }
+        let mut live_flights = std::collections::BTreeSet::new();
         for p in self.shots.iter() {
             if let Payload::Spell(k) = p.kind {
                 let Some(f) = self.magic.flights.get(k) else {
                     return false;
                 };
-                if p.owner != f.spell.owner || p.team != f.spell.team || !context_ok(&f.spell) {
+                if !live_flights.insert(k)
+                    || p.owner != f.spell.owner
+                    || p.team != f.spell.team
+                    || !context_ok(&f.spell)
+                    || !matches!(producer(&f.spell),Some(BasicEffect::SendProjectile(p))
+                        if (p.trajectory==Trajectory::Homing)==f.homing.is_some()
+                         && p.travel_ms.is_some()==f.arrive_at.is_some()
+                         && (!f.returning||matches!(p.mode,FlightMode::Return|FlightMode::ReturnShield)))
+                    || (f.burst && !f.spell.read(r).recastable())
+                {
                     return false;
                 }
             }
         }
+        if live_flights.len() != self.magic.flights.len() {
+            return false;
+        }
         if self.magic.areas.iter().any(|area| {
             !context_ok(&area.spell)
+                || !matches!(
+                    producer(&area.spell),
+                    Some(BasicEffect::CreateArea(_) | BasicEffect::QueryArea { .. })
+                )
+                || (area.manual && !area.spell.read(r).recastable())
                 || !area.point.valid()
                 || area.start > area.until
                 || area.pulses.is_some_and(|clock| !clock.valid())
         }) || self.heroes.iter().any(|h| {
-            h.runtime.dash.as_ref().is_some_and(|d| {
-                d.source.owner != h.id
-                    || !context_ok(&d.source)
-                    || d.follow_life.is_some() && d.target.is_none()
-            })
+            let owned = |inv: &crate::spellbook::Invocation| inv.owner == h.id && context_ok(inv);
+            h.runtime.pending.is_some_and(|(inv, _)| {
+                !owned(&inv)
+                    || !matches!(
+                        producer(&inv),
+                        Some(
+                            BasicEffect::NativeAction { .. }
+                                | BasicEffect::SendProjectile(ProjectileSpec {
+                                    acquire: Some(_),
+                                    ..
+                                })
+                        )
+                    )
+            }) || h.runtime.empowered.is_some_and(|(inv, _)| {
+                !owned(&inv) || !matches!(producer(&inv), Some(BasicEffect::EmpowerAttack { .. }))
+            }) || h.runtime.charge.is_some_and(|(inv, _)| !owned(&inv))
+                || h.runtime.grab.is_some_and(|(inv, _, _, _)| !owned(&inv))
+                || h.runtime.dash.as_ref().is_some_and(|d| {
+                    d.source.owner != h.id
+                        || !context_ok(&d.source)
+                        || !matches!(
+                            producer(&d.source),
+                            Some(BasicEffect::Dash { .. } | BasicEffect::NativeAction { .. })
+                        )
+                        || d.follow_life.is_some() && d.target.is_none()
+                })
         }) {
             return false;
         }

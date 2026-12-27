@@ -1,13 +1,13 @@
 use crate::{state::*, *};
 use serde::{Deserialize, Serialize};
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-pub(crate) enum DamageType {
+pub enum DamageType {
     Physical,
     Magic,
     True,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-pub(crate) enum AttackTag {
+pub enum AttackTag {
     Basic,
     Flurry,
     Volley,
@@ -25,6 +25,7 @@ pub(crate) enum AttackTag {
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 pub(crate) struct Impact {
     pub projectile: bool,
+    pub origin: Option<Point>,
     pub skill: Option<crate::spellbook::SpellKey>,
     pub window: Option<hit_history::Window>,
     pub shield_ticks: u32,
@@ -32,7 +33,12 @@ pub(crate) struct Impact {
     pub owner: EntityId,
     pub target: EntityId,
     pub damage: f64,
-    pub at: u32,
+    pub cast: Option<u64>,
+    pub producer: Option<u8>,
+    pub contact_event: Option<Trigger>,
+    pub area: bool,
+    pub reflected: bool,
+    pub cause: Option<crate::resolution::DamageCause>,
     pub damage_type: DamageType,
     pub tag: AttackTag,
     pub stun: u32,
@@ -47,11 +53,17 @@ impl Impact {
             damage,
             damage_type,
             projectile: false,
+            origin: None,
             skill: None,
             window: None,
             shield_ticks: 0,
             critical: false,
-            at: 0,
+            cast: None,
+            producer: None,
+            contact_event: None,
+            area: false,
+            reflected: false,
+            cause: None,
             tag: AttackTag::Spell,
             stun: 0,
             silence: 0,
@@ -101,9 +113,12 @@ impl World {
         self.release_smites(&mut hits);
         self.gear_timers(&mut hits);
         self.advance_shots(&mut hits);
+        self.flush_ops(dispatch::Stage::Fields, &mut hits)?;
+        self.flush_ops(dispatch::Stage::Effects, &mut hits)?;
         self.release_basic(&mut hits);
         self.release_spells(&mut hits);
         self.spell_areas(&mut hits);
+        self.flush_ops(dispatch::Stage::Effects, &mut hits)?;
         self.skill_clocks(&mut hits);
         self.hero_timers(&mut hits);
         self.settle(hits)?;
@@ -135,6 +150,16 @@ impl World {
         for (id, target, valid, garen_q_rank) in launches {
             if valid {
                 self.expose_attack(id, target);
+                if let Some(seat) = self.s.units[id].seat {
+                    let hero = &mut self.s.heroes[seat as usize];
+                    if self
+                        .rules
+                        .spell(hero.champion, Slot::W)
+                        .is_some_and(|w| w.acquires_targets())
+                    {
+                        hero.runtime.recent_basic = Some((target, self.s.units[target].life, t));
+                    }
+                }
                 if self.s.units[id].kind == Kind::Hero {
                     self.emit(EventKind::BasicRelease, id, Some(target), 0.);
                 }
@@ -229,17 +254,19 @@ impl World {
     }
     fn advance_shots(&mut self, hits: &mut Vec<Impact>) {
         let mut shots = std::mem::take(&mut self.s.shots);
+        self.prepare_barriers(&mut shots);
         let t = self.s.tick;
         shots.retain_mut(|p| {
             let units = &self.s.units;
             let step = p.speed * DT;
             match p.kind {
                 Payload::Spell(id) => {
-                    let active = self.move_spell(p, id, hits);
-                    if !active {
-                        self.s.magic.flights.remove(id);
+                    if let Some(end) = self.move_spell(p, id, hits) {
+                        self.finish_projectile(id, end);
+                        false
+                    } else {
+                        true
                     }
-                    active
                 }
                 Payload::Basic {
                     target,
@@ -268,7 +295,7 @@ impl World {
                     if d <= step + 1e-9 {
                         let mut h = Impact::basic(p.owner, target, p.damage);
                         h.critical = critical;
-                        h.at = (d / step * 1e6).round() as u32;
+                        h.projectile = true;
                         if matches!(p.kind, Payload::Flurry { first: false, .. }) {
                             h.tag = AttackTag::Flurry
                         }
@@ -363,7 +390,8 @@ impl World {
                             if b == id {
                                 h.stun = stun
                             }
-                            h.at = (frac * 1e6).round() as u32;
+                            h.projectile = true;
+                            h.area = true;
                             hits.push(h);
                         }
                         return false;
@@ -380,6 +408,10 @@ impl World {
         for p in self.s.shots.iter() {
             shots.push(p)
         }
+        let magic = &mut self.s.magic;
+        magic.guards.retain(|(_, g)| {
+            g.remaining > 0 && g.only.is_none_or(|id| magic.flights.get(id).is_some())
+        });
         self.s.shots = shots;
     }
 }

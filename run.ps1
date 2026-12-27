@@ -49,6 +49,8 @@ try {
         Invoke-EngineTool node.exe tools/bundle.mjs
         Invoke-EnginePython tools/release.py
         Invoke-EnginePython tools/verify_content.py
+        Invoke-EnginePython tools/test_skill_graphs.py
+        Invoke-EngineTool node.exe reference/v3.mjs
         Invoke-EngineTool node.exe reference/adapter-test.cjs
         Invoke-EngineTool node.exe reference/terrain.cjs
     }

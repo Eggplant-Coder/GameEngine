@@ -8,9 +8,12 @@ use crate::{
 use serde::{Deserialize, Serialize};
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub(crate) struct Runtime {
+    /// Last completed basic attack, bound to the original target's life.
+    pub recent_basic: Option<(EntityId, u32, u32)>,
     pub puddle_cooldown: u32,
     pub empowered: Option<(Invocation, u32)>,
     pub lock: u32,
+    pub lock_cast: Option<u64>,
     pub stacks: u8,
     pub dash: Option<crate::mobility::Dash>,
     pub recasts: u8,
@@ -82,24 +85,6 @@ impl World {
                 }
             }
         }
-        if inv.key.champion == Champion::Ahri && c.slot == Slot::W {
-            let r = &mut self.s.heroes[i].runtime;
-            r.pending = Some((inv, t + at(inv.stat(&self.rules, "delay"))));
-            r.expires = t + at(inv.stat(&self.rules, "orbit"));
-            let a = &mut self.s.units[inv.owner];
-            self.s.effects.decaying(
-                inv.owner,
-                a,
-                inv.owner,
-                t,
-                Status::Haste,
-                inv.read(&self.rules)
-                    .modifier(StatChange::DecayingMoveSpeed, inv.key.rank),
-                inv.read(&self.rules)
-                    .effect(Trigger::OnRelease)
-                    .duration_at(inv.key.rank),
-            );
-        }
         if inv.key.champion == Champion::Leona && c.slot == Slot::W {
             let r = &mut self.s.heroes[i].runtime;
             r.guard = t + inv
@@ -133,18 +118,51 @@ impl World {
         {
             return;
         }
-        let Some(BasicEffect::SendProjectile(p)) = inv.read(&self.rules).action(Trigger::OnArrival)
-        else {
-            return;
-        };
-        match p.selection {
-            Selection::Nearby => {
-                self.shoot_nearby(inv, true);
-                return;
-            }
-            Selection::MarkedFirst => {}
-            Selection::Collision => return,
+        if inv
+            .read(&self.rules)
+            .listeners(inv.producer, &[Trigger::OnArrival])
+            .any(|rule| {
+                matches!(
+                    rule.basic_effects.first(),
+                    Some(BasicEffect::SendProjectile(_))
+                )
+            })
+        {
+            self.route_ops(inv, Trigger::OnArrival, dispatch::Payload::Launch, None);
+            self.flush_launch();
         }
+        let def = inv.read(&self.rules);
+        if def
+            .listeners(inv.producer, &[Trigger::OnArrival])
+            .any(|r| r.target == definitions::Recipient::AreaEnemies)
+        {
+            let t = self.tick();
+            self.s.magic.areas.push(Area {
+                spell: inv,
+                point: inv.pos,
+                start: t,
+                until: t + 1,
+                pulses: None,
+                manual: false,
+            });
+        }
+        if let Some(seat) = self.s.units[inv.owner].seat {
+            for rule in def.listeners(inv.producer, &[Trigger::OnArrival]) {
+                if let Some(BasicEffect::UpdateCounter(counter)) = rule.basic_effects.first()
+                    && let Some(amount) = counter.add
+                    && let Some(stacking) = rule.stacking
+                {
+                    let r = &mut self.s.heroes[seat as usize].runtime;
+                    r.stacks = inv
+                        .precast_stacks
+                        .saturating_add(amount.min(255) as u8)
+                        .min(stacking.max);
+                    r.expires = self.s.tick + rule.duration_at(inv.key.rank);
+                }
+            }
+        }
+    }
+    pub(crate) fn launch_marked(&mut self, inv: Invocation) {
         let p = inv.pos;
         let radius = inv.stat(&self.rules, "radius");
         let target = self
@@ -167,6 +185,7 @@ impl World {
     pub(crate) fn skill_clocks(&mut self, hits: &mut Vec<Impact>) {
         let t = self.s.tick;
         self.blood_ticks(hits);
+        self.expire_attached(hits);
         let units = &mut self.s.units;
         self.s.effects.marks.retain(|&target, list| {
             list.retain(|m| {
@@ -234,7 +253,7 @@ impl World {
                 && self.s.units.get(target).is_some_and(|u| u.life == m.life)
         })
     }
-    fn mark(
+    pub(crate) fn mark(
         &mut self,
         owner: EntityId,
         target: EntityId,
@@ -262,7 +281,6 @@ impl World {
     }
     pub(crate) fn proc(h: &Impact, amount: f64, school: DamageType) -> Impact {
         let mut p = Impact::spell(h.owner, h.target, amount, school);
-        p.at = h.at;
         p.tag = AttackTag::Proc;
         p
     }
@@ -300,6 +318,118 @@ impl World {
             self.refresh_stats(i);
         }
     }
+    /// Read all marks from the pre-reaction state. Allied magic triggers
+    /// damage credited to the mark owner, never to the last magic attacker.
+    pub(crate) fn marked_magic(&self, entry: &Applied, h: &Impact, out: &mut Vec<Impact>) {
+        let Some(ctx) = entry.context.filter(|ctx| {
+            ctx.damage_type == DamageType::Magic && !ctx.reflected && ctx.pre_mitigation > 0.
+        }) else {
+            return;
+        };
+        for mark in self.s.effects.marks_on(h.target) {
+            let MarkKind::Passive(key) = mark.kind else {
+                continue;
+            };
+            if mark.until <= self.tick() || mark.life != ctx.target_life {
+                continue;
+            }
+            let Some(caster) = self.s.units.get(mark.owner) else {
+                continue;
+            };
+            let Some(seat) = caster.seat else { continue };
+            if self
+                .s
+                .units
+                .get(h.owner)
+                .is_none_or(|u| u.team != caster.team)
+            {
+                continue;
+            }
+            let Some(passive) = self
+                .rules
+                .try_passive(self.s.heroes[seat as usize].champion)
+            else {
+                continue;
+            };
+            let Some(BasicEffect::Mark { name }) = passive
+                .effects
+                .get(key as usize)
+                .and_then(|d| d.basic_effects.first())
+            else {
+                continue;
+            };
+            for rule in passive.listeners(None, &[Trigger::OnIncomingMagicDamage]) {
+                if !matches!(rule.conditions.as_slice(),[Condition::HasMark(required)] if name==required)
+                {
+                    continue;
+                }
+                let amount = rule.damage(Inputs {
+                    pre_mitigation_magic: ctx.pre_mitigation,
+                    ..Default::default()
+                });
+                let mut hit = Self::proc(h, amount, rule.damage_school().into());
+                hit.owner = mark.owner;
+                hit.cause = Some(resolution::DamageCause {
+                    root: entry.root_event_id,
+                    parent: entry.event_id,
+                    depth: entry.depth + 1,
+                });
+                out.push(hit);
+            }
+        }
+    }
+    fn refresh_passive_marks(&mut self, champ: Champion, h: &Impact) {
+        let Some(passive) = self.rules.try_passive(champ) else {
+            return;
+        };
+        let event = if h.tag == AttackTag::Basic {
+            Trigger::OnHit
+        } else if h.skill.is_some() {
+            Trigger::OnAbilityDamage
+        } else {
+            return;
+        };
+        let Some(def) = passive
+            .listeners(None, &[Trigger::OnHit])
+            .find(|d| matches!(d.basic_effects.first(), Some(BasicEffect::Mark { .. })))
+        else {
+            return;
+        };
+        let BasicEffect::Mark { name } = &def.basic_effects[0] else {
+            return;
+        };
+        let kind = MarkKind::Passive(passive.rule_id(def));
+        let apply = passive.listeners(None, &[event]).any(|rule| {
+            let supported = match &rule.basic_effects[0] {
+                BasicEffect::Mark { name: key } => key == name,
+                BasicEffect::MaintainMark {
+                    name: key,
+                    apply_if_missing,
+                } => {
+                    key == name
+                        && (*apply_if_missing || self.mark_index(h.owner, h.target, kind).is_some())
+                }
+                _ => false,
+            };
+            supported
+                && rule.conditions.iter().all(|c| match c {
+                    Condition::BasicAttack | Condition::BeforeOnHit => h.tag == AttackTag::Basic,
+                    Condition::AfterDamage => true,
+                    Condition::FromSpell(n) => h.skill.is_some_and(|key| {
+                        self.rules
+                            .spell(key.champion, key.slot)
+                            .is_some_and(|a| a.name == *n)
+                    }),
+                    Condition::HasMark(n) => {
+                        n == name && self.mark_index(h.owner, h.target, kind).is_some()
+                    }
+                    _ => false,
+                })
+        });
+        if apply {
+            self.mark(h.owner, h.target, kind, def.duration(), 0.)
+        }
+    }
     pub(crate) fn skill_contact(&mut self, e: &Applied, h: &Impact, bonus: &mut Vec<Impact>) {
         let Some(i) = self
             .s
@@ -328,14 +458,35 @@ impl World {
                             | MonsterKind::MiniKrug
                     )
                 });
+            let vkind_for_counter = v.kind;
             let hero_hit = v.kind == Kind::Hero;
             if hero_hit {
                 self.gain_stacks(i, None, Trigger::OnSpellHit, false);
+            }
+            if e.lethal
+                && h.tag == AttackTag::Basic
+                && !matches!(vkind_for_counter, Kind::Nexus | Kind::Inhibitor)
+                && let Some(def) = self.rules.spell(key.champion, key.slot)
+            {
+                for rule in def.listeners(None, &[Trigger::OnKill]) {
+                    if let BasicEffect::UpdateCounter(c) = &rule.basic_effects[0]
+                        && c.permanent == Some(true)
+                    {
+                        let n = if large || hero_hit {
+                            c.hero_large_minion_or_large_monster_add.or(c.add)
+                        } else {
+                            c.add
+                        };
+                        let stacks = &mut self.s.heroes[i].permanent_stacks;
+                        *stacks = stacks.saturating_add(n.unwrap_or_default().into());
+                    }
+                }
             }
             if e.lethal && h.projectile {
                 self.gain_stacks(i, Some(key.slot), Trigger::OnKill, large);
             }
         }
+        self.refresh_passive_marks(self.s.heroes[i].champion, h);
         let v = &self.s.units[target];
         let hero = &self.s.heroes[i];
         let champ = hero.champion;
@@ -357,7 +508,10 @@ impl World {
                 && !u.monster.is_some_and(|m| m.epic());
             // Contact effects share one resolution point. A blocked control
             // does not prevent an independent reveal or a caster-side refund.
-            let events = if h.projectile && d.on_hit() {
+            let before = u.raw_speed(t);
+            let events = if let Some(event) = h.contact_event {
+                &[event, Trigger::OnSpellHit][..]
+            } else if h.projectile && d.on_hit() {
                 &[
                     Trigger::OnProjectileHit,
                     Trigger::OnSpellHit,
@@ -368,13 +522,38 @@ impl World {
             } else {
                 &[Trigger::OnSpellHit][..]
             };
-            for rule in d.matching(events) {
+            let producer = h.producer.or_else(|| d.producer(Trigger::OnRelease));
+            for rule in d.listeners(producer, events) {
                 if !rule.conditions.iter().all(|c| match c {
                     Condition::HealthLost => e.loss > 0.,
+                    Condition::Exclude(exclude) => exclude.iter().all(|v| match v {
+                        parameters::Exclusion::Structure => !vkind.structure(),
+                        parameters::Exclusion::Ward => vkind != Kind::Ward,
+                        parameters::Exclusion::JunglePlant => true,
+                        _ => false,
+                    }),
                     Condition::Hero => vkind == Kind::Hero,
                     Condition::Monster => vkind == Kind::Monster,
                     Condition::Minion => vkind.minion(),
+                    _ => false,
                 }) {
+                    continue;
+                }
+                if rule.target == definitions::Recipient::Owner
+                    && let BasicEffect::RestoreMissingMana {
+                        missing_mana_by_rank,
+                        vs_champion_multiplier,
+                    } = &rule.basic_effects[0]
+                {
+                    let hero = &mut self.s.heroes[i];
+                    let fraction = missing_mana_by_rank[key.rank as usize - 1]
+                        * if vkind == Kind::Hero {
+                            *vs_champion_multiplier
+                        } else {
+                            1.
+                        };
+                    hero.mana =
+                        (hero.mana + (hero.max_mana - hero.mana) * fraction).min(hero.max_mana);
                     continue;
                 }
                 if rule.target == definitions::Recipient::Owner
@@ -386,7 +565,12 @@ impl World {
                     }
                     continue;
                 }
-                if rule.target != definitions::Recipient::HitTarget
+                if !matches!(
+                    rule.target,
+                    definitions::Recipient::HitTarget
+                        | definitions::Recipient::AreaEnemies
+                        | definitions::Recipient::EnemyHero
+                ) || rule.target == definitions::Recipient::EnemyHero && vkind != Kind::Hero
                     || rule.timing != Timing::Duration
                 {
                     continue;
@@ -395,15 +579,17 @@ impl World {
                 for op in &rule.basic_effects {
                     match *op {
                         BasicEffect::Control {
+                            policy: None,
                             kind: ControlKind::Reveal,
                         } => {
                             u.revealed_until[team.side()] =
                                 u.revealed_until[team.side()].max(t + duration);
                         }
-                        BasicEffect::Control { kind } if can_control => {
+                        BasicEffect::Control { policy: None, kind } if can_control => {
                             let status = match kind {
                                 ControlKind::Root => Status::Root,
-                                ControlKind::Stun => Status::Stun,
+                                ControlKind::Stun | ControlKind::KnockUp => Status::Stun,
+                                ControlKind::Silence => Status::Silence,
                                 ControlKind::Charm => Status::Charm,
                                 _ => continue,
                             };
@@ -416,6 +602,15 @@ impl World {
                                 t + u.control(t, duration),
                                 0.,
                             );
+                            if kind == ControlKind::KnockUp
+                                && h.contact_event == Some(Trigger::OnEmpoweredHit)
+                                && self.s.heroes[i]
+                                    .runtime
+                                    .empowered
+                                    .is_some_and(|(inv, _)| Some(inv.cast) == h.cast)
+                            {
+                                self.s.heroes[i].runtime.empowered = None;
+                            }
                             if matches!(status, Status::Stun | Status::Charm) {
                                 u.interrupt_basic();
                             }
@@ -426,9 +621,23 @@ impl World {
                             }
                         }
                         BasicEffect::ModifyStat {
-                            stat: StatChange::Slow,
+                            stat: StatChange::AttackSpeedReduction,
                             ..
                         } if can_control => {
+                            self.s.effects.apply(
+                                target,
+                                u,
+                                h.owner,
+                                t,
+                                Status::Cripple,
+                                t + u.control(t, duration),
+                                rule.modifier(StatChange::AttackSpeedReduction, key.rank),
+                            );
+                        }
+                        BasicEffect::ModifyStat {
+                            stat: StatChange::Slow,
+                            ..
+                        } if can_control && h.contact_event.is_none() => {
                             self.s.effects.slow(
                                 target,
                                 u,
@@ -443,7 +652,48 @@ impl World {
                     }
                 }
             }
+            let lost = (before - u.raw_speed(t)).max(0.);
+            let at_target = u.pos;
+            if can_control && h.projectile {
+                let mut pull = None;
+                for rule in d.listeners(producer, &[Trigger::OnProjectileHit]) {
+                    match &rule.basic_effects[0] {
+                        BasicEffect::StealMovementSpeed {
+                            snapshot_on_hit: true,
+                            use_raw_speed_lost: true,
+                            ..
+                        } if lost > 0. => {
+                            self.s.effects.apply(
+                                h.owner,
+                                &mut self.s.units[h.owner],
+                                h.owner,
+                                t,
+                                Status::StolenSpeed,
+                                t + rule.duration_at(key.rank),
+                                lost,
+                            );
+                        }
+                        BasicEffect::Displace(data) if data.kind == parameters::Movement::Pull => {
+                            if let (Some(origin), Some(speed), Some(offset)) =
+                                (h.origin, data.speed, data.offset_in_front_of_caster)
+                            {
+                                let end = origin.towards(at_target, offset);
+                                let drag = at(at_target.distance(end) / speed);
+                                pull = Some((
+                                    end,
+                                    data.max_airborne_ms.map_or(drag, |n| drag.min(ms(n))),
+                                ));
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+                if let Some((end, ticks)) = pull {
+                    self.push_unit(h.owner, target, end, ticks);
+                }
+            }
         }
+        self.resolve_attached(h, e, bonus);
         if e.loss > 0.
             && let Some(index) = self.s.effects.marks_on(target).iter().position(|m| {
                 m.target == target
@@ -469,7 +719,15 @@ impl World {
             Champion::Vi => self.vi_contact(i, h, bonus),
             Champion::Darius => self.darius_contact(i, h, e.lethal),
             Champion::MasterYi => self.yi_contact(i, h, bonus),
-            Champion::Lux if valid_passive => {
+            Champion::Lux
+                if valid_passive
+                    && self
+                        .rules
+                        .passive(champ)
+                        .effects
+                        .iter()
+                        .any(|e| e.listens(Trigger::OnMark)) =>
+            {
                 if (basic || spell == Some(Slot::R))
                     && let Some(index) = self.mark_index(h.owner, target, MarkKind::Illumination)
                 {

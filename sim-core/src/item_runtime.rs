@@ -18,7 +18,7 @@ impl Item {
     pub(crate) fn effect_for(&self, event: Trigger, target: Recipient) -> &Effect {
         self.effects
             .iter()
-            .find(|e| e.trigger == event && e.target == target)
+            .find(|e| e.listens(event) && e.target == target)
             .expect("validated item binding")
     }
     pub(crate) fn ward_spec(&self) -> &WardSpec {

@@ -30,7 +30,7 @@ fn invalid_bindings_fail_before_world_creation() {
                     .unwrap()
                     .first_pulse_ms = 5000
             }
-            2 => spell(&mut c, "morgana", 2).effects[0].trigger = Trigger::OnUse,
+            2 => spell(&mut c, "morgana", 2).effects[0].triggers[0] = Trigger::OnUse,
             3 => {
                 spell(&mut c, "darius", 0).effects[0]
                     .stacking
@@ -55,7 +55,7 @@ fn invalid_bindings_fail_before_world_creation() {
             }
             _ => spell(&mut c, "lux", 3)
                 .effects
-                .retain(|e| e.trigger != Trigger::OnProjectileArrival),
+                .retain(|e| e.triggers[0] != Trigger::OnProjectileArrival),
         }
         assert!(!c.valid(), "invalid case {case} was accepted");
     }
@@ -69,6 +69,7 @@ fn potion_amount_period_and_lifetime_come_from_content() {
     e.interval_ms = 132;
     e.first_pulse_ms = 132;
     e.basic_effects[0] = BasicEffect::Heal {
+        policy: None,
         amount: Formula::fixed(7.),
     };
     let (mut w, a, _) = duel(0, 460.);

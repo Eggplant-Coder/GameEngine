@@ -4,6 +4,8 @@ fn arrow(w: &mut World, cast: u64) -> Payload {
     let spell = w.invocation(
         0,
         CastState {
+            target_life: None,
+            precast_stacks: 0,
             slot: Slot::W,
             target: None,
             point: Point::ZERO,
@@ -20,6 +22,7 @@ fn arrow(w: &mut World, cast: u64) -> Payload {
         last: None,
         arrive_at: None,
         burst: false,
+        cancelled: false,
     }))
 }
 fn stress_world() -> World {

@@ -53,6 +53,10 @@ impl World {
         }
         let end = self.s.units[target].pos;
         let life = self.s.units[target].life;
+        let inv = Invocation {
+            producer: inv.read(&self.rules).producer(Trigger::OnProjectileHit),
+            ..inv
+        };
         self.dash_to(inv, end, inv.stat(&self.rules, "dash_speed"));
         self.s.units[target].tracked = true;
         if let Some(dash) = &mut self.s.heroes[seat as usize].runtime.dash {
@@ -84,9 +88,10 @@ impl World {
         if !u.alive() || u.root > self.s.tick || u.stunned > self.s.tick {
             return;
         }
+        let origin = u.pos;
         let v = &mut self.s.units[target];
         let t = self.s.tick;
-        if !v.alive() {
+        if !v.alive() || origin.distance(v.pos) > inv.stat(&self.rules, "follow_limit") {
             return;
         }
         if v.immune_until <= t && (v.magic_shield <= 0. || v.magic_until <= t) {
@@ -106,6 +111,10 @@ impl World {
             );
         }
         let end = v.pos + inv.dir * inv.stat(&self.rules, "offset");
+        let inv = Invocation {
+            producer: inv.read(&self.rules).producer(Trigger::OnLastChampionHit),
+            ..inv
+        };
         self.dash_to(inv, end, inv.stat(&self.rules, "dash_estimate"));
     }
     pub(crate) fn move_skills(&mut self, hits: &mut Vec<Impact>) {
@@ -133,7 +142,18 @@ impl World {
             if spell.owner != id || spell.owner_life != u.life {
                 continue;
             }
-            if u.stunned > t && u.immune_until <= t {
+            let def = spell.read(&self.rules);
+            let permissions =
+                spell
+                    .producer
+                    .and_then(|id| match &def.effects[id as usize].basic_effects[0] {
+                        BasicEffect::Dash { permissions, .. } => permissions.as_ref(),
+                        _ => None,
+                    });
+            if u.stunned > t
+                && u.immune_until <= t
+                && !permissions.is_some_and(|p| p.displacement_immune)
+            {
                 continue;
             }
             if champ == Champion::Vi {
@@ -156,6 +176,49 @@ impl World {
                 }
                 dash.end = v.pos;
             }
+            if permissions.is_some_and(|p| p.stop_on_enemy_collision) {
+                let start = u.pos;
+                let end = start.towards(dash.end, dash.speed * DT);
+                let radius = spell.stat(&self.rules, "radius");
+                let collision = self
+                    .s
+                    .units
+                    .iter()
+                    .filter(|(_, unit)| self.spell_candidate(unit, spell.team, Applies::Enemies))
+                    .filter_map(|(_, unit)| {
+                        contact(start - unit.previous, end - unit.pos, radius + unit.radius)
+                    })
+                    .min_by(f64::total_cmp);
+                if let Some(fraction) = collision {
+                    let pos = start + (end - start) * fraction;
+                    self.s.units[id].pos = pos;
+                    let center = pos + spell.dir * spell.value(&self.rules, "end_collision_offset");
+                    self.s.magic.areas.push(Area {
+                        spell,
+                        point: center,
+                        start: t,
+                        until: t + 1,
+                        pulses: None,
+                        manual: false,
+                    });
+                    for rule in def.listeners(spell.producer, &[Trigger::OnDashHit]) {
+                        if let BasicEffect::CooldownRefund {
+                            fraction,
+                            once_per_cast: true,
+                            ..
+                        } = rule.basic_effects[0]
+                        {
+                            let deadline = &mut self.s.heroes[i].ready[spell.key.slot.index()];
+                            *deadline = deadline
+                                .saturating_sub(
+                                    (def.cooldown(spell.key.rank) as f64 * fraction) as u32,
+                                )
+                                .max(t)
+                        }
+                    }
+                    continue;
+                }
+            }
             let u = &mut self.s.units[id];
             u.pos = u.pos.towards(dash.end, dash.speed * DT);
             u.ghost = t + 2;
@@ -174,74 +237,113 @@ impl World {
             }
         }
     }
-    pub(crate) fn spirit_rush(&mut self, i: usize, inv: Invocation) {
+    pub(crate) fn start_data_dash(&mut self, i: usize, inv: Invocation) {
         let t = self.s.tick;
-        let r = &mut self.s.heroes[i].runtime;
-        if r.recast_until <= t {
-            r.recasts = inv.stat(&self.rules, "charges") as u8;
-            r.recast_until = t + at(inv.stat(&self.rules, "window"))
-        } else {
-            r.recasts = r.recasts.saturating_sub(1)
+        let a = inv.read(&self.rules);
+        let BasicEffect::Dash {
+            range: Some(range),
+            speed: Some(speed),
+            ..
+        } = &a.effects[inv.producer.unwrap() as usize].basic_effects[0]
+        else {
+            return;
+        };
+        if let Some(recast) = a.recast {
+            let r = &mut self.s.heroes[i].runtime;
+            if r.recast_until <= t {
+                r.recasts = recast.initial_recasts;
+                r.recast_until = t + ms(recast.window_ms);
+            } else {
+                r.recasts = r.recasts.saturating_sub(1)
+            }
+            r.recast_ready = t + ms(recast.period_ms);
         }
-        r.recast_ready = t + at(inv.stat(&self.rules, "period"));
-        let speed = inv.stat(&self.rules, "dash") + self.s.units[inv.owner].moving_speed(t);
-        self.dash_to(
-            inv,
-            inv.pos.towards(inv.point, inv.stat(&self.rules, "range")),
-            speed,
-        );
+        let velocity = speed.base
+            + if speed.add.is_some() {
+                self.s.units[inv.owner].moving_speed(t)
+            } else {
+                0.
+            };
+        self.dash_to(inv, inv.pos.towards(inv.point, *range), velocity);
     }
-    pub(crate) fn shoot_nearby(&mut self, inv: Invocation, rush: bool) -> bool {
-        let radius = inv.stat(&self.rules, "radius");
+    pub(crate) fn shoot_nearby(&mut self, inv: Invocation) -> bool {
+        use definitions::Priority;
+        let a = inv.read(&self.rules);
+        let p = a.projectile().unwrap();
+        let Selection::Priority(plan) = &p.selection else {
+            return false;
+        };
         let mut targets = Vec::new();
         let t = self.s.tick;
+        let power = inv.power(&self.rules);
+        // Both acquisition deadlines are relative to the original release.
+        // Retrying on subsequent ticks must not restart the priority window.
+        let (allow_other, recent) = if let Some(acquire) = p.acquire {
+            let Some(seat) = self.s.units[inv.owner].seat else {
+                return false;
+            };
+            let runtime = &self.s.heroes[seat as usize].runtime;
+            let start = runtime.expires.saturating_sub(ms(acquire.deadline_ms));
+            let recent = runtime
+                .recent_basic
+                .filter(|&(_, _, at)| t >= at && t - at < ms(acquire.recent_attack_ms));
+            (t >= start + ms(acquire.fallback_ms), recent)
+        } else {
+            (true, None)
+        };
         for (id, v) in self.s.units.iter() {
             if !self.spell_candidate(v, inv.team, Applies::Enemies) {
                 continue;
             }
-            let d = inv.pos.distance(v.pos);
-            let charmed = v
-                .charm
-                .is_some_and(|(o, until)| o == inv.owner && t < until);
-            let priority = if charmed {
-                0
-            } else if v.kind == Kind::Hero {
-                1
-            } else if v.kind.minion() && v.hp < inv.power(&self.rules) {
-                2
-            } else {
-                3
+            let distance = inv.pos.distance(v.pos);
+            let Some((priority, group)) =
+                plan.priority
+                    .iter()
+                    .enumerate()
+                    .find(|(_, group)| match group {
+                        Priority::CharmedByOwner => v
+                            .charm
+                            .is_some_and(|(owner, until)| owner == inv.owner && t < until),
+                        Priority::Hero => v.kind == Kind::Hero,
+                        Priority::MinionBelowBaseHit => v.kind.minion() && v.hp <= power,
+                        Priority::RecentAttack => {
+                            recent.is_some_and(|(target, life, _)| target == id && life == v.life)
+                        }
+                        Priority::Other => allow_other,
+                    })
+            else {
+                continue;
             };
-            let bound = if !rush && priority <= 1 {
-                inv.stat(&self.rules, "priority_range")
+            let radius = if plan.priority_groups.contains(group) {
+                plan.priority_radius.unwrap()
             } else {
-                radius
+                plan.radius
             };
-            if d <= bound && self.visible(inv.team, v) {
-                targets.push((priority, d, v.serial, id))
+            if distance <= radius && self.visible(inv.team, v) {
+                targets.push((priority, distance, v.serial, id))
             }
         }
         if targets.is_empty() {
             return false;
         }
         targets.sort_by(|a, b| a.partial_cmp(b).unwrap());
-        let count = inv.stat(&self.rules, "count") as usize;
-        for k in 0..count {
-            if rush && k >= targets.len() {
+        let mut left = p.count.unwrap();
+        let cap = p.max_per_target.unwrap();
+        let repeat = p.repeat_multiplier.unwrap_or(1.);
+        let minion = p.minion_below_hp;
+        for (_, _, _, target) in targets {
+            let unit = &self.s.units[target];
+            let base = power
+                * minion
+                    .filter(|b| unit.kind.minion() && unit.hp < unit.max_hp * b.fraction)
+                    .map_or(1., |b| b.multiplier);
+            for n in 0..left.min(cap) {
+                self.launch(inv, Some(target), if n == 0 { base } else { base * repeat });
+                left -= 1;
+            }
+            if left == 0 {
                 break;
             }
-            let target = targets[if rush { k } else { 0 }].3;
-            let v = &self.s.units[target];
-            let mut power = inv.power(&self.rules);
-            if !rush {
-                if k > 0 {
-                    power *= inv.stat(&self.rules, "repeat")
-                }
-                if v.kind.minion() && v.hp < v.max_hp * inv.stat(&self.rules, "minion_hp") {
-                    power *= inv.stat(&self.rules, "minion_multiplier")
-                }
-            }
-            self.launch(inv, Some(target), power);
         }
         true
     }
@@ -269,11 +371,14 @@ impl World {
             {
                 self.s.heroes[i].runtime.pending = None;
                 match inv.key.champion {
-                    Champion::Ahri => {
+                    _ if inv
+                        .read(&self.rules)
+                        .projectile()
+                        .is_some_and(|p| p.acquire.is_some()) =>
+                    {
                         let mut flame = inv;
                         flame.pos = pos;
-                        if !self.shoot_nearby(flame, false) && t < self.s.heroes[i].runtime.expires
-                        {
+                        if !self.shoot_nearby(flame) && t < self.s.heroes[i].runtime.expires {
                             self.s.heroes[i].runtime.pending = Some((inv, t + 1))
                         }
                     }
@@ -323,19 +428,47 @@ impl World {
     pub(crate) fn essence(&mut self, i: usize, champion: bool) {
         let h = &mut self.s.heroes[i];
         let u = &mut self.s.units[h.id];
-        if !u.alive() || h.champion != Champion::Ahri {
+        let Some(p) = self
+            .rules
+            .try_passive(h.champion)
+            .filter(|p| p.collects_fragments())
+        else {
+            return;
+        };
+        if !u.alive() {
             return;
         }
         let t = self.s.tick;
-        let p = self.rules.passive(h.champion);
         let r = &mut h.runtime;
         let heal = if champion {
             let a = self.rules.spell(h.champion, Slot::R).unwrap();
-            if r.recast_until > t {
-                r.recast_until = r
-                    .recast_until
-                    .max(t + a.effect(Trigger::OnTakedown).extension());
-                r.recasts = (r.recasts + 1).min(a.stat("limit", 1) as u8);
+            for rule in a
+                .listeners(None, &[Trigger::OnTakedown])
+                .filter(|_| a.recast.is_some())
+            {
+                // The takedown caller has already checked the passive credit deadline.
+                if !rule.conditions.iter().all(|c| match c {
+                    Condition::OwnerAlive => u.alive(),
+                    Condition::CreditWithin { .. } => champion,
+                    Condition::RecastWindowActive => r.recast_until > t,
+                    _ => false,
+                }) {
+                    continue;
+                }
+                for op in &rule.basic_effects {
+                    match op {
+                        BasicEffect::ExtendDuration { ms: duration, .. } => {
+                            r.recast_until = r.recast_until.max(t + ms(*duration))
+                        }
+                        BasicEffect::GrantRecast { amount } => {
+                            r.recasts = r
+                                .recasts
+                                .saturating_add(*amount)
+                                .min(a.recast.unwrap().max_recasts)
+                        }
+                        _ => unreachable!("validated recast operation"),
+                    }
+                }
             }
             p.effect(Trigger::OnTakedown).amount().eval(Inputs {
                 level: h.level,
@@ -367,15 +500,62 @@ impl World {
         if self.s.tick >= until {
             return;
         }
-        let empowered = inv.hit(&self.rules, h.target);
+        let def = inv.read(&self.rules);
+        let victim = &self.s.units[h.target];
+        let permissions =
+            inv.producer
+                .and_then(|id| match &def.effects[id as usize].basic_effects[0] {
+                    BasicEffect::EmpowerAttack { permissions, .. } => permissions.as_ref(),
+                    _ => None,
+                });
+        if let Some(p) = permissions {
+            let excluded=victim.kind==Kind::Ward || victim.kind.structure()
+                && def.listeners(inv.producer,&[Trigger::OnEmpoweredHit]).any(|r|r.conditions.iter().any(|c|
+                    matches!(c,Condition::Exclude(v) if v.contains(&parameters::Exclusion::Structure))));
+            if excluded || p.consume_only_if.is_some() {
+                self.s.heroes[i as usize].runtime.empowered = Some((inv, until));
+                if excluded || victim.kind.structure() {
+                    return;
+                }
+            }
+        }
+        let hero = &self.s.heroes[i as usize];
+        let mut empowered = if let Some(rule) = def
+            .listeners(inv.producer, &[Trigger::OnEmpoweredHit])
+            .find(|e| matches!(e.basic_effects[0], BasicEffect::Damage { .. }))
+        {
+            let amount = rule.damage(Inputs {
+                counter: hero.permanent_stacks,
+                max_hp: victim.max_hp,
+                monster: victim.kind == Kind::Monster,
+                ..inv.inputs()
+            });
+            let mut hit = Impact::spell(h.owner, h.target, amount, rule.damage_school().into());
+            hit.skill = Some(inv.key);
+            hit.cast = Some(inv.cast);
+            hit.producer = inv.producer;
+            hit
+        } else {
+            inv.hit(&self.rules, h.target)
+        };
         if inv.read(&self.rules).cone() {
             self.vi_cone(inv, h, hits);
             return;
         }
-        if inv.key.champion == Champion::Leona {
+        if def
+            .listeners(inv.producer, &[Trigger::OnEmpoweredHit])
+            .next()
+            .is_some()
+        {
+            h.contact_event = Some(Trigger::OnEmpoweredHit);
+            empowered.contact_event = h.contact_event;
+        }
+        if inv.key.champion == Champion::Leona || empowered.damage_type != h.damage_type {
             hits.push(empowered)
         } else {
             h.skill = empowered.skill;
+            h.cast = empowered.cast;
+            h.producer = empowered.producer;
             h.damage += empowered.damage;
         }
     }
@@ -385,7 +565,7 @@ impl World {
     pub(crate) fn empower_range(&self, seat: Option<u8>) -> f64 {
         seat.and_then(|s| self.s.heroes[s as usize].runtime.empowered)
             .filter(|(_, until)| *until > self.s.tick)
-            .map_or(0., |(inv, _)| inv.stat(&self.rules, "range_bonus"))
+            .map_or(0., |(inv, _)| inv.value(&self.rules, "range_bonus"))
     }
 }
 
@@ -399,6 +579,17 @@ impl World {
     ) -> bool {
         let u = &mut self.s.units[id];
         let t = self.s.tick;
+        if let Some(i) = u.seat
+            && let Some(dash) = &self.s.heroes[i as usize].runtime.dash
+            && let Some(rule) = dash.source.producer
+            && let BasicEffect::Dash {
+                permissions: Some(p),
+                ..
+            } = &dash.source.read(&self.rules).effects[rule as usize].basic_effects[0]
+            && p.displacement_immune
+        {
+            return false;
+        }
         if u.immune_until > t
             || u.magic_until > t && u.magic_shield > 0.
             || u.monster.is_some_and(|m| m.epic())

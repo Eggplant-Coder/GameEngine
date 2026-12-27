@@ -543,9 +543,9 @@ fn malformed_item_events_and_duplicates_fail_before_play() {
         let id = c.items[i].id;
         for j in 0..c.items[i].effects.len() {
             let row = &mut c.items[i].effects[j];
-            let original = std::mem::replace(&mut row.trigger, Trigger::OnBleedHit);
+            let original = std::mem::replace(&mut row.triggers[0], Trigger::OnBleedHit);
             assert!(!c.valid(), "bad trigger on item {id}");
-            c.items[i].effects[j].trigger = original;
+            c.items[i].effects[j].triggers[0] = original;
             let copy =
                 serde_json::from_value(serde_json::to_value(&c.items[i].effects[j]).unwrap())
                     .unwrap();

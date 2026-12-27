@@ -5,29 +5,7 @@ use crate::{
     definitions::*,
 };
 
-#[derive(Debug)]
-pub(crate) struct EventIndex {
-    by_event: [u32; Trigger::Multiple as usize],
-    actions: u32,
-}
-impl EventIndex {
-    pub(crate) fn build(defs: &[EffectDefinition]) -> Self {
-        let mut index = Self {
-            by_event: [0; Trigger::Multiple as usize],
-            actions: 0,
-        };
-        for (i, def) in defs.iter().enumerate() {
-            let bit = 1u32 << i;
-            for event in def.events() {
-                index.by_event[event as usize] |= bit;
-            }
-            if def.is_action() {
-                index.actions |= bit;
-            }
-        }
-        index
-    }
-}
+pub(crate) use crate::graph::EventIndex;
 
 impl BasicEffect {
     pub(crate) fn world_action(&self) -> bool {
@@ -36,7 +14,15 @@ impl BasicEffect {
             self,
             SendProjectile(_)
                 | CreateArea(_)
-                | EndArea {}
+                | EndArea { .. }
+                | EndEffect { .. }
+                | Dodge { .. }
+                | QuerySequence { .. }
+                | NativeAction { .. }
+                | Aura { .. }
+                | Channel {}
+                | Toggle { .. }
+                | ReturnEffect { .. }
                 | QueryArea { .. }
                 | Ray {}
                 | Dash { .. }
@@ -52,65 +38,85 @@ impl EffectDefinition {
             .is_some_and(BasicEffect::world_action)
     }
     pub(crate) fn events(&self) -> impl Iterator<Item = Trigger> + '_ {
-        std::iter::once(self.trigger)
-            .filter(|e| *e != Trigger::Multiple)
-            .chain(self.triggers.iter().copied())
+        self.triggers.iter().copied()
     }
     pub(crate) fn listens(&self, event: Trigger) -> bool {
-        self.trigger == event || self.triggers.contains(&event)
+        self.triggers.contains(&event)
     }
-    pub(crate) fn valid_selector(&self) -> bool {
-        let plural = self.trigger == Trigger::Multiple;
-        if plural != !self.triggers.is_empty()
-            || self.triggers.len() > 3
-            || self.triggers.iter().enumerate().any(|(i, t)| {
-                self.triggers[..i].contains(t)
-                    || !matches!(
-                        t,
-                        Trigger::OnProjectileHit | Trigger::OnSpellHit | Trigger::OnHit
-                    )
-            })
-        {
-            return false;
-        }
-        if self.conditions.is_empty() && !plural {
-            return true;
-        }
-        if self.triggers.contains(&Trigger::OnHit) && !self.triggers.contains(&Trigger::OnSpellHit)
-        {
-            return false;
-        }
-        // Only the post-contact system has a settled damage record. Never
-        // accept a predicate for a consumer that would ignore it.
-        self.events().all(|e| {
-            matches!(
-                e,
-                Trigger::OnProjectileHit | Trigger::OnSpellHit | Trigger::OnHit
-            )
-        }) && !self.is_action()
-            && matches!(
-                (self.target, self.timing, self.basic_effects.first()),
-                (
-                    Recipient::HitTarget,
-                    Timing::Duration,
-                    Some(BasicEffect::Control { .. } | BasicEffect::ModifyStat { .. })
-                ) | (
-                    Recipient::Owner,
-                    Timing::Once,
-                    Some(BasicEffect::CooldownRefund { .. })
-                )
-            )
+    pub(crate) fn valid_arrays(&self) -> bool {
+        !self.triggers.is_empty()
+            && self
+                .triggers
+                .iter()
+                .enumerate()
+                .all(|(i, t)| !self.triggers[..i].contains(t))
             && self
                 .conditions
                 .iter()
                 .enumerate()
                 .all(|(i, c)| !self.conditions[..i].contains(c))
-            && self
-                .conditions
-                .iter()
-                .filter(|c| **c != Condition::HealthLost)
-                .count()
-                <= 1
+    }
+    pub(crate) fn valid_selector(&self) -> bool {
+        // Compiling a reserve graph is independent from certifying a live handler.
+        if !self.valid_arrays() || self.area_query.is_some() {
+            return false;
+        }
+        if self.triggers.len() == 1 && self.conditions.is_empty() {
+            return true;
+        }
+        if self.is_action() {
+            return self.conditions.is_empty()
+                && self.triggers.len() == 2
+                && self.listens(Trigger::OnRelease)
+                && self.listens(Trigger::OnRecast)
+                && matches!(
+                    self.basic_effects.first(),
+                    Some(BasicEffect::Dash {
+                        destination: Destination::CastPoint,
+                        ..
+                    })
+                );
+        }
+        if self.triggers.as_slice() == [Trigger::OnAreaEnd] {
+            return matches!(self.conditions.as_slice(),[Condition::EndReasonIn(v)] if !v.is_empty() && v.iter().enumerate().all(|(i,x)|!v[..i].contains(x)));
+        }
+        if self.triggers.as_slice() == [Trigger::OnTakedown] {
+            return self.conditions.len()==3 && self.conditions.contains(&Condition::OwnerAlive)
+               && self.conditions.contains(&Condition::RecastWindowActive)
+               && self.conditions.iter().any(|c|matches!(c,Condition::CreditWithin{seconds_ref} if seconds_ref=="Passive.stats.window"));
+        }
+        if self.listens(Trigger::OnHit) && !self.listens(Trigger::OnSpellHit) {
+            return false;
+        }
+        // Reject predicates without a consumer: the contact listener has a
+        // settled damage record, but a projectile producer does not.
+        self.events().all(|t| {
+            matches!(
+                t,
+                Trigger::OnProjectileHit | Trigger::OnSpellHit | Trigger::OnHit
+            )
+        }) && matches!(
+            (&self.target, self.timing, self.basic_effects.first()),
+            (
+                Recipient::HitTarget,
+                Timing::Duration,
+                Some(BasicEffect::Control { .. } | BasicEffect::ModifyStat { .. })
+            ) | (
+                Recipient::Owner,
+                Timing::Once,
+                Some(BasicEffect::CooldownRefund { .. })
+            )
+        ) && self.conditions.iter().all(|c| {
+            matches!(
+                c,
+                Condition::Hero | Condition::Minion | Condition::Monster | Condition::HealthLost
+            )
+        }) && self
+            .conditions
+            .iter()
+            .filter(|c| **c != Condition::HealthLost)
+            .count()
+            <= 1
     }
 }
 
@@ -134,6 +140,20 @@ impl Ability {
         };
         self.selected(mask)
     }
+    pub(crate) fn listeners(
+        &self,
+        from: Option<u8>,
+        tags: &[Trigger],
+    ) -> impl Iterator<Item = &EffectDefinition> {
+        let index = self.index.as_deref().expect("compiled spell");
+        self.selected(index.listeners(from, tags))
+    }
+    pub(crate) fn rule_id(&self, rule: &EffectDefinition) -> u8 {
+        self.effects
+            .iter()
+            .position(|item| std::ptr::eq(item, rule))
+            .expect("rule in its own definition") as u8
+    }
     fn selected(&self, mut bits: u32) -> impl Iterator<Item = &EffectDefinition> {
         std::iter::from_fn(move || {
             if bits == 0 {
@@ -156,7 +176,7 @@ impl Ability {
             |x| x.actions,
         );
         self.selected(bits)
-            .map(|e| (e.trigger, &e.basic_effects[0]))
+            .flat_map(|e| e.events().map(move |event| (event, &e.basic_effects[0])))
     }
     pub(crate) fn action(&self, t: Trigger) -> Option<&BasicEffect> {
         if let Some(index) = &self.index {
@@ -166,6 +186,11 @@ impl Ability {
         }
         self.actions()
             .find_map(|(event, op)| (event == t).then_some(op))
+    }
+    pub(crate) fn producer(&self, t: Trigger) -> Option<u8> {
+        let index = self.index.as_ref()?;
+        let bits = index.by_event[t as usize] & index.actions;
+        (bits != 0).then_some(bits.trailing_zeros() as u8)
     }
     pub(crate) fn projectile(&self) -> Option<&ProjectileSpec> {
         self.actions().find_map(|(_, op)| {
@@ -203,17 +228,29 @@ impl Ability {
             }
         })
     }
+    pub(crate) fn acquires_targets(&self) -> bool {
+        matches!(self.action(Trigger::OnRelease),Some(BasicEffect::SendProjectile(p)) if p.acquire.is_some())
+    }
+    pub(crate) fn collects_fragments(&self) -> bool {
+        self.effects.iter().any(|e| {
+            e.listens(Trigger::OnMinionOrMonsterKill)
+                && e.basic_effects
+                    .iter()
+                    .any(|op| matches!(op, BasicEffect::Threshold { .. }))
+        })
+    }
     pub(crate) fn recastable(&self) -> bool {
         matches!(
             self.action(Trigger::OnRecast),
-            Some(BasicEffect::EndArea {})
+            Some(BasicEffect::EndArea { .. })
         )
     }
     pub(crate) fn follow_contact(&self) -> bool {
         matches!(
             self.action(Trigger::OnProjectileHit),
             Some(BasicEffect::Dash {
-                destination: Destination::HitTarget
+                destination: Destination::HitTarget,
+                ..
             })
         )
     }
@@ -221,7 +258,8 @@ impl Ability {
         matches!(
             self.action(Trigger::OnLastChampionHit),
             Some(BasicEffect::Dash {
-                destination: Destination::LastChampion
+                destination: Destination::LastChampion,
+                ..
             })
         )
     }
@@ -230,6 +268,165 @@ impl Ability {
             self.action(Trigger::OnRelease),
             Some(BasicEffect::EmpowerAttack { cone: true, .. })
         )
+    }
+    /// Named parameters that moved from V2 stats to a typed V3 producer.
+    /// Never duplicate the authored numbers in a second mutable table.
+    pub(crate) fn action_value(&self, key: &str) -> Option<f64> {
+        if let Some(r) = self.recast {
+            match key {
+                "charges" => return Some(r.initial_recasts.into()),
+                "limit" => return Some(r.max_recasts.into()),
+                "window" => return Some(r.window_ms as f64 / 1000.),
+                "period" => return Some(r.period_ms as f64 / 1000.),
+                _ => {}
+            }
+        }
+        if matches!(key, "range" | "dash")
+            && let Some(BasicEffect::Dash {
+                range: Some(range),
+                speed: Some(speed),
+                ..
+            }) = self.action(Trigger::OnRelease)
+        {
+            return Some(if key == "range" { *range } else { speed.base });
+        }
+        let p = self.projectile()?;
+        if key == "sight" {
+            return self.matching(&[Trigger::OnAreaStart]).find_map(|d| {
+                match d.basic_effects.first() {
+                    Some(BasicEffect::Vision { radius, .. }) => *radius,
+                    _ => None,
+                }
+            });
+        }
+        match key {
+            "range" => p.range,
+            "speed" => p.speed,
+            "count" => p.count.map(f64::from),
+            "orbit" => p.acquire.map(|v| v.deadline_ms as f64 / 1000.),
+            "delay" => p.acquire.map(|v| v.delay_ms as f64 / 1000.),
+            "minion_hp" => p.minion_below_hp.map(|b| b.fraction),
+            "minion_multiplier" => p.minion_below_hp.map(|b| b.multiplier),
+            "repeat" => p.repeat_multiplier,
+            "radius" | "priority_range" => match &p.selection {
+                Selection::Priority(s) => {
+                    if key == "radius" {
+                        Some(s.radius)
+                    } else {
+                        s.priority_radius
+                    }
+                }
+                _ => None,
+            },
+            _ => None,
+        }
+    }
+
+    pub(crate) fn valid_plan(&self) -> bool {
+        let positive = |n: f64| n.is_finite() && n > 0.;
+        if let Some(r) = self.recast
+            && (r.initial_recasts == 0
+                || r.max_recasts < r.initial_recasts
+                || r.period_ms == 0
+                || r.window_ms > MAX_MS
+                || r.period_ms >= r.window_ms)
+        {
+            return false;
+        }
+        let mut grant = false;
+        let mut counted = false;
+        for e in &self.effects {
+            for op in &e.basic_effects {
+                match op {
+                    BasicEffect::GrantRecast { amount } => {
+                        if !e.listens(Trigger::OnTakedown)
+                            || e.conditions.len() != 3
+                            || *amount == 0
+                        {
+                            return false;
+                        }
+                        grant = true;
+                    }
+                    BasicEffect::Dash {
+                        destination: Destination::CastPoint,
+                        range,
+                        speed,
+                        permissions: None,
+                    } => {
+                        if !range.is_some_and(positive)
+                            || !speed.is_some_and(|s| positive(s.base) && s.add.is_some())
+                            || !e.listens(Trigger::OnRecast)
+                            || !e.listens(Trigger::OnRelease)
+                        {
+                            return false;
+                        }
+                        counted = true;
+                    }
+                    BasicEffect::Dash { range, speed, .. }
+                        if range.is_some() || speed.is_some() =>
+                    {
+                        return false;
+                    }
+                    BasicEffect::Dash {
+                        permissions: Some(perms),
+                        destination,
+                        ..
+                    } if *destination != Destination::HitTarget
+                        || perms.range_override.is_some()
+                        || perms.allowed_spells.is_empty()
+                        || perms.allowed_spells.iter().any(|s| s.trim().is_empty())
+                        || perms.allow_spell_casts
+                        || perms.displacement_immune
+                        || perms.stop_on_enemy_collision
+                        || perms.distance_dependent =>
+                    {
+                        return false;
+                    }
+                    BasicEffect::QueryArea {
+                        travel: Some(_), ..
+                    }
+                    | BasicEffect::EmpowerAttack {
+                        permissions: Some(_),
+                        ..
+                    }
+                    | BasicEffect::CreateArea(AreaDefinition { delay_ms: 1.., .. }) => {
+                        return false;
+                    }
+                    BasicEffect::SendProjectile(p) => {
+                        if matches!(p.mode, FlightMode::Piercing(_)) {
+                            return false;
+                        }
+                        if let Selection::Priority(plan) = &p.selection {
+                            if !p.valid_priority(plan) {
+                                return false;
+                            }
+                        } else {
+                            if p.origin.is_some()
+                                || p.acquire.is_some()
+                                || p.count.is_some()
+                                || p.max_per_target.is_some()
+                                || p.repeat_multiplier.is_some()
+                                || p.minion_below_hp.is_some()
+                            {
+                                return false;
+                            }
+                            if p.mode == FlightMode::Ground {
+                                if !p.range.is_some_and(positive)
+                                    || p.speed.is_some() == p.travel_ms.is_some()
+                                    || p.speed.is_some_and(|n| !positive(n))
+                                {
+                                    return false;
+                                }
+                            } else if p.speed.is_some() || p.range.is_some() {
+                                return false;
+                            }
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+        counted == self.recast.is_some() && (!grant || counted)
     }
     pub(crate) fn mode(&self, mode: FlightMode) -> bool {
         self.projectile().is_some_and(|p| p.mode == mode)
@@ -252,7 +449,7 @@ impl Ability {
     pub(crate) fn applies(&self) -> Applies {
         if self.flux() {
             Applies::Major
-        } else if self.mode(FlightMode::ReturnShield) || self.target == crate::catalog::Aim::Ally {
+        } else if self.mode(FlightMode::ReturnShield) || self.aim() == crate::catalog::Aim::Ally {
             Applies::Allies
         } else {
             Applies::Enemies
@@ -270,6 +467,7 @@ impl Ability {
             return Route::Circle;
         }
         match self.action(Trigger::OnRelease) {
+            Some(BasicEffect::SendProjectile(p)) if p.acquire.is_some() => Route::Custom,
             Some(BasicEffect::SendProjectile(p)) => match p.mode {
                 FlightMode::Fan => Route::Fan,
                 FlightMode::Return | FlightMode::ReturnShield => Route::Return,
@@ -280,8 +478,52 @@ impl Ability {
             Some(BasicEffect::CreateArea(_)) => Route::Instant,
             Some(BasicEffect::QueryArea { .. }) => Route::Circle,
             Some(BasicEffect::EmpowerAttack { .. }) => Route::Empower,
-            _ if self.target == crate::catalog::Aim::Ally => Route::Barrier,
+            _ if self.aim() == crate::catalog::Aim::Ally => Route::Barrier,
             _ => Route::Custom,
         }
+    }
+}
+
+impl ProjectileSpec {
+    fn valid_priority(&self, plan: &SelectionPlan) -> bool {
+        let positive = |n: f64| n.is_finite() && n > 0.;
+        let Some(count) = self.count else {
+            return false;
+        };
+        self.trajectory == Trajectory::Homing
+            && self.mode == FlightMode::Direct
+            && self.origin.is_some()
+            && self.speed.is_some_and(positive)
+            && self.range.is_none()
+            && !self.once_per_cast
+            && !self.on_hit
+            && self.travel_ms.is_none()
+            && self.max_per_target.is_some_and(|n| n > 0 && n <= count)
+            && self.acquire.is_none_or(|a| {
+                a.delay_ms <= a.fallback_ms
+                    && a.fallback_ms < a.deadline_ms
+                    && a.deadline_ms <= MAX_MS
+                    && (1..=MAX_MS).contains(&a.recent_attack_ms)
+            })
+            && (self.acquire.is_some() || !plan.priority.contains(&Priority::RecentAttack))
+            && self.repeat_multiplier.is_none_or(positive)
+            && self
+                .minion_below_hp
+                .is_none_or(|b| positive(b.fraction) && b.fraction <= 1. && positive(b.multiplier))
+            && positive(plan.radius)
+            && plan.priority_radius.is_some() == !plan.priority_groups.is_empty()
+            && plan.priority_radius.is_none_or(positive)
+            && plan
+                .priority_groups
+                .iter()
+                .enumerate()
+                .all(|(i, g)| plan.priority.contains(g) && !plan.priority_groups[..i].contains(g))
+            && plan.priority.last() == Some(&Priority::Other)
+            && plan
+                .priority
+                .iter()
+                .enumerate()
+                .all(|(i, g)| !plan.priority[..i].contains(g))
+            && plan.tie_break == [TieBreak::Distance, TieBreak::SpawnSerial]
     }
 }

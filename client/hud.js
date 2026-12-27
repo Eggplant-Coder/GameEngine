@@ -49,9 +49,9 @@ const RiftHUD=(()=>{
    attack_speed:'攻速',lifesteal:'吸血',omnivamp:'全能吸血',crit:'暴擊',crit_bonus:'暴擊傷害',
    magic_pen:'魔法穿透',armor_pen:'物理穿透',pct_magic_pen:'魔法穿透',lethality:'物理致命',tenacity:'韌性',ms_percent:'跑速',mana_regen:'魔力回復',ap_ratio:'魔攻增幅'};
  const details={2003:'持續回復生命。',2055:'放置一支控制守衛，揭露並停用附近敵方守衛。',3153:'普攻附加目前生命值比例傷害。',3078:'施放技能後強化下一次普攻。',3057:'施放技能後強化下一次普攻。',3075:'反彈普攻傷害。',3071:'物理傷害可疊加破甲。',3190:'使用後為附近友軍加盾。',6631:'使用後傷害並緩速附近敵人。',3077:'使用後傷害附近敵人。',6655:'技能命中時對附近敵人發射額外魔法彈。',3046:'無視一般單位碰撞。',3068:'戰鬥中持續灼燒身旁敵人。',1101:'打野夥伴，需重擊。',1102:'打野夥伴，需重擊。',1103:'打野夥伴，需重擊。'};
- const companionLimit=RiftContent.jungle.companion_effects.find(e=>e.trigger==='OnPurchase').basic_effects[0].CompanionProgress.evolve;
+ const companionLimit=RiftContent.jungle.companion_effects.find(e=>e.triggers.includes('OnPurchase')).basic_effects[0].CompanionProgress.evolve;
  for(const item of gear.values()){
-   const effect=trigger=>item.effects?.find(e=>e.trigger===trigger);
+   const effect=trigger=>item.effects?.find(e=>e.triggers.includes(trigger));
    const use=effect('OnUse');
    if(use?.basic_effects[0].Control?.kind==='Stasis'){
      const once=use.basic_effects.find(op=>op.UseLimit).UseLimit.once;

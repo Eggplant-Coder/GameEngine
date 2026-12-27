@@ -2,7 +2,8 @@
 (()=>{
  const $=name=>document.getElementById(name);
  const tables=RiftContent,available=new Set(tables.icons);
- const modes=['英雄與技能','道具與配方','野怪與資源','兵線與建築'];
+ const preview=RiftSkillGraphs.reserve;
+ const modes=['英雄與技能','道具與配方','野怪與資源','兵線與建築','技能草案'];
  const creatures=['蒼藍雕紋魔像','赤焰紋章樹怪','啾吉','暗影狼首領','小暗影狼','巨喙鳥','小巨喙鳥','遠古石甲蟲','石甲蟲','小石甲蟲','首波河蟹','河蟹','煉獄飛龍','裂地飛龍','海洋飛龍','疾風飛龍','海克斯飛龍','生化飛龍','遠古巨龍','虛空幼蟲','預示者','巴龍納什'];
  const structures=['近戰小兵','遠程小兵','砲車','超級士兵','外塔','內塔','兵營塔','兵營','主堡塔','主堡'];
  const labels={base:'基礎值',bad:'額外物攻係數',ap:'魔攻係數',ad:'總物攻係數',base_ad:'基礎物攻係數',attack_speed:'攻速加成',
@@ -41,8 +42,8 @@
      FlatMoveSpeed:'固定移速',HealingReduction:'減療比例',MagicResist:'魔防',BaseAttackDamageRatio:'基礎物攻轉換率',InitialReduction:'初始減傷',TurretScale:'塔傷減免倍率'};
    for(const e of def.effects??[]){
      const add=(key,value)=>{rows[e.key+' · '+key]=Array.isArray(value)?value:[value]};
-     add('觸發',e.trigger??e.triggers?.join(' / '));
-     if(e.conditions?.length)add('條件',e.conditions.join(' + '));
+     add('觸發',e.triggers.join(' / '));
+     if(e.conditions?.length)add('條件',e.conditions.map(c=>typeof c==='string'?c:JSON.stringify(c)).join(' + '));
      if(def.id){
        add('作用對象',e.target);
        add('效果',e.basic_effects.map(op=>Object.keys(op)[0]).join('、'));
@@ -80,6 +81,12 @@
        const values=typeof body.amount==='object'?body.amount:body;
        for(let [key,v] of Object.entries(values)){
          if(key==='kind'||key==='damage_type')continue;
+         if(v && typeof v==='object'&&!Array.isArray(v)){
+           for(const [name,value] of Object.entries(v)){
+             add(key+' · '+name,Array.isArray(value)?value.join(' / '):value);
+           }
+           continue;
+         }
          if(key==='per_stack'&&kind==='GainResists')key='per_stack_resist';
          const label=key==='ms'&&kind!=='ExtendDuration'?({CombatGrace:'脫戰提前毫秒',CombatDelay:'戰鬥延遲毫秒',RangedDuration:'遠程持續毫秒'}[kind]??kind)
           :key==='fraction'&&kind!=='HealthThreshold'?'返還比例':effectLabels[key]??labels[key]??key;
@@ -103,7 +110,8 @@
      const kind=['Melee','Caster','Siege','Super','Turret','Turret','Turret','Inhibitor','Turret','Nexus'][i];
      return {name:structures[i],detail:i<4?'首波基準':'建築基準',kind,
        source:tables.lane.sources[i<4?kind+'_minion':kind],row:v}
-   })
+   }),
+   preview.kits.map(k=>({name:preview.labels[k.key],detail:k.key,source:k.source,row:k}))
  ];
  let mode=0,selection=0,ability=2,rank=1,level=1;
  function data(){
@@ -116,6 +124,22 @@
    if(mode===1)item(v);
    if(mode===2)monster(v);
    if(mode===3)lane(v);
+   if(mode===4)draft(v);
+ }
+ function draft(kit){
+   const slot='PQWER'[ability], spell=kit.spells[ability], key=kit.key+'.'+slot;
+   const buttons=kit.spells.map((s,i)=>`<button data-j="${i}" class="${i===ability?'active':''}"><b>${'PQWER'[i]}</b>${s.name}</button>`).join('');
+   const pending=preview.pending.map(k=>preview.labels[k]).join('、');
+   const rows=Object.entries(spell.stats).map(([k,v])=>[k,v.join(' / ')]);
+   const details=stats([['cast',spell.cast],['cost',spell.cost.join(' / ')],['cd',spell.cd.join(' / ')],...rows]);
+   $('data').innerHTML=`<div class="description"><span class="tag">未開放選角</span> 已核對定義與流程圖，實戰行為需逐項驗證。</div>
+     <small>第一波候選已取得 ${preview.kits.length} / ${Object.keys(preview.labels).length} 份技能稿。${pending?'待補稿的英雄有'+pending+'。':''}</small>
+     <div id="slots">${buttons}</div><h3>${spell.name}</h3>
+     ${preview.notes[key]?'<p class="description">'+preview.notes[key]+'</p>':''}
+     ${skillDiagram(kit.key,slot,spell,true)}${details}
+     <details class="sg-source"><summary>V3 JSON</summary><pre></pre></details>`;
+   document.querySelector('.sg-source pre').textContent=JSON.stringify(spell,null,2);
+   for(const el of document.querySelectorAll('[data-j]'))el.onclick=()=>{ability=+el.dataset.j;data()};
  }
  function selectionInfo(radius,height,key,redHeight){
    const link=(id,label)=>`<a href="${tables.selection.reference_url.replaceAll('{key}',id)}" target="_blank" rel="noopener noreferrer">${label} ↗</a>`;
@@ -138,6 +162,8 @@
    let panel=cards(metrics)+selectionInfo(v.selection_radius,tables.selection.champion_heights[v.key],v.key)+`<small>不含裝備、開場加速和臨時增益。英雄等級和技能階級可獨立查閱。</small><div id="slots">${slotBar}</div>
      <div class="description"><span class="tag">${ev.grade==='A'?'規則案例':'部分近似'}</span>${ev.note}</div><h3>${d.name}</h3>`;
    if(!isP)panel+='<div id="ranks">技能階級 '+Array.from({length:cap},(_,j)=>`<button data-r="${j+1}" class="${j===rank-1?'active':''}">${j+1}</button>`).join('')+'</div>';
+   panel+=skillDiagram(v.key,'PQWER'[ability],d);
+   panel+='<details class="sg-source"><summary>V3 JSON</summary><pre></pre></details>';
    const pick=arr=>arr[Math.min((isP?level:rank)-1,arr.length-1)];
    const fields={cast:[d.cast],cast_tick:[Math.ceil(1000*d.cast/tables.tick_ms-1e-8)||0],cd:d.cd,cost:d.cost,...d.stats,...effectFields(d)};
    if(d.effects.some(e=>e.basic_effects[0].SendProjectile?.mode==='Fan'))panel+=arrows(d,pick);
@@ -150,11 +176,13 @@
    }
    $('data').innerHTML=panel+'<p class="description">係數採小數表示，距離為地圖單位。標有 estimate 的欄位是工程估算。規則案例表示有指定情境的測試，未涵蓋所有可能連招。</p>';
    for(const el of document.querySelectorAll('[data-j]'))el.onclick=()=>{ability=+el.dataset.j;rank=1;data()};
+   const raw=RiftSkillGraphs.kits.find(k=>k.key===v.key).spells[ability];
+   document.querySelector('.sg-source pre').textContent=JSON.stringify(raw,null,2);
    for(const el of document.querySelectorAll('[data-r]'))el.onclick=()=>{rank=+el.dataset.r;data()};
  }
  function arrows(spell,pick){
    const s=spell.stats;
-   const hit=spell.effects.find(effect=>effect.trigger==='OnProjectileHit');
+   const hit=spell.effects.find(effect=>effect.triggers.includes('OnProjectileHit'));
    const amount=hit.basic_effects.find(op=>op.Damage).Damage.amount;
    const terms=[[amount.by_rank?pick(amount.by_rank):0,'基礎傷害'],
      [amount.bonus_ad,'額外物攻'],[amount.ad_by_rank?pick(amount.ad_by_rank):amount.ad,'總物攻'],[amount.ap,'魔攻']];

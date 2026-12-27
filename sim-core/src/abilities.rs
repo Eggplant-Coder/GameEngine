@@ -73,7 +73,11 @@ impl World {
         {
             return Err(Reject::Disabled);
         }
-        let recast = matches!(champion, Champion::Ahri | Champion::Darius)
+        let def = self
+            .rules
+            .spell(champion, slot)
+            .ok_or(Reject::Unavailable)?;
+        let recast = (def.recast.is_some() || champion == Champion::Darius)
             && slot == Slot::R
             && h.runtime.recast_until > t
             && h.runtime.recasts > 0;
@@ -82,19 +86,21 @@ impl World {
         }
         if matches!(
             (champion, slot),
-            (Champion::Ahri, Slot::R) | (Champion::Leona, Slot::E) | (Champion::Ezreal, Slot::E)
+            (Champion::Leona, Slot::E) | (Champion::Ezreal, Slot::E)
         ) && u.root > t
+            || (def.recast.is_some() && u.root > t)
         {
             return Err(Reject::Disabled);
         }
         if !recast && t < h.ready[k] {
             return Err(Reject::Cooldown);
         }
-        let def = self
-            .rules
-            .spell(champion, slot)
-            .ok_or(Reject::Unavailable)?;
-        if def.target == Aim::Passive {
+        // A source gap is never an instantaneous missile, zero-sized sight
+        // or an arbitrary pulse phase. Reject before spending or starting CD.
+        if def.index.as_ref().is_none_or(|index| index.incomplete) {
+            return Err(Reject::InvalidConfig);
+        }
+        if def.aim() == Aim::Passive {
             return Err(Reject::Unavailable);
         }
         if def
@@ -104,19 +110,45 @@ impl World {
         {
             return Err(Reject::Cooldown);
         }
-        let mana = if recast { 0. } else { def.mana(rank) };
+        let precast_stacks = if h.runtime.expires > t {
+            h.runtime.stacks
+        } else {
+            0
+        };
+        let mana = if recast {
+            0.
+        } else {
+            def.active_cost(precast_stacks, rank)
+        };
+        let mut spend_hp = 0.;
+        for rule in def.listeners(None, &[Trigger::OnCast]) {
+            if let BasicEffect::SpendHealth {
+                max_hp,
+                minimum_cast_health_fraction,
+                minimum_remaining_health,
+                ..
+            } = rule.basic_effects[0]
+            {
+                if u.hp < u.max_hp * minimum_cast_health_fraction {
+                    return Err(Reject::NoResource);
+                }
+                spend_hp = (u.max_hp * max_hp).min((u.hp - minimum_remaining_health).max(0.));
+            }
+        }
         if h.mana < mana {
             return Err(Reject::NoResource);
         }
         let dist = point.distance(u.pos);
-        match def.target {
+        match def.aim() {
             Aim::Direction if dist < 1e-6 => return Err(Reject::InvalidPoint),
             Aim::Enemy | Aim::Any | Aim::Ally => {
                 let b = target.ok_or(Reject::InvalidTarget)?;
                 let victim = &self.s.units[b];
-                if (def.target == Aim::Enemy && victim.team == u.team)
-                    || (def.target == Aim::Ally && victim.team != u.team)
-                    || !def.target_kinds.contains(victim.kind)
+                if (def.aim() == Aim::Enemy && victim.team == u.team)
+                    || (def.aim() == Aim::Ally && victim.team != u.team)
+                    || !def
+                        .target_filter
+                        .is_some_and(|f| f.kinds.contains(victim.kind))
                 {
                     return Err(Reject::InvalidTarget);
                 }
@@ -135,14 +167,27 @@ impl World {
             }
         }
         let mut c = CastState {
+            target_life: target.and_then(|id| self.s.units.get(id).map(|x| x.life)),
+            precast_stacks,
             slot,
             point,
             target,
             rank,
-            finish: t + at(def.cast),
+            finish: t + at(def
+                .listeners(None, &[Trigger::OnCast])
+                .find_map(|d| match d.basic_effects[0] {
+                    BasicEffect::UseAttackWindup { multiplier } => Some(u.windup * multiplier),
+                    _ => None,
+                })
+                .unwrap_or(def.cast)),
             cast: self.s.cast_id + 1,
         };
-        if champion == Champion::Lux && slot == Slot::R {
+        if slot == Slot::R
+            && self
+                .rules
+                .try_passive(champion)
+                .is_some_and(|p| p.effects.iter().any(|e| e.listens(Trigger::OnBeamCast)))
+        {
             let passive = self.rules.passive(champion);
             let keep = passive.effect(Trigger::OnBeamCast);
             let radius = keep.radius();
@@ -175,6 +220,7 @@ impl World {
         let h = &mut self.s.heroes[i];
         let u = &mut self.s.units[id];
         h.mana -= mana;
+        u.hp -= spend_hp;
         if slot == Slot::R && h.buffs.soul == Some(MonsterKind::Cloud) && h.buffs.soul_ready <= t {
             h.buffs.wind = t + at(self.rules.objectives.souls.cloud_duration);
             h.buffs.soul_ready = t + at(self.rules.objectives.souls.cloud_cd);
@@ -238,6 +284,7 @@ impl World {
         if self.s.heroes[i].runtime.meditation.is_some() {
             self.end_meditation(i);
         }
+        self.accepted_cast_effects(i, slot, target);
         // Register start-anchored ground impacts on acceptance. Death or a
         // cancelled windup must not add another release delay or erase them.
         if let Some(BasicEffect::QueryArea {
@@ -258,6 +305,7 @@ impl World {
                 start,
                 until: start + 1,
                 pulses: None,
+                manual: false,
             });
         }
         if c.finish > t {
@@ -288,17 +336,28 @@ impl World {
             return;
         }
         let t = self.s.tick;
+        let lost_life = c.target.zip(c.target_life).is_some_and(|(victim, life)| {
+            self.s
+                .units
+                .get(victim)
+                .is_none_or(|other| other.life != life || !other.alive())
+        });
         // Only targeted ultimates with a cancellable windup refund the cast.
         // Never retarget a replacement occupant. The original mana was paid on cast.
         if c.slot == Slot::R
             && matches!(self.s.heroes[i].champion, Champion::Garen | Champion::Vi)
-            && c.target
-                .is_none_or(|victim| self.validate_target(i as u8, victim, false).is_err())
+            && (lost_life
+                || c.target
+                    .is_none_or(|victim| self.validate_target(i as u8, victim, false).is_err()))
         {
             let hero = &mut self.s.heroes[i];
             let def = self.rules.spell(hero.champion, c.slot).unwrap();
             hero.mana = (hero.mana + def.mana(c.rank)).min(hero.max_mana);
             hero.ready[c.slot.index()] = t;
+            self.emit(EventKind::Interrupted, id, None, 0.);
+            return;
+        }
+        if lost_life {
             self.emit(EventKind::Interrupted, id, None, 0.);
             return;
         }

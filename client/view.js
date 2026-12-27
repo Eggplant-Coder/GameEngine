@@ -270,12 +270,12 @@ const RiftView=(()=>{
         const slot=e.kind.Release,def=skill(actor,slot);
         // Only a visible, successful release can start the sustained pose.
         if(actor.champion==='Morgana'&&slot==='R'){
-          this.wingUntil.set(id,e.tick+ticksFor(def.effects.find(e=>e.trigger==='OnRelease').duration_ms))
+          this.wingUntil.set(id,e.tick+ticksFor(def.effects.find(e=>e.triggers.includes('OnRelease')).duration_ms))
         }
         if(def?.cast>0||actor.cast_pose?.slot===slot)continue;
         // Vi emits Q both on arming (zero) and on the actual dash (positive).
         if(actor.champion==='Vi'&&slot==='Q'&&!e.value){
-          this.triggers.set(id,{anim:'charge',until:Infinity,end:e.tick+ticksFor(def.effects.find(e=>e.trigger==='OnChannel').duration_ms)});
+          this.triggers.set(id,{anim:'charge',until:Infinity,end:e.tick+ticksFor(def.effects.find(e=>e.triggers.includes('OnChannel')).duration_ms)});
           const model=this.actors.get(id);
           if(model)model.lock=0;
           continue
@@ -374,6 +374,20 @@ const RiftView=(()=>{
       if(d<nearest||d===nearest&&u.id?.slot<chosen?.id?.slot){chosen=u;nearest=d}
     }
     return chosen
+  }
+  // Spells that opt in may snap a missed click to the nearest visible ally.
+  // Use interpolated world positions, never screen pixels or extra cast range.
+  forgivenAlly(point,kinds,radius){
+    if(!(radius>0))return null;
+    let best=null,limit=radius*radius;
+    for(const {u,x,y} of this.records){
+      if(!u.hp||u.team!==this.team||!kinds.includes(u.kind))continue;
+      const d=(x-point.x)**2+(y-point.y)**2;
+      if(d<limit||d===limit&&(!best||u.id.slot<best.id.slot)){
+        best=u;limit=d
+      }
+    }
+    return best
   }
   effectVisible(p,h,r){
     this.effectBounds.center.set(p.x,h,p.y);

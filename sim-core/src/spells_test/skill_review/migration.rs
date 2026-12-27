@@ -17,7 +17,10 @@ fn set_amount(s: &mut SpellDefinition, value: f64) {
         .iter_mut()
         .find_map(|e| match &mut e.basic_effects[0] {
             BasicEffect::Damage { amount, .. }
-            | BasicEffect::Heal { amount }
+            | BasicEffect::Heal {
+                policy: None,
+                amount,
+            }
             | BasicEffect::Shield { amount, .. } => Some(amount),
             _ => None,
         })
@@ -185,7 +188,7 @@ fn ashe_slow_focus_and_destination_use_edited_effects() {
     change(&mut w, 0, 3, |s| {
         s.effects
             .iter_mut()
-            .find(|e| e.trigger == Trigger::OnProjectileArrival)
+            .find(|e| e.triggers[0] == Trigger::OnProjectileArrival)
             .unwrap()
             .duration_ms = 990;
     });
@@ -275,7 +278,11 @@ fn ahri_and_morgana_heal_from_different_inputs() {
 
     let (mut w, a, b) = duel(9, 300.);
     change(&mut w, 9, 0, |s| {
-        let BasicEffect::Heal { amount } = &mut s.effects[0].basic_effects[0] else {
+        let BasicEffect::Heal {
+            policy: None,
+            amount,
+        } = &mut s.effects[0].basic_effects[0]
+        else {
             panic!()
         };
         amount.damage_dealt = 0.31;
@@ -339,7 +346,11 @@ fn vi_third_hit_and_both_buffs_are_independently_configurable() {
 fn channel_healing_reads_missing_health_multiplier() {
     let (mut w, a, _) = duel(2, 300.);
     change(&mut w, 2, 2, |s| {
-        let BasicEffect::Heal { amount } = &mut s.effects[0].basic_effects[0] else {
+        let BasicEffect::Heal {
+            policy: None,
+            amount,
+        } = &mut s.effects[0].basic_effects[0]
+        else {
             panic!()
         };
         amount.missing_hp_multiplier = 0.4;
@@ -483,9 +494,22 @@ fn repeated_trigger_names_resolve_by_action_even_after_reordering() {
             }
             go(world, 24);
         }
-        assert_eq!(
-            bincode::serialize(&w.s).unwrap(),
-            bincode::serialize(&other.s).unwrap(),
+        // V3 RuleIds are indices local to a compiled table. Translate the
+        // surviving flight's producer by key before comparing two different
+        // packs. No other byte in the entire state may differ.
+        let mut canonical = other.s.clone();
+        for (id, f) in canonical.magic.flights.iter_mut() {
+            let old = w.s.magic.flights.get(id).expect("same flight identity");
+            let key = |x: &crate::spellbook::Flight, rules: &Rules| {
+                x.spell
+                    .producer
+                    .map(|i| x.spell.read(rules).effects[i as usize].key.clone())
+            };
+            assert_eq!(key(old, &w.rules), key(f, &other.rules));
+            f.spell.producer = old.spell.producer;
+        }
+        assert!(
+            bincode::serialize(&w.s).unwrap() == bincode::serialize(&canonical).unwrap(),
             "seat {seat} {slot:?}"
         );
     }
@@ -573,14 +597,15 @@ fn authored_effects_round_trip_and_reject_wrong_events_individually() {
                 bincode::serialize(def).unwrap()
             );
             for index in 0..spell.effects.len() {
-                let previous = std::mem::replace(&mut spell.effects[index].trigger, Trigger::OnUse);
+                let previous =
+                    std::mem::replace(&mut spell.effects[index].triggers[0], Trigger::OnUse);
                 assert!(
                     !spell.valid(&kit.key, slot),
                     "unexpected item trigger accepted on {} {}",
                     def.name,
                     spell.effects[index].key
                 );
-                spell.effects[index].trigger = previous;
+                spell.effects[index].triggers[0] = previous;
             }
         }
     }
@@ -591,7 +616,7 @@ fn attack_buff_ranked_haste_and_silence_have_separate_clocks() {
     let (mut w, a, b) = duel(1, 140.);
     change(&mut w, 1, 1, |s| {
         for effect in &mut s.effects {
-            match effect.trigger {
+            match effect.triggers[0] {
                 Trigger::OnRelease => effect.duration_by_rank_ms = vec![165, 330, 495, 660, 825],
                 Trigger::OnEmpoweredHit => effect.duration_ms = 990,
                 Trigger::OnNextAttack => effect.duration_ms = 3300,
@@ -615,8 +640,8 @@ fn attack_buff_ranked_haste_and_silence_have_separate_clocks() {
 fn snapshots_reject_prior_layout_and_invalid_slow_cache() {
     let (mut w, _, b) = duel(0, 220.);
     let mut previous = w.snapshot().unwrap();
-    assert_eq!(&previous[..4], b"LSS6");
-    previous[..4].copy_from_slice(b"LSS5");
+    assert_eq!(&previous[..4], b"LSS8");
+    previous[..4].copy_from_slice(b"LSS7");
     assert!(matches!(
         World::restore(w.route(), &previous),
         Err(Reject::InvalidSnapshot)

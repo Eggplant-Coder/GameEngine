@@ -314,13 +314,12 @@ fn simultaneous_nexus_victory_has_one_replayable_winner_and_no_fixed_side() {
     assert!(targets.iter().all(|&id| base.exposed(&base.s.units[id])));
     let mut wins = [0usize; 2];
     for seed in 0..64 {
-        for (a, b) in [(0, 0), (1, 0), (0, 1)] {
+        for tick in 0..3 {
             let mut w = base.clone();
             w.s.cfg.seed = seed;
-            let mut h = Impact::basic(w.actor(0), targets[1], 500_000.);
-            let mut g = Impact::basic(w.actor(5), targets[0], 500_000.);
-            h.at = a;
-            g.at = b;
+            w.s.tick = tick;
+            let h = Impact::basic(w.actor(0), targets[1], 500_000.);
+            let g = Impact::basic(w.actor(5), targets[0], 500_000.);
             let mut other = w.clone();
             other.s.units.reverse_rows();
             other.rebuild_index();
@@ -328,11 +327,7 @@ fn simultaneous_nexus_victory_has_one_replayable_winner_and_no_fixed_side() {
             other.settle(vec![g, h]).unwrap();
             assert_eq!(w.hash(), other.hash());
             let win = w.winner().unwrap();
-            if a == b {
-                wins[win.side()] += 1
-            } else {
-                assert_eq!(win, if a < b { Team::Blue } else { Team::Red })
-            }
+            wins[win.side()] += 1;
             for side in [0, 5] {
                 assert_eq!(
                     w.observe(side)

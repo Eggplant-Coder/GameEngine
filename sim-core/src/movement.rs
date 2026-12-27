@@ -76,6 +76,37 @@ impl World {
                 }
             };
         }
+        // Evaluate directional bonuses against one pre-move snapshot so
+        // team order cannot change which low-health allies are in range.
+        for (i, goal) in goals.iter().enumerate() {
+            let h = &self.s.heroes[i];
+            let Some(p) = self.rules.try_passive(h.champion) else {
+                continue;
+            };
+            let Some(rule) = p.listeners(None, &[Trigger::OnStats]).find(|rule| {
+                matches!(
+                    rule.conditions.first(),
+                    Some(Condition::MovingTowardLowAlly { .. })
+                )
+            }) else {
+                continue;
+            };
+            let Condition::MovingTowardLowAlly { below, radius } = rule.conditions[0] else {
+                continue;
+            };
+            let u = &self.s.units[h.id];
+            let near = goal.is_some_and(|p| {
+                self.s.heroes.iter().any(|ally| {
+                    let a = &self.s.units[ally.id];
+                    a.team == u.team
+                        && a.alive()
+                        && a.hp < a.max_hp * below
+                        && a.pos.distance(u.pos) <= radius
+                        && (p - u.pos).dot(a.pos - u.pos) > 0.
+                })
+            });
+            self.s.units[h.id].directional_speed = if near { rule.stat(1) } else { 0. };
+        }
         for (i, point) in goals.into_iter().enumerate() {
             if let Some(p) = point {
                 self.walk_with_heading(self.s.heroes[i].id, p, incoming[i])

@@ -35,7 +35,7 @@
     "effects": [
       {
         "key": "regeneration",
-        "trigger": "OnUse",
+        "triggers": ["OnUse"],
         "target": "Owner",
         "timing": "Periodic",
         "duration_ms": 15000,
@@ -80,7 +80,7 @@
     "effects": [
       {
         "key": "sting",
-        "trigger": "OnHit",
+        "triggers": ["OnHit"],
         "target": "HitTarget",
         "timing": "Once",
         "basic_effects": [
@@ -117,7 +117,7 @@
     "effects": [
       {
         "key": "place_ward",
-        "trigger": "OnUse",
+        "triggers": ["OnUse"],
         "target": "Ground",
         "timing": "Once",
         "cooldown_ms": 500,
@@ -162,7 +162,7 @@
     "effects": [
       {
         "key": "helping_hand",
-        "trigger": "OnHit",
+        "triggers": ["OnHit"],
         "target": "Minion",
         "timing": "Once",
         "basic_effects": [
@@ -180,7 +180,7 @@
       },
       {
         "key": "drain",
-        "trigger": "OnRegenPulse",
+        "triggers": ["OnRegenPulse"],
         "target": "Owner",
         "timing": "Duration",
         "duration_ms": 5000,
@@ -223,7 +223,7 @@
     "effects": [
       {
         "key": "helping_hand",
-        "trigger": "OnHit",
+        "triggers": ["OnHit"],
         "target": "Minion",
         "timing": "Once",
         "basic_effects": [
@@ -241,7 +241,7 @@
       },
       {
         "key": "endure",
-        "trigger": "OnRegenPulse",
+        "triggers": ["OnRegenPulse"],
         "target": "Owner",
         "timing": "Duration",
         "duration_ms": 8000,
@@ -293,7 +293,7 @@
     "effects": [
       {
         "key": "carve",
-        "trigger": "OnPhysicalDamage",
+        "triggers": ["OnPhysicalDamage"],
         "target": "EnemyHero",
         "timing": "Duration",
         "duration_ms": 6000,
@@ -315,7 +315,7 @@
       },
       {
         "key": "rage",
-        "trigger": "OnPhysicalDamage",
+        "triggers": ["OnPhysicalDamage"],
         "target": "Owner",
         "timing": "Duration",
         "duration_ms": 2000,
@@ -365,7 +365,7 @@
     "effects": [
       {
         "key": "cleave",
-        "trigger": "OnHit",
+        "triggers": ["OnHit"],
         "target": "AreaEnemies",
         "timing": "Once",
         "radius": 350,
@@ -387,7 +387,7 @@
       },
       {
         "key": "breaking_shockwave",
-        "trigger": "OnUse",
+        "triggers": ["OnUse"],
         "target": "AreaEnemies",
         "timing": "Duration",
         "duration_ms": 3000,
@@ -419,7 +419,7 @@
       },
       {
         "key": "breaking_haste",
-        "trigger": "OnChampionHit",
+        "triggers": ["OnChampionHit"],
         "target": "Owner",
         "timing": "Duration",
         "duration_ms": 3000,
@@ -468,7 +468,7 @@
     "effects": [
       {
         "key": "mist",
-        "trigger": "OnHit",
+        "triggers": ["OnHit"],
         "target": "HitTarget",
         "timing": "Once",
         "basic_effects": [
@@ -483,7 +483,7 @@
       },
       {
         "key": "claw",
-        "trigger": "OnHit",
+        "triggers": ["OnHit"],
         "target": "EnemyHero",
         "timing": "Duration",
         "duration_ms": 6000,
@@ -500,7 +500,7 @@
       },
       {
         "key": "claw_slow",
-        "trigger": "OnMaxStacks",
+        "triggers": ["OnMaxStacks"],
         "target": "EnemyHero",
         "timing": "Duration",
         "duration_ms": 1000,
@@ -549,7 +549,7 @@
     "effects": [
       {
         "key": "thorns",
-        "trigger": "OnHitReceived",
+        "triggers": ["OnHitReceived"],
         "target": "Attacker",
         "timing": "Duration",
         "duration_ms": 3000,
@@ -607,7 +607,7 @@
     "effects": [
       {
         "key": "immolate",
-        "trigger": "OnCombat",
+        "triggers": ["OnCombat"],
         "target": "AreaEnemies",
         "timing": "Periodic",
         "duration_ms": 3000,
@@ -666,7 +666,7 @@
     "effects": [
       {
         "key": "stasis",
-        "trigger": "OnUse",
+        "triggers": ["OnUse"],
         "target": "Owner",
         "timing": "Duration",
         "duration_ms": 2500,
@@ -717,7 +717,7 @@
     "effects": [
       {
         "key": "echo",
-        "trigger": "OnAbilityDamage",
+        "triggers": ["OnAbilityDamage"],
         "target": "AreaEnemies",
         "timing": "Once",
         "cooldown_ms": 12000,
@@ -777,7 +777,7 @@
     "effects": [
       {
         "key": "devotion",
-        "trigger": "OnUse",
+        "triggers": ["OnUse"],
         "target": "AllyHero",
         "timing": "Duration",
         "duration_ms": 2500,
@@ -827,7 +827,7 @@
     "effects": [
       {
         "key": "plating",
-        "trigger": "OnHitReceived",
+        "triggers": ["OnHitReceived"],
         "target": "Owner",
         "timing": "Once",
         "basic_effects": [
@@ -871,7 +871,7 @@
     "effects": [
       {
         "key": "ichorshield",
-        "trigger": "OnLifesteal",
+        "triggers": ["OnLifesteal"],
         "target": "Owner",
         "timing": "Once",
         "basic_effects": [
@@ -914,7 +914,7 @@
     "effects": [
       {
         "key": "bring_it_down",
-        "trigger": "OnHit",
+        "triggers": ["OnHit"],
         "target": "Owner",
         "timing": "Duration",
         "duration_ms": 4000,
@@ -931,7 +931,7 @@
       },
       {
         "key": "kraken_strike",
-        "trigger": "OnMaxStacks",
+        "triggers": ["OnMaxStacks"],
         "target": "HitTarget",
         "timing": "Once",
         "basic_effects": [
@@ -981,7 +981,7 @@
     "effects": [
       {
         "key": "ever_rising_moon",
-        "trigger": "OnDamage",
+        "triggers": ["OnDamage"],
         "target": "EnemyHero",
         "timing": "Duration",
         "duration_ms": 2000,
@@ -998,7 +998,7 @@
       },
       {
         "key": "moon_damage",
-        "trigger": "OnMaxStacks",
+        "triggers": ["OnMaxStacks"],
         "target": "EnemyHero",
         "timing": "Once",
         "cooldown_ms": 6000,
@@ -1020,7 +1020,7 @@
       },
       {
         "key": "moon_shield",
-        "trigger": "OnProc",
+        "triggers": ["OnProc"],
         "target": "Owner",
         "timing": "Duration",
         "duration_ms": 2000,
@@ -1073,7 +1073,7 @@
     "effects": [
       {
         "key": "spellblade",
-        "trigger": "OnCast",
+        "triggers": ["OnCast"],
         "target": "Owner",
         "timing": "Duration",
         "duration_ms": 10000,
@@ -1117,7 +1117,7 @@
     "effects": [
       {
         "key": "companion",
-        "trigger": "OnPurchase",
+        "triggers": ["OnPurchase"],
         "target": "Owner",
         "timing": "Once",
         "basic_effects": [
@@ -1128,7 +1128,7 @@
       },
       {
         "key": "gust",
-        "trigger": "InBrush",
+        "triggers": ["InBrush"],
         "target": "Owner",
         "timing": "Duration",
         "duration_ms": 1500,
@@ -1171,7 +1171,7 @@
     "effects": [
       {
         "key": "companion",
-        "trigger": "OnPurchase",
+        "triggers": ["OnPurchase"],
         "target": "Owner",
         "timing": "Once",
         "basic_effects": [
@@ -1182,7 +1182,7 @@
       },
       {
         "key": "courage",
-        "trigger": "OutOfCombat",
+        "triggers": ["OutOfCombat"],
         "target": "Owner",
         "timing": "Once",
         "basic_effects": [
@@ -1225,7 +1225,7 @@
     "effects": [
       {
         "key": "companion",
-        "trigger": "OnPurchase",
+        "triggers": ["OnPurchase"],
         "target": "Owner",
         "timing": "Once",
         "basic_effects": [
@@ -1236,7 +1236,7 @@
       },
       {
         "key": "embers",
-        "trigger": "OnRegenPulse",
+        "triggers": ["OnRegenPulse"],
         "target": "Owner",
         "timing": "Once",
         "basic_effects": [
@@ -1251,7 +1251,7 @@
       },
       {
         "key": "scorch",
-        "trigger": "OnChargedHit",
+        "triggers": ["OnChargedHit"],
         "target": "AreaEnemies",
         "timing": "Periodic",
         "duration_ms": 4000,
@@ -1276,7 +1276,7 @@
       },
       {
         "key": "scorch_slow",
-        "trigger": "OnProc",
+        "triggers": ["OnProc"],
         "target": "AreaEnemies",
         "timing": "Duration",
         "duration_ms": 2000,
@@ -1323,7 +1323,7 @@
     "effects": [
       {
         "key": "rage",
-        "trigger": "OnHit",
+        "triggers": ["OnHit"],
         "target": "Owner",
         "timing": "Duration",
         "duration_ms": 2000,
@@ -1371,7 +1371,7 @@
     "effects": [
       {
         "key": "cleave",
-        "trigger": "OnHit",
+        "triggers": ["OnHit"],
         "target": "AreaEnemies",
         "timing": "Once",
         "radius": 350,
@@ -1393,7 +1393,7 @@
       },
       {
         "key": "crescent",
-        "trigger": "OnUse",
+        "triggers": ["OnUse"],
         "target": "AreaEnemies",
         "timing": "Once",
         "cooldown_ms": 10000,
@@ -1435,7 +1435,7 @@
     "effects": [
       {
         "key": "thorns",
-        "trigger": "OnHitReceived",
+        "triggers": ["OnHitReceived"],
         "target": "Attacker",
         "timing": "Duration",
         "duration_ms": 3000,
@@ -1491,7 +1491,7 @@
     "effects": [
       {
         "key": "immolate",
-        "trigger": "OnCombat",
+        "triggers": ["OnCombat"],
         "target": "AreaEnemies",
         "timing": "Periodic",
         "duration_ms": 3000,
@@ -1551,7 +1551,7 @@
     "effects": [
       {
         "key": "stasis",
-        "trigger": "OnUse",
+        "triggers": ["OnUse"],
         "target": "Owner",
         "timing": "Duration",
         "duration_ms": 2500,
@@ -1600,7 +1600,7 @@
     "effects": [
       {
         "key": "revved",
-        "trigger": "OnDamage",
+        "triggers": ["OnDamage"],
         "target": "EnemyHero",
         "timing": "Once",
         "cooldown_ms": 40000,
@@ -1651,7 +1651,7 @@
     "effects": [
       {
         "key": "spellblade",
-        "trigger": "OnCast",
+        "triggers": ["OnCast"],
         "target": "Owner",
         "timing": "Duration",
         "duration_ms": 10000,
@@ -1674,7 +1674,7 @@
       },
       {
         "key": "rage",
-        "trigger": "OnHit",
+        "triggers": ["OnHit"],
         "target": "Owner",
         "timing": "Duration",
         "duration_ms": 2000,
@@ -1727,7 +1727,7 @@
     "effects": [
       {
         "key": "giant_slayer",
-        "trigger": "OnDamage",
+        "triggers": ["OnDamage"],
         "target": "EnemyHero",
         "timing": "Once",
         "basic_effects": [
@@ -1768,7 +1768,7 @@
     "effects": [
       {
         "key": "haunt",
-        "trigger": "OutOfCombat",
+        "triggers": ["OutOfCombat"],
         "target": "Owner",
         "timing": "Once",
         "basic_effects": [
@@ -1790,7 +1790,7 @@
       },
       {
         "key": "wraith_step",
-        "trigger": "OnUse",
+        "triggers": ["OnUse"],
         "target": "Owner",
         "timing": "Duration",
         "duration_ms": 6000,
@@ -1850,7 +1850,7 @@
     "effects": [
       {
         "key": "claws",
-        "trigger": "OnStats",
+        "triggers": ["OnStats"],
         "target": "Owner",
         "timing": "Once",
         "basic_effects": [
@@ -1866,7 +1866,7 @@
       },
       {
         "key": "lifeline",
-        "trigger": "OnLowHealth",
+        "triggers": ["OnLowHealth"],
         "target": "Owner",
         "timing": "Duration",
         "duration_ms": 4500,
@@ -1920,7 +1920,7 @@
     "effects": [
       {
         "key": "torment",
-        "trigger": "OnAbilityDamage",
+        "triggers": ["OnAbilityDamage"],
         "target": "HitTarget",
         "timing": "Periodic",
         "duration_ms": 3000,
@@ -1945,7 +1945,7 @@
       },
       {
         "key": "suffering",
-        "trigger": "WhileInCombat",
+        "triggers": ["WhileInCombat"],
         "target": "Owner",
         "timing": "Once",
         "basic_effects": [
@@ -1987,7 +1987,7 @@
     "effects": [
       {
         "key": "absorb",
-        "trigger": "OnDamageReceived",
+        "triggers": ["OnDamageReceived"],
         "target": "Owner",
         "timing": "Duration",
         "duration_ms": 7000,
@@ -2008,7 +2008,7 @@
       },
       {
         "key": "dissipate",
-        "trigger": "OnMaxStacks",
+        "triggers": ["OnMaxStacks"],
         "target": "Owner",
         "timing": "Once",
         "basic_effects": [
@@ -2061,7 +2061,7 @@
     "effects": [
       {
         "key": "suffering",
-        "trigger": "WhileInCombat",
+        "triggers": ["WhileInCombat"],
         "target": "Owner",
         "timing": "Once",
         "basic_effects": [
@@ -2099,7 +2099,7 @@
     "effects": [
       {
         "key": "inflame",
-        "trigger": "OnAbilityDamage",
+        "triggers": ["OnAbilityDamage"],
         "target": "HitTarget",
         "timing": "Periodic",
         "duration_ms": 3000,

@@ -2,7 +2,7 @@
 Keeps all geometry, embedded textures and skeleton clips from the provided GLBs.
 The playable entry uses no HTTP requests, CDN, npm, or network service.
 """
-import base64,gzip,hashlib,json,re,sys,subprocess
+import base64,copy,gzip,hashlib,json,re,sys,subprocess
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 ENG=ROOT; PLAY=ENG/'play'; MODELS=PLAY/'models'
@@ -30,6 +30,110 @@ def playable_tables(stats,kits,names):
     if set(ordered)!=set(by_kit) or not set(ordered)<=set(by_key):
         raise ValueError('missing playable stats, missing kit or orphan kit')
     return [by_key[k] for k in ordered],[by_kit[k] for k in ordered]
+
+def project_abilities(kits):
+    """Derive the existing GUI/PlayerAdapter input fields only at publication.
+
+    Authoring files and the Rust pack accept only the V3 spell schema.
+    The client still reads target, target_kinds and ranked stat arrays.
+    """
+    public = copy.deepcopy(kits)
+    for kit in public:
+        for spell in kit['spells']:
+            target = spell['target_type']
+            if target == 'Unit':
+                f = spell['target_filter']
+                spell['target'], spell['target_kinds'] = f['team'], f['kinds']
+            else:
+                spell['target'] = 'SelfCast' if target == 'Self' else target
+            stats = spell.setdefault('stats', {})
+            def expose(key, value):
+                if value is not None:
+                    if key in stats:
+                        raise ValueError(f"duplicate parameter {kit['key']} {spell['name']} {key}")
+                    stats[key] = [value]
+            if window := spell.get('recast'):
+                expose('charges', window['initial_recasts'])
+                expose('limit', window['max_recasts'])
+                expose('window', window['window_ms']/1000)
+                expose('period', window['period_ms']/1000)
+            for effect in spell['effects']:
+                for op in effect['basic_effects']:
+                    if dash := op.get('Dash'):
+                        expose('range', dash.get('range'))
+                        expose('dash', dash.get('speed', {}).get('base'))
+                    if op.get('Vision', {}).get('lifetime') == 'SourceArea':
+                        expose('sight', op['Vision']['radius'])
+                    if p := op.get('SendProjectile'):
+                        for key in ('range', 'speed', 'count'):
+                            expose(key, p.get(key))
+                        if isinstance(plan := p.get('selection'), dict):
+                            expose('radius', plan['radius'])
+                            expose('priority_range', plan.get('priority_radius'))
+                        if acquire := p.get('acquire'):
+                            expose('delay', acquire['delay_ms']/1000)
+                            expose('orbit', acquire['deadline_ms']/1000)
+                        expose('repeat', p.get('repeat_multiplier'))
+                        if bonus := p.get('minion_below_hp'):
+                            expose('minion_hp', bonus['fraction'])
+                            expose('minion_multiplier', bonus['multiplier'])
+    return public
+
+
+def validate_graphs(kits, graph, digest):
+    """Match exactly one graph per source slot. No missing rows, stale or duplicate IDs."""
+    if graph.get('schema_version') != 3 or graph.get('rules_hash') != digest:
+        raise ValueError('skill graph version does not match rules')
+    rows = {}
+    for row in graph['spells']:
+        key = row['champion'], row['slot']
+        if key in rows:
+            raise ValueError(f'duplicate skill graph {key}')
+        rows[key] = row['rules']
+    for kit in kits:
+        if len(kit['spells']) != 5:
+            raise ValueError(f"missing skill in {kit['key']}")
+        for slot, spell in zip('PQWER', kit['spells'], strict=True):
+            key = kit['key'], slot
+            nodes = rows.pop(key, [])
+            defs = spell['effects']
+            if not nodes or len(nodes) != len(defs):
+                raise ValueError(f'missing or incomplete skill graph {key}')
+            ids = {e['key']: i for i, e in enumerate(defs)}
+            for i, (node, e) in enumerate(zip(nodes, defs, strict=True)):
+                ref = e['target'].get('ref') if isinstance(e['target'], dict) else None
+                if (node['id'] != i or node['key'] != e['key']
+                    or node['triggers'] != e['triggers']
+                    or len(node['listeners']) != len(e['triggers'])
+                    or node['from'] != ids.get(e.get('from'))
+                    or node['target_ref'] != ids.get(ref)
+                    or not all(op.get('system', '').endswith('System') for op in node['operations'])
+                    or [op['kind'] for op in node['operations']] != [next(iter(op)) for op in e['basic_effects']]):
+                    raise ValueError(f"graph mismatch {key} {e['key']}")
+    if rows:
+        raise ValueError(f'unexpected skill graphs {list(rows)}')
+
+
+def load_reserve(build, live):
+    # Authoring-only. Do not put these kits in the public input adapter or
+    # in the list of protocol champions.
+    path = ENG/'content/reserve'
+    meta = load(path/'manifest.json')
+    kits = load(path/'abilities.json')
+    graphs = load(build/'reserve_graphs.json')
+    if graphs['source_hash'] != hashlib.sha256((path/'abilities.json').read_bytes()).hexdigest():
+        raise ValueError('reserve source changed after compilation')
+    validate_graphs(kits, graphs, hashlib.sha256((build/'reserve.ldb').read_bytes()).hexdigest())
+    expected = set(meta['labels'])
+    found = {k['key'] for k in kits}
+    if not found <= expected or expected.intersection(k['key'] for k in live):
+        raise ValueError('reserve overlaps live roster or an unknown key')
+    if len(found) != len(kits):
+        raise ValueError('duplicate reserve kit')
+    if not set(meta['notes']) <= {f'{key}.{slot}' for key in found for slot in 'PQWER'}:
+        raise ValueError('note for a missing reserve slot')
+    return dict(**meta, pending=sorted(expected-found), kits=kits, graphs=graphs)
+
 
 def model_files():
     for key in playable_keys(load(ENG/'protocol/schema.json')['champions']):yield key+'-base'
@@ -77,11 +181,18 @@ def main():
     tables['unit_groups']=load(groups)
     names=load(ENG/'protocol/schema.json')['champions']
     tables['champions'],tables['abilities']=playable_tables(tables['champions'],tables['abilities'],names)
+    graphs=load(groups.with_name('skill_graphs.json'))
+    digest=groups.with_name('rules.hash').read_bytes().hex()
+    validate_graphs(tables['abilities'],graphs,digest)
+    graphs['reserve']=load_reserve(groups.parent,tables['abilities'])
+    graphs['kits']=tables['abilities']  # raw V3 data is only loaded by the catalog
+    tables['rules_hash']=digest
+    tables['abilities']=project_abilities(tables['abilities'])
     tables['default_roster']=load(groups.with_name('roster.json'))
     # Same build output as the unit groups and native rules pack.
     with groups.with_name('rules.ldb').open('rb') as src:
         header=src.read(12)
-    if header[:4]!=b'LDB\0' or int.from_bytes(header[4:8],'little')!=11:raise ValueError('Invalid rules pack')
+    if header[:4]!=b'LDB\0' or int.from_bytes(header[4:8],'little')!=13:raise ValueError('Invalid rules pack')
     tables['tick_ms']=int.from_bytes(header[8:12],'little')
     tables['models']=records
     tables['champion_display']=load(SOURCE/'models/champion-display.json')
@@ -96,6 +207,7 @@ def main():
     offset,size=meta['sections']['heights']
     terrain=dict(meta=meta,heights=encode(nav[offset:offset+size]),layout=load(maps/'rift-layout.json'))
     store_text(PLAY/'terrain.js','globalThis.RiftTerrainData='+compact(terrain)+';\n')
+    store_text(PLAY/'skill-graphs.js','globalThis.RiftSkillGraphs='+compact(graphs)+';\n')
     store_text(PLAY/'data.js','globalThis.RiftContent='+compact(tables)+';\n')
     store_text(PLAY/'runtime.js','globalThis.RiftRuntime='+compact(dict(wasm=encode(wasm),worker=runtime))+';\n')
     print('offline runtime',len(wasm),'WASM bytes',len(runtime),'JS characters',tables['kernel_sha256'][:16])

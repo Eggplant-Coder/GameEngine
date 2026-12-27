@@ -149,7 +149,7 @@ impl Ability {
         self.effects
             .iter()
             .find(|e| {
-                e.trigger != Trigger::OnMinorHit
+                !e.listens(Trigger::OnMinorHit)
                     && matches!(
                         e.basic_effects.first(),
                         Some(BasicEffect::Damage { .. } | BasicEffect::Shield { .. })
@@ -177,7 +177,7 @@ impl Ability {
             .find(|e| {
                 e.basic_effects.iter().any(|op| {
                     matches!(op,
-            BasicEffect::Control{kind} if *kind==k)
+            BasicEffect::Control{policy:None,kind} if *kind==k)
                 })
             })
             .expect("validated control")
@@ -206,15 +206,14 @@ impl Ability {
         self.primary().damage(ctx)
     }
     pub fn stat(&self, key: &str, rank: u8) -> f64 {
-        ranked(
-            self.stats
-                .get(key)
-                .unwrap_or_else(|| panic!("missing {}.{}", self.name, key)),
-            rank,
-        )
+        self.value(key, rank)
+            .unwrap_or_else(|| panic!("missing {}.{}", self.name, key))
     }
     pub fn value(&self, key: &str, rank: u8) -> Option<f64> {
-        self.stats.get(key).map(|v| ranked(v, rank))
+        self.stats
+            .get(key)
+            .map(|v| ranked(v, rank))
+            .or_else(|| self.action_value(key))
     }
     pub fn mana(&self, rank: u8) -> f64 {
         ranked(&self.cost, rank)

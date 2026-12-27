@@ -6,7 +6,7 @@ fn binding<'a>(row: &'a mut Value, event: &str, target: &str) -> &'a mut Value {
         .as_array_mut()
         .unwrap()
         .iter_mut()
-        .find(|e| e["trigger"] == event && e["target"] == target)
+        .find(|e| e["triggers"][0] == event && e["target"] == target)
         .unwrap()
 }
 

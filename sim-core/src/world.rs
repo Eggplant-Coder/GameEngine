@@ -4,7 +4,7 @@ use sha2::{Digest, Sha256};
 use std::sync::Arc;
 pub const MAX_FUTURE: u32 = 3600;
 const SNAP_LIMIT: u64 = 32 * 1024 * 1024;
-const MAGIC: &[u8] = b"LSS6";
+const MAGIC: &[u8] = b"LSS8";
 
 #[derive(Clone)]
 pub struct World {
@@ -17,6 +17,9 @@ pub struct World {
     // Tick-local orders. Every wave observes the same pre-move attack graph.
     pub(crate) lane_orders: Vec<crate::lanes::MarchPlan>,
     pub(crate) trace: Vec<resolution::Applied>,
+    // Same-tick workspace. Timed jobs live on their owning simulation object.
+    pub(crate) dispatch: dispatch::Queue,
+    pub(crate) ends: Vec<intercept::Termination>,
     pub(crate) usage: Usage,
 }
 impl World {
@@ -50,6 +53,8 @@ impl World {
             candidates: Vec::new(),
             lane_orders: Vec::new(),
             trace: vec![],
+            ends: vec![],
+            dispatch: Default::default(),
             usage: Default::default(),
         };
         world.rebuild_index();
@@ -658,14 +663,23 @@ impl World {
     }
     fn advance(&mut self) -> Result<(), Reject> {
         let tick = self.tick();
+        self.dispatch.finish()?;
         self.trace.clear();
-        self.s.effects.upkeep(tick, &mut self.s.units);
+        self.ends.clear();
+        self.dispatch.begin();
+        let mut dirty = self.s.effects.upkeep(tick, &mut self.s.units);
+        while dirty != 0 {
+            self.refresh_stats(dirty.trailing_zeros() as usize);
+            dirty &= dirty - 1;
+        }
         self.s
             .barriers
             .retain(|b| b.expires > tick && b.capacity > 0.);
         self.s.zones.retain(|z| z.until > tick);
         let map_changed = self.map_upkeep();
         let moved = self.upkeep() || map_changed;
+        self.ready_shields();
+        self.continue_actions();
         if moved {
             self.rebuild_index()
         }
@@ -688,6 +702,7 @@ impl World {
             });
         }
         self.progress()?;
+        self.dispatch.finish()?;
         self.s.tick += 1;
         self.record_sight();
         self.account();
@@ -705,6 +720,7 @@ impl World {
             .into()
     }
     pub fn snapshot(&self) -> Result<Vec<u8>, Reject> {
+        self.dispatch.finish()?;
         let payload = bincode::serialize(&self.s).map_err(|_| Reject::InvalidSnapshot)?;
         if payload.len() as u64 > SNAP_LIMIT {
             return Err(Reject::Capacity);

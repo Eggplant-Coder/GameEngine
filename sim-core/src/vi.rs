@@ -151,6 +151,11 @@ impl World {
             let Some(v) = self.s.units.get(id).filter(|v| v.alive()) else {
                 return true;
             };
+            if v.pos.distance(self.s.units[inv.owner].pos)
+                > inv.stat(&self.rules, "follow_limit_estimate")
+            {
+                return true;
+            }
             dash.end = v.pos;
             self.s.units[id].revealed_until[inv.team.side()] = t + 2;
             self.s.effects.apply(
@@ -187,7 +192,6 @@ impl World {
                 continue;
             }
             let mut h = inv.hit(&self.rules, id);
-            h.at = (k * 1e6).round() as u32;
             h.damage *= dash.gain;
             let u = &self.s.units[id];
             let pos = u.pos;

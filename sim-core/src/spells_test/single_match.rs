@@ -101,12 +101,20 @@ fn target_categories_come_from_the_catalog() {
         .iter()
         .position(|k| k.key == "morgana")
         .unwrap();
-    catalog.kits[kit].spells[3].target_kinds = TargetKinds::default();
+    catalog.kits[kit].spells[3]
+        .target_filter
+        .as_mut()
+        .unwrap()
+        .kinds = TargetKinds::default();
     assert!(!catalog.valid());
-    catalog.kits[kit].spells[3].target_kinds = [Kind::Melee].into_iter().collect();
-    catalog.kits[kit].spells[1].target_kinds = [Kind::Hero].into_iter().collect();
+    catalog.kits[kit].spells[3]
+        .target_filter
+        .as_mut()
+        .unwrap()
+        .kinds = [Kind::Melee].into_iter().collect();
+    catalog.kits[kit].spells[1].target_filter = catalog.kits[kit].spells[3].target_filter;
     assert!(!catalog.valid());
-    catalog.kits[kit].spells[1].target_kinds = TargetKinds::default();
+    catalog.kits[kit].spells[1].target_filter = None;
     let mut w = game();
     crate::duels::install_test_catalog(&mut w, catalog);
     let caster = at_pos(&mut w, 9, 0., 0.);

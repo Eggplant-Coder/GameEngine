@@ -89,6 +89,10 @@ pub struct Health {
     pub cap: f64,
     pub shield: f64,
     pub magic_shield: f64,
+    /// Absorbs magic without conferring CC immunity.
+    pub magic_only: f64,
+    /// A threshold-only shield protects the part *below* the threshold.
+    pub threshold_shield: Option<(f64, f64)>,
     pub overheal: f64,
     pub blood_cap: f64,
     pub lifeline: Option<(f64, f64)>,
@@ -103,6 +107,8 @@ impl Health {
             cap: hp,
             shield: 0.,
             magic_shield: 0.,
+            magic_only: 0.,
+            threshold_shield: None,
             overheal: 0.,
             blood_cap: 0.,
             lifeline: None,
@@ -131,8 +137,46 @@ pub enum Op {
     Block,
     Damage,
 }
+/// Inputs for one hit, sampled once before the batch commits. Outcome fields
+/// (credit, shield/CC block, absorption, HP loss and death) live on Applied.
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize)]
+pub struct DamageContext {
+    pub tag: crate::AttackTag,
+    pub damage_type: crate::DamageType,
+    pub projectile: bool,
+    pub area: bool,
+    pub reflected: bool,
+    pub cast: Option<u64>,
+    pub producer: Option<u8>,
+    pub skill: Option<(crate::Champion, crate::Slot, u8)>,
+    pub source_kind: Option<Kind>,
+    pub target_kind: Kind,
+    pub source_position: Option<crate::Point>,
+    pub target_position: crate::Point,
+    pub source_life: Option<u32>,
+    pub target_life: u32,
+    /// Original amount from the action before on-hit bonuses.
+    pub raw_damage: f64,
+    /// Attacker-side amount before target defenses.
+    pub pre_mitigation: f64,
+    /// Amount submitted to the shield/HP ledger.
+    pub post_mitigation: f64,
+}
+
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
+)]
+pub(crate) struct DamageCause {
+    pub root: u64,
+    pub parent: u64,
+    pub depth: u16,
+}
+
 #[derive(Debug, Clone, Copy)]
 pub struct Proposal {
+    pub context: Option<DamageContext>,
+    /// Only set by the ledger for a generated reflection.
+    reflected_from: Option<u64>,
     pub when: u32,
     pub key: u64,
     pub source: EntityId,
@@ -150,6 +194,8 @@ pub struct Proposal {
 impl Proposal {
     pub fn hit(when: u32, key: u64, source: EntityId, target: EntityId, amount: f64) -> Self {
         Self {
+            context: None,
+            reflected_from: None,
             when,
             key,
             source,
@@ -183,6 +229,12 @@ impl Proposal {
 pub struct Applied {
     /// Monotonic within a World. Standalone resolution numbers one batch.
     pub event_id: u64,
+    /// Causal IDs use the same namespace as event_id. root and parent below
+    /// are proposal keys into the current ledger, never cross-batch event IDs.
+    pub root_event_id: u64,
+    pub parent_event_id: Option<u64>,
+    pub depth: u16,
+    pub context: Option<DamageContext>,
     pub source: EntityId,
     pub target: EntityId,
     pub root: u64,
@@ -243,6 +295,7 @@ pub fn resolve(before: &Ledger, intents: &[Proposal], limits: Limits) -> Result<
             h.cap,
             h.shield,
             h.magic_shield,
+            h.magic_only,
             h.overheal,
             h.blood_cap,
             h.reflect,
@@ -307,7 +360,10 @@ pub fn resolve(before: &Ledger, intents: &[Proposal], limits: Limits) -> Result<
                 let mut absorbed = if blocked { p.amount } else { 0. };
                 if !blocked && !p.raw {
                     if p.magic {
-                        let magic = p.amount.min(h.magic_shield);
+                        let pure = p.amount.min(h.magic_only);
+                        h.magic_only -= pure;
+                        absorbed += pure;
+                        let magic = (p.amount - pure).min(h.magic_shield);
                         h.magic_shield -= magic;
                         absorbed += magic;
                     }
@@ -325,6 +381,22 @@ pub fn resolve(before: &Ledger, intents: &[Proposal], limits: Limits) -> Result<
                     }
                 }
                 let mut raw = (p.amount - absorbed).max(0.);
+                if !p.raw
+                    && raw > 0.
+                    && let Some((fraction, amount)) = h.threshold_shield
+                {
+                    if !(0.0..=1.).contains(&fraction) || !amount.is_finite() || amount < 0. {
+                        return Err(Fault::Invalid);
+                    }
+                    let exposed = (h.hp - h.cap * fraction).max(0.);
+                    if raw > exposed {
+                        h.threshold_shield = None;
+                        let n = (raw - exposed).min(amount);
+                        raw -= n;
+                        absorbed += n;
+                        h.shield += amount - n;
+                    }
+                }
                 if !p.raw
                     && raw > 0.
                     && let Some((threshold, shield)) = h.lifeline
@@ -354,8 +426,13 @@ pub fn resolve(before: &Ledger, intents: &[Proposal], limits: Limits) -> Result<
                 if lethal {
                     died_here.insert(p.target);
                 }
+                let event_id = entries.len() as u64 + 1;
                 entries.push(Applied {
-                    event_id: entries.len() as u64 + 1,
+                    event_id,
+                    root_event_id: p.reflected_from.unwrap_or(event_id),
+                    parent_event_id: p.reflected_from,
+                    depth: u16::from(p.reflected_from.is_some()),
+                    context: p.context,
                     source: p.source,
                     target: p.target,
                     root: p.key,
@@ -379,7 +456,9 @@ pub fn resolve(before: &Ledger, intents: &[Proposal], limits: Limits) -> Result<
                     if !reflected.is_finite() {
                         return Err(Fault::Invalid);
                     }
-                    next.push(Proposal::hit(p.when, p.key, p.target, p.source, reflected))
+                    let mut bounce = Proposal::hit(p.when, p.key, p.target, p.source, reflected);
+                    bounce.reflected_from = Some(event_id);
+                    next.push(bounce)
                 }
                 if loss > 0. && p.vamp > 0. {
                     heals.push((p.source, loss * p.vamp))

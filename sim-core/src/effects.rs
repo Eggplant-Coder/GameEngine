@@ -10,10 +10,15 @@ pub(crate) enum Status {
     Stun,
     Root,
     Silence,
+    AreaSilence,
+    AttackSpeed,
+    Cripple,
+    StolenSpeed,
     Slow,
     Reduction,
     Shield,
     MagicShield,
+    MagicOnly,
     Shred,
     Haste,
     Tenacity,
@@ -49,6 +54,11 @@ struct SharedStacks {
 pub(crate) enum SlowCurve {
     #[default]
     Constant,
+    Linear {
+        start: u32,
+        span: u32,
+        to: f64,
+    },
     Fading {
         start: u32,
     },
@@ -62,6 +72,14 @@ impl SlowCurve {
     pub(crate) fn strength(self, amount: f64, now: u32, end: u32) -> f64 {
         match self {
             Self::Constant => amount,
+            Self::Linear { start, span, to } => {
+                let passed = elapsed_ms(now.saturating_sub(start));
+                if passed >= span {
+                    to
+                } else {
+                    amount + (to - amount) * f64::from(passed) / f64::from(span)
+                }
+            }
             Self::Fading { start } => {
                 amount * f64::from(end.saturating_sub(now))
                     / f64::from(end.saturating_sub(start).max(1))
@@ -88,6 +106,9 @@ impl SlowCurve {
     pub(crate) fn valid(self, now: u32) -> bool {
         match self {
             Self::Constant => true,
+            Self::Linear { start, span, to } => {
+                start <= now && span > 0 && to.is_finite() && to >= 0.
+            }
             Self::Fading { start } => start <= now,
             Self::Amplified {
                 until,
@@ -131,9 +152,11 @@ impl EffectInstance {
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub(crate) struct EffectSystem {
     serial: u64,
+    area_silence: bool,
     timed: BTreeMap<EntityId, Vec<EffectInstance>>,
     pub marks: BTreeMap<EntityId, Vec<Mark>>,
     pub periodic: Vec<Periodic>,
+    pub continuations: Vec<timelines::Continuation>,
     // At most one queued potion timeline per hero. Indexing by seat avoids
     // allocating or scanning an entity map during upkeep.
     pub potions: [Option<PulseSchedule>; SEATS],
@@ -155,6 +178,18 @@ impl EffectSystem {
     pub fn allocate(&mut self) -> u64 {
         self.serial += 1;
         self.serial
+    }
+    pub fn personal_shield(&self, id: EntityId, u: &Unit, t: u32) -> bool {
+        self.timed.get(&id).is_some_and(|list| {
+            list.iter().any(|e| {
+                e.kind == Shield
+                    && e.source == id
+                    && e.life == u.life
+                    && e.amount > 0.
+                    && e.until > t
+                    && e.until == u32::MAX
+            })
+        })
     }
     pub fn marks_on(&self, id: EntityId) -> &[Mark] {
         self.marks.get(&id).map_or(&[], Vec::as_slice)
@@ -182,7 +217,25 @@ impl EffectSystem {
         let entries = list.iter().filter(|e| e.kind == kind && e.life == u.life);
         match kind {
             Root => u.root = entries.map(|e| e.until).max().unwrap_or(0),
-            Silence => u.silence = entries.map(|e| e.until).max().unwrap_or(0),
+            Silence | AreaSilence => {
+                u.silence = list
+                    .iter()
+                    .filter(|e| matches!(e.kind, Silence | AreaSilence) && e.life == u.life)
+                    .map(|e| e.until)
+                    .max()
+                    .unwrap_or(0)
+            }
+            AttackSpeed => u.bonus_attack_speed = entries.map(|e| e.amount).fold(0., f64::max),
+            StolenSpeed => u.stolen_speed = entries.map(|e| e.amount).fold(0., f64::max),
+            Cripple => {
+                let next = entries
+                    .map(|e| e.curve.strength(e.amount, t, e.until))
+                    .fold(0., f64::max);
+                let ratio = (1. - next) / (1. - u.cripple);
+                u.attack_speed *= ratio;
+                u.windup /= ratio;
+                u.cripple = next;
+            }
             Stun | Charm | Fear => {
                 u.stunned = list
                     .iter()
@@ -207,7 +260,7 @@ impl EffectSystem {
                 u.wounds = strongest.map_or(0, |e| e.until);
                 u.healing_reduction = strongest.map_or(0., |e| e.amount);
             }
-            Shield | MagicShield => {
+            Shield | MagicShield | MagicOnly => {
                 let mut capacity = 0.;
                 let mut end = 0;
                 for e in entries {
@@ -217,6 +270,9 @@ impl EffectSystem {
                 if kind == Shield {
                     u.shield = capacity;
                     u.shield_until = end
+                } else if kind == MagicOnly {
+                    u.magic_only = capacity;
+                    u.magic_only_until = end;
                 } else {
                     u.magic_shield = capacity;
                     u.magic_until = end
@@ -241,7 +297,7 @@ impl EffectSystem {
                         u.slow_curve = strongest.map_or(SlowCurve::Constant, |e| e.curve);
                     }
                     Haste => {
-                        u.haste = value;
+                        u.haste = strongest.map_or(0., strength);
                         u.haste_until = end;
                     }
                     Tenacity => {
@@ -322,6 +378,38 @@ impl EffectSystem {
             },
         )
     }
+    #[allow(clippy::too_many_arguments)]
+    pub fn linear(
+        &mut self,
+        id: EntityId,
+        u: &mut Unit,
+        source: EntityId,
+        kind: Status,
+        start: u32,
+        until: u32,
+        amount: f64,
+        span: u32,
+        to: f64,
+    ) {
+        self.add(
+            id,
+            u,
+            EffectInstance {
+                id: 0,
+                source,
+                kind,
+                start,
+                until,
+                amount,
+                life: u.life,
+                decay: 0.,
+                origin: None,
+                shared: None,
+                flight: None,
+                curve: SlowCurve::Linear { start, span, to },
+            },
+        );
+    }
     pub fn grant_flying_shield(
         &mut self,
         target: EntityId,
@@ -392,6 +480,7 @@ impl EffectSystem {
         if e.until <= e.start || !u.alive() {
             return;
         }
+        self.area_silence |= e.kind == AreaSilence;
         let list = self.timed.entry(target).or_default();
         let kind = e.kind;
         let t = e.start;
@@ -406,6 +495,9 @@ impl EffectSystem {
                 (None, None) => match kind {
                     Root | Stun | Silence | Shield | Charm | Fear => false,
                     MagicShield => true,
+                    Slow | Haste if matches!(e.curve, SlowCurve::Linear { .. }) => {
+                        v.source == e.source
+                    }
                     Slow | Haste => {
                         v.source == e.source && v.amount == e.amount && v.decay == e.decay
                     }
@@ -559,6 +651,8 @@ impl EffectSystem {
         };
         let mut cost = if kind == Shield {
             u.shield
+        } else if kind == MagicOnly {
+            u.magic_only
         } else {
             u.magic_shield
         } - left;
@@ -580,7 +674,26 @@ impl EffectSystem {
         list.retain(|e| e.kind != kind || e.amount > 0.);
         Self::refresh(u, list, kind, t);
     }
-    pub fn upkeep(&mut self, t: u32, units: &mut Pool<Unit>) {
+    /// Remove the previous scan's area contributions without clearing
+    /// ordinary silences. A fresh scan renews only actual occupants.
+    pub fn begin_area_scan(&mut self, units: &mut Pool<Unit>, t: u32) {
+        if !self.area_silence {
+            return;
+        }
+        self.area_silence = false;
+        self.timed.retain(|&id, list| {
+            let before = list.len();
+            list.retain(|e| e.kind != AreaSilence);
+            if list.len() != before
+                && let Some(u) = units.get_mut(id)
+            {
+                Self::refresh(u, list, AreaSilence, t)
+            }
+            !list.is_empty()
+        });
+    }
+    pub fn upkeep(&mut self, t: u32, units: &mut Pool<Unit>) -> u16 {
+        let mut stats_dirty = 0;
         self.timed.retain(|&target, list| {
             let Some(u) = units.get_mut(target) else {
                 return false;
@@ -598,11 +711,15 @@ impl EffectSystem {
                     slows += 1;
                     changing |= match e.curve {
                         SlowCurve::Constant => false,
-                        SlowCurve::Fading { .. } => true,
+                        SlowCurve::Fading { .. } | SlowCurve::Linear { .. } => true,
                         SlowCurve::Amplified { until, .. } => t <= until,
                     };
                 }
-                if !keep || e.decay > 0. {
+                if !keep
+                    || e.decay > 0.
+                    || (matches!(e.kind, Haste | Cripple)
+                        && matches!(e.curve, SlowCurve::Linear { .. }))
+                {
                     dirty |= 1 << e.kind as u8;
                 }
                 keep
@@ -616,10 +733,15 @@ impl EffectSystem {
                     Stun,
                     Root,
                     Silence,
+                    AreaSilence,
+                    AttackSpeed,
+                    Cripple,
+                    StolenSpeed,
                     Slow,
                     Reduction,
                     Shield,
                     MagicShield,
+                    MagicOnly,
                     Shred,
                     Haste,
                     Tenacity,
@@ -633,11 +755,17 @@ impl EffectSystem {
                 ] {
                     if dirty & (1 << kind as u8) != 0 {
                         Self::refresh(u, list, kind, t);
+                        if kind == AttackSpeed
+                            && let Some(i) = u.seat
+                        {
+                            stats_dirty |= 1u16 << i;
+                        }
                     }
                 }
             }
             !list.is_empty()
         });
+        stats_dirty
     }
     // Validate a derived cache only on trusted snapshot import. At the
     // boundary t == until, the next upkeep has not retired the old row yet.
@@ -670,7 +798,10 @@ impl EffectSystem {
                 valid(e.id, e.start, e.until)
                     && e.shared.is_none_or(|s| s.count > 0 && s.count <= s.limit)
                     && e.curve.valid(t)
-                    && (e.kind == Slow || e.curve == SlowCurve::Constant)
+                    && (e.kind == Slow
+                        || e.curve == SlowCurve::Constant
+                        || (matches!(e.kind, Haste | Cripple)
+                            && matches!(e.curve, SlowCurve::Linear { .. })))
                     && (e.kind != Wounds || e.amount <= 1.)
                     && e.amount.is_finite()
                     && e.decay.is_finite()

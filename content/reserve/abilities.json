@@ -1,0 +1,3455 @@
+[
+  {
+    "key": "veigar",
+    "source": {
+      "url": "https://wiki.leagueoflegends.com/en-us/Veigar",
+      "page_id": 2502,
+      "revision": 3979646,
+      "date": "2026-12-22",
+      "section": "Phenomenal Evil Power / Baleful Strike / Dark Matter / Event Horizon / Primordial Burst",
+      "mode": "SR"
+    },
+    "spells": [
+      {
+        "name": "Phenomenal Evil Power",
+        "target_type": "Passive",
+        "cast": 0,
+        "cost": [0],
+        "cd": [0],
+        "stats": {},
+        "effects": [
+          {
+            "key": "ability_hit_stack",
+            "triggers": ["OnSpellHit"],
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [{"GainStacks":{"amount":1}}]
+          },
+          {
+            "key": "takedown_stacks",
+            "triggers": ["OnTakedown"],
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [{"GainStacks":{"amount":5}}]
+          },
+          {
+            "key": "ability_power",
+            "triggers": ["OnStats"],
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [{"ModifyStat":{"stat":"AbilityPower","values":[1]}}]
+          }
+        ]
+      },
+      {
+        "name": "Baleful Strike",
+        "target_type": "Direction",
+        "cast": 0.25,
+        "cost": [30,35,40,45,50],
+        "cd": [6,5.5,5,4.5,4],
+        "stats": {"range":[1050],"radius":[70],"speed":[2200],"contacts":[2],"edge_range":[990]},
+        "effects": [
+          {
+            "key": "damage",
+            "from": "launch",
+            "triggers": ["OnProjectileHit"],
+            "target": "HitTarget",
+            "timing": "Once",
+            "basic_effects": [
+              {
+                "Damage": {
+                  "damage_type": "Magic",
+                  "amount": {"by_rank":[80,120,160,200,240],"ap_by_rank":[0.5,0.55,0.6,0.65,0.7]}
+                }
+              }
+            ]
+          },
+          {
+            "key": "kill_stacks",
+            "triggers": ["OnKill"],
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [{"GainStacks":{"amount":1,"large_amount":3}}]
+          },
+          {
+            "key": "launch",
+            "triggers": ["OnRelease"],
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [{"SendProjectile":{"trajectory":"Linear"}}]
+          }
+        ]
+      },
+      {
+        "name": "Dark Matter",
+        "target_type": "Ground",
+        "cast": 0.25,
+        "cost": [60,65,70,75,80],
+        "cd": [8],
+        "stats": {"range":[950],"radius":[240]},
+        "effects": [
+          {
+            "key": "cooldown_scaling",
+            "triggers": ["OnStats"],
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [{"ScaleCooldown":{"stack_step":50,"multiplier_per_step":0.9}}]
+          },
+          {
+            "key": "damage",
+            "from": "impact_point",
+            "triggers": ["OnImpact"],
+            "target": "AreaEnemies",
+            "timing": "Once",
+            "basic_effects": [
+              {
+                "Damage": {
+                  "damage_type": "Magic",
+                  "amount": {"by_rank":[85,140,195,250,305],"ap_by_rank":[0.7,0.8,0.9,1,1.1]}
+                }
+              }
+            ]
+          },
+          {
+            "key": "impact_point",
+            "triggers": ["OnCast"],
+            "target": "Ground",
+            "timing": "Once",
+            "basic_effects": [{"QueryArea":{"shape":"Circle","delay_from":"CastStart","delay_ms":1200}}]
+          },
+          {
+            "key": "telegraph_vision",
+            "triggers": ["OnCast"],
+            "target": "Ground",
+            "timing": "Duration",
+            "duration_ms": 1221,
+            "stacking": {"scope":"SourceTarget","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [{"Vision":{}}]
+          }
+        ]
+      },
+      {
+        "name": "Event Horizon",
+        "target_type": "Ground",
+        "cast": 0.25,
+        "cost": [70,75,80,85,90],
+        "cd": [20,18.5,17,15.5,14],
+        "indicator": "ring",
+        "stats": {"range":[725]},
+        "effects": [
+          {
+            "key": "cage",
+            "triggers": ["OnRelease"],
+            "target": "Ground",
+            "timing": "Once",
+            "basic_effects": [
+              {
+                "CreateArea": {
+                  "radius": 411,
+                  "duration_ms": 3000,
+                  "overlap": "Independent",
+                  "shape": {
+                    "Ring": {"inner_radius":290,"delay_ms":500,"target_rehit_lock_ms":4500,"credit_radius":390}
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "key": "knockdown",
+            "from": "cage",
+            "triggers": ["OnAreaHit"],
+            "target": "HitTarget",
+            "timing": "Once",
+            "basic_effects": [{"Control":{"kind":"KnockDown"}}]
+          },
+          {
+            "key": "stun",
+            "from": "cage",
+            "triggers": ["OnAreaHit"],
+            "target": "HitTarget",
+            "timing": "Duration",
+            "duration_by_rank_ms": [1500,1750,2000,2250,2500],
+            "stacking": {"scope":"Independent","max":1,"on_reapply":"NewInstance"},
+            "basic_effects": [{"Control":{"kind":"Stun"}}]
+          }
+        ]
+      },
+      {
+        "name": "Primordial Burst",
+        "target_type": "Unit",
+        "target_filter": {"team":"Enemy","kinds":["Hero"]},
+        "cast": 0.25,
+        "cost": [100],
+        "cd": [120,90,60],
+        "stats": {"range":[650]},
+        "effects": [
+          {
+            "key": "launch",
+            "triggers": ["OnRelease"],
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [{"SendProjectile":{"trajectory":"Homing","selection":"CastTarget"}}]
+          },
+          {
+            "key": "damage",
+            "from": "launch",
+            "triggers": ["OnProjectileHit"],
+            "target": "EnemyHero",
+            "timing": "Once",
+            "basic_effects": [
+              {
+                "Damage": {
+                  "damage_type": "Magic",
+                  "amount": {
+                    "by_rank": [175,250,325],
+                    "ap_by_rank": [0.65,0.7,0.75],
+                    "missing_hp_multiplier": 1.5,
+                    "missing_hp_cap": 2
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "malphite",
+    "source": {
+      "url": "https://wiki.leagueoflegends.com/en-us/Malphite",
+      "page_id": 2625,
+      "revision": 4007956,
+      "date": "2026-12-22",
+      "section": "Granite Shield / Seismic Shard / Thunderclap / Ground Slam / Unstoppable Force",
+      "mode": "SR"
+    },
+    "spells": [
+      {
+        "name": "Granite Shield",
+        "target_type": "Passive",
+        "cast": 0,
+        "cost": [0],
+        "cd": [8,7,6],
+        "stats": {"cd_levels":[1,7,13],"static_cd":[1]},
+        "effects": [
+          {
+            "key": "size",
+            "triggers": ["OnStats"],
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [
+              {
+                "ModifyStat": {
+                  "stat": "Size",
+                  "values": [0.08],
+                  "scaling": {"source_stat":"TotalArmor","divisor":100,"max":0.35,"exclude":["Thunderclap"]}
+                }
+              }
+            ]
+          },
+          {
+            "key": "granite_shield",
+            "triggers": ["OnCooldownReady"],
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [{"Shield":{"kind":"All","amount":{"owner_max_hp":0.1}}}]
+          },
+          {
+            "key": "shield_recharge",
+            "triggers": ["OnDamageReceived"],
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [{"RestartCooldown":{"starts_if_health_damage":true}}]
+          }
+        ]
+      },
+      {
+        "name": "Seismic Shard",
+        "target_type": "Unit",
+        "target_filter": {"team":"Enemy","kinds":["Hero","Minion","Monster","Summon"]},
+        "cast": 0.25,
+        "cost": [70,75,80,85,90],
+        "cd": [8],
+        "stats": {"range":[625],"origin":[100]},
+        "effects": [
+          {
+            "key": "launch",
+            "triggers": ["OnRelease"],
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [{"SendProjectile":{"trajectory":"Homing","selection":"CastTarget","speed":1200}}]
+          },
+          {
+            "key": "damage",
+            "from": "launch",
+            "triggers": ["OnProjectileHit"],
+            "target": "HitTarget",
+            "timing": "Once",
+            "basic_effects": [{"Damage":{"damage_type":"Magic","amount":{"by_rank":[70,120,170,220,270],"ap":0.6}}}]
+          },
+          {
+            "key": "slow",
+            "from": "launch",
+            "triggers": ["OnProjectileHit"],
+            "target": "HitTarget",
+            "timing": "Duration",
+            "duration_ms": 3000,
+            "stacking": {"scope":"SourceTarget","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [{"ModifyStat":{"stat":"Slow","values":[0.2,0.25,0.3,0.35,0.4]}}]
+          },
+          {
+            "key": "speed_steal",
+            "from": "launch",
+            "triggers": ["OnProjectileHit"],
+            "target": "Owner",
+            "timing": "Duration",
+            "duration_ms": 3000,
+            "stacking": {"scope":"Target","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [
+              {
+                "StealMovementSpeed": {"source_effect":"slow","use_raw_speed_lost":true,"snapshot_on_hit":true}
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Thunderclap",
+        "target_type": "Self",
+        "cast": 0,
+        "cost": [30,35,40,45,50],
+        "cd": [10,9.5,9,8.5,8],
+        "stats": {"range_bonus":[50]},
+        "effects": [
+          {
+            "key": "bonus_armor",
+            "triggers": ["OnStats"],
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [
+              {
+                "ModifyStat": {
+                  "stat": "Armor",
+                  "values": [0.1,0.15,0.2,0.25,0.3],
+                  "scaling": {"operation":"PercentIncrease","when_shielded_multiplier":3,"shield":"granite_shield"}
+                }
+              }
+            ]
+          },
+          {
+            "key": "empower_attack",
+            "triggers": ["OnRelease"],
+            "target": "Owner",
+            "timing": "Duration",
+            "duration_ms": 6000,
+            "stacking": {"scope":"Target","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [
+              {
+                "EmpowerAttack": {"reset_attack":true,"permissions":{"uncancellable_windup":true,"bonus_range":50}}
+              }
+            ]
+          },
+          {
+            "key": "first_hit",
+            "from": "empower_attack",
+            "triggers": ["OnEmpoweredHit"],
+            "target": "HitTarget",
+            "timing": "Once",
+            "basic_effects": [
+              {
+                "Damage": {
+                  "damage_type": "Physical",
+                  "amount": {"by_rank":[30,40,50,60,70],"ap":0.2,"armor":0.15,"monster_multiplier":1.8}
+                }
+              }
+            ]
+          },
+          {
+            "key": "cone_window",
+            "triggers": ["OnRelease"],
+            "target": "Owner",
+            "timing": "Duration",
+            "duration_ms": 5000,
+            "stacking": {"scope":"Target","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [{"EnableEffect":{"effect":"cone_damage"}}]
+          },
+          {
+            "key": "cone",
+            "triggers": ["OnHit"],
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [{"QueryArea":{"shape":"Cone"}}],
+            "conditions": [{"ActiveEffect":"cone_window"}]
+          },
+          {
+            "key": "cone_damage",
+            "from": "cone",
+            "triggers": ["OnAreaHit"],
+            "conditions": [{"ActiveEffect":"cone_window"}],
+            "target": "AreaEnemies",
+            "timing": "Once",
+            "basic_effects": [
+              {
+                "Damage": {
+                  "damage_type": "Physical",
+                  "amount": {"by_rank":[15,25,35,45,55],"ap":0.3,"armor":0.15,"monster_multiplier":1.8}
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Ground Slam",
+        "target_type": "Self",
+        "cast": 0.2419,
+        "cost": [50,55,60,65,70],
+        "cd": [7],
+        "stats": {"radius":[400]},
+        "effects": [
+          {
+            "key": "search",
+            "triggers": ["OnRelease"],
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [{"QueryArea":{"shape":"Circle"}}]
+          },
+          {
+            "key": "damage",
+            "from": "search",
+            "triggers": ["OnAreaHit"],
+            "target": "AreaEnemies",
+            "timing": "Once",
+            "basic_effects": [
+              {
+                "Damage": {"damage_type":"Magic","amount":{"by_rank":[60,95,130,165,200],"ap":0.6,"armor":0.4}}
+              }
+            ]
+          },
+          {
+            "key": "cripple",
+            "from": "search",
+            "triggers": ["OnAreaHit"],
+            "target": "AreaEnemies",
+            "timing": "Duration",
+            "duration_ms": 3000,
+            "stacking": {"scope":"SourceTarget","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [{"ModifyStat":{"stat":"AttackSpeedReduction","values":[0.3,0.35,0.4,0.45,0.5]}}]
+          }
+        ]
+      },
+      {
+        "name": "Unstoppable Force",
+        "target_type": "Ground",
+        "cast": 0,
+        "cost": [100],
+        "cd": [130,115,100],
+        "stats": {"radius":[325]},
+        "effects": [
+          {
+            "key": "dash",
+            "triggers": ["OnRelease"],
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [
+              {
+                "Dash": {
+                  "destination": "CastPoint",
+                  "speed": {"base":1500,"add":"OwnerMoveSpeed"},
+                  "range": 1000,
+                  "permissions": {"displacement_immune":true}
+                }
+              }
+            ]
+          },
+          {
+            "key": "damage",
+            "from": "dash",
+            "triggers": ["OnArrival"],
+            "target": "AreaEnemies",
+            "timing": "Once",
+            "basic_effects": [{"Damage":{"damage_type":"Magic","amount":{"by_rank":[200,300,400],"ap":0.9}}}]
+          },
+          {
+            "key": "knockup",
+            "from": "dash",
+            "triggers": ["OnArrival"],
+            "target": "AreaEnemies",
+            "timing": "Duration",
+            "duration_ms": 1500,
+            "stacking": {"scope":"Independent","max":1,"on_reapply":"NewInstance"},
+            "basic_effects": [{"Control":{"kind":"KnockUp"}}]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "amumu",
+    "source": {
+      "url": "https://wiki.leagueoflegends.com/en-us/Amumu",
+      "page_id": 2422,
+      "revision": 4007948,
+      "date": "2026-12-22",
+      "section": "Cursed Touch / Bandage Toss / Despair / Tantrum / Curse of the Sad Mummy",
+      "mode": "SR"
+    },
+    "spells": [
+      {
+        "name": "Cursed Touch",
+        "target_type": "Passive",
+        "cast": 0,
+        "cost": [0],
+        "cd": [0],
+        "stats": {},
+        "effects": [
+          {
+            "key": "curse",
+            "triggers": ["OnHit"],
+            "conditions": ["BasicAttack","BeforeOnHit"],
+            "target": "HitTarget",
+            "timing": "Duration",
+            "duration_ms": 3000,
+            "stacking": {"scope":"SourceTarget","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [{"Mark":{"name":"CursedTouch"}}]
+          },
+          {
+            "key": "curse_from_ultimate",
+            "triggers": ["OnAbilityDamage"],
+            "conditions": ["AfterDamage",{"FromSpell":"Curse of the Sad Mummy"}],
+            "target": "HitTarget",
+            "timing": "Duration",
+            "duration_ms": 3000,
+            "stacking": {"scope":"SourceTarget","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [{"MaintainMark":{"name":"CursedTouch","apply_if_missing":true}}]
+          },
+          {
+            "key": "refresh_curse",
+            "triggers": ["OnAbilityDamage"],
+            "conditions": [{"HasMark":"CursedTouch"},{"FromSpell":"Despair"}],
+            "target": "HitTarget",
+            "timing": "Once",
+            "basic_effects": [{"MaintainMark":{"name":"CursedTouch"}}]
+          },
+          {
+            "key": "bonus_true_damage",
+            "triggers": ["OnIncomingMagicDamage"],
+            "conditions": [{"HasMark":"CursedTouch"}],
+            "target": "HitTarget",
+            "timing": "Once",
+            "basic_effects": [{"Damage":{"damage_type":"True","amount":{"pre_mitigation_magic":0.1}}}]
+          }
+        ]
+      },
+      {
+        "name": "Bandage Toss",
+        "target_type": "Direction",
+        "cast": 0.25,
+        "cost": [50],
+        "cd": [3],
+        "stats": {
+          "range": [1100],
+          "radius": [80],
+          "speed": [2000],
+          "dash_speed": [1800],
+          "contacts": [1],
+          "follow_limit_estimate": [2000]
+        },
+        "effects": [
+          {
+            "key": "bandage",
+            "triggers": ["OnRelease"],
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [{"SendProjectile":{"trajectory":"Linear","once_per_cast":true}}]
+          },
+          {
+            "key": "hook_hit",
+            "from": "bandage",
+            "triggers": ["OnProjectileHit"],
+            "target": "HitTarget",
+            "timing": "Once",
+            "basic_effects": [{"Damage":{"damage_type":"Magic","amount":{"by_rank":[70,95,120,145,170],"ap":0.85}}}]
+          },
+          {
+            "key": "stun",
+            "from": "bandage",
+            "triggers": ["OnProjectileHit"],
+            "target": "HitTarget",
+            "timing": "Duration",
+            "duration_ms": 1000,
+            "stacking": {"scope":"Independent","max":1,"on_reapply":"NewInstance"},
+            "basic_effects": [{"Control":{"kind":"Stun"}}]
+          },
+          {
+            "key": "dash_to_target",
+            "from": "bandage",
+            "triggers": ["OnProjectileHit"],
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [{"Dash":{"destination":"HitTarget","permissions":{"allowed_spells":["Despair"]}}}]
+          },
+          {
+            "key": "reveal",
+            "from": "bandage",
+            "triggers": ["OnProjectileHit"],
+            "target": "HitTarget",
+            "timing": "Once",
+            "basic_effects": [{"Control":{"kind":"RevealDuringDash"}}]
+          }
+        ],
+        "ammo": {"max":2,"recharge":[16,15,14,13,12],"static_cd":true}
+      },
+      {
+        "name": "Despair",
+        "target_type": "Self",
+        "cast": 0,
+        "cost": [0],
+        "cd": [1],
+        "stats": {"radius":[350],"mana_per_second":[8],"static_cd":[1]},
+        "effects": [
+          {
+            "key": "toggle",
+            "triggers": ["OnRelease"],
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [{"Toggle":{"mana_per_second":8,"stop_when_unaffordable":true}}]
+          },
+          {
+            "key": "despair_damage",
+            "from": "toggle",
+            "triggers": ["WhileToggled"],
+            "target": "AreaEnemies",
+            "timing": "Periodic",
+            "interval_ms": 500,
+            "basic_effects": [
+              {
+                "Damage": {
+                  "damage_type": "Magic",
+                  "amount": {
+                    "by_rank": [5],
+                    "max_hp_by_rank": [0.005,0.00625,0.0075,0.00875,0.01],
+                    "target_max_hp_ap": 2.5e-05
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Tantrum",
+        "target_type": "Self",
+        "cast": 0.25,
+        "cost": [35],
+        "cd": [9,8,7,6,5],
+        "stats": {"radius":[350]},
+        "effects": [
+          {
+            "key": "search",
+            "triggers": ["OnRelease"],
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [{"QueryArea":{"shape":"Circle"}}]
+          },
+          {
+            "key": "physical_reduction",
+            "triggers": ["BeforeDamage"],
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [
+              {
+                "ReduceDamage": {
+                  "damage_type": "Physical",
+                  "amount": {"by_rank":[5,7,9,11,13],"bonus_armor":0.03,"bonus_mr":0.03},
+                  "max_damage_fraction": 0.5,
+                  "pre_mitigation": true
+                }
+              }
+            ]
+          },
+          {
+            "key": "damage",
+            "from": "search",
+            "triggers": ["OnAreaHit"],
+            "target": "AreaEnemies",
+            "timing": "Once",
+            "basic_effects": [{"Damage":{"damage_type":"Magic","amount":{"by_rank":[65,95,125,155,185],"ap":0.5}}}]
+          },
+          {
+            "key": "cooldown_refund",
+            "triggers": ["OnHitReceived"],
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [{"CooldownRefund":{"flat_ms":750}}]
+          }
+        ]
+      },
+      {
+        "name": "Curse of the Sad Mummy",
+        "target_type": "Self",
+        "cast": 0.25,
+        "cost": [100,150,200],
+        "cd": [150,125,100],
+        "stats": {"radius":[550]},
+        "effects": [
+          {
+            "key": "search",
+            "triggers": ["OnRelease"],
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [{"QueryArea":{"shape":"Circle"}}]
+          },
+          {
+            "key": "damage",
+            "from": "search",
+            "triggers": ["OnAreaHit"],
+            "target": "AreaEnemies",
+            "timing": "Once",
+            "basic_effects": [
+              {"Damage":{"damage_type":"Magic","amount":{"by_rank":[200,300,400],"ap":0.8}}},
+              {"Control":{"kind":"KnockDown"}}
+            ]
+          },
+          {
+            "key": "stun",
+            "from": "search",
+            "triggers": ["OnAreaHit"],
+            "target": "AreaEnemies",
+            "timing": "Duration",
+            "duration_ms": 1500,
+            "stacking": {"scope":"Independent","max":1,"on_reapply":"NewInstance"},
+            "basic_effects": [{"Control":{"kind":"Stun"}}]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "soraka",
+    "source": {
+      "url": "https://wiki.leagueoflegends.com/en-us/Soraka",
+      "page_id": 2070,
+      "revision": 3892689,
+      "date": "2026-12-22",
+      "section": "Salvation / Starcall / Astral Infusion / Equinox / Wish",
+      "mode": "SR"
+    },
+    "spells": [
+      {
+        "name": "Salvation",
+        "target_type": "Passive",
+        "cast": 0,
+        "cost": [0],
+        "cd": [0],
+        "stats": {"radius":[2500]},
+        "effects": [
+          {
+            "key": "salvation_speed",
+            "triggers": ["OnStats"],
+            "conditions": [{"MovingTowardLowAlly":{"below":0.4,"radius":2500}}],
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [{"ModifyStat":{"stat":"MoveSpeed","values":[0.9]}}]
+          }
+        ]
+      },
+      {
+        "name": "Starcall",
+        "target_type": "Ground",
+        "cast": 0.25,
+        "cost": [45,50,55,60,65],
+        "cd": [8,7,6,5,4],
+        "stats": {"range":[800],"radius":[265]},
+        "effects": [
+          {
+            "key": "travel",
+            "triggers": ["OnRelease"],
+            "target": "Ground",
+            "timing": "Once",
+            "basic_effects": [
+              {
+                "QueryArea": {
+                  "shape": "Circle",
+                  "travel": {
+                    "distance_points": [50,800],
+                    "delay_ms": [250,1000],
+                    "interpolation": "Linear",
+                    "clamp": true
+                  }
+                }
+              },
+              {"Vision":{"lifetime":"Impact"}}
+            ]
+          },
+          {
+            "key": "damage",
+            "from": "travel",
+            "triggers": ["OnImpact"],
+            "target": "AreaEnemies",
+            "timing": "Once",
+            "basic_effects": [{"Damage":{"damage_type":"Magic","amount":{"by_rank":[85,120,155,190,225],"ap":0.35}}}]
+          },
+          {
+            "key": "slow",
+            "from": "travel",
+            "triggers": ["OnImpact"],
+            "target": "AreaEnemies",
+            "timing": "Duration",
+            "duration_ms": 1500,
+            "stacking": {"scope":"SourceTarget","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [{"ModifyStat":{"stat":"Slow","values":[0.3]}}]
+          },
+          {
+            "key": "rejuvenation_return",
+            "from": "travel",
+            "triggers": ["OnChampionHit"],
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [{"ReturnEffect":{"effect":"rejuvenation","once_per_cast":true,"interceptable":true}}]
+          },
+          {
+            "key": "rejuvenation",
+            "from": "rejuvenation_return",
+            "triggers": ["OnReturnHit"],
+            "target": "Owner",
+            "timing": "Duration",
+            "duration_ms": 2500,
+            "stacking": {"scope":"Target","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [
+              {
+                "ModifyStat": {
+                  "stat": "MoveSpeed",
+                  "values": [0.2,0.225,0.25,0.275,0.3],
+                  "scaling": {"decays_over_duration":true}
+                }
+              },
+              {"EnableEffect":{"effect":"rejuvenation_heal"}}
+            ]
+          },
+          {
+            "key": "rejuvenation_heal",
+            "from": "rejuvenation",
+            "triggers": ["OnEffectPulse"],
+            "target": "Owner",
+            "timing": "Periodic",
+            "duration_ms": 2500,
+            "interval_ms": 200,
+            "stacking": {"scope":"Target","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [
+              {
+                "Heal": {
+                  "amount": {"by_rank":[60,75,90,105,120],"ap":0.3},
+                  "policy": {
+                    "distribution": "PerTickWeights",
+                    "tick_count": 12,
+                    "weights_by_tick_group": [0.15,0.055,0.045],
+                    "ticks_per_group": 4,
+                    "weights_approximate": true
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Astral Infusion",
+        "target_type": "Unit",
+        "target_filter": {"team":"Ally","kinds":["Hero"]},
+        "cast": 0.25,
+        "cost": [40,45,50,55,60],
+        "cd": [6,5,4,3,2],
+        "stats": {"range":[550],"health_cost_pct":[0.1],"min_cast_health_pct":[0.05],"forgiveness_radius":[175]},
+        "effects": [
+          {
+            "key": "health_cost",
+            "triggers": ["OnCast"],
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [
+              {
+                "SpendHealth": {
+                  "max_hp": 0.1,
+                  "reduction_if_effect": "rejuvenation",
+                  "reduction_by_rank": [0.8,0.85,0.9,0.95,1],
+                  "minimum_cast_health_fraction": 0.05,
+                  "minimum_remaining_health": 1
+                }
+              }
+            ]
+          },
+          {
+            "key": "heal",
+            "triggers": ["OnCast"],
+            "target": "AllyHero",
+            "timing": "Once",
+            "basic_effects": [{"Heal":{"amount":{"by_rank":[90,110,130,150,170],"ap":0.5}}}]
+          },
+          {
+            "key": "transfer_rejuvenation",
+            "triggers": ["OnCast"],
+            "target": "AllyHero",
+            "timing": "Once",
+            "basic_effects": [
+              {
+                "CopyEffect": {
+                  "spell": "Starcall",
+                  "effect": "rejuvenation",
+                  "duration_ms": 2500,
+                  "eligible_from": "StarcallChampionHit"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Equinox",
+        "target_type": "Ground",
+        "cast": 0.25,
+        "cost": [70,75,80,85,90],
+        "cd": [20,19,18,17,16],
+        "stats": {"range":[925]},
+        "effects": [
+          {
+            "key": "field",
+            "triggers": ["OnRelease"],
+            "target": "Ground",
+            "timing": "Once",
+            "basic_effects": [{"CreateArea":{"radius":260,"duration_ms":1500,"overlap":"Independent","shape":"Circle"}}]
+          },
+          {
+            "key": "initial_damage",
+            "from": "field",
+            "triggers": ["OnAreaStart"],
+            "target": "EnemyHero",
+            "timing": "Once",
+            "basic_effects": [{"Damage":{"damage_type":"Magic","amount":{"by_rank":[70,95,120,145,170],"ap":0.4}}}]
+          },
+          {
+            "key": "silence",
+            "from": "field",
+            "triggers": ["WhileInsideArea"],
+            "target": "AreaEnemies",
+            "timing": "Once",
+            "basic_effects": [{"Control":{"kind":"Silence","policy":{"dispellable":false,"spell_shield_blocks":false}}}]
+          },
+          {
+            "key": "eruption_damage",
+            "from": "field",
+            "triggers": ["OnAreaEnd"],
+            "target": "EnemyHero",
+            "timing": "Once",
+            "basic_effects": [{"Damage":{"damage_type":"Magic","amount":{"by_rank":[70,95,120,145,170],"ap":0.4}}}]
+          },
+          {
+            "key": "root",
+            "from": "field",
+            "triggers": ["OnAreaEnd"],
+            "target": "EnemyHero",
+            "timing": "Duration",
+            "duration_by_rank_ms": [1000,1250,1500,1750,2000],
+            "stacking": {"scope":"Independent","max":1,"on_reapply":"NewInstance"},
+            "basic_effects": [{"Control":{"kind":"Root"}}]
+          }
+        ]
+      },
+      {
+        "name": "Wish",
+        "target_type": "Self",
+        "cast": 0.25,
+        "cost": [100],
+        "cd": [150,135,120],
+        "stats": {"global":[1]},
+        "effects": [
+          {
+            "key": "global_heal",
+            "triggers": ["OnCast"],
+            "target": "AlliedHeroes",
+            "timing": "Once",
+            "basic_effects": [
+              {
+                "Heal": {
+                  "amount": {"by_rank":[150,250,350],"ap":0.5},
+                  "policy": {
+                    "low_health_threshold": 0.4,
+                    "low_health_multiplier": 1.5,
+                    "includes_caster": true,
+                    "global": true,
+                    "includes_untargetable": true
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "kassadin",
+    "source": {
+      "url": "https://wiki.leagueoflegends.com/en-us/Kassadin",
+      "page_id": 2509,
+      "revision": 4008773,
+      "date": "2026-12-22",
+      "section": "Void Stone / Null Sphere / Nether Blade / Force Pulse / Riftwalk",
+      "mode": "SR"
+    },
+    "spells": [
+      {
+        "name": "Void Stone",
+        "target_type": "Passive",
+        "cast": 0,
+        "cost": [0],
+        "cd": [0],
+        "stats": {},
+        "effects": [
+          {
+            "key": "void_stone",
+            "triggers": ["OnStats"],
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [{"ModifyStat":{"stat":"MagicDamageReduction","values":[0.1]}},{"Control":{"kind":"Ghost"}}]
+          }
+        ]
+      },
+      {
+        "name": "Null Sphere",
+        "target_type": "Unit",
+        "target_filter": {"team":"Enemy","kinds":["Hero","Minion","Monster","Summon"]},
+        "cast": 0.25,
+        "cost": [60,65,70,75,80],
+        "cd": [9,8.5,8,7.5,7],
+        "stats": {"range":[650]},
+        "effects": [
+          {
+            "key": "launch",
+            "triggers": ["OnRelease"],
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [{"SendProjectile":{"trajectory":"Homing","selection":"CastTarget","speed":1400}}]
+          },
+          {
+            "key": "magic_shield",
+            "triggers": ["OnCast"],
+            "target": "Owner",
+            "timing": "Duration",
+            "duration_ms": 1500,
+            "stacking": {"scope":"Target","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [{"Shield":{"kind":"Magic","amount":{"by_rank":[80,110,140,170,200],"ap":0.3}}}]
+          },
+          {
+            "key": "impact",
+            "from": "launch",
+            "triggers": ["OnProjectileHit"],
+            "target": "HitTarget",
+            "timing": "Once",
+            "basic_effects": [
+              {"Damage":{"damage_type":"Magic","amount":{"by_rank":[65,95,125,155,185],"ap":0.8}}},
+              {"Control":{"kind":"InterruptChannel"}}
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Nether Blade",
+        "target_type": "Self",
+        "cast": 0,
+        "cost": [1],
+        "cd": [7],
+        "stats": {"range_bonus":[50],"cd_starts_post_effect":[1]},
+        "effects": [
+          {
+            "key": "passive_damage",
+            "triggers": ["OnHit"],
+            "conditions": [{"InactiveEffect":"empower_attack"}],
+            "target": "HitTarget",
+            "timing": "Once",
+            "basic_effects": [{"Damage":{"damage_type":"Magic","amount":{"by_rank":[25],"ap":0.1}}}]
+          },
+          {
+            "key": "empower_attack",
+            "triggers": ["OnRelease"],
+            "target": "Owner",
+            "timing": "Duration",
+            "duration_ms": 5000,
+            "stacking": {"scope":"Target","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [
+              {
+                "EmpowerAttack": {"reset_attack":true,"permissions":{"uncancellable_windup":true,"bonus_range":50}}
+              }
+            ]
+          },
+          {
+            "key": "empowered_damage",
+            "from": "empower_attack",
+            "triggers": ["OnEmpoweredHit"],
+            "conditions": [{"Exclude":["Structure"]}],
+            "target": "HitTarget",
+            "timing": "Once",
+            "basic_effects": [{"Damage":{"damage_type":"Magic","amount":{"by_rank":[50,75,100,125,150],"ap":0.8}}}]
+          },
+          {
+            "key": "mana_restore",
+            "from": "empower_attack",
+            "triggers": ["OnEmpoweredHit"],
+            "conditions": [{"Exclude":["Structure"]}],
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [
+              {
+                "RestoreMissingMana": {"missing_mana_by_rank":[0.04,0.045,0.05,0.055,0.06],"vs_champion_multiplier":5}
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Force Pulse",
+        "target_type": "Direction",
+        "cast": 0.25,
+        "cost": [60,65,70,75,80],
+        "cd": [21,20,19,18,17],
+        "stats": {"radius":[600],"cast_detection_radius":[1800],"angle":[78]},
+        "indicator": "cone",
+        "effects": [
+          {
+            "key": "search",
+            "triggers": ["OnRelease"],
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [{"QueryArea":{"shape":"Cone"}}]
+          },
+          {
+            "key": "nearby_cast_refund",
+            "triggers": ["OnCast"],
+            "conditions": [
+              {
+                "NearbyCast": {
+                  "radius": 1800,
+                  "champion_only": true,
+                  "includes_caster": true,
+                  "exclude": ["Untargetable","Toggle","Transformation"]
+                }
+              }
+            ],
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [{"CooldownRefund":{"flat_ms":750}}]
+          },
+          {
+            "key": "damage",
+            "from": "search",
+            "triggers": ["OnAreaHit"],
+            "target": "AreaEnemies",
+            "timing": "Once",
+            "basic_effects": [{"Damage":{"damage_type":"Magic","amount":{"by_rank":[70,100,130,160,190],"ap":0.7}}}]
+          },
+          {
+            "key": "slow",
+            "from": "search",
+            "triggers": ["OnAreaHit"],
+            "target": "AreaEnemies",
+            "timing": "Duration",
+            "duration_ms": 1000,
+            "stacking": {"scope":"SourceTarget","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [{"ModifyStat":{"stat":"Slow","values":[0.5,0.55,0.6,0.65,0.7]}}]
+          }
+        ]
+      },
+      {
+        "name": "Riftwalk",
+        "target_type": "Ground",
+        "cast": 0.25,
+        "cost": [40],
+        "cd": [5,3.5,2],
+        "stats": {"range":[500],"radius":[270],"cost_by_stack":[40,80,160,320,640]},
+        "effects": [
+          {
+            "key": "stack_mana_cost",
+            "triggers": ["OnCast"],
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [
+              {
+                "StackScaledManaCost": {"counter":"Riftwalk","cost_by_stack":[40,80,160,320,640],"replaces_base_cost":true}
+              }
+            ]
+          },
+          {
+            "key": "blink",
+            "triggers": ["OnRelease"],
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [{"Blink":{}}]
+          },
+          {
+            "key": "damage",
+            "from": "blink",
+            "triggers": ["OnArrival"],
+            "target": "AreaEnemies",
+            "timing": "Once",
+            "basic_effects": [
+              {
+                "Damage": {
+                  "damage_type": "Magic",
+                  "amount": {"by_rank":[80,95,110],"ap":0.5,"max_mana":0.02},
+                  "policy": {
+                    "bonus_per_stack": {
+                      "counter": "Riftwalk",
+                      "by_rank": [35,45,55],
+                      "ap": 0.07,
+                      "max_mana": 0.01,
+                      "use_precast_stacks": true
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "key": "stack",
+            "from": "blink",
+            "triggers": ["OnArrival"],
+            "target": "Owner",
+            "timing": "Duration",
+            "duration_ms": 15000,
+            "stacking": {"scope":"Target","max":4,"on_reapply":"AddStackAndRefresh"},
+            "basic_effects": [{"UpdateCounter":{"name":"Riftwalk","add":1,"after_damage":true}}]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "nasus",
+    "source": {
+      "url": "https://wiki.leagueoflegends.com/en-us/Nasus",
+      "page_id": 2749,
+      "revision": 3892649,
+      "date": "2026-12-22",
+      "section": "Soul Eater / Siphoning Strike / Wither / Spirit Fire / Fury of the Sands",
+      "mode": "SR"
+    },
+    "spells": [
+      {
+        "name": "Soul Eater",
+        "target_type": "Passive",
+        "cast": 0,
+        "cost": [0],
+        "cd": [0],
+        "stats": {"level_steps":[1,7,13]},
+        "effects": [
+          {
+            "key": "life_steal",
+            "triggers": ["OnStats"],
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [{"ModifyStat":{"stat":"LifeSteal","values":[0.1,0.15,0.2],"scaling":{"levels":[1,7,13]}}}]
+          }
+        ]
+      },
+      {
+        "name": "Siphoning Strike",
+        "target_type": "Self",
+        "cast": 0,
+        "cost": [20],
+        "cd": [7.5,6.5,5.5,4.5,3.5],
+        "stats": {"range_bonus":[50],"windup":[0.167],"cd_starts_post_effect":[1]},
+        "effects": [
+          {
+            "key": "empower_attack",
+            "triggers": ["OnRelease"],
+            "target": "Owner",
+            "timing": "Duration",
+            "duration_ms": 10000,
+            "stacking": {"scope":"Target","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [
+              {
+                "EmpowerAttack": {"reset_attack":true,"permissions":{"uncancellable_windup":true,"bonus_range":50}}
+              }
+            ]
+          },
+          {
+            "key": "bonus_damage",
+            "from": "empower_attack",
+            "triggers": ["OnEmpoweredHit"],
+            "target": "HitTarget",
+            "timing": "Once",
+            "basic_effects": [
+              {
+                "Damage": {
+                  "damage_type": "Physical",
+                  "amount": {"by_rank":[30,50,70,90,110],"counter":"SiphoningStrike","flat_per_stack":1},
+                  "policy": {"crit_applies_to_base_only":true}
+                }
+              }
+            ]
+          },
+          {
+            "key": "kill_stacks",
+            "triggers": ["OnKill"],
+            "conditions": [
+              {"KilledWith":"EmpoweredBasicAttack"},
+              {"Exclude":["JunglePlant","NonTurretStructure","SecondaryDamage"]}
+            ],
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [
+              {
+                "UpdateCounter": {
+                  "name": "SiphoningStrike",
+                  "add": 4,
+                  "hero_large_minion_or_large_monster_add": 10,
+                  "permanent": true
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Wither",
+        "target_type": "Unit",
+        "target_filter": {"team":"Enemy","kinds":["Hero"]},
+        "cast": 0.25,
+        "cost": [80],
+        "cd": [15,14,13,12,11],
+        "stats": {"range":[700]},
+        "effects": [
+          {
+            "key": "wither",
+            "triggers": ["OnRelease"],
+            "target": "EnemyHero",
+            "timing": "Duration",
+            "duration_ms": 5000,
+            "stacking": {"scope":"SourceTarget","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [
+              {
+                "ModifyStat": {
+                  "stat": "Slow",
+                  "values": [0.35],
+                  "scaling": {
+                    "ramp_per_second_by_rank": [0.03,0.06,0.09,0.12,0.15],
+                    "max_by_rank": [0.47,0.59,0.71,0.83,0.95],
+                    "max_at_modified_duration_end": true
+                  }
+                }
+              },
+              {
+                "ModifyStat": {
+                  "stat": "AttackSpeedReduction",
+                  "values": [0.2625],
+                  "scaling": {
+                    "ramp_per_second_by_rank": [0.0225,0.045,0.0675,0.09,0.1125],
+                    "max_by_rank": [0.3525,0.4425,0.5325,0.6225,0.7125],
+                    "max_at_modified_duration_end": true,
+                    "blocked_by_slow_immunity": true
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Spirit Fire",
+        "target_type": "Ground",
+        "cast": 0.25,
+        "cost": [60,70,80,90,100],
+        "cd": [12],
+        "stats": {"range":[650],"sight":[200]},
+        "effects": [
+          {
+            "key": "field",
+            "triggers": ["OnRelease"],
+            "target": "Ground",
+            "timing": "Once",
+            "basic_effects": [
+              {
+                "CreateArea": {
+                  "radius": 400,
+                  "duration_ms": 5000,
+                  "interval_ms": 1000,
+                  "overlap": "Independent",
+                  "first_pulse_ms": 1000,
+                  "shape": "Circle",
+                  "delay_ms": 264
+                }
+              }
+            ]
+          },
+          {
+            "key": "vision",
+            "triggers": ["OnRelease"],
+            "target": "Ground",
+            "timing": "Duration",
+            "duration_ms": 2500,
+            "stacking": {"scope":"SourceTarget","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [{"Vision":{"radius":200}}]
+          },
+          {
+            "key": "initial_damage",
+            "from": "field",
+            "triggers": ["OnAreaStart"],
+            "target": "AreaEnemies",
+            "timing": "Once",
+            "basic_effects": [{"Damage":{"damage_type":"Magic","amount":{"by_rank":[50,80,110,140,170],"ap":0.6}}}]
+          },
+          {
+            "key": "burn",
+            "from": "field",
+            "triggers": ["OnAreaPulse"],
+            "target": "AreaEnemies",
+            "timing": "Once",
+            "basic_effects": [{"Damage":{"damage_type":"Magic","amount":{"by_rank":[10,16,22,28,34],"ap":0.12}}}]
+          },
+          {
+            "key": "burn_final",
+            "from": "field",
+            "triggers": ["OnAreaEnd"],
+            "target": "AreaEnemies",
+            "timing": "Once",
+            "basic_effects": [{"Damage":{"damage_type":"Magic","amount":{"by_rank":[10,16,22,28,34],"ap":0.12}}}]
+          },
+          {
+            "key": "armor_reduction",
+            "from": "field",
+            "triggers": ["WhileInsideArea"],
+            "target": "AreaEnemies",
+            "timing": "Duration",
+            "duration_ms": 1000,
+            "stacking": {"scope":"SourceTarget","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [
+              {
+                "ModifyStat": {
+                  "stat": "ArmorReduction",
+                  "values": [0.3,0.35,0.4,0.45,0.5],
+                  "scaling": {"refresh_while_in_area":true}
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Fury of the Sands",
+        "target_type": "Self",
+        "cast": 0.2,
+        "cost": [100],
+        "cd": [120,100,80],
+        "stats": {"range_bonus":[50]},
+        "effects": [
+          {
+            "key": "aura",
+            "triggers": ["OnRelease"],
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [
+              {
+                "Aura": {"radius":400,"radius_per_bonus_size_percent":0.8,"interval_ms":500,"duration_ms":15000}
+              }
+            ]
+          },
+          {
+            "key": "empower",
+            "triggers": ["OnRelease"],
+            "target": "Owner",
+            "timing": "Duration",
+            "duration_ms": 15000,
+            "stacking": {"scope":"Target","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [
+              {"ModifyStat":{"stat":"BonusHealth","values":[300,450,600]}},
+              {"ModifyStat":{"stat":"FlatArmor","values":[40,55,70]}},
+              {"ModifyStat":{"stat":"FlatMagicResistance","values":[40,55,70]}},
+              {"ModifyStat":{"stat":"Size","values":[0.3,0.35,0.4]}},
+              {"ModifyStat":{"stat":"AttackRange","values":[50]}},
+              {"ModifyCooldown":{"spell":"Siphoning Strike","multiplier":0.5}}
+            ]
+          },
+          {
+            "key": "aura_damage",
+            "from": "aura",
+            "triggers": ["OnAreaPulse"],
+            "target": "AreaEnemies",
+            "timing": "Once",
+            "basic_effects": [
+              {
+                "Damage": {
+                  "damage_type": "Magic",
+                  "amount": {"max_hp_by_rank":[0.015,0.02,0.025],"target_max_hp_ap":5e-05},
+                  "policy": {"cap_per_second":240}
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "blitzcrank",
+    "source": {
+      "url": "https://wiki.leagueoflegends.com/en-us/Blitzcrank",
+      "page_id": 683379,
+      "revision": 4057789,
+      "date": "2026-12-22",
+      "section": "Mana Barrier / Rocket Grab / Overdrive / Power Fist / Static Field",
+      "mode": "SR"
+    },
+    "spells": [
+      {
+        "name": "Mana Barrier",
+        "target_type": "Passive",
+        "cast": 0,
+        "cost": [0],
+        "cd": [90],
+        "stats": {"static_cd":[1]},
+        "effects": [
+          {
+            "key": "mana_barrier",
+            "triggers": ["BeforeDamage"],
+            "conditions": [{"CrossesHealthThreshold":0.3},"CooldownReady"],
+            "target": "Owner",
+            "timing": "Duration",
+            "duration_ms": 10000,
+            "stacking": {"scope":"Target","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [{"Shield":{"kind":"All","amount":{"max_mana":0.35}}}]
+          }
+        ]
+      },
+      {
+        "name": "Rocket Grab",
+        "target_type": "Direction",
+        "cast": 0.25,
+        "cost": [100],
+        "cd": [20,19,18,17,16],
+        "stats": {
+          "range": [1115],
+          "edge_range": [1020],
+          "missile_range": [1080],
+          "radius": [70],
+          "end_rectangle_width": [60],
+          "speed": [1800],
+          "pull_speed": [1800],
+          "contacts": [1]
+        },
+        "effects": [
+          {
+            "key": "launch",
+            "triggers": ["OnRelease"],
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [{"SendProjectile":{"trajectory":"Linear","once_per_cast":true}}]
+          },
+          {
+            "key": "damage",
+            "from": "launch",
+            "triggers": ["OnProjectileHit"],
+            "target": "HitTarget",
+            "timing": "Once",
+            "basic_effects": [{"Damage":{"damage_type":"Magic","amount":{"by_rank":[110,160,210,260,310],"ap":1.2}}}]
+          },
+          {
+            "key": "stun",
+            "from": "launch",
+            "triggers": ["OnProjectileHit"],
+            "target": "HitTarget",
+            "timing": "Duration",
+            "duration_ms": 650,
+            "stacking": {"scope":"Independent","max":1,"on_reapply":"NewInstance"},
+            "basic_effects": [{"Control":{"kind":"Stun"}}]
+          },
+          {
+            "key": "pull_reveal",
+            "from": "launch",
+            "triggers": ["OnProjectileHit"],
+            "conditions": ["TargetAlive"],
+            "target": "HitTarget",
+            "timing": "Once",
+            "basic_effects": [
+              {
+                "Displace": {
+                  "kind": "Pull",
+                  "speed": 1800,
+                  "offset_in_front_of_caster": 75,
+                  "caster_position_at": "CastStart",
+                  "max_airborne_ms": 1000
+                }
+              },
+              {"Control":{"kind":"Reveal","policy":{"until":"PullEnds"}}}
+            ]
+          },
+          {
+            "key": "cast_lock",
+            "triggers": ["OnRelease"],
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [{"ActionLock":{"actions":["Move","Attack"],"until":"ProjectileEnds","post_hit_ms":250}}]
+          }
+        ]
+      },
+      {
+        "name": "Overdrive",
+        "target_type": "Self",
+        "cast": 0,
+        "cost": [75],
+        "cd": [15],
+        "stats": {},
+        "effects": [
+          {
+            "key": "attack_speed",
+            "triggers": ["OnRelease"],
+            "target": "Owner",
+            "timing": "Duration",
+            "duration_ms": 5000,
+            "stacking": {"scope":"Target","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [{"ModifyStat":{"stat":"AttackSpeed","values":[0.3,0.4,0.5,0.6,0.7]}}]
+          },
+          {
+            "key": "movement_speed",
+            "triggers": ["OnRelease"],
+            "target": "Owner",
+            "timing": "Duration",
+            "duration_ms": 5000,
+            "stacking": {"scope":"Target","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [
+              {
+                "ModifyStat": {
+                  "stat": "MoveSpeed",
+                  "values": [0.6,0.65,0.7,0.75,0.8],
+                  "scaling": {"linear_decay_ms":2900,"decay_to":0.1}
+                }
+              }
+            ]
+          },
+          {
+            "key": "self_slow",
+            "from": "attack_speed",
+            "triggers": ["OnEffectEnd"],
+            "target": "Owner",
+            "timing": "Duration",
+            "duration_ms": 1500,
+            "stacking": {"scope":"Target","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [{"ModifyStat":{"stat":"Slow","values":[0.3]}}]
+          }
+        ]
+      },
+      {
+        "name": "Power Fist",
+        "target_type": "Self",
+        "cast": 0,
+        "cost": [25],
+        "cd": [7,6.5,6,5.5,5],
+        "stats": {"cd_starts_post_effect":[1]},
+        "effects": [
+          {
+            "key": "empower_attack",
+            "triggers": ["OnRelease"],
+            "target": "Owner",
+            "timing": "Duration",
+            "duration_ms": 5000,
+            "stacking": {"scope":"Target","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [
+              {
+                "EmpowerAttack": {
+                  "reset_attack": true,
+                  "permissions": {"uncancellable_windup":true,"consume_only_if":"KnockUpApplied"}
+                }
+              }
+            ]
+          },
+          {
+            "key": "bonus_damage",
+            "from": "empower_attack",
+            "triggers": ["OnEmpoweredHit"],
+            "target": "HitTarget",
+            "timing": "Once",
+            "basic_effects": [
+              {
+                "Damage": {"damage_type":"Physical","amount":{"ad":1,"ap":0.25},"policy":{"can_crit":true}}
+              }
+            ]
+          },
+          {
+            "key": "knockup",
+            "from": "empower_attack",
+            "triggers": ["OnEmpoweredHit"],
+            "conditions": [{"Exclude":["Structure","JunglePlant","Ward"]}],
+            "target": "HitTarget",
+            "timing": "Duration",
+            "duration_ms": 1000,
+            "stacking": {"scope":"Independent","max":1,"on_reapply":"NewInstance"},
+            "basic_effects": [{"Control":{"kind":"KnockUp"}}]
+          }
+        ]
+      },
+      {
+        "name": "Static Field",
+        "target_type": "Self",
+        "cast": 0.25,
+        "cost": [100],
+        "cd": [60,40,20],
+        "stats": {"radius":[600]},
+        "effects": [
+          {
+            "key": "search",
+            "triggers": ["OnRelease"],
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [{"QueryArea":{"shape":"Circle"}}]
+          },
+          {
+            "key": "lightning_stack",
+            "triggers": ["OnHit"],
+            "conditions": ["BasicAttack","CooldownReady"],
+            "target": "HitTarget",
+            "timing": "Once",
+            "basic_effects": [{"UpdateCounter":{"name":"StaticField","add":1,"accumulate":true}}]
+          },
+          {
+            "key": "lightning",
+            "from": "lightning_stack",
+            "triggers": ["OnMarkPulse"],
+            "conditions": [{"MinCount":{"counter":"StaticField","stacks":1}}],
+            "target": "HitTarget",
+            "timing": "Periodic",
+            "first_pulse_ms": 1000,
+            "interval_ms": 1000,
+            "basic_effects": [
+              {"UpdateCounter":{"name":"StaticField","consume":1}},
+              {
+                "Damage": {
+                  "damage_type": "Magic",
+                  "amount": {"by_rank":[50,100,150],"ap_by_rank":[0.3,0.4,0.5],"max_mana":0.02}
+                }
+              }
+            ]
+          },
+          {
+            "key": "destroy_shields",
+            "from": "search",
+            "triggers": ["OnAreaHit"],
+            "conditions": [{"Exclude":["Monster"]}],
+            "target": "AreaEnemies",
+            "timing": "Once",
+            "basic_effects": [
+              {
+                "RemoveShields": {"damage_mitigating_only":true,"before_damage":true,"ignores_spell_shield":true}
+              }
+            ]
+          },
+          {
+            "key": "active_damage",
+            "from": "search",
+            "triggers": ["OnAreaHit"],
+            "target": "AreaEnemies",
+            "timing": "Once",
+            "basic_effects": [{"Damage":{"damage_type":"Magic","amount":{"by_rank":[275,400,525],"ap":1}}}]
+          },
+          {
+            "key": "silence",
+            "from": "search",
+            "triggers": ["OnAreaHit"],
+            "target": "AreaEnemies",
+            "timing": "Duration",
+            "duration_ms": 500,
+            "stacking": {"scope":"Independent","max":1,"on_reapply":"NewInstance"},
+            "basic_effects": [{"Control":{"kind":"Silence"}}]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "gragas",
+    "source": {
+      "url": "https://wiki.leagueoflegends.com/en-us/Gragas",
+      "page_id": 4211,
+      "revision": 4007952,
+      "date": "2026-12-22",
+      "section": "Happy Hour / Barrel Roll / Drunken Rage / Body Slam / Explosive Cask",
+      "mode": "SR"
+    },
+    "spells": [
+      {
+        "name": "Happy Hour",
+        "target_type": "Passive",
+        "cast": 0,
+        "cost": [0],
+        "cd": [12,10,8,6],
+        "stats": {"cd_levels":[1,6,11,16],"static_cd":[1]},
+        "effects": [
+          {
+            "key": "happy_hour_heal",
+            "triggers": ["OnCast"],
+            "conditions": ["CooldownReady","AbilityActivation"],
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [{"Heal":{"amount":{"owner_max_hp":0.055}}}]
+          }
+        ]
+      },
+      {
+        "name": "Barrel Roll",
+        "target_type": "Ground",
+        "cast": 0.25,
+        "cost": [80],
+        "cd": [10,9,8,7,6],
+        "stats": {},
+        "effects": [
+          {
+            "key": "roll",
+            "triggers": ["OnRelease"],
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [{"SendProjectile":{"trajectory":"Linear","mode":"Ground","speed":1000,"range":850}}]
+          },
+          {
+            "key": "field",
+            "from": "roll",
+            "triggers": ["OnProjectileArrival"],
+            "target": "Ground",
+            "timing": "Once",
+            "basic_effects": [{"CreateArea":{"shape":"Circle","radius":250,"duration_ms":4000,"overlap":"Independent"}}]
+          },
+          {
+            "key": "ferment",
+            "from": "field",
+            "triggers": ["OnAreaStart"],
+            "target": "Ground",
+            "timing": "Once",
+            "basic_effects": [
+              {
+                "RampMultiplier": {"ramp_ms":2000,"min":1,"max":1.5,"affects":["detonation_damage","detonation_slow"]}
+              }
+            ]
+          },
+          {
+            "key": "vision",
+            "from": "field",
+            "triggers": ["OnAreaStart"],
+            "target": "Ground",
+            "timing": "Once",
+            "basic_effects": [{"Vision":{"lifetime":"SourceArea"}}]
+          },
+          {
+            "key": "detonate",
+            "triggers": ["OnRecast"],
+            "target": {"ref":"field"},
+            "timing": "Once",
+            "basic_effects": [{"EndArea":{"if_in_flight":"Reject"}}]
+          },
+          {
+            "key": "detonation_damage",
+            "from": "field",
+            "triggers": ["OnAreaEnd"],
+            "target": "AreaEnemies",
+            "timing": "Once",
+            "basic_effects": [
+              {
+                "Damage": {
+                  "damage_type": "Magic",
+                  "amount": {"by_rank":[80,120,160,200,240],"ap":0.8,"minion_multiplier":0.7}
+                }
+              }
+            ]
+          },
+          {
+            "key": "detonation_slow",
+            "from": "field",
+            "triggers": ["OnAreaEnd"],
+            "target": "AreaEnemies",
+            "timing": "Duration",
+            "duration_ms": 2000,
+            "stacking": {"scope":"SourceTarget","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [{"ModifyStat":{"stat":"Slow","values":[0.4,0.45,0.5,0.55,0.6]}}]
+          }
+        ]
+      },
+      {
+        "name": "Drunken Rage",
+        "target_type": "Self",
+        "cast": 0,
+        "cost": [30],
+        "cd": [5],
+        "stats": {"radius":[250],"range_bonus":[50],"cd_starts_post_effect":[1]},
+        "effects": [
+          {
+            "key": "channel",
+            "triggers": ["OnRelease"],
+            "target": "Owner",
+            "timing": "Duration",
+            "duration_ms": 750,
+            "stacking": {"scope":"Target","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [{"Channel":{}}]
+          },
+          {
+            "key": "damage_reduction",
+            "triggers": ["OnRelease"],
+            "target": "Owner",
+            "timing": "Duration",
+            "duration_ms": 2500,
+            "stacking": {"scope":"Target","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [
+              {
+                "ModifyStat": {
+                  "stat": "DamageReduction",
+                  "values": [0.1,0.14,0.18,0.22,0.26],
+                  "scaling": {"ap_ratio":0.0004}
+                }
+              }
+            ]
+          },
+          {
+            "key": "empower_attack",
+            "from": "channel",
+            "triggers": ["OnChannelComplete"],
+            "target": "Owner",
+            "timing": "Duration",
+            "duration_ms": 5000,
+            "stacking": {"scope":"Target","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [
+              {
+                "EmpowerAttack": {"reset_attack":false,"permissions":{"uncancellable_windup":true,"bonus_range":50}}
+              }
+            ]
+          },
+          {
+            "key": "bonus_damage",
+            "from": "empower_attack",
+            "triggers": ["OnEmpoweredHit"],
+            "target": "AreaEnemies",
+            "timing": "Once",
+            "basic_effects": [
+              {
+                "Damage": {
+                  "damage_type": "Magic",
+                  "amount": {"by_rank":[20,50,80,110,140],"target_max_hp":0.07,"ap":0.7},
+                  "policy": {"structure_multiplier":0.5,"monster_hp_component_cap":300}
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Body Slam",
+        "target_type": "Direction",
+        "cast": 0,
+        "cost": [50],
+        "cd": [14,13.5,13,12.5,12],
+        "stats": {"radius":[180],"end_collision_radius":[180],"end_collision_offset":[30]},
+        "effects": [
+          {
+            "key": "dash",
+            "triggers": ["OnRelease"],
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [
+              {
+                "Dash": {
+                  "destination": "CastDirection",
+                  "speed": {"base":910},
+                  "range": 600,
+                  "permissions": {"stop_on_enemy_collision":true,"allowed_spells":["Barrel Roll","Explosive Cask"]}
+                }
+              }
+            ]
+          },
+          {
+            "key": "collision_damage",
+            "from": "dash",
+            "triggers": ["OnDashHit"],
+            "target": "AreaEnemies",
+            "timing": "Once",
+            "basic_effects": [
+              {"Damage":{"damage_type":"Magic","amount":{"by_rank":[80,125,170,215,260],"ap":0.6}}},
+              {"Displace":{"kind":"KnockBack","through_terrain":false}}
+            ]
+          },
+          {
+            "key": "stun",
+            "from": "dash",
+            "triggers": ["OnDashHit"],
+            "target": "AreaEnemies",
+            "timing": "Duration",
+            "duration_ms": 1000,
+            "stacking": {"scope":"Independent","max":1,"on_reapply":"NewInstance"},
+            "basic_effects": [{"Control":{"kind":"Stun"}}]
+          },
+          {
+            "key": "cooldown_refund",
+            "from": "dash",
+            "triggers": ["OnDashHit"],
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [{"CooldownRefund":{"fraction":0.4,"once_per_cast":true}}]
+          }
+        ]
+      },
+      {
+        "name": "Explosive Cask",
+        "target_type": "Ground",
+        "cast": 0.25,
+        "cost": [100],
+        "cd": [100,85,70],
+        "stats": {"range":[1000],"radius":[400]},
+        "effects": [
+          {
+            "key": "cask_travel",
+            "triggers": ["OnRelease"],
+            "target": "Ground",
+            "timing": "Once",
+            "basic_effects": [{"QueryArea":{"shape":"Circle","delay_ms":500}}]
+          },
+          {
+            "key": "explosion",
+            "from": "cask_travel",
+            "triggers": ["OnImpact"],
+            "target": "AreaEnemies",
+            "timing": "Once",
+            "basic_effects": [
+              {"Damage":{"damage_type":"Magic","amount":{"by_rank":[200,300,400],"ap":0.8}}},
+              {"Displace":{"kind":"KnockBack","distance":900,"origin":"Impact","through_terrain":false}}
+            ]
+          },
+          {
+            "key": "vision",
+            "from": "cask_travel",
+            "triggers": ["OnImpact"],
+            "target": "Ground",
+            "timing": "Duration",
+            "duration_ms": 1000,
+            "stacking": {"scope":"SourceTarget","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [{"Vision":{}}]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "tristana",
+    "source": {
+      "url": "https://wiki.leagueoflegends.com/en-us/Tristana",
+      "page_id": 2071,
+      "revision": 3992210,
+      "date": "2026-12-22",
+      "section": "Draw a Bead / Rapid Fire / Rocket Jump / Explosive Charge / Buster Shot",
+      "mode": "SR"
+    },
+    "spells": [
+      {
+        "name": "Draw a Bead",
+        "target_type": "Passive",
+        "cast": 0,
+        "cost": [0],
+        "cd": [0],
+        "stats": {},
+        "effects": [
+          {
+            "key": "range",
+            "triggers": ["OnStats"],
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [
+              {
+                "ModifyStat": {
+                  "stat": "RangeBonus",
+                  "values": [0,8.82,17.65,26.47,35.29,44.12,52.94,61.76,70.59,79.41,88.24,97.06,105.88,114.71,123.53,132.35,141.18,150],
+                  "scaling": {
+                    "levels": [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18],
+                    "applies_to": ["BasicAttack","Explosive Charge","Buster Shot"]
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Rapid Fire",
+        "target_type": "Self",
+        "cast": 0,
+        "cost": [15,20,25,30,35],
+        "cd": [20,19,18,17,16],
+        "stats": {},
+        "effects": [
+          {
+            "key": "attack_speed",
+            "triggers": ["OnRelease"],
+            "target": "Owner",
+            "timing": "Duration",
+            "duration_ms": 7000,
+            "stacking": {"scope":"Target","max":1,"on_reapply":"Ignore"},
+            "basic_effects": [
+              {
+                "ModifyStat": {"stat":"AttackSpeed","values":[0.4,0.6,0.8,1,1.2],"scaling":{"snapshot_rank":true}}
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Rocket Jump",
+        "target_type": "Ground",
+        "cast": 0.25,
+        "cost": [30,35,40,45,50],
+        "cd": [22,20,18,16,14],
+        "stats": {"radius":[350]},
+        "effects": [
+          {
+            "key": "jump",
+            "triggers": ["OnRelease"],
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [
+              {
+                "Dash": {
+                  "destination": "CastPoint",
+                  "speed": {"base":1100},
+                  "range": 900,
+                  "permissions": {"distance_dependent":true,"allow_spell_casts":true}
+                }
+              }
+            ]
+          },
+          {
+            "key": "landing_damage",
+            "from": "jump",
+            "triggers": ["OnArrival"],
+            "target": "AreaEnemies",
+            "timing": "Once",
+            "basic_effects": [
+              {
+                "Damage": {"damage_type":"Magic","amount":{"by_rank":[70,105,140,175,210],"bonus_ad":1,"ap":0.5}}
+              }
+            ]
+          },
+          {
+            "key": "landing_slow",
+            "from": "jump",
+            "triggers": ["OnArrival"],
+            "target": "AreaEnemies",
+            "timing": "Duration",
+            "duration_ms": 2000,
+            "stacking": {"scope":"SourceTarget","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [{"ModifyStat":{"stat":"Slow","values":[0.4]}}]
+          },
+          {
+            "key": "takedown_reset",
+            "triggers": ["OnTakedown"],
+            "conditions": ["Hero","Enemy"],
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [{"CooldownRefund":{"fraction":1}}]
+          },
+          {
+            "key": "bomb_reset",
+            "triggers": ["OnSpellDetonate"],
+            "conditions": ["Hero",{"FromSpell":"Explosive Charge"},{"ExactStacks":4}],
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [{"CooldownRefund":{"fraction":1}}]
+          }
+        ]
+      },
+      {
+        "name": "Explosive Charge",
+        "target_type": "Unit",
+        "target_filter": {"team":"Enemy","kinds":["Hero","Minion","Monster","Summon","Turret"]},
+        "cast": 0.225625,
+        "cost": [50,55,60,65,70],
+        "cd": [16,15.5,15,14.5,14],
+        "stats": {
+          "range": [550],
+          "radius": [300],
+          "passive_radius": [300],
+          "turret_radius": [600],
+          "cd_starts_on_cast": [1]
+        },
+        "effects": [
+          {
+            "key": "launch",
+            "triggers": ["OnRelease"],
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [{"SendProjectile":{"trajectory":"Homing","selection":"CastTarget","speed":2400}}]
+          },
+          {
+            "key": "passive_explosion",
+            "triggers": ["OnKill"],
+            "area_query": {"center":"KilledTarget","radius":300},
+            "conditions": [{"KilledWith":"BasicAttack"}],
+            "target": "AreaEnemies",
+            "timing": "Once",
+            "basic_effects": [{"Damage":{"damage_type":"Magic","amount":{"by_rank":[45,60,75,90,105],"ap":0.25}}}]
+          },
+          {
+            "key": "cast_windup",
+            "triggers": ["OnCast"],
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [{"UseAttackWindup":{"multiplier":1}}]
+          },
+          {
+            "key": "bomb",
+            "from": "launch",
+            "triggers": ["OnProjectileHit"],
+            "target": "HitTarget",
+            "timing": "Duration",
+            "duration_ms": 4000,
+            "stacking": {"scope":"SourceTarget","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [
+              {"Mark":{"name":"ExplosiveCharge"}},
+              {
+                "DetonateMark": {
+                  "at_expiration": true,
+                  "at_stacks": 4,
+                  "delay_for_spell": "Buster Shot",
+                  "delay_until": "KnockbackEnds",
+                  "expiration_still_detonates": true
+                }
+              }
+            ]
+          },
+          {
+            "key": "bomb_stacks",
+            "triggers": ["OnHit","OnSpellHit"],
+            "conditions": [{"HasMark":"ExplosiveCharge"}],
+            "target": "HitTarget",
+            "timing": "Duration",
+            "duration_ms": 4000,
+            "stacking": {"scope":"SourceTarget","max":4,"on_reapply":"AddStack"},
+            "basic_effects": [
+              {
+                "UpdateCounter": {"name":"ExplosiveCharge","add":1,"refresh_bomb_timer":false,"source_owner_only":true}
+              }
+            ]
+          },
+          {
+            "key": "bomb_damage",
+            "from": "bomb",
+            "triggers": ["OnSpellDetonate"],
+            "target": "AreaEnemies",
+            "timing": "Once",
+            "basic_effects": [
+              {
+                "Damage": {
+                  "damage_type": "Physical",
+                  "amount": {"by_rank":[60,85,110,135,160],"bonus_ad":0.8,"ap":0.5},
+                  "policy": {
+                    "multiplier_per_stack": 0.25,
+                    "max_stacks": 4,
+                    "crit_chance_multiplier_ratio": 0.4,
+                    "infinity_edge_crit_chance_multiplier_ratio": 0.12,
+                    "center": "MarkedTarget",
+                    "radius": 300,
+                    "turret_radius": 600
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Buster Shot",
+        "target_type": "Unit",
+        "target_filter": {"team":"Enemy","kinds":["Hero","Minion","Monster","Summon"]},
+        "cast": 0.25,
+        "cost": [100],
+        "cd": [100],
+        "stats": {"range":[550],"radius":[200],"knockback_speed":[1500]},
+        "effects": [
+          {
+            "key": "launch",
+            "triggers": ["OnRelease"],
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [{"SendProjectile":{"trajectory":"Homing","selection":"CastTarget","speed":2000}}]
+          },
+          {
+            "key": "primary_damage",
+            "from": "launch",
+            "triggers": ["OnProjectileHit"],
+            "target": "HitTarget",
+            "timing": "Once",
+            "basic_effects": [
+              {
+                "Damage": {"damage_type":"Magic","amount":{"by_rank":[225,275,325],"bonus_ad":0.7,"ap":1}}
+              }
+            ]
+          },
+          {
+            "key": "knockback",
+            "from": "launch",
+            "triggers": ["OnProjectileHit"],
+            "area_query": {"center":"PrimaryTarget","include_primary":true},
+            "target": "AreaEnemies",
+            "timing": "Duration",
+            "duration_by_rank_ms": [400,550,700],
+            "stacking": {"scope":"Independent","max":1,"on_reapply":"NewInstance"},
+            "basic_effects": [
+              {
+                "Displace": {
+                  "kind": "KnockBack",
+                  "distance_by_rank": [600,800,1000],
+                  "speed": 1500,
+                  "origin": "CasterAtRelease",
+                  "secondary_direction": "ParallelToPrimary",
+                  "through_terrain": false
+                }
+              },
+              {"Control":{"kind":"Stun"}},
+              {"Control":{"kind":"Reveal","policy":{"ends_when_forced_movement_stops":true}}}
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "chogath",
+    "source": {
+      "url": "https://wiki.leagueoflegends.com/en-us/Cho%27Gath",
+      "page_id": 2416,
+      "revision": 3892600,
+      "date": "2026-12-26",
+      "section": "Carnivore / Rupture / Feral Scream / Vorpal Spikes / Feast",
+      "mode": "SR"
+    },
+    "spells": [
+      {
+        "name": "Carnivore",
+        "cast": 0,
+        "cost": [0],
+        "cd": [0],
+        "target_type": "Passive",
+        "stats": {},
+        "effects": [
+          {
+            "key": "kill_sustain",
+            "triggers": ["OnKill"],
+            "conditions": ["Enemy",{"Exclude":["Ward","NonTurretStructure"]}],
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [
+              {"Heal":{"amount":{"by_level":[18,20,22,24,26,28,30,32,34,36,38,40,42,44,46,48,50,52]}}},
+              {
+                "RestoreManaByLevel": {
+                  "by_level": [4.72,5,5.28,5.56,5.84,6.12,6.4,6.68,6.96,7.24,7.52,7.8,8.08,8.36,8.64,8.92,9.2,9.48]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Rupture",
+        "cast": 0.5,
+        "cost": [50],
+        "cd": [6],
+        "target_type": "Ground",
+        "stats": {"range":[950],"radius":[250]},
+        "effects": [
+          {
+            "key": "impact",
+            "triggers": ["OnRelease"],
+            "target": "Ground",
+            "timing": "Once",
+            "basic_effects": [{"QueryArea":{"shape":"Circle","delay_ms":627,"delay_from":"Release"}}]
+          },
+          {
+            "key": "telegraph_vision",
+            "triggers": ["OnRelease"],
+            "target": "Ground",
+            "timing": "Duration",
+            "duration_ms": 627,
+            "stacking": {"scope":"SourceTarget","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [{"Vision":{"radius":250}}]
+          },
+          {
+            "key": "damage",
+            "from": "impact",
+            "triggers": ["OnImpact"],
+            "target": "AreaEnemies",
+            "timing": "Once",
+            "basic_effects": [{"Damage":{"damage_type":"Magic","amount":{"by_rank":[80,135,190,245,300],"ap":1}}}]
+          },
+          {
+            "key": "knockup",
+            "from": "impact",
+            "triggers": ["OnImpact"],
+            "target": "AreaEnemies",
+            "timing": "Duration",
+            "duration_ms": 1000,
+            "stacking": {"scope":"SourceTarget","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [{"Control":{"kind":"KnockUp"}}]
+          },
+          {
+            "key": "slow",
+            "from": "knockup",
+            "triggers": ["OnEffectEnd"],
+            "conditions": [
+              {
+                "AppliedControl": {
+                  "requires_knockup_applied": true,
+                  "delay_from_impact_ms": 1000,
+                  "cleanse_knockup_does_not_cancel": true
+                }
+              }
+            ],
+            "target": "HitTarget",
+            "timing": "Duration",
+            "duration_ms": 1500,
+            "stacking": {"scope":"SourceTarget","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [{"ModifyStat":{"stat":"Slow","values":[0.6],"scaling":{"spell_shield_blocks":false}}}]
+          }
+        ]
+      },
+      {
+        "name": "Feral Scream",
+        "cast": 0.5,
+        "cost": [70,75,80,85,90],
+        "cd": [11,10.5,10,9.5,9],
+        "indicator": "cone",
+        "target_type": "Direction",
+        "stats": {"range":[650],"angle":[60]},
+        "effects": [
+          {
+            "key": "cone",
+            "triggers": ["OnRelease"],
+            "target": "Ground",
+            "timing": "Once",
+            "basic_effects": [{"QueryArea":{"shape":"Cone"}}]
+          },
+          {
+            "key": "damage",
+            "from": "cone",
+            "triggers": ["OnAreaHit"],
+            "target": "AreaEnemies",
+            "timing": "Once",
+            "basic_effects": [{"Damage":{"damage_type":"Magic","amount":{"by_rank":[80,130,180,230,280],"ap":0.7}}}]
+          },
+          {
+            "key": "silence",
+            "from": "cone",
+            "triggers": ["OnAreaHit"],
+            "conditions": [{"TargetKinds":["Hero","RiftScuttler"]}],
+            "target": "HitTarget",
+            "timing": "Duration",
+            "duration_by_rank_ms": [1600,1700,1800,1900,2000],
+            "stacking": {"scope":"SourceTarget","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [{"Control":{"kind":"Silence"}}]
+          }
+        ]
+      },
+      {
+        "name": "Vorpal Spikes",
+        "cast": 0,
+        "cost": [30],
+        "cd": [8,7,6,5,4],
+        "target_type": "Self",
+        "stats": {"cd_starts_post_effect":[1]},
+        "effects": [
+          {
+            "key": "spike_attacks",
+            "triggers": ["OnRelease"],
+            "target": "Owner",
+            "timing": "Duration",
+            "duration_ms": 6000,
+            "stacking": {"scope":"Target","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [
+              {
+                "EmpowerAttack": {
+                  "reset_attack": true,
+                  "permissions": {
+                    "charges": 3,
+                    "exclude_target_kind": "Structure",
+                    "activation": "OnAttack",
+                    "bonus_range": 50
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "key": "launch_spikes",
+            "from": "spike_attacks",
+            "triggers": ["OnEmpoweredAttack"],
+            "target": "Ground",
+            "timing": "Once",
+            "basic_effects": [
+              {
+                "SendProjectile": {
+                  "trajectory": "Linear",
+                  "mode": {
+                    "Piercing": {
+                      "origin_offset": 25,
+                      "direction": "AttackTargetAtAttackCompletion",
+                      "width_by_bonus_size": [
+                        {"bonus_size":0,"width":340},
+                        {"bonus_size":0.165,"tolerance":0.015,"width":370},
+                        {"bonus_size":0.35,"tolerance":0.02,"width":380},
+                        {"bonus_size":0.565,"tolerance":0.015,"width":410},
+                        {"bonus_size":0.725,"tolerance":0.025,"width":440},
+                        {"bonus_size":0.95,"tolerance":0.01,"width":470},
+                        {"bonus_size":0.955,"tolerance":0.005,"width":500}
+                      ]
+                    }
+                  },
+                  "range": 650,
+                  "speed": 1475
+                }
+              }
+            ]
+          },
+          {
+            "key": "damage",
+            "from": "launch_spikes",
+            "triggers": ["OnProjectileHit"],
+            "conditions": [{"Exclude":["Monster"]}],
+            "target": "HitTarget",
+            "timing": "Once",
+            "basic_effects": [
+              {
+                "Damage": {
+                  "damage_type": "Magic",
+                  "amount": {
+                    "by_rank": [30,50,70,90,110],
+                    "ap": 0.3,
+                    "max_hp_by_rank": [0.025,0.0285,0.032,0.0355,0.039]
+                  },
+                  "policy": {"counter":"Feast","target_max_hp_per_stack":0.005}
+                }
+              }
+            ]
+          },
+          {
+            "key": "monster_damage",
+            "from": "launch_spikes",
+            "triggers": ["OnProjectileHit"],
+            "conditions": ["Monster"],
+            "target": "HitTarget",
+            "timing": "Once",
+            "basic_effects": [{"Damage":{"damage_type":"Magic","amount":{"by_rank":[110,160,210,260,310],"ap":0.3}}}]
+          },
+          {
+            "key": "slow",
+            "from": "launch_spikes",
+            "triggers": ["OnProjectileHit"],
+            "target": "HitTarget",
+            "timing": "Duration",
+            "duration_ms": 1500,
+            "stacking": {"scope":"SourceTarget","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [{"ModifyStat":{"stat":"Slow","values":[0.3,0.35,0.4,0.45,0.5],"scaling":{"decay_to":0}}}]
+          }
+        ]
+      },
+      {
+        "name": "Feast",
+        "cast": 0.25,
+        "cost": [100],
+        "cd": [80,70,60],
+        "target_type": "Unit",
+        "target_filter": {"team":"Enemy","kinds":["Hero","Minion","Monster","Summon"]},
+        "stats": {"range":[175]},
+        "effects": [
+          {
+            "key": "champion_damage",
+            "triggers": ["OnRelease"],
+            "target": "EnemyHero",
+            "timing": "Once",
+            "basic_effects": [
+              {
+                "Damage": {"damage_type":"True","amount":{"by_rank":[300,475,650],"ap":0.5,"bonus_hp":0.1}}
+              }
+            ]
+          },
+          {
+            "key": "non_champion_damage",
+            "triggers": ["OnRelease"],
+            "conditions": [{"Exclude":["Hero"]}],
+            "target": "HitTarget",
+            "timing": "Once",
+            "basic_effects": [{"Damage":{"damage_type":"True","amount":{"by_rank":[1200],"ap":0.5,"bonus_hp":0.1}}}]
+          },
+          {
+            "key": "feast_stacks",
+            "triggers": ["OnKill"],
+            "conditions": [{"KillingSpell":"Feast"}],
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [
+              {
+                "UpdateCounter": {
+                  "name": "Feast",
+                  "add": 1,
+                  "permanent": true,
+                  "limited_source_cap": 6,
+                  "limited_sources": ["Minion","NonEpicMonster"],
+                  "excludes_additional_voidgrubs_from_same_spawn": true
+                }
+              }
+            ]
+          },
+          {
+            "key": "feast_stats",
+            "triggers": ["OnStats"],
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [
+              {
+                "ModifyStat": {"stat":"BonusHealth","values":[80,120,160],"scaling":{"per_stack":"Feast"}}
+              },
+              {
+                "ModifyStat": {"stat":"AttackRange","values":[4.7,6.2,7.7],"scaling":{"per_stack":"Feast","max":75}}
+              },
+              {
+                "ModifyStat": {"stat":"Size","values":[0.06,0.08,0.1],"scaling":{"per_stack":"Feast","max":1}}
+              },
+              {
+                "ModifyStat": {
+                  "stat": "CastRange",
+                  "values": [2.5],
+                  "scaling": {"spell":"Feast","per_stack":"Feast","max":25}
+                }
+              }
+            ]
+          },
+          {
+            "key": "lethal_indicator",
+            "triggers": ["OnStats"],
+            "target": "EnemyHero",
+            "timing": "Once",
+            "basic_effects": [
+              {
+                "LethalIndicator": {
+                  "damage_ref": "champion_damage",
+                  "compares": "CurrentHealth",
+                  "ignores_shields_and_invulnerability": true,
+                  "indicator_only": true
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "xinzhao",
+    "source": {
+      "url": "https://wiki.leagueoflegends.com/en-us/Xin_Zhao",
+      "page_id": 9377,
+      "revision": 4016679,
+      "date": "2026-12-26",
+      "section": "Determination / Three Talon Strike / Wind Becomes Lightning / Audacious Charge / Crescent Guard",
+      "mode": "SR"
+    },
+    "spells": [
+      {
+        "name": "Determination",
+        "cast": 0,
+        "cost": [0],
+        "cd": [0],
+        "target_type": "Passive",
+        "stats": {},
+        "effects": [
+          {
+            "key": "determination_stacks",
+            "triggers": ["OnHit"],
+            "conditions": [
+              "BasicAttack",
+              {
+                "CounterTiming": {"counts_blocked_attacks":true,"consume_damage":"OnAttack","consume_heal":"OnHit"}
+              }
+            ],
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [
+              {"UpdateCounter":{"name":"DeterminationDamage","add":1,"max":3,"reset_on_death":true}},
+              {"UpdateCounter":{"name":"DeterminationHeal","add":1,"max":3,"reset_on_death":true}}
+            ]
+          },
+          {
+            "key": "determination_from_w",
+            "triggers": ["OnSpellHit"],
+            "conditions": [
+              {"FromSpell":"Wind Becomes Lightning"},
+              {
+                "PerPhase": {
+                  "phases": ["FirstSlash","Thrust"],
+                  "once_per_phase": true,
+                  "proc_target": "ClosestHitTarget"
+                }
+              }
+            ],
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [
+              {"UpdateCounter":{"name":"DeterminationDamage","add":1,"max":3,"reset_on_death":true}},
+              {"UpdateCounter":{"name":"DeterminationHeal","add":1,"max":3,"reset_on_death":true}}
+            ]
+          },
+          {
+            "key": "determination_damage",
+            "triggers": ["OnMaxStacks"],
+            "conditions": [{"Counter":"DeterminationDamage"}],
+            "target": "HitTarget",
+            "timing": "Once",
+            "basic_effects": [
+              {"UpdateCounter":{"name":"DeterminationDamage","consume":3}},
+              {
+                "Damage": {
+                  "damage_type": "Physical",
+                  "amount": {"ad_by_rank":[0.15,0.3,0.45,0.6],"ap_by_rank":[0.05,0.1,0.15,0.2]},
+                  "policy": {
+                    "can_crit": false,
+                    "life_steal_sources": ["BasicAttack"],
+                    "spell_shield_blocks_sources": ["Wind Becomes Lightning"],
+                    "levels": [1,6,11,16]
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "key": "determination_heal",
+            "triggers": ["OnMaxStacks"],
+            "conditions": [{"Counter":"DeterminationHeal"}],
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [
+              {"UpdateCounter":{"name":"DeterminationHeal","consume":3}},
+              {
+                "Heal": {
+                  "amount": {"ap_by_rank":[0.4,0.5,0.7],"max_hp_by_rank":[0.02,0.035,0.05]},
+                  "policy": {"levels":[1,6,11]}
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Three Talon Strike",
+        "cast": 0,
+        "cost": [30],
+        "cd": [7,6.5,6,5.5,5],
+        "target_type": "Self",
+        "stats": {"cd_starts_post_effect":[1]},
+        "effects": [
+          {
+            "key": "three_attacks",
+            "triggers": ["OnRelease"],
+            "target": "Owner",
+            "timing": "Duration",
+            "duration_ms": 5000,
+            "stacking": {"scope":"Target","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [
+              {
+                "EmpowerAttack": {
+                  "reset_attack": true,
+                  "permissions": {
+                    "charges": 3,
+                    "refresh_on_attack": true,
+                    "uncancellable_windup": true,
+                    "activation": "OnAttack"
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "key": "attack_damage",
+            "from": "three_attacks",
+            "triggers": ["OnEmpoweredHit"],
+            "target": "HitTarget",
+            "timing": "Once",
+            "basic_effects": [
+              {
+                "Damage": {
+                  "damage_type": "Physical",
+                  "amount": {"by_rank":[15,30,45,60,75],"bonus_ad":0.45},
+                  "policy": {"can_crit":true,"spell_shield_blocks":false}
+                }
+              }
+            ]
+          },
+          {
+            "key": "other_cooldowns",
+            "from": "three_attacks",
+            "triggers": ["OnEmpoweredAttack"],
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [{"RefundOtherCooldowns":{"flat_ms":1000,"exclude_spell":"Three Talon Strike"}}]
+          },
+          {
+            "key": "third_hit_knockup",
+            "from": "three_attacks",
+            "triggers": ["OnEmpoweredHit"],
+            "conditions": [{"AttackNumber":3}],
+            "target": "HitTarget",
+            "timing": "Duration",
+            "duration_ms": 750,
+            "stacking": {"scope":"SourceTarget","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [{"Control":{"kind":"KnockUp"}}]
+          }
+        ]
+      },
+      {
+        "name": "Wind Becomes Lightning",
+        "cast": 0.5,
+        "cost": [60],
+        "cd": [12,11,10,9,8],
+        "target_type": "Direction",
+        "stats": {"secondary_range":[940],"queue":[0.3]},
+        "effects": [
+          {
+            "key": "slash_sequence",
+            "triggers": ["OnCast"],
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [
+              {
+                "QuerySequence": {
+                  "count": 4,
+                  "first_pulse_ms": 0,
+                  "interval_ms": 50,
+                  "window_ms": 150,
+                  "cone_radius": 275,
+                  "cone_angle": 160,
+                  "close_radius": 125,
+                  "direction": "OriginalCastDirection"
+                }
+              }
+            ]
+          },
+          {
+            "key": "slash_damage",
+            "from": "slash_sequence",
+            "triggers": ["OnAreaHit"],
+            "target": "AreaEnemies",
+            "timing": "Once",
+            "basic_effects": [
+              {
+                "Damage": {
+                  "damage_type": "Physical",
+                  "amount": {"by_rank":[7.5,10,12.5,15,17.5],"ad":0.075},
+                  "policy": {
+                    "minion_multiplier_by_level": [0.5,0.5333333333333333,0.5666666666666667,0.6,0.6333333333333333,0.6666666666666666,0.7,0.7333333333333334,0.7666666666666666,0.8,0.8333333333333333,0.8666666666666667,0.9,0.9333333333333333,0.9666666666666667,1,1,1],
+                    "life_steal_effectiveness": 0.333,
+                    "separate_damage_per_slash": true
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "key": "thrust",
+            "triggers": ["OnRelease"],
+            "target": "Ground",
+            "timing": "Once",
+            "basic_effects": [
+              {
+                "SendProjectile": {
+                  "trajectory": "Linear",
+                  "mode": {"Piercing":{"width":80,"close_radius":125,"direction":"OriginalCastDirection"}},
+                  "range": 1000,
+                  "speed": 6250
+                }
+              }
+            ]
+          },
+          {
+            "key": "thrust_damage",
+            "from": "thrust",
+            "triggers": ["OnProjectileHit"],
+            "target": "AreaEnemies",
+            "timing": "Once",
+            "basic_effects": [
+              {
+                "Damage": {
+                  "damage_type": "Physical",
+                  "amount": {"by_rank":[50,85,120,155,190],"ad":0.9,"ap":0.65},
+                  "policy": {
+                    "crit_chance_multiplier_ratio": 0.333,
+                    "minion_multiplier_by_level": [0.5,0.5333333333333333,0.5666666666666667,0.6,0.6333333333333333,0.6666666666666666,0.7,0.7333333333333334,0.7666666666666666,0.8,0.8333333333333333,0.8666666666666667,0.9,0.9333333333333333,0.9666666666666667,1,1,1],
+                    "life_steal_effectiveness": 0.333
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "key": "thrust_slow",
+            "from": "thrust",
+            "triggers": ["OnProjectileHit"],
+            "target": "HitTarget",
+            "timing": "Duration",
+            "duration_ms": 1500,
+            "stacking": {"scope":"SourceTarget","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [{"ModifyStat":{"stat":"Slow","values":[0.5],"scaling":{"duration_ms_per_ap":5}}}]
+          },
+          {
+            "key": "thrust_challenge",
+            "from": "thrust",
+            "triggers": ["OnProjectileEnd"],
+            "conditions": [{"Select":"FarthestThrustHit"},{"TargetKinds":["Hero","LargeMonster"]}],
+            "target": "HitTarget",
+            "timing": "Duration",
+            "duration_ms": 3000,
+            "stacking": {"scope":"SourceTarget","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [
+              {
+                "SetExclusiveMark": {"name":"Challenged","max_targets_per_caster":1,"replace_previous":true}
+              },
+              {"Control":{"kind":"Reveal"}}
+            ]
+          },
+          {
+            "key": "extend_existing_buffs",
+            "triggers": ["OnCast"],
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [
+              {
+                "ExtendByCastTime": {
+                  "effects": [{"slot":"Q","key":"three_attacks"},{"slot":"E","key":"charge_attack_speed"}]
+                }
+              }
+            ]
+          },
+          {
+            "key": "reveal_caster",
+            "triggers": ["OnCast"],
+            "conditions": ["NearbyEnemyChampion"],
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [{"Control":{"kind":"Reveal","policy":{"until":"CastEnds"}}}]
+          }
+        ]
+      },
+      {
+        "name": "Audacious Charge",
+        "cast": 0,
+        "cost": [60],
+        "cd": [11],
+        "target_type": "Unit",
+        "target_filter": {"team":"Enemy","kinds":["Hero","Minion","Monster","Summon"]},
+        "stats": {"range":[650],"radius":[250],"forgiveness_radius":[200]},
+        "effects": [
+          {
+            "key": "dash",
+            "triggers": ["OnRelease"],
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [
+              {
+                "Dash": {
+                  "destination": "HitTarget",
+                  "speed": {"base":2500},
+                  "permissions": {
+                    "range_override": {"required_mark":"Challenged","range":1100},
+                    "allowed_spells": ["Three Talon Strike","Crescent Guard"]
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "key": "damage",
+            "from": "dash",
+            "triggers": ["OnArrival"],
+            "target": "AreaEnemies",
+            "timing": "Once",
+            "basic_effects": [{"Damage":{"damage_type":"Magic","amount":{"by_rank":[50,75,100,125,150],"ap":1.2}}}],
+            "area_query": {"center":"PrimaryTarget"}
+          },
+          {
+            "key": "slow",
+            "from": "dash",
+            "triggers": ["OnArrival"],
+            "target": "AreaEnemies",
+            "timing": "Duration",
+            "duration_ms": 500,
+            "stacking": {"scope":"SourceTarget","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [{"ModifyStat":{"stat":"Slow","values":[0.3]}}],
+            "area_query": {"center":"PrimaryTarget"}
+          },
+          {
+            "key": "charge_attack_speed",
+            "from": "dash",
+            "triggers": ["OnArrival"],
+            "target": "Owner",
+            "timing": "Duration",
+            "duration_ms": 5000,
+            "stacking": {"scope":"Target","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [
+              {
+                "ModifyStat": {
+                  "stat": "AttackSpeed",
+                  "values": [0.38,0.46,0.54,0.62,0.7],
+                  "scaling": {"ap_ratio":0.001,"non_buff_bonus_attack_speed_ratio":0.25}
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Crescent Guard",
+        "cast": 0.35,
+        "cost": [100],
+        "cd": [120,110,100],
+        "target_type": "Self",
+        "stats": {"radius":[500]},
+        "effects": [
+          {
+            "key": "basic_attack_challenge",
+            "triggers": ["OnHit"],
+            "conditions": ["BasicAttack","SpellLearned"],
+            "target": "EnemyHero",
+            "timing": "Duration",
+            "duration_ms": 3000,
+            "stacking": {"scope":"SourceTarget","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [
+              {
+                "SetExclusiveMark": {"name":"Challenged","max_targets_per_caster":1,"replace_previous":true}
+              }
+            ]
+          },
+          {
+            "key": "charge_challenge",
+            "triggers": ["OnSpellHit"],
+            "conditions": [
+              {"FromSpell":"Audacious Charge"},
+              "SpellLearned",
+              {"Select":"PrimaryIfChampionElseFarthestChampion"}
+            ],
+            "target": "EnemyHero",
+            "timing": "Duration",
+            "duration_ms": 3000,
+            "stacking": {"scope":"SourceTarget","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [
+              {
+                "SetExclusiveMark": {"name":"Challenged","max_targets_per_caster":1,"replace_previous":true}
+              }
+            ]
+          },
+          {
+            "key": "search",
+            "triggers": ["OnRelease"],
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [{"QueryArea":{"shape":"Circle"}}]
+          },
+          {
+            "key": "damage",
+            "from": "search",
+            "triggers": ["OnAreaHit"],
+            "target": "AreaEnemies",
+            "timing": "Once",
+            "basic_effects": [
+              {
+                "Damage": {
+                  "damage_type": "Physical",
+                  "amount": {"by_rank":[75,175,275],"bonus_ad":1,"ap":1.1},
+                  "policy": {"damage_cap_by_target_kind":{"Minion":600,"Monster":600},"target_current_hp":0.15}
+                }
+              }
+            ]
+          },
+          {
+            "key": "displace",
+            "from": "search",
+            "triggers": ["OnAreaHit"],
+            "conditions": [{"UnmarkedAtHit":"Challenged"}],
+            "target": "AreaEnemies",
+            "timing": "Duration",
+            "duration_ms": 750,
+            "stacking": {"scope":"SourceTarget","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [
+              {"Displace":{"kind":"KnockBack","max_distance":700}},
+              {"Control":{"kind":"Stun","policy":{"requires_displacement":true}}}
+            ]
+          },
+          {
+            "key": "guard",
+            "triggers": ["OnRelease"],
+            "target": "Owner",
+            "timing": "Duration",
+            "duration_ms": 4000,
+            "stacking": {"scope":"Target","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [
+              {
+                "PreventDamage": {
+                  "source": "EnemyChampion",
+                  "min_source_distance": 450,
+                  "check_at_damage_time": true,
+                  "include_indirect_sources": true
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "jax",
+    "source": {
+      "url": "https://wiki.leagueoflegends.com/en-us/Jax",
+      "page_id": 2139,
+      "revision": 3979077,
+      "date": "2026-12-26",
+      "section": "Relentless Assault / Leap Strike / Empower / Counter Strike / Grandmaster-at-Arms",
+      "mode": "SR"
+    },
+    "spells": [
+      {
+        "name": "Relentless Assault",
+        "cast": 0,
+        "cost": [0],
+        "cd": [0],
+        "target_type": "Passive",
+        "stats": {},
+        "effects": [
+          {
+            "key": "attack_speed_stacks",
+            "triggers": ["OnBasicAttack"],
+            "conditions": [{"AttackPhase":"OnAttack"}],
+            "target": "Owner",
+            "timing": "Duration",
+            "duration_ms": 2500,
+            "stacking": {"scope":"Target","max":8,"on_reapply":"AddStackAndRefresh"},
+            "basic_effects": [{"UpdateCounter":{"name":"RelentlessAssault","add":1,"decay_one_every_ms":250}}]
+          },
+          {
+            "key": "attack_speed",
+            "triggers": ["OnStats"],
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [
+              {
+                "ModifyStat": {
+                  "stat": "AttackSpeed",
+                  "values": [0.05,0.065,0.08,0.095,0.11,0.125],
+                  "scaling": {"levels":[1,4,7,10,13,16],"per_stack":"RelentlessAssault"}
+                }
+              }
+            ]
+          },
+          {
+            "key": "angling",
+            "triggers": ["WhileIdle"],
+            "conditions": ["InRiver","OutOfCombatWithChampions"],
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [
+              {
+                "RandomCatch": {
+                  "idle_ms": 10000,
+                  "average_interval_ms": 15000,
+                  "rare_probability": 0.05,
+                  "rewards": {"normal":{"gold":1,"ability_power":1},"rare":{"gold":10,"ability_power":10}},
+                  "ability_power_duration_ms": 5000
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Leap Strike",
+        "cast": 0,
+        "cost": [50],
+        "cd": [8,7.5,7,6.5,6],
+        "target_type": "Unit",
+        "target_filter": {"team":"Any","kinds":["Hero","Minion","Monster","Summon","Ward"]},
+        "stats": {"range":[700]},
+        "effects": [
+          {
+            "key": "leap",
+            "triggers": ["OnRelease"],
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [{"Dash":{"destination":"HitTarget","permissions":{"allow_spell_casts":true}}}]
+          },
+          {
+            "key": "damage",
+            "from": "leap",
+            "triggers": ["OnArrival"],
+            "conditions": ["Enemy","InRange"],
+            "target": "HitTarget",
+            "timing": "Once",
+            "basic_effects": [
+              {
+                "Damage": {"damage_type":"Physical","amount":{"by_rank":[65,105,145,185,225],"bonus_ad":1}}
+              }
+            ]
+          },
+          {
+            "key": "attack_order",
+            "from": "leap",
+            "triggers": ["OnArrival"],
+            "conditions": ["Enemy","Hero"],
+            "target": "HitTarget",
+            "timing": "Once",
+            "basic_effects": [{"IssueAttackOrder":{}}]
+          }
+        ]
+      },
+      {
+        "name": "Empower",
+        "cast": 0,
+        "cost": [30],
+        "cd": [7,6,5,4,3],
+        "target_type": "Self",
+        "stats": {"cd_starts_post_effect":[1]},
+        "effects": [
+          {
+            "key": "empower_attack_or_leap",
+            "triggers": ["OnRelease"],
+            "target": "Owner",
+            "timing": "Duration",
+            "duration_ms": 10000,
+            "stacking": {"scope":"Target","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [
+              {
+                "EmpowerAttack": {
+                  "reset_attack": true,
+                  "permissions": {
+                    "charges": 1,
+                    "eligible_sources": ["BasicAttack","Leap Strike"],
+                    "uncancellable_windup": true,
+                    "bonus_range": 50
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "key": "bonus_damage",
+            "from": "empower_attack_or_leap",
+            "triggers": ["OnEmpoweredHit"],
+            "target": "HitTarget",
+            "timing": "Once",
+            "basic_effects": [
+              {
+                "Damage": {
+                  "damage_type": "Magic",
+                  "amount": {"by_rank":[50,85,120,155,190],"ap":0.6},
+                  "policy": {"structure_multiplier":0.5,"separate_damage_instance":true}
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Counter Strike",
+        "cast": 0,
+        "cost": [50,60,70,80,90],
+        "cd": [17,15,13,11,9],
+        "target_type": "Self",
+        "stats": {"radius":[375],"cd_starts_post_effect":[1]},
+        "effects": [
+          {
+            "key": "evasion",
+            "triggers": ["OnRelease"],
+            "target": "Owner",
+            "timing": "Duration",
+            "duration_ms": 2000,
+            "stacking": {"scope":"Target","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [
+              {"Dodge":{"sources":["NonTurretBasicAttack","EligibleOnHitAbility"]}},
+              {
+                "ModifyStat": {"stat":"DamageReduction","values":[0.25],"scaling":{"source":"ChampionAreaAbility"}}
+              }
+            ]
+          },
+          {
+            "key": "end_evasion",
+            "triggers": ["OnRecast"],
+            "target": {"ref":"evasion"},
+            "timing": "Once",
+            "basic_effects": [
+              {
+                "EndEffect": {
+                  "enable_after_ms": 1000,
+                  "auto_at_expiration": true,
+                  "mana_cost": 0,
+                  "manual_counts_as_ability_activation": true
+                }
+              }
+            ]
+          },
+          {
+            "key": "dodge_stacks",
+            "from": "evasion",
+            "triggers": ["OnDodge"],
+            "conditions": [{"ActiveEffect":"evasion"}],
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [{"UpdateCounter":{"name":"CounterStrikeDodges","add":1,"max":5,"scope":"Cast"}}]
+          },
+          {
+            "key": "counterattack",
+            "from": "evasion",
+            "triggers": ["OnEffectEnd"],
+            "conditions": [{"EndReasonIn":["Recast","Expired"]}],
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [{"QueryArea":{"shape":"Circle"}}]
+          },
+          {
+            "key": "damage",
+            "from": "counterattack",
+            "triggers": ["OnAreaHit"],
+            "target": "AreaEnemies",
+            "timing": "Once",
+            "basic_effects": [
+              {
+                "Damage": {
+                  "damage_type": "Magic",
+                  "amount": {"by_rank":[40,70,100,130,160],"ap":0.7,"target_max_hp":0.04},
+                  "policy": {
+                    "counter": "CounterStrikeDodges",
+                    "multiplier_per_stack": 0.2,
+                    "max_multiplier": 2,
+                    "monster_hp_component_cap": 9000
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "key": "stun",
+            "from": "counterattack",
+            "triggers": ["OnAreaHit"],
+            "target": "AreaEnemies",
+            "timing": "Duration",
+            "duration_ms": 1000,
+            "stacking": {"scope":"SourceTarget","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [{"Control":{"kind":"Stun"}}]
+          }
+        ]
+      },
+      {
+        "name": "Grandmaster-at-Arms",
+        "cast": 0.25,
+        "cost": [100],
+        "cd": [110,100,90],
+        "target_type": "Self",
+        "can_move_during_cast": true,
+        "stats": {"radius":[375]},
+        "effects": [
+          {
+            "key": "attack_counter",
+            "triggers": ["OnHit"],
+            "conditions": ["SpellLearned","BasicAttack"],
+            "target": "Owner",
+            "timing": "Duration",
+            "duration_ms": 2500,
+            "stacking": {"scope":"Target","max":2,"on_reapply":"AddStackAndRefresh"},
+            "basic_effects": [
+              {
+                "UpdateCounter": {
+                  "name": "GrandmasterAtArms",
+                  "add": 1,
+                  "scope": "Owner",
+                  "consume_on_next_hit_at_stacks": 2,
+                  "consume_on_next_hit_under_buff": {"effect":"resistances","threshold":1},
+                  "no_proc_damage_or_consumption_on_ward": true,
+                  "source": "BasicAttack"
+                }
+              }
+            ]
+          },
+          {
+            "key": "empowered_windup",
+            "triggers": ["OnBasicAttack"],
+            "conditions": [{"CounterReady":"GrandmasterAtArms"}],
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [{"Control":{"kind":"UncancellableWindup"}}]
+          },
+          {
+            "key": "on_hit_damage",
+            "from": "attack_counter",
+            "triggers": ["OnCounterConsume"],
+            "conditions": [{"Counter":"GrandmasterAtArms"}],
+            "target": "HitTarget",
+            "timing": "Once",
+            "basic_effects": [
+              {
+                "Damage": {
+                  "damage_type": "Magic",
+                  "amount": {"by_rank":[75,130,185],"ap":0.6},
+                  "policy": {"structure_multiplier":0.5,"separate_damage_instance":true}
+                }
+              }
+            ]
+          },
+          {
+            "key": "search",
+            "triggers": ["OnRelease"],
+            "target": "Owner",
+            "timing": "Once",
+            "basic_effects": [{"QueryArea":{"shape":"Circle"}}]
+          },
+          {
+            "key": "active_damage",
+            "from": "search",
+            "triggers": ["OnAreaHit"],
+            "target": "AreaEnemies",
+            "timing": "Once",
+            "basic_effects": [{"Damage":{"damage_type":"Magic","amount":{"by_rank":[100,175,250],"ap":1}}}]
+          },
+          {
+            "key": "resistances",
+            "from": "search",
+            "triggers": ["OnAreaResolved"],
+            "conditions": [{"MinChampionsHit":1}],
+            "target": "Owner",
+            "timing": "Duration",
+            "duration_ms": 8000,
+            "stacking": {"scope":"Target","max":1,"on_reapply":"Refresh"},
+            "basic_effects": [
+              {
+                "ModifyStat": {
+                  "stat": "FlatArmor",
+                  "values": [45,60,75],
+                  "scaling": {
+                    "bonus_ad": 0.4,
+                    "per_additional_champion_by_rank": [20,25,30],
+                    "per_additional_champion_bonus_ad": 0.1
+                  }
+                }
+              },
+              {
+                "ModifyStat": {
+                  "stat": "FlatMagicResistance",
+                  "values": [27,36,45],
+                  "scaling": {
+                    "bonus_ad": 0.24,
+                    "per_additional_champion_by_rank": [12,15,18],
+                    "per_additional_champion_bonus_ad": 0.06
+                  }
+                }
+              },
+              {"ModifyStat":{"stat":"Size","values":[0.1]}}
+            ]
+          }
+        ]
+      }
+    ]
+  }
+]

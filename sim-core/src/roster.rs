@@ -19,6 +19,13 @@ macro_rules! champions {
             Amumu,
             #[cfg(test)]
             Veigar,
+            #[cfg(test)] Malphite,
+            #[cfg(test)] Soraka,
+            #[cfg(test)] Kassadin,
+            #[cfg(test)] Nasus,
+            #[cfg(test)] Blitzcrank,
+            #[cfg(test)] Gragas,
+            #[cfg(test)] Tristana,
         }
 
         impl Champion {
@@ -26,7 +33,15 @@ macro_rules! champions {
             pub const ALL: [Self; Self::COUNT] = [$(Self::$name),+];
 
             pub const fn key(self) -> &'static str {
-                match self { $(Self::$name => $key),+, #[cfg(test)] Self::Amumu=>"amumu", #[cfg(test)] Self::Veigar=>"veigar" }
+                match self { $(Self::$name => $key),+, #[cfg(test)] Self::Amumu=>"amumu", #[cfg(test)] Self::Veigar=>"veigar",
+                    #[cfg(test)] Self::Malphite=>"malphite",
+                    #[cfg(test)] Self::Soraka=>"soraka",
+                    #[cfg(test)] Self::Kassadin=>"kassadin",
+                    #[cfg(test)] Self::Nasus=>"nasus",
+                    #[cfg(test)] Self::Blitzcrank=>"blitzcrank",
+                    #[cfg(test)] Self::Gragas=>"gragas",
+                    #[cfg(test)] Self::Tristana=>"tristana",
+                }
             }
 
             pub fn from_key(key: &str) -> Option<Self> {

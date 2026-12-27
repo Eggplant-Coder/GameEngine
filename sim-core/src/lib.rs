@@ -17,11 +17,19 @@ mod actions;
 mod catalog;
 #[cfg(test)]
 mod champion_catalog_test;
+mod contact_rules;
 mod definitions;
+mod dispatch;
+pub use dispatch::BudgetFailure;
+mod graph;
+pub mod intercept;
 mod item_contracts;
 mod item_runtime;
+mod modifiers;
 mod spell_contracts;
-pub use catalog::{ItemDefinition, OtherResource, SpellDefinition};
+pub use catalog::{
+    ItemDefinition, OtherResource, SpellDefinition, TargetFilter, TargetTeam, TargetType,
+};
 pub use definitions::{
     AreaDefinition, BasicEffect, Condition, DelayFrom, Destination, EffectDefinition, FlightMode,
     Formula, ProjectileSpec, Selection, Shape, Timing, Trajectory, Trigger,
@@ -53,6 +61,7 @@ mod sight;
 mod souls;
 mod spell_effects;
 mod spellbook;
+mod timelines;
 mod travel;
 mod trinkets;
 pub use catalog::MonsterKind;
@@ -61,7 +70,10 @@ mod mobility;
 pub use metrics::Usage;
 mod movement;
 mod navigation;
+mod parameters;
 mod periodic;
+#[cfg(test)]
+mod reserve;
 mod summons;
 pub use navigation::{Rift, rift};
 pub use summons::PetKind;
@@ -89,7 +101,7 @@ pub use arena::Pool;
 pub use catalog::{
     Ability, Aim, AmmoDefinition, Applies, Catalog, ChampionDef, General, Item, Kit, School,
 };
-pub use combat::contact;
+pub use combat::{AttackTag, DamageType, contact};
 pub use grid::{Bounds, Grid};
 pub use host::MatchHost;
 pub use ldb::{ASHE_SAMPLE, ASHE_SOURCE, Ldb};

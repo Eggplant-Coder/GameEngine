@@ -46,7 +46,7 @@ fn authored_rules_are_flat_and_keys_are_local() {
                 .as_array()
                 .unwrap()
                 .iter()
-                .any(|e| e["trigger"] == event),
+                .any(|e| e["triggers"].as_array().unwrap().iter().any(|t| t == event)),
             "{champ}.{slot} missing {event}"
         );
     }
@@ -128,10 +128,10 @@ fn flat_invalid_selectors_and_ambiguous_actions_fail_closed() {
         let mut s = authored("lux", 1);
         match case {
             0 => s["effects"][0]["key"] = s["effects"][1]["key"].clone(),
-            1 => s["effects"][1]["triggers"] = json!(["OnProjectileHit", "OnSpellHit"]),
+            1 => s["effects"][1]["triggers"] = json!(["OnAreaEnd", "OnSpellHit"]),
             2 => s["effects"][1]["conditions"] = json!(["Unknown"]),
             3 => {
-                s["effects"][1].as_object_mut().unwrap().remove("trigger");
+                s["effects"][1].as_object_mut().unwrap().remove("triggers");
                 s["effects"][1]["triggers"] = json!([]);
             }
             4 => {
@@ -155,7 +155,6 @@ fn compound_event_checks_every_condition_once_per_rule() {
     let mut table = read_catalog(PACK).unwrap();
     let mut s = authored("lux", 1);
     let root = &mut s["effects"][1];
-    root.as_object_mut().unwrap().remove("trigger");
     root["triggers"] = json!(["OnSpellHit", "OnProjectileHit"]);
     root["conditions"] = json!(["Hero", "HealthLost"]);
     table
@@ -191,7 +190,7 @@ fn compound_event_checks_every_condition_once_per_rule() {
 // no invented P/W/E/R, no playable registration and no dependency on reports/.
 fn bandages() -> World {
     let mut rules = Rules::from_validated(read_catalog(PACK).unwrap(), [37; 32]);
-    let mut q: SpellDefinition = serde_json::from_str(include_str!("amumu_q.json")).unwrap();
+    let mut q = super::v3_scenarios::submitted(Champion::Amumu).spells[1].clone();
     assert!(q.valid("amumu", 1));
     q.index = Some(Box::new(crate::actions::EventIndex::build(&q.effects)));
     rules.isolated[1] = Some(q);
@@ -494,7 +493,7 @@ fn fixed_travel_lands_on_a_deadline_and_rejects_double_timing() {
         let e = &mut c.kits.iter_mut().find(|k| k.key == "lux").unwrap().spells[3];
         e.projectile_mut().unwrap().travel_ms = Some(500);
         assert!(!e.valid("lux", 3));
-        e.stats.remove("speed");
+        e.projectile_mut().unwrap().speed = None;
         let mut w = game();
         crate::duels::install_test_catalog(&mut w, c);
         at_pos(&mut w, 8, 0., 0.);

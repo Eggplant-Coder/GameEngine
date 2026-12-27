@@ -173,7 +173,8 @@
      let target=null;
      if(kind==='Enemy'||kind==='Ally'||kind==='Any'){
        const kinds=skill.target_kinds??[];
-       const u=view.hit(pointer.x,pointer.y,kind==='Ally'?'ally':kind==='Enemy'?'enemy':'any',kinds);
+       const u=view.hit(pointer.x,pointer.y,kind==='Ally'?'ally':kind==='Enemy'?'enemy':'any',kinds)
+         ?? (kind==='Ally'?view.forgivenAlly(p,kinds,skill.stats?.forgiveness_radius?.[0]):null);
        if(!u&&(kind!=='Ally'||!kinds.includes('Hero'))){ui.notify('InvalidTarget');return}
        target=u?u.id:game.me.id;
      }
@@ -203,7 +204,7 @@
    const rank=m.rank[index]||1;
    const val=k=>{const arr=cfg[k];return arr?arr[Math.min(rank-1,arr.length-1)]:0};
    const range=val('range')||(val('angle')?val('radius'):0);
-   const radius=d.effects.find(e=>e.basic_effects[0].CreateArea)?.basic_effects[0].CreateArea.radius??d.effects.find(e=>e.trigger==='OnProjectileArrival'&&e.target==='Ground')?.basic_effects[0].Vision?.radius??val('radius');
+   const radius=d.effects.find(e=>e.basic_effects[0].CreateArea)?.basic_effects[0].CreateArea.radius??d.effects.find(e=>e.triggers.includes('OnProjectileArrival')&&e.target==='Ground')?.basic_effects[0].Vision?.radius??val('radius');
    if(range>0&&range<4500)v.ring(a,range,paint,1.15);
    if(d.target==='SelfCast'&&radius)v.ring(a,radius,paint,2,'#31dded29');
    if(d.target==='Ground'&&radius){

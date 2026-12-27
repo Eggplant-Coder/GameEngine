@@ -38,7 +38,7 @@
 
 ### 先收錄數值
 
-把完整的 `ChampionDef` 資料列加入 [champions.json](champions.json)，使用唯一、小寫英數或底線組成的 `key`，並附上現有格式要求的來源。執行 `.\run.ps1 release` 後，這筆資料會進入共用的 LDB11 規則包。尚未登錄的資料列不要求技能或模型，也不會出現在可選陣容和瀏覽器的可玩英雄表。新增數值仍會改變規則雜湊，舊回放須使用原本的規則版本。
+把完整的 `ChampionDef` 資料列加入 [champions.json](champions.json)，使用唯一、小寫英數或底線組成的 `key`，並附上現有格式要求的來源。執行 `.\run.ps1 release` 後，這筆資料會進入共用的 LDB13 規則包。尚未登錄的資料列不要求技能或模型，也不會出現在可選陣容和瀏覽器的可玩英雄表。新增數值仍會改變規則雜湊，舊回放須使用原本的規則版本。
 
 ### 開放上場
 
@@ -48,15 +48,20 @@
 
 ## 效果定義
 
-LDB11 將 [SpellDefinition、ItemDefinition](../sim-core/src/catalog.rs) 與 [EffectDefinition、BasicEffect](../sim-core/src/definitions.rs) 編入同一份資料包。可在 [abilities.json](abilities.json) 搜尋 `Tormented Shadow`、`Light Binding`、`Hemorrhage`，或在 [items.json](items.json) 搜尋 `2003`、`3071`、`6653`。編輯後執行 `.\run.ps1 release`，舊快照與舊規則回放不沿用。
+[技能圖與執行順序](../docs/EFFECT_SYSTEM_V3.md) · [候選技能](reserve/abilities.json) · [待核欄位](reserve/manifest.json)
+
+LDB13 將 [SpellDefinition、ItemDefinition](../sim-core/src/catalog.rs) 與 [EffectDefinition、BasicEffect](../sim-core/src/definitions.rs) 編入同一份資料包。可在 [abilities.json](abilities.json) 搜尋 `Tormented Shadow`、`Light Binding`、`Hemorrhage`，或在 [items.json](items.json) 搜尋 `2003`、`3071`、`6653`。編輯後執行 `.\run.ps1 release`，舊快照與舊規則回放不沿用。
 
 | 參數 | 意義 |
 |---|---|
 | `effects[]` | 每條規則有本技能內唯一的 `key`、事件、`target`、`timing` 與 `basic_effects`。相同鍵可出現在其他技能。 |
-| `trigger` 或 `triggers[]` | 一般規則使用單一事件。受支援的投射物命中控制、減速或冷卻返還可列出多個事件，任一符合即執行，同一次接觸只執行同一筆一次。 |
+| `triggers[]` | 必填非空陣列。一個事件也使用陣列，任一事件符合即可。同一接觸符合多個標籤時，每條規則只執行一次。 |
+| `from` | 動作產生的事件填入同一技能內的生產者鍵，施法入口省略此欄。例如 `OnProjectileArrival` 由發射規則產生。 |
+| `target.ref` | 操作已建立的實例，例如 `OnRecast` 觸發 `EndArea` 時指定 `{"ref":"field"}`。 |
+| `recast` | 計次窗口包含 `window_ms`、`period_ms`、`initial_recasts`、`max_recasts`。重施效果綁定 `OnRecast`。 |
 | `conditions[]` | 所列條件必須全符合。現有命中後條件包含 `Hero`、`Minion`、`Monster` 與 `HealthLost`。未列條件仍受目標、免疫和格擋規則約束。 |
 | `ammo` | 選用。`max` 為可持有次數，`recharge` 依等級指定每次恢復的秒數。`static_cd` 讓兩次施放之間的最短間隔固定，充能另計。不要與既有的專用充能欄位混用。 |
-| `SendProjectile` | `trajectory` 選擇 `Linear` 或 `Homing`。一般速度沿用 `stats.speed`。指定落點的 `Ground` 也可改用固定 `travel_ms`，二者互斥。 |
+| `SendProjectile` | `trajectory` 選擇 `Linear` 或 `Homing`。一般速度沿用 `stats.speed`，地點彈與多目標追蹤彈可直接讀取 `SendProjectile.speed`。指定落點的 `Ground` 也可改用固定 `travel_ms`，二者互斥。 |
 | `CreateArea` | 半徑是世界單位。`duration_ms` 為存活時間，週期區域另指定 `interval_ms` 與 `first_pulse_ms`。`OldestPerCaster` 在交集只允許同一施法者同技能最早的有效區域命中。 |
 | `QueryArea` | 單次查詢可在 `OnRelease` 後等 `delay_ms`，或於 `OnCast` 設 `delay_from` 為 `CastStart`。`can_move_during_cast` 只開放走路及停止，不改變完成時間。 |
 | `Once` | 每次符合條件的事件執行一次。地面週期傷害由 `OnAreaPulse` 驅動，不加第二份間隔。 |
@@ -71,7 +76,7 @@ LDB11 將 [SpellDefinition、ItemDefinition](../sim-core/src/catalog.rs) 與 [Ef
 
 ### 修改裝備
 
-用 `id` 找到裝備，依 `trigger` 和 `target` 找到作用階段，例如黑切的 `OnPhysicalDamage` 對 `EnemyHero` 疊降防，對 `Owner` 提供加速。`key` 在該裝備內唯一。`cooldown_ms` 是冷卻，`radius` 是範圍半徑，`duration_ms` 是狀態期限。各段的計算係數、傷害種類和額外條件由 `basic_effects` 提供。不同效果可以交換排列，單一效果中的操作組合與順序須符合 [Rust 檢查](../sim-core/src/item_contracts.rs)。
+用 `id` 找到裝備，依 `triggers` 和 `target` 找到作用階段，例如黑切的 `OnPhysicalDamage` 對 `EnemyHero` 疊降防，對 `Owner` 提供加速。`key` 在該裝備內唯一。`cooldown_ms` 是冷卻，`radius` 是範圍半徑，`duration_ms` 是狀態期限。各段的計算係數、傷害種類和額外條件由 `basic_effects` 提供。不同效果可以交換排列，單一效果中的操作組合與順序須符合 [Rust 檢查](../sim-core/src/item_contracts.rs)。
 
 調整裝備屬性仍編輯 `stats`。特殊數值僅保留在效果定義中，例如 `kraken_low`、`kraken_high`、`overheal_low`、`overheal_high`、`hp5` 及兩件增傷裝的 `power`。重複放回 `stats` 會使資料包驗證失敗。
 
@@ -101,9 +106,9 @@ LDB11 將 [SpellDefinition、ItemDefinition](../sim-core/src/catalog.rs) 與 [Ef
 
 ## 指定技的目標
 
-在 [abilities.json](abilities.json) 的同一筆技能資料設定陣營 `target` 和允許的物件類型 `target_kinds`。滑鼠點選先篩掉不合格的物件，再比較點擊位置。Rust 執行指令時會重新判定。
+在 [abilities.json](abilities.json) 的技能根層設定 `target_type`，可選 `Passive`、`Self`、`Direction`、`Ground` 或 `Unit`。使用 `Unit` 時再設定 `target_filter.team` 和 `target_filter.kinds`。滑鼠點選先篩掉不合格的物件，再比較點擊位置。Rust 執行指令時會重新判定。
 
-| 技能 | target | target_kinds |
+| 技能 | target_filter.team | target_filter.kinds |
 | --- | --- | --- |
 | 魔甘娜 E | Ally | Hero |
 | 蓋倫 R、達瑞斯 R、菲艾 R | Enemy | Hero |
@@ -113,7 +118,7 @@ LDB11 將 [SpellDefinition、ItemDefinition](../sim-core/src/catalog.rs) 與 [Ef
 
 一般規則請使用分組。`Minion` 包含 Melee、Caster、Siege、Super，`Structure` 包含 Turret、Inhibitor、Nexus。要限縮到特定物件時可以直接寫子類。例如 `["Siege", "Structure"]` 只涵蓋砲車與所有建築。各項取聯集。
 
-在 [catalog.rs](../sim-core/src/catalog.rs) 的 `unit_kinds!` 為每種物件指定一個分組。新增成員後，使用該分組的技能會自動納入它，單獨列舉子類的規則則維持原範圍。建置會核對 [通訊協定](../protocol/schema.json) 的類型順序，並匯出相同的分組給前端。LDB11 儲存展開後的子類清單，載入時轉成位元遮罩。
+在 [catalog.rs](../sim-core/src/catalog.rs) 的 `unit_kinds!` 為每種物件指定一個分組。新增成員後，使用該分組的技能會自動納入它，單獨列舉子類的規則則維持原範圍。建置會核對 [通訊協定](../protocol/schema.json) 的類型順序，並匯出相同的分組給前端。LDB13 儲存展開後的子類清單，載入時轉成位元遮罩。
 
 清單只管施法時點選的主要目標。投射物碰撞、範圍效果、彈跳及普攻各自保留原有判定。重建資料包後才會套用這份清單。
 
@@ -124,7 +129,7 @@ LDB11 將 [SpellDefinition、ItemDefinition](../sim-core/src/catalog.rs) 與 [Ef
 ```json
 {
   "key": "launch",
-  "trigger": "OnRelease",
+  "triggers": ["OnRelease"],
   "target": "Owner",
   "timing": "Once",
   "basic_effects": [
@@ -146,7 +151,7 @@ LDB11 將 [SpellDefinition、ItemDefinition](../sim-core/src/catalog.rs) 與 [Ef
 | `Fan` | 依 `count` 和 `angle` 發射扇形彈道，每支在第一個合格目標處停止。`width` 是單支全寬，`origin` 和 `origin_width` 決定起始位置 |
 | `Direct` | 每枚沿途命中的投射物對同一目標只接觸一次。`contacts` 限制這枚投射物能碰到幾個不同目標 |
 | `Return` | 去程、回程各有一次命中機會。返程時清空這一段的目標紀錄 |
-| `once_per_cast` | 可加在上述三種傷害投射物上，同一次施法對每個目標只處理最早的一次碰撞效果。即使第一次被格擋，後續碰撞也不會再次扣盾、扣血或觸發控制 |
+| `once_per_cast` | 可加在上述三種傷害投射物上，同一次施法對每個目標只結算一次。單顆彈的沿途順序由碰撞判定處理，同 Tick 的多顆彈依穩定仲裁順序取得命中資格。即使第一次被格擋，後續碰撞也不會再次扣盾、扣血或觸發控制 |
 
 同一發扇形攻擊可命中多個不同目標。即使前排已受過傷，後續箭矢仍會被它擋下。移除 `once_per_cast` 後，各支箭獨立結算。持續傷害區域依 `CreateArea.interval_ms` 觸發，護盾依去回程套用，兩者都不使用此傷害限制。
 
@@ -166,7 +171,7 @@ LDB11 將 [SpellDefinition、ItemDefinition](../sim-core/src/catalog.rs) 與 [Ef
 2. 調整技能效果時先查看 `effects` 中的事件與動作。直線、去回、光束、區域、定時圓形、護盾、強化普攻及瞬移可沿用既有處理。被動、特殊狀態、位移和指定英雄特例可能需要新增 Rust 程式。
 3. 在引擎倉庫根目錄執行 `.\run.ps1 release`。資料編譯器會拒絕不合法的 ID、修訂、配方、超出階級數量和多種必要效果欄位缺漏。它不會自動上網更改數值。
 
-目前 `play/rules.ldb` 使用 LDB11。起始 4 bytes 為 `LDB\0`，後接版本號 11、tick_ms、payloadBytes 三個小端序 u32，再接 32 bytes 的內容 SHA-256。負載使用 [Rust 型別定義](../sim-core/src/catalog.rs) 經 bincode 1 的固定寬度小端序格式儲存。主機啟動時只反序列化一次並建立索引。英雄、技能和野怪用陣列，道具用有序索引。沒有把 Rust 指標或 struct padding 寫入檔案。較早的 [LDB1 艾希樣本](ashe.ldb) 仍有讀取驗證，正式 W 的數值來自 LDB11。
+目前 `play/rules.ldb` 使用 LDB13。起始 4 bytes 為 `LDB\0`，後接版本號 13、tick_ms、payloadBytes 三個小端序 u32，再接 32 bytes 的內容 SHA-256。負載使用 [Rust 型別定義](../sim-core/src/catalog.rs) 經 bincode 1 的固定寬度小端序格式儲存。主機啟動時只反序列化一次並建立索引。英雄、技能和野怪用陣列，道具用有序索引。沒有把 Rust 指標或 struct padding 寫入檔案。較早的 [LDB1 艾希樣本](ashe.ldb) 仍有讀取驗證，正式 W 的數值來自 LDB13。
 
 ## 明確差異
 

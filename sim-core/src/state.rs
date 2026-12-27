@@ -25,6 +25,8 @@ pub(crate) struct Windup {
 }
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 pub(crate) struct CastState {
+    pub target_life: Option<u32>,
+    pub precast_stacks: u8,
     pub slot: Slot,
     pub target: Option<EntityId>,
     pub point: Point,
@@ -58,6 +60,10 @@ pub(crate) struct Unit {
     pub ms: f64,
     pub range: f64,
     pub attack_speed: f64,
+    pub bonus_attack_speed: f64,
+    pub cripple: f64,
+    pub stolen_speed: f64,
+    pub directional_speed: f64,
     pub missile: f64,
     pub windup: f64,
     pub order: Order,
@@ -104,6 +110,8 @@ pub(crate) struct Unit {
     pub pass_through: bool,
     pub regen_at_ms: u32,
     pub magic_shield: f64,
+    pub magic_only: f64,
+    pub magic_only_until: u32,
     pub magic_until: u32,
     pub untargetable: u32,
     pub charm: Option<(EntityId, u32)>,
@@ -144,6 +152,10 @@ impl Unit {
             ms: 0.,
             range: 0.,
             attack_speed: 0.,
+            bonus_attack_speed: 0.,
+            cripple: 0.,
+            stolen_speed: 0.,
+            directional_speed: 0.,
             missile: 0.,
             windup: 0.,
             order: Order::Idle,
@@ -190,6 +202,8 @@ impl Unit {
             pass_through: false,
             regen_at_ms: 0,
             magic_shield: 0.,
+            magic_only: 0.,
+            magic_only_until: 0,
             magic_until: 0,
             untargetable: 0,
             charm: None,
@@ -201,7 +215,7 @@ impl Unit {
     pub fn alive(&self) -> bool {
         self.hp > 0.
     }
-    pub fn moving_speed(&self, t: u32) -> f64 {
+    pub fn raw_speed(&self, t: u32) -> f64 {
         let haste = if self.haste_until > t {
             1. + self.haste
         } else {
@@ -212,14 +226,18 @@ impl Unit {
         } else {
             0.
         };
-        let raw = (self.ms
+        (self.ms
+            + self.stolen_speed
             + if self.flat_until > t {
                 self.flat_speed
             } else {
                 0.
             })
-            * (haste + self.passive_speed + self.travel_speed)
-            * (1. - slow * (1. - self.slow_resist));
+            * (haste + self.passive_speed + self.travel_speed + self.directional_speed)
+            * (1. - slow * (1. - self.slow_resist))
+    }
+    pub fn moving_speed(&self, t: u32) -> f64 {
+        let raw = self.raw_speed(t);
         if raw > 490. {
             raw * 0.5 + 230.
         } else if raw > 415. {
@@ -480,7 +498,7 @@ pub(crate) struct State {
     pub barriers: Vec<SharedBarrier>,
     pub cast_hits: crate::hit_history::CastHits,
     pub effects: effects::EffectSystem,
-    pub damage_serial: u64,
+    pub event_serial: u64,
     pub first_blood: bool,
     pub winner: Option<Team>,
     pub paused: bool,
@@ -517,7 +535,7 @@ impl State {
             barriers: vec![],
             cast_hits: Default::default(),
             effects: Default::default(),
-            damage_serial: 0,
+            event_serial: 0,
             first_blood: false,
             winner: None,
             paused: false,

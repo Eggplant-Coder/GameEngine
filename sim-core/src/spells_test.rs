@@ -119,7 +119,7 @@ fn restricted_hit_policy_does_not_silently_clamp_other_skill_types() {
             let mut rule: EffectDefinition =
                 serde_json::from_value(serde_json::to_value(&spell.effects[0]).unwrap()).unwrap();
             rule.key = "duplicate_launch".into();
-            rule.trigger = Trigger::OnRelease;
+            rule.triggers = vec![Trigger::OnRelease];
             rule.target = definitions::Recipient::Owner;
             rule.timing = Timing::Once;
             rule.basic_effects = vec![BasicEffect::SendProjectile(ProjectileSpec {
@@ -188,6 +188,8 @@ fn cast_history_survives_a_snapshot_and_expires_after_the_last_missile() {
     let inv = w.invocation(
         0,
         state::CastState {
+            target_life: None,
+            precast_stacks: 0,
             slot: Slot::W,
             point: Point::new(1000., 0.),
             target: None,
@@ -235,19 +237,21 @@ fn cast_history_survives_a_snapshot_and_expires_after_the_last_missile() {
 }
 
 #[test]
-fn cast_history_uses_full_handles_and_first_contact_time() {
+fn cast_history_uses_full_handles_and_stable_order() {
     let mut w = game();
     let a = w.actor(0);
     let b = w.actor(5);
     let mut late = Impact::spell(a, b, 200., DamageType::True);
     late.window = Some(hit_history::Window::cast(1));
-    late.at = 800000;
     let first = Impact {
-        at: 100000,
         damage: 55.,
         ..late
     };
+    // Two claims with no time priority: insertion order cannot choose a winner.
+    let mut reversed = w.clone();
+    reversed.settle(vec![first, late]).unwrap();
     w.settle(vec![late, first]).unwrap();
+    assert_eq!(w.trace(), reversed.trace());
     assert_eq!(w.s.units[b].hp, 4945.);
     let key = hit_history::HitKey {
         window: hit_history::Window::cast(1),
@@ -782,7 +786,7 @@ fn every_rank_checks_input_resource_release_and_replay() {
                 }
                 let key = format!("{champ:?} {slot:?} rank {rank}");
                 let def = w.rules.spell(champ, slot).unwrap();
-                let (aim, delay, cost) = (def.target, at(def.cast), def.mana(rank));
+                let (aim, delay, cost) = (def.aim(), at(def.cast), def.mana(rank));
                 let target = match aim {
                     Aim::Enemy | Aim::Any => Some(foe),
                     Aim::Ally => Some(ally),
@@ -1014,3 +1018,11 @@ mod interaction_audit;
 mod shared_stacks;
 mod single_match;
 mod skill_review;
+mod system_graph;
+mod v3_dispatch;
+mod v3_examples;
+mod v3_interception;
+mod v3_reserve;
+mod v3_scenarios;
+mod v3_schema;
+mod v3_tick;

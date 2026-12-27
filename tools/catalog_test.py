@@ -29,7 +29,21 @@ with sync_playwright() as pw:
                     document.querySelector('[data-j="'+k+'"]').click();
                     const skill=document.querySelector('#data').innerText;
                     const def=RiftContent.abilities[j].spells[k];
-                    if(/NaN|undefined/.test(skill))throw Error('Invalid skill table: '+def.name);
+                    if(/NaN|undefined|\\[object Object\\]/.test(skill))throw Error('Invalid skill table: '+def.name);
+                    const graph=document.querySelector('[data-skill-graph]');
+                    if(!graph || graph.dataset.skillGraph!==RiftContent.abilities[j].key+'.'+'PQWER'[k])
+                      throw Error('Wrong graph: '+def.name);
+                    const source=JSON.parse(document.querySelector('.sg-source pre').textContent);
+                    if(source.target!==undefined||source.target_type!==def.target_type||source.name!==def.name)throw Error('Wrong JSON '+def.name);
+                    const rules=graph.querySelectorAll('[data-rule-id]');
+                    if(rules.length!==def.effects.length)throw Error('Rule count: '+def.name);
+                    for(const rule of rules){
+                       const binding=def.effects[Number(rule.dataset.ruleId)];
+                       if(!rule.textContent.includes(binding.key)||!binding.triggers.every(t=>rule.textContent.includes(t)))throw Error('Wrong rule: '+binding.key);
+                       for(const op of binding.basic_effects)if(!rule.textContent.includes(Object.keys(op)[0]))throw Error('Missing op: '+binding.key);
+                       rule.querySelector('summary').click();
+                       if(!rule.innerText.includes('System'))throw Error('Missing system: '+binding.key);
+                    }
                     const area=def.effects.find(e=>e.basic_effects[0].CreateArea)?.basic_effects[0].CreateArea; if(area&&!skill.includes(String(area.radius)))throw Error('Area radius: '+def.name);
                     for(const effect of def.effects??[]){
                       if(!skill.includes(effect.key))throw Error('Missing effect: '+effect.key);
@@ -40,7 +54,7 @@ with sync_playwright() as pw:
                    const body=document.querySelector('#data').innerText;
                    const defs=[...(item.effects??[]),...(item.stats.jungle?RiftContent.jungle.companion_effects:[])];
                    for(const e of defs){
-                     if(!body.includes(e.key)||!body.includes(e.trigger)||!body.includes(e.target))
+                     if(!body.includes(e.key)||!e.triggers.every(t=>body.includes(t))||!body.includes(e.target))
                        throw Error('Missing item effect '+item.id+' '+e.key);
                      if(e.cooldown_ms&&!body.includes(String(e.cooldown_ms/1000)))throw Error('Cooldown '+item.id);
                      if(e.radius&&!body.includes(String(e.radius)))throw Error('Radius '+item.id);
@@ -59,6 +73,36 @@ with sync_playwright() as pw:
               }
            }return result
         }"""))
+        page.locator('[data-tab="4"]').click()
+        page.evaluate("""()=>{
+            const preview=RiftSkillGraphs.reserve;
+            if(preview.kits.length!==12||preview.pending.join(',')!=='karma'||RiftContent.abilities.length!==10)throw Error('catalog isolation');
+            for(const [i,kit] of preview.kits.entries()){
+                 document.querySelector('[data-i="'+i+'"]').click();
+                 for(const [slot,def] of kit.spells.entries()){
+                     document.querySelector('[data-j="'+slot+'"]').click();
+                     const graph=document.querySelector('[data-skill-graph]');
+                     const key=kit.key+'.'+'PQWER'[slot];
+                     const source=JSON.parse(document.querySelector('.sg-source pre').textContent);
+                     if(JSON.stringify(source)!==JSON.stringify(def))throw Error('wrong reserve JSON '+key);
+                     if(source.target||source.program||!source.target_type)throw Error('legacy skill '+key);
+                     if(graph?.dataset.skillGraph!==key || graph.querySelectorAll('details').length!==def.effects.length)throw Error('reserve graph '+key);
+                     for(const [id,binding] of def.effects.entries()){
+                         const rule=graph.querySelector('[data-rule-id="'+id+'"]');
+                         if(!rule?.textContent.includes(binding.key))throw Error('missing rule '+key+' '+binding.key);
+                         rule.open=true;
+                         if(binding.from&&!rule.textContent.includes('事件來源 '+binding.from))throw Error('wrong source '+key);
+                         if(binding.target.ref&&!rule.textContent.includes('操作實例 '+binding.target.ref))throw Error('wrong instance '+key);
+                         for(const op of binding.basic_effects){
+                             if(!rule.textContent.includes(Object.keys(op)[0]))throw Error('missing operation '+key);
+                         }
+                     }
+                     if(!document.querySelector('#data').innerText.includes('未開放選角'))throw Error('unmarked preview');
+                     if(/NaN|undefined|\\[object Object\\]/.test(graph.textContent))throw Error('broken parameter '+key);
+                     if(preview.notes[key]&&!document.querySelector('#data').innerText.includes(preview.notes[key]))throw Error('missing note '+key);
+                 }
+            }
+        }""")
         page.locator('[data-tab="1"]').click();page.locator('#find').fill('3078');page.locator('#list button').click()
         assert page.locator('[data-item="3057"]').count()==1
         page.locator('[data-item="3057"]').click();assert '閃耀劍' in page.locator('#subject').inner_text()

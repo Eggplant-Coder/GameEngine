@@ -1,6 +1,7 @@
 """Offline integrity check of normalized stats, references and source assets."""
 from pathlib import Path
 import struct,hashlib,json,re,base64,gzip
+from package import project_abilities,validate_graphs
 ENGINE=Path(__file__).resolve().parents[1]
 ROOT=ENGINE
 PLAY=ENGINE/'play'
@@ -49,7 +50,7 @@ def verify():
         assert sha(unpacked)==stamp['sha256']==sha(src.read_bytes()),key
     ldb=(PLAY/'rules.ldb').read_bytes()
     magic,ver,tick_ms,n,digest=struct.unpack_from('<4sIII32s',ldb)
-    assert (magic,ver,tick_ms,n)==(b'LDB\0',11,v['tick_ms'],len(ldb)-48)
+    assert (magic,ver,tick_ms,n)==(b'LDB\0',13,v['tick_ms'],len(ldb)-48)
     assert hashlib.sha256(ldb[48:]).digest()==digest and sha(ldb)==v['ldb']
     wiki=v['wiki']
     for url,meta in wiki.items():
@@ -62,7 +63,18 @@ def verify():
     kits={row['key']:row for row in abilities}
     assert len(stats)==len(heroes) and len(kits)==len(abilities) and set(keys)==set(kits)
     assert tables['champions']==[stats[k] for k in keys]
-    assert tables['abilities']==[kits[k] for k in keys]
+    assert tables['abilities']==project_abilities([kits[k] for k in keys])
+    assert tables['rules_hash']==v['rules']
+    graph=json.loads((PLAY/'skill-graphs.js').read_text('utf8').split('=',1)[1].strip().removesuffix(';'))
+    validate_graphs(abilities,graph,v['rules'])
+    assert graph['kits']==[kits[k] for k in keys]
+    reserve=graph['reserve']
+    previews=reserve['graphs']
+    assert reserve['kits']==load(content/'reserve/abilities.json')
+    assert previews['source_hash']==sha((content/'reserve/abilities.json').read_bytes())
+    assert reserve['labels']==load(content/'reserve/manifest.json')['labels']
+    assert reserve['notes']==load(content/'reserve/manifest.json')['notes']
+    validate_graphs(reserve['kits'],previews,previews['rules_hash'])
     roster=tables['default_roster']
     assert len(roster)==v['seats']==10 and all(0<=i<len(keys) for i in roster)
     assert [keys[i] for i in roster]==[s.lower() for s in v['roster']]
@@ -77,8 +89,8 @@ def verify():
             assert bindings and len({e['key'] for e in bindings})==len(bindings),where
             for effect in bindings:
                 assert effect['basic_effects'],(where,effect['key'])
-                assert ('trigger' in effect) != ('triggers' in effect), where
-                tags = [effect['trigger']] if 'trigger' in effect else effect['triggers']
+                assert 'trigger' not in effect and 'condition' not in effect, where
+                tags = effect['triggers']
                 assert tags and len(set(tags)) == len(tags), where
                 if 'OnAreaPulse' in tags:
                     fields = [op['CreateArea'] for e in bindings for op in e['basic_effects'] if 'CreateArea' in op]
@@ -93,12 +105,12 @@ def verify():
         if bindings:
             specials+=1
             item_effects+=len(bindings)
-            assert len({(e['trigger'],e['target']) for e in bindings})==len(bindings),item['id']
+            assert len({(tuple(e['triggers']),e['target']) for e in bindings})==len(bindings),item['id']
             assert all(e['basic_effects'] for e in bindings),item['id']
         assert all(k in by_id and by_id[k]['cost']<item['cost'] for k in item['recipe'])
         assert sum(by_id[k]['cost']for k in item['recipe'])<=item['cost']
     result=dict(models=len(models),champions=len(keys),catalog_size=len(heroes),items=len(items),abilities=sum(len(c['spells']) for c in abilities),
          special_items=specials,item_effects=item_effects,companion_effects=len(tables['jungle']['companion_effects']),
-         spell_effects=effects,sources=len(wiki),tables_bytes=len(ldb),map=v['map'],rules=v['rules'],wasm=v['wasm'])
+         spell_effects=effects,skill_graphs=len(graph['spells']),reserve_graphs=len(previews['spells']),pending=len(reserve['pending']),sources=len(wiki),tables_bytes=len(ldb),map=v['map'],rules=v['rules'],wasm=v['wasm'])
     return result
 if __name__=='__main__':print(json.dumps(verify(),indent=2))

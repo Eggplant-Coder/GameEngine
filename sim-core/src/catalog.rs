@@ -3,7 +3,7 @@
 // Keep the header at 48 bytes. Starting at LDB10 the version lives in the
 // existing u32 after the magic, without a second single-digit version.
 pub(crate) const PACK_MAGIC: &[u8; 4] = b"LDB\0";
-pub(crate) const PACK_VERSION: u32 = 11;
+pub(crate) const PACK_VERSION: u32 = 13;
 
 use crate::definitions::{self, EffectDefinition, Trigger};
 #[derive(Debug, Serialize, Deserialize)]
@@ -186,6 +186,9 @@ impl Catalog {
                 k.source.verified()
                     && crate::roster::Champion::from_key(&k.key).is_some()
                     && k.spells.iter().enumerate().all(|(i, s)| s.valid(&k.key, i))
+                    && (k.spells[4].recast.is_none()
+                        || k.spells[0].collects_fragments()
+                            && k.spells[0].stats.contains_key("window"))
             })
             && crate::item_contracts::valid(&self.items, &self.jungle.companion_effects)
             && self.items.iter().all(|i| {
@@ -427,7 +430,31 @@ impl<'de> Deserialize<'de> for TargetKinds {
             .collect())
     }
 }
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum TargetType {
+    Passive,
+    #[serde(rename = "Self")]
+    SelfCast,
+    Direction,
+    Ground,
+    Unit,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum TargetTeam {
+    Ally,
+    Enemy,
+    Any,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TargetFilter {
+    pub team: TargetTeam,
+    pub kinds: TargetKinds,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SpellDefinition {
     #[serde(default)]
@@ -440,13 +467,13 @@ pub struct SpellDefinition {
     pub(crate) index: Option<Box<crate::actions::EventIndex>>,
     pub effects: Vec<EffectDefinition>,
     pub name: String,
-    pub target: Aim,
-    /// Allowed primary units for a targeted cast. Area and projectile hits are separate.
-    #[serde(default)]
-    pub target_kinds: TargetKinds,
+    pub target_type: TargetType,
+    pub target_filter: Option<TargetFilter>,
+    pub recast: Option<definitions::Recast>,
     pub cast: f64,
     pub cost: Vec<f64>,
     pub cd: Vec<f64>,
+    #[serde(default)]
     pub stats: BTreeMap<String, Vec<f64>>,
 }
 #[derive(Debug, Serialize, Deserialize)]
@@ -475,6 +502,20 @@ impl ItemDefinition {
     }
 }
 impl SpellDefinition {
+    pub fn aim(&self) -> Aim {
+        match self.target_type {
+            TargetType::Passive => Aim::Passive,
+            TargetType::SelfCast => Aim::SelfCast,
+            TargetType::Direction => Aim::Direction,
+            TargetType::Ground => Aim::Ground,
+            TargetType::Unit => match self.target_filter.map(|f| f.team) {
+                Some(TargetTeam::Enemy) => Aim::Enemy,
+                Some(TargetTeam::Ally) => Aim::Ally,
+                Some(TargetTeam::Any) => Aim::Any,
+                None => Aim::Passive, // rejected by valid() before installation
+            },
+        }
+    }
     #[allow(dead_code)] // Runtime lookup; the build script only validates.
     pub fn effect(&self, event: Trigger) -> &EffectDefinition {
         definitions::binding(&self.effects, event)
@@ -486,9 +527,22 @@ impl SpellDefinition {
             4 => 3,
             _ => 5,
         };
+        if !matches!(
+            (self.target_type, self.target_filter),
+            (
+                TargetType::Passive
+                    | TargetType::Direction
+                    | TargetType::Ground
+                    | TargetType::SelfCast,
+                None
+            )
+        ) && !matches!((self.target_type,self.target_filter),(TargetType::Unit,Some(f)) if !f.kinds.is_empty())
+        {
+            return false;
+        }
         self.ammo.as_ref().is_none_or(|a| {
             slot != 0
-                && self.target != Aim::Passive
+                && self.aim() != Aim::Passive
                 && a.max > 0
                 && (a.recharge.len() == 1 || a.recharge.len() == max)
                 && a.recharge.iter().copied().all(valid_period)
@@ -688,7 +742,7 @@ pub enum Applies {
 #[allow(dead_code)] // Shared with the standalone content compiler.
 impl Ability {
     pub fn controls(&self, kind: definitions::ControlKind) -> bool {
-        self.effects.iter().any(|e|matches!(e.basic_effects.first(),Some(definitions::BasicEffect::Control{kind:k}) if *k==kind))
+        self.effects.iter().any(|e|matches!(e.basic_effects.first(),Some(definitions::BasicEffect::Control{kind:k,..}) if *k==kind))
     }
 }
 
@@ -740,7 +794,7 @@ pub struct TravelRules {
     pub lane_width_estimate: f64,
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct AmmoDefinition {
     pub max: u8,

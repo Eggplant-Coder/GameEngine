@@ -17,6 +17,17 @@ assert.equal(hit([nm,hero],'Alpha Strike'),nm.u);
 assert.equal(hit([monster],'Alpha Strike'),monster.u);
 assert.equal(hit([ally,own,hero],'Black Shield','ally'),own.u);
 assert.equal(hit([ally,hero],'Black Shield','ally'),null);
+const shield=skills.find(s=>s.name==='Black Shield');
+const tolerance=shield.stats.forgiveness_radius[0];
+assert.equal(tolerance,175);
+const nearAlly=(records,r)=>View.prototype.forgivenAlly.call(
+  {team:'Blue',records},{x:100,y:100},shield.target_kinds,r);
+const atEdge={...own,x:275,y:100};
+const nearer={...make('Hero','Blue',103),x:170,y:100};
+assert.equal(nearAlly([atEdge],tolerance),own.u);
+assert.equal(nearAlly([{...atEdge,x:276}],tolerance),null);
+assert.equal(nearAlly([atEdge],undefined),null);
+assert.equal(nearAlly([atEdge,{...hero,x:101,y:100},{...ally,x:102,y:100},nearer],tolerance),nearer.u);
 assert.equal(hit([nm,hero]),nm.u);
 const allowed=(kind,kinds)=>!!View.prototype.hit.call({team:'Blue',records:[make(kind,'Red',100)]},100,100,'enemy',kinds);
 for(const k of ['Melee','Caster','Siege','Super']){

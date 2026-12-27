@@ -125,7 +125,7 @@ fn shield_on_contact_tick_and_next_tick() {
 
 #[test]
 fn crossing_shield_and_damage_projectiles() {
-    // Align Q at 25% of tick 26 and W at 12.5% or 75% of the same tick.
+    // T2: W reaches the victim before, exactly with, or after Q inside one tick.
     // The target remains stationary. Read actual projectile geometry before the step.
     for distance in [580., 585., 605.] {
         let mut cfg = Config::fixture(27);
@@ -147,12 +147,13 @@ fn crossing_shield_and_damage_projectiles() {
             (f * 1e6).round() as u32
         };
         let (q_at, shield_at) = (contact(q), contact(shield));
-        assert_eq!(shield_at < q_at, distance == 580.);
+        assert_eq!(shield_at.cmp(&q_at), distance.total_cmp(&585.));
+        let tick = w.tick();
         assert_eq!(w.s.units[v].shield, 0.);
         go(&mut w, 1);
         let hit = w.trace().iter().find(|e| e.target == v).unwrap();
-        assert_eq!(hit.when, q_at);
-        assert_eq!(hit.absorbed, if shield_at <= q_at { 40. } else { 0. });
+        assert_eq!(hit.absorbed, 40.);
+        assert_eq!(hit.when, tick);
         assert_eq!(hit.loss + hit.absorbed, 80.);
         assert_eq!(hit.absorbed + w.s.units[v].shield, 40.);
         println!(
@@ -382,25 +383,19 @@ fn same_contact_repeat_scopes() {
 }
 
 #[test]
-fn late_group_failure_probe() {
+fn invalid_member_rejects_entire_primary_damage_ledger() {
     // Fault injection inside the engine. A legal client cannot send Impact.
     let mut w = game();
     let (a, v) = (w.actor(8), w.actor(0));
     let h = Impact::spell(a, v, 100., DamageType::Magic);
     let mut invalid = h;
-    invalid.at = 1;
     invalid.tag = crate::combat::AttackTag::Obelisk;
     invalid.damage = f64::INFINITY;
     w.s.magic.immediate.extend([h, invalid]);
-    let before = w.hash();
     assert_eq!(w.step_ticks(1), Err(Reject::InvalidConfig));
     assert_eq!(w.tick(), 0);
-    println!(
-        "state changed after failed tick {}, hp {}, pending immediate {}",
-        w.hash() != before,
-        w.s.units[v].hp,
-        w.s.magic.immediate.len()
-    );
+    assert_eq!(w.s.units[v].hp, 5000.);
+    assert!(w.trace().is_empty());
 }
 
 #[test]
@@ -476,7 +471,7 @@ fn damage_ids_survive_reflection_pulses_and_restore() {
     }
     assert_eq!(hashes[0], hashes[1]);
     drop(w);
-    assert_eq!(game().s.damage_serial, 0);
+    assert_eq!(game().s.event_serial, 0);
 }
 
 #[test]

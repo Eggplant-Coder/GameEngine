@@ -136,6 +136,65 @@ impl World {
             0.
         };
         u.armor = def.armor + def.armor_up * growth + armor_from_items + passive;
+        u.range = def.range;
+        if let Some(p) = r.try_passive(h.champion) {
+            for rule in p.listeners(None, &[OnStats]) {
+                for op in &rule.basic_effects {
+                    if let BasicEffect::ModifyStat {
+                        stat,
+                        values,
+                        scaling: Some(scale),
+                    } = op
+                    {
+                        let tier = scale
+                            .levels
+                            .partition_point(|n| *n <= h.level)
+                            .saturating_sub(1);
+                        match stat {
+                            StatChange::LifeSteal => h.lifesteal += values[tier],
+                            StatChange::RangeBonus => u.range += values[tier],
+                            _ => {}
+                        }
+                    }
+                    if matches!(
+                        op,
+                        BasicEffect::Control {
+                            kind: ControlKind::Ghost,
+                            ..
+                        }
+                    ) {
+                        u.pass_through = true
+                    }
+                }
+            }
+        }
+        for slot in Slot::ALL {
+            let rank = h.rank[slot.index()];
+            if rank == 0 {
+                continue;
+            }
+            let Some(a) = r.spell(h.champion, slot) else {
+                continue;
+            };
+            for rule in a.listeners(None, &[OnStats]) {
+                for op in &rule.basic_effects {
+                    if let BasicEffect::ModifyStat {
+                        stat: StatChange::Armor,
+                        scaling: Some(s),
+                        ..
+                    } = op
+                    {
+                        let personal = self.s.effects.personal_shield(h.id, u, t);
+                        let multiplier = if personal {
+                            s.when_shielded_multiplier.unwrap_or(1.)
+                        } else {
+                            1.
+                        };
+                        u.armor *= 1. + rule.modifier(StatChange::Armor, rank) * multiplier;
+                    }
+                }
+            }
+        }
         u.mr = def.mr + def.mr_up * growth + stat(r, h, "mr") + passive;
         if h.items.contains(&4401)
             && h.gear.spirits >= r.items[&4401].effect(OnDamageReceived).limit()
@@ -144,7 +203,8 @@ impl World {
             u.mr += effect.modifier(StatChange::MagicResist, 1);
             u.ms += effect.modifier(StatChange::MoveSpeed, 1) * def.ms;
         }
-        u.attack_speed = def.base_as + def.as_ratio * (def.as_up * growth + h.item_as);
+        u.attack_speed =
+            def.base_as + def.as_ratio * (def.as_up * growth + h.item_as + u.bonus_attack_speed);
         if let Some(b) = &self.s.battle {
             let stacks = b.jungle.drakes[u.team.side()];
             let souls = &r.objectives.souls;
@@ -192,7 +252,7 @@ impl World {
                     .unwrap()
                     .modifier(StatChange::AttackSpeed, h.rank[0])
         }
-        u.attack_speed = u.attack_speed.min(3.003);
+        u.attack_speed = (u.attack_speed * (1. - u.cripple)).min(3.003);
         u.windup =
             def.windup * ((1. - def.windup_mod) / def.base_as + def.windup_mod / u.attack_speed);
     }
@@ -258,8 +318,7 @@ impl World {
         };
         if buy.is_some()
             && r.items[&item].effects.iter().any(|e| {
-                e.trigger == OnPurchase
-                    && matches!(e.basic_effects[0], BasicEffect::BindCompanion {})
+                e.listens(OnPurchase) && matches!(e.basic_effects[0], BasicEffect::BindCompanion {})
             })
         {
             self.s.heroes[i].gear.jungle = item;
@@ -359,9 +418,10 @@ impl World {
                 self.gain_stacks(i, None, Trigger::OnTakedown, false);
                 self.yi_takedown(i)
             }
-            if record.is_some_and(|when| {
-                t - when <= at(self.rules.passive(Champion::Ahri).stat("window", 1))
-            }) && self.s.heroes[i].champion == Champion::Ahri
+            if let Some(when) = record
+                && let Some(passive) = self.rules.try_passive(self.s.heroes[i].champion)
+                && passive.collects_fragments()
+                && t - *when <= at(passive.stat("window", 1))
             {
                 self.essence(i, true);
             }

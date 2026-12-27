@@ -1,4 +1,4 @@
-//! Bridge between damage intents and the world. One commit for each simultaneous group.
+//! One ledger for each causal batch. Travel fractions never cross this boundary.
 use crate::{
     combat::{AttackTag, DamageType, Impact},
     resolution::*,
@@ -80,8 +80,8 @@ impl World {
         {
             return;
         }
-        let salt = permute(self.s.cfg.seed ^ 0xb563_247e_2762_af91)
-            ^ permute(((self.tick() as u64) << 32) | u64::from(a.at));
+        let salt =
+            permute(self.s.cfg.seed ^ 0xb563_247e_2762_af91) ^ permute((self.tick() as u64) << 32);
         let priority = |hit: &Impact| {
             let nexus = self
                 .s
@@ -137,6 +137,12 @@ impl World {
                 } else {
                     0.
                 },
+            magic_only: if u.magic_only_until > self.tick() {
+                u.magic_only
+            } else {
+                0.
+            },
+            threshold_shield: self.threshold_shield(u),
             magic_shield: if u.magic_until > self.tick() {
                 u.magic_shield
             } else {
@@ -169,6 +175,29 @@ impl World {
                 .find(|b| b.expires > self.tick() && b.holders.contains(&id))
                 .map(|b| b.id),
         })
+    }
+    fn damage_context(&self, h: &Impact, kind: DamageType, pre: f64, post: f64) -> DamageContext {
+        let source = self.s.units.get(h.owner);
+        let target = &self.s.units[h.target];
+        DamageContext {
+            tag: h.tag,
+            damage_type: kind,
+            projectile: h.projectile,
+            area: h.area || matches!(h.window, Some(hit_history::Window::Area { .. })),
+            reflected: h.reflected,
+            cast: h.cast,
+            producer: h.producer,
+            skill: h.skill.map(|s| (s.champion, s.slot, s.rank)),
+            source_kind: source.map(|u| u.kind),
+            target_kind: target.kind,
+            source_position: source.map(|u| u.pos),
+            target_position: target.pos,
+            source_life: source.map(|u| u.life),
+            target_life: target.life,
+            raw_damage: h.damage,
+            pre_mitigation: pre,
+            post_mitigation: post,
+        }
     }
     fn incoming(&self, h: &Impact, key: u64) -> Option<Proposal> {
         let u = self.s.units.get(h.target)?;
@@ -225,6 +254,7 @@ impl World {
             armor = (armor * (1. - a.gear.armor_pen) - a.gear.lethality).max(0.);
         }
         let mut raw = h.damage + on_hit;
+        let mut prevented = 0.;
         if !u.kind.structure()
             && let Some(a) = attacker
             && matches!(
@@ -257,7 +287,9 @@ impl World {
                 && let Some(b) = &self.s.battle
                 && kind != DamageType::True
             {
+                let before = raw;
                 raw *= 1. - 0.15 * f64::from(b.jungle.drakes[a.team.side()].iter().sum::<u8>());
+                prevented += before - raw;
             }
             if a.pet == Some(PetKind::Mercenary) && h.tag == AttackTag::Basic {
                 raw += a.hp * self.rules.objectives.merc_hit
@@ -266,7 +298,9 @@ impl World {
                 if u.kind.minion() {
                     raw += l.minions[crate::lanes::index(a.kind)].pct_hit * u.hp;
                     let (increase, reduction) = self.lane_adjustment(a, u);
-                    raw = (raw * increase - reduction).max(0.);
+                    raw *= increase;
+                    prevented += reduction.min(raw);
+                    raw = (raw - reduction).max(0.);
                 }
                 if u.kind == Kind::Hero || u.kind.structure() {
                     raw *= match (a.kind, u.kind) {
@@ -310,6 +344,8 @@ impl World {
                 }
             }
         }
+        // Capture the offensive amount before defensive modifiers. Keep the existing order for flat reductions.
+        let mut pre = raw + prevented;
         if u.kind == Kind::Turret
             && let (Some(b), Some(site)) = (&self.s.battle, u.site)
             && b.forts[site as usize].unguarded_until <= self.s.tick
@@ -329,6 +365,7 @@ impl World {
         if kind != DamageType::True {
             if u.monster.is_some_and(|m| !m.epic()) && attacker.is_some_and(|a| a.gear.jungle != 0)
             {
+                pre *= self.rules.jungle.hunt().0;
                 raw *= self.rules.jungle.hunt().0
             }
             if self
@@ -353,17 +390,21 @@ impl World {
             let BasicEffect::BonusHealthAmp { per_hp, cap } = rule.basic_effects[0] else {
                 unreachable!()
             };
-            raw *= 1. + (bonus * per_hp).min(cap)
+            let amp = 1. + (bonus * per_hp).min(cap);
+            raw *= amp;
+            pre *= amp;
         }
         if kind != DamageType::True {
             if let Some(a) = attacker
                 && let Some(start) = a.gear.madness_start
                 && let Some(id) = item_runtime::ramp(&a.items)
             {
-                raw *= 1.
+                let amp = 1.
                     + self.rules.items[&id]
                         .effect(Trigger::WhileInCombat)
-                        .ramp(elapsed_ms(self.s.tick - start))
+                        .ramp(elapsed_ms(self.s.tick - start));
+                raw *= amp;
+                pre *= amp;
             }
             let c = &self.rules.objectives.souls;
             if let Some(attacker) = attacker
@@ -371,7 +412,8 @@ impl World {
             {
                 let src = &self.s.units[h.owner];
                 if src.hp < src.max_hp * c.chem_threshold {
-                    raw *= 1. + c.chem
+                    raw *= 1. + c.chem;
+                    pre *= 1. + c.chem;
                 }
             }
             if u.seat.is_some_and(|s| {
@@ -380,6 +422,11 @@ impl World {
             {
                 raw *= 1. - c.chem
             }
+        }
+        if let Some(i) = u.seat
+            && kind != DamageType::True
+        {
+            raw = self.incoming_modifiers(i as usize, kind, raw);
         }
         let mut n = match kind {
             DamageType::Physical => resisted(raw, armor),
@@ -438,7 +485,7 @@ impl World {
                 n *= 0.15
             }
         }
-        let mut p = Proposal::hit(h.at, key, h.owner, h.target, n);
+        let mut p = Proposal::hit(self.tick(), key, h.owner, h.target, n);
         p.magic = kind == DamageType::Magic;
         if let Some(owner) = self.s.units.get(h.owner).and_then(|a| a.owner) {
             p.credit = Some(owner)
@@ -452,7 +499,8 @@ impl World {
             && self.s.units.get(h.owner).is_some_and(|a| a.kind.minion());
         if h.tag == AttackTag::Obelisk {
             p.raw = true;
-            p.amount = h.damage
+            p.amount = h.damage;
+            pre = h.damage;
         }
         if let Some(a) = attacker.filter(|_| !u.kind.structure() && h.tag != AttackTag::Companion) {
             p.vamp = a.omnivamp
@@ -465,16 +513,20 @@ impl World {
         if let Some(source) = self.s.units.get(h.owner) {
             p.vamp = (p.vamp * source.healing(self.s.tick)).min(1.)
         }
+        p.context = Some(self.damage_context(h, kind, pre, p.amount));
         Some(p)
     }
     pub(crate) fn settle(&mut self, mut hits: Vec<Impact>) -> Result<(), Reject> {
-        if hits.is_empty() {
-            return Ok(());
+        while !hits.is_empty() {
+            hits = self.settle_batch(hits)?;
+            debug_assert!(hits.iter().all(|p| p.tag == AttackTag::Proc));
         }
+        Ok(())
+    }
+    fn settle_batch(&mut self, mut hits: Vec<Impact>) -> Result<Vec<Impact>, Reject> {
         let serial = |id| self.s.units.get(id).map_or(u64::MAX, |u| u.serial);
         hits.sort_by_key(|h| {
             (
-                h.at,
                 serial(h.owner),
                 serial(h.target),
                 h.tag as u8,
@@ -489,13 +541,21 @@ impl World {
                     h.shred.map(|(n, t)| (n.to_bits(), t)),
                     h.window,
                     h.shield_ticks,
+                    (
+                        h.cast,
+                        h.producer,
+                        h.projectile,
+                        h.area,
+                        h.reflected,
+                        h.cause,
+                    ),
                     h.owner,
                     h.target,
                 ),
             )
         });
-        // Resolve the earliest contact, not the first projectile stored in the
-        // pool. Geometry (blocking, piercing) has already consumed each hit.
+        // Geometry has selected the contacts within each projectile.
+        // Collapse duplicate windows across the whole primary batch.
         hits.retain(|h| {
             h.window.is_none_or(|window| {
                 let Some(u) = self.s.units.get(h.target) else {
@@ -509,155 +569,230 @@ impl World {
                 })
             })
         });
-        let mut offset = 0;
-        for group in hits.chunk_by_mut(|a, b| a.at == b.at) {
-            self.order_claims(group);
+        self.order_claims(&mut hits);
+        // Every eligible grant is visible before any hit in this batch.
+        for h in hits.iter().filter(|h| h.tag == AttackTag::Shield) {
+            if let Some(u) = self.s.units.get_mut(h.target).filter(|u| u.alive()) {
+                let t = self.s.tick;
+                self.s.effects.grant_flying_shield(h.target, u, t, h);
+            }
         }
-        for group in hits.chunk_by(|a, b| a.at == b.at) {
-            // At equal contact time, grants precede damage. An earlier
-            // group has already committed. Grants never run on-hit hooks.
-            for h in group.iter().filter(|h| h.tag == AttackTag::Shield) {
-                if let Some(u) = self.s.units.get_mut(h.target).filter(|u| u.alive()) {
-                    let t = self.s.tick;
-                    self.s.effects.grant_flying_shield(h.target, u, t, h);
-                }
-            }
-            let mut procs = Vec::new();
-            let mut ledger = Ledger::default();
-            let mut batch = Vec::with_capacity(group.len());
-            for (i, h) in group.iter().enumerate() {
-                if h.tag != AttackTag::Shield
-                    && let Some(p) = self.incoming(h, offset + i as u64)
-                {
-                    for id in [p.source, p.target] {
-                        if let Some(balance) = self.ledger_balance(id) {
-                            ledger.health.insert(id, balance);
-                        }
-                    }
-                    batch.push(p)
-                }
-            }
-            for b in &self.s.barriers {
-                ledger.resources.insert(b.id, b.capacity);
-            }
-            let mut result = resolve(&ledger, &batch, Limits::default()).map_err(|e| {
-                if matches!(e, Fault::Budget { .. }) {
-                    Reject::Capacity
-                } else {
-                    Reject::InvalidConfig
-                }
-            })?;
-            // Internal ids survive recursive proc settlement and replay. Team
-            // streams retain separate counters so fog never leaks through gaps.
-            let base = self.s.damage_serial;
-            self.s.damage_serial = base
-                .checked_add(result.entries.len() as u64)
-                .ok_or(Reject::Capacity)?;
-            for entry in &mut result.entries {
-                entry.event_id += base;
-            }
-            // Fix event audiences before deaths change vision.
-            for entry in &result.entries {
-                self.emit(EventKind::Hit, entry.source, Some(entry.target), entry.loss);
-                if entry.lethal {
-                    self.emit(EventKind::Death, entry.source, Some(entry.target), 0.)
-                }
-            }
-            for (id, balance) in &result.ledger.health {
-                let u = &mut self.s.units[*id];
-                u.hp = balance.hp;
-                u.overheal = balance.overheal;
-                u.stone = u.stone.min(balance.shield);
-                let ordinary = balance.shield - u.stone;
-                self.s
-                    .effects
-                    .spend(*id, u, Status::Shield, ordinary, self.s.tick);
-                self.s.effects.spend(
-                    *id,
-                    u,
-                    Status::MagicShield,
-                    balance.magic_shield,
-                    self.s.tick,
-                );
-                let remaining = u.shield;
-                u.shield = ordinary;
-                u.magic_shield = balance.magic_shield;
-                if ledger.health[id].lifeline.is_some()
-                    && balance.lifeline.is_none()
-                    && let Some(i) = u.seat
-                {
-                    let d = self.rules.items[&3053].effect(Trigger::OnLowHealth);
-                    let ticks = d.duration();
-                    let t = self.s.tick;
-                    self.s.heroes[i as usize]
-                        .gear
-                        .ready
-                        .insert(3053, t + d.cooldown());
-                    if ordinary > remaining {
-                        self.s.effects.decaying(
-                            *id,
-                            u,
-                            *id,
-                            t,
-                            Status::Shield,
-                            ordinary - remaining,
-                            ticks,
-                        );
+        let mut procs = Vec::new();
+        let mut ledger = Ledger::default();
+        let mut batch = Vec::with_capacity(hits.len());
+        for (i, h) in hits.iter().enumerate() {
+            if h.tag != AttackTag::Shield
+                && let Some(p) = self.incoming(h, i as u64)
+            {
+                for id in [p.source, p.target] {
+                    if let Some(balance) = self.ledger_balance(id) {
+                        ledger.health.insert(id, balance);
                     }
                 }
-                if !balance.block {
-                    u.block_until = 0
+                batch.push(p)
+            }
+        }
+        for b in &self.s.barriers {
+            ledger.resources.insert(b.id, b.capacity);
+        }
+        let mut result = resolve(&ledger, &batch, Limits::default()).map_err(|e| {
+            if matches!(e, Fault::Budget { .. }) {
+                Reject::Capacity
+            } else {
+                Reject::InvalidConfig
+            }
+        })?;
+        // Internal IDs survive bounded follow-up batches and replay. Team
+        // streams retain separate counters so fog never leaks through gaps.
+        let base = self.s.event_serial;
+        let last = base
+            .checked_add(result.entries.len() as u64)
+            .ok_or(Reject::Capacity)?;
+        for entry in &mut result.entries {
+            entry.event_id += base;
+            let impact = &hits[entry.root as usize];
+            if let Some(local_parent) = entry.parent_event_id {
+                entry.parent_event_id = Some(base + local_parent);
+                entry.root_event_id = base + local_parent;
+                // Reflection is a new ledger hit, not another application of the original formula.
+                let amount = entry.loss + entry.absorbed + entry.overkill;
+                let mut bounce =
+                    Impact::spell(entry.source, entry.target, amount, DamageType::True);
+                bounce.reflected = true;
+                bounce.tag = AttackTag::Proc;
+                entry.context =
+                    Some(self.damage_context(&bounce, DamageType::True, amount, amount));
+            } else {
+                entry.root_event_id = entry.event_id;
+            }
+            if let Some(cause) = impact.cause {
+                entry.root_event_id = cause.root;
+                if entry.parent_event_id.is_none() {
+                    entry.parent_event_id = Some(cause.parent)
+                }
+                entry.depth = entry
+                    .depth
+                    .checked_add(cause.depth)
+                    .ok_or(Reject::Capacity)?;
+            }
+            self.dispatch.account(
+                entry.root_event_id,
+                entry.depth,
+                self.s.tick,
+                impact.producer,
+                impact.cast,
+            )?;
+        }
+        self.s.event_serial = last;
+        // Fix event audiences before deaths change vision.
+        for entry in &result.entries {
+            self.emit(EventKind::Hit, entry.source, Some(entry.target), entry.loss);
+            if entry.lethal {
+                self.emit(EventKind::Death, entry.source, Some(entry.target), 0.)
+            }
+        }
+        let mut stat_changes = 0u16;
+        for (id, balance) in &result.ledger.health {
+            let u = &mut self.s.units[*id];
+            let personal = self.s.effects.personal_shield(*id, u, self.s.tick);
+            self.s
+                .effects
+                .spend(*id, u, Status::MagicOnly, balance.magic_only, self.s.tick);
+            u.magic_only = balance.magic_only;
+            u.hp = balance.hp;
+            u.overheal = balance.overheal;
+            u.stone = u.stone.min(balance.shield);
+            let ordinary = balance.shield - u.stone;
+            self.s
+                .effects
+                .spend(*id, u, Status::Shield, ordinary, self.s.tick);
+            self.s.effects.spend(
+                *id,
+                u,
+                Status::MagicShield,
+                balance.magic_shield,
+                self.s.tick,
+            );
+            let remaining = u.shield;
+            u.shield = ordinary;
+            u.magic_shield = balance.magic_shield;
+            if personal
+                && !self.s.effects.personal_shield(*id, u, self.s.tick)
+                && let Some(i) = u.seat
+            {
+                stat_changes |= 1 << i;
+            }
+            if ledger.health[id].threshold_shield.is_some()
+                && balance.threshold_shield.is_none()
+                && let Some(i) = u.seat
+            {
+                let hero = &mut self.s.heroes[i as usize];
+                let passive = self.rules.passive(hero.champion);
+                let rule = passive.effect(Trigger::BeforeDamage);
+                let t = self.s.tick;
+                hero.passive_until = t + passive.cooldown(1);
+                if ordinary > remaining {
+                    self.s.effects.apply(
+                        *id,
+                        u,
+                        *id,
+                        t,
+                        Status::Shield,
+                        t + rule.duration(),
+                        ordinary - remaining,
+                    );
+                }
+            } else if ledger.health[id].lifeline.is_some()
+                && balance.lifeline.is_none()
+                && let Some(i) = u.seat
+            {
+                let d = self.rules.items[&3053].effect(Trigger::OnLowHealth);
+                let ticks = d.duration();
+                let t = self.s.tick;
+                self.s.heroes[i as usize]
+                    .gear
+                    .ready
+                    .insert(3053, t + d.cooldown());
+                if ordinary > remaining {
+                    self.s.effects.decaying(
+                        *id,
+                        u,
+                        *id,
+                        t,
+                        Status::Shield,
+                        ordinary - remaining,
+                        ticks,
+                    );
                 }
             }
-            for b in &mut self.s.barriers {
-                b.capacity = result.ledger.resources[&b.id];
+            if !balance.block {
+                u.block_until = 0
             }
+        }
+        while stat_changes != 0 {
+            self.refresh_stats(stat_changes.trailing_zeros() as usize);
+            stat_changes &= stat_changes - 1;
+        }
+        for b in &mut self.s.barriers {
+            b.capacity = result.ledger.resources[&b.id];
+        }
+        // A mark applied by one member of this batch cannot amplify a sibling hit.
+        if !self.s.effects.marks.is_empty() {
             for entry in &result.entries {
-                if entry.loss + entry.absorbed > 0.
-                    && let Some(i) = self.s.units[entry.target].seat
-                {
-                    self.s.heroes[i as usize].buffs.last_damage = self.s.tick;
-                }
                 if !entry.blocked && entry.parent.is_none() {
-                    let h = &hits[entry.root as usize];
-                    // A physical bleed can stack armor reduction without
-                    // rerunning the on-hit or ability hooks that produced it.
-                    if h.damage_type == DamageType::Physical {
-                        self.apply_carve(h, entry);
-                    }
-                    if !matches!(
-                        h.tag,
-                        AttackTag::Periodic
-                            | AttackTag::Summoner
-                            | AttackTag::Proc
-                            | AttackTag::Companion
-                            | AttackTag::Obelisk
-                    ) {
-                        if !entry.cc_blocked {
-                            self.contact_effects(h);
-                        }
-                        self.lane_reactions(h, entry, &mut procs);
-                        self.soul_proc(h, entry, &mut procs);
-                        self.objective_hits(entry, h);
-                        self.item_contact(entry, h, &mut procs);
-                        self.gear_reactions(h, entry);
-                        self.combat_items(h, entry, &mut procs);
-                        self.skill_contact(entry, h, &mut procs)
-                    }
-                }
-                if entry.loss > 0. {
-                    let origin = entry.parent.is_none().then(|| &hits[entry.root as usize]);
-                    self.damage_event(entry, origin)
+                    self.marked_magic(entry, &hits[entry.root as usize], &mut procs);
                 }
             }
-            self.trace.extend(result.entries);
-            if !procs.is_empty() {
-                debug_assert!(procs.iter().all(|p| p.tag == AttackTag::Proc));
-                self.settle(procs)?;
-            }
-            offset += group.len() as u64;
         }
-        Ok(())
+        for entry in &result.entries {
+            if entry.loss + entry.absorbed > 0.
+                && let Some(i) = self.s.units[entry.target].seat
+            {
+                self.s.heroes[i as usize].buffs.last_damage = self.s.tick;
+            }
+            if !entry.blocked && entry.parent.is_none() {
+                let h = &hits[entry.root as usize];
+                let start = procs.len();
+                self.on_defense_contact(h, entry);
+                // A physical bleed can stack armor reduction without
+                // rerunning the on-hit or ability hooks that produced it.
+                if h.damage_type == DamageType::Physical {
+                    self.apply_carve(h, entry);
+                }
+                if !matches!(
+                    h.tag,
+                    AttackTag::Periodic
+                        | AttackTag::Summoner
+                        | AttackTag::Proc
+                        | AttackTag::Companion
+                        | AttackTag::Obelisk
+                ) {
+                    if !entry.cc_blocked {
+                        self.contact_effects(h);
+                    }
+                    self.lane_reactions(h, entry, &mut procs);
+                    self.soul_proc(h, entry, &mut procs);
+                    self.objective_hits(entry, h);
+                    self.item_contact(entry, h, &mut procs);
+                    self.gear_reactions(h, entry);
+                    self.combat_items(h, entry, &mut procs);
+                    self.skill_contact(entry, h, &mut procs)
+                }
+                for proc in &mut procs[start..] {
+                    proc.cause = Some(DamageCause {
+                        root: entry.root_event_id,
+                        parent: entry.event_id,
+                        depth: entry.depth + 1,
+                    });
+                }
+            }
+            if entry.loss > 0. {
+                let origin = entry.parent.is_none().then(|| &hits[entry.root as usize]);
+                self.damage_event(entry, origin)
+            }
+        }
+        self.trace.extend(result.entries);
+        Ok(procs)
     }
     fn contact_effects(&mut self, h: &Impact) {
         let t = self.tick();
@@ -777,7 +912,7 @@ impl World {
                 AttackTag::Basic | AttackTag::Flurry | AttackTag::Echo
             ) || h.skill.is_some_and(|k| {
                 self.rules.spell(k.champion, k.slot).is_some_and(|spell| {
-                    matches!(spell.target, Aim::Enemy | Aim::Any) || spell.on_hit()
+                    matches!(spell.aim(), Aim::Enemy | Aim::Any) || spell.on_hit()
                 })
             })
         });
