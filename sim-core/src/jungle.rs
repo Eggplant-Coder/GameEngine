@@ -3,6 +3,8 @@
 use crate::{resolution::Applied, state::*, trinkets::Ward, *};
 use MonsterKind::*;
 use serde::{Deserialize, Serialize};
+#[cfg(test)]
+mod reset_tests;
 impl MonsterKind {
     pub fn element(self) -> Option<usize> {
         if matches!(
@@ -354,6 +356,12 @@ impl World {
                 }
             }
             let reset = c.reset;
+            // After the soft window and a full hard-heal cycle, a blocked
+            // survivor must not keep the whole camp in reset indefinitely.
+            let hard_since = reset.map(|start| start + at(cfg.soft_time));
+            let hard = hard_since.is_some_and(|start| t >= start);
+            let recover = hard_since
+                .is_some_and(|start| hard && t - start >= at(1. / cfg.assumptions.hard_heal));
             let k = c.species;
             let aggro = c.aggro;
             let center = c.center;
@@ -366,8 +374,7 @@ impl World {
                 if !u.alive() {
                     continue;
                 }
-                if let Some(start) = reset {
-                    let hard = t >= start + at(self.rules.jungle.soft_time);
+                if reset.is_some() {
                     let fraction = if hard {
                         self.rules.jungle.assumptions.hard_heal
                     } else {
@@ -376,8 +383,25 @@ impl World {
                     let base = self.rules.jungle.monsters[u.monster.unwrap() as usize].ms;
                     u.ms = base * if hard { 2. } else { 1.2 };
                     u.hp = (u.hp + u.max_hp * fraction * DT).min(u.max_hp);
-                    if u.pos.distance(member.home) > 0.1 {
+                    // Separation happens *after* walk. Its last waypoint may
+                    // have been consumed just before another body pushed us.
+                    if hard {
+                        u.ghost = u.ghost.max(t + 1);
+                    }
+                    if recover && u.pos.distance(member.home) > 0.1 {
+                        // Home was projected to a walkable point at spawn.
+                        // No swept contact across the recovery displacement.
+                        u.pos = member.home;
+                        u.previous = member.home;
+                        u.path = Default::default();
+                        u.ms = base;
+                    } else if u.pos.distance(member.home) > 0.1 {
                         arrived = false;
+                        if !u.path.points.is_empty() && u.path.next >= u.path.points.len() {
+                            u.path.points.clear();
+                            u.path.next = 0;
+                            u.path.retry = t;
+                        }
                         self.walk(id, member.home)
                     } else {
                         u.ms = base
@@ -414,16 +438,13 @@ impl World {
                     }
                 }
             }
-            if arrived
-                && let Some(start) = reset
-                && t >= start + at(self.rules.jungle.soft_time)
-            {
+            if arrived && hard {
                 let camp = &mut self.s.battle.as_mut().unwrap().jungle.camps[i];
                 let full = camp
                     .members
                     .iter()
                     .all(|m| self.s.units[m.id].hp >= self.s.units[m.id].max_hp);
-                if full {
+                if full || recover {
                     camp.reset = None;
                     camp.patience = patience
                 }
