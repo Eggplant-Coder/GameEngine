@@ -4,6 +4,7 @@
 let game,config,seat=0,controlled=0,flags=0;
 let loop=0,paused=true,origin=0,base=0,speed=1,ended=false;
 let tape=null,cursor=0,frameId=0,lastPublish=0,lastHeartbeat=0;
+let practice=false;
 const post=(type,fields={})=>self.postMessage({type,...fields});
 function fail(e){
   clearTimeout(loop);paused=true;post('fault',{error:e.message||String(e),stack:e.stack});
@@ -11,7 +12,7 @@ function fail(e){
 function publish(extra={}){
   const frame=game.delta(seat);
   const now=performance.now();
-  post('frame',{frame,frameId:++frameId,sent:performance.timeOrigin+now,paused,controlled,replaying:!!tape,...extra});
+  post('frame',{frame,frameId:++frameId,sent:performance.timeOrigin+now,paused,controlled,practice,replaying:!!tape,...extra});
   lastPublish=now
 }
 function timing(){
@@ -26,7 +27,7 @@ function arm(){
 function finish(){
   if(ended)return;
   ended=true;paused=true;clearTimeout(loop);
-  const digest=game.replayDigest();
+  const digest=practice?null:game.replayDigest();
   const verified=tape?game.tick===tape.until&&cursor===tape.commands.length&&digest===tape.hash:null;
   publish({ended:true,digest,replayVerified:verified});
   post('end',{digest,verified,winner:game.winner,tick:game.tick});
@@ -68,11 +69,16 @@ function update(){
 function start(msg){
   clearTimeout(loop);
   seat=msg.seat;speed=1;ended=false;cursor=0;frameId=0;tape=msg.tape||null;
+  practice=!tape&&msg.practice===true;
   if(seat<0||seat>=10||!Number.isInteger(seat))throw Error('選擇的席位無效');
   if(tape){
     controlled=0;
     game.startReplay(tape);
     replayTo(0)
+  }else if(practice){
+    controlled=0;
+    const roster=msg.lineup?.map(i=>game.description.champions[i]);
+    game.start(msg.seed,null,{practice:true,roster})
   }else{
     controlled=msg.mask??(1023^(1<<seat));
     const seed=msg.seed;
@@ -94,8 +100,15 @@ self.onmessage=({data:m})=>{
         config=m.data;
         game=new WasmRift(m.wasm);
         if(config.tick_ms!==game.description.tick_ms)throw Error('Mismatched client and world clocks');
-        post('ready',{description:game.description});break;
+        post('ready',{description:game.description,practice:true});break;
       case 'start':start(m);break;
+      case 'practice':{
+        if(!practice||tape||paused||ended||!game?.route||m.seat!==seat)return;
+        const result=game.call({op:'practice',route:game.route,seat,action:m.action});
+        post('practice',{seat,action:m.action,...result});
+        if(!result.error)publish();
+        break;
+      }
       case 'action':{
         if(paused||ended||tape||!game?.route)return;
         const i=m.seat??seat;
@@ -114,7 +127,7 @@ self.onmessage=({data:m})=>{
         // A teammate's cursor stays valid because event IDs are team-local.
         const prior=seat;
         seat=m.seat;
-        if(!tape&&m.take){
+        if(!tape&&!practice&&m.take){
           controlled=1023^(1<<seat);
           for(const side of game.control||[])side.mask=controlled;
         }
@@ -124,9 +137,9 @@ self.onmessage=({data:m})=>{
         if(!tape)return;
         speed=[0.5,1,2,4,8,16].includes(m.value)?m.value:1;timing();arm();break;
       case 'tape':
-        if(game.route)post('tape',{tape:tape||game.tape(),seat});break;
+        if(game.route&&!practice)post('tape',{tape:tape||game.tape(),seat});break;
       case 'hash':if(game.route)post('hash',{tick:game.tick,hash:game.hash()});break;
-      case 'stop':clearTimeout(loop);paused=true;ended=true;break;
+      case 'stop':clearTimeout(loop);paused=true;ended=true;practice=false;break;
     }
   }catch(e){fail(e)}
 };

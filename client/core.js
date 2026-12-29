@@ -27,7 +27,7 @@ globalThis.WasmRift=class WasmRift {
     this.seq=Array(10).fill(0);this.commands=[];this.record=!!options.record;
     this.roster=(options.roster??this.description.roster).slice();
     const created=this.check({op:'create',seed,map:options.map||'Rift',roster:this.roster,
-      limit:options.limit,record:this.record||!!options.replay});
+      limit:options.limit,record:this.record||!!options.replay,practice:!!options.practice});
     this.route=created.route;this.config=created.config;this.roster=this.config.roster;
     this.control=control;
     this.next=this.tick;

@@ -9,6 +9,9 @@
  const randomSeed=()=>crypto.getRandomValues(new Uint32Array(1))[0];
  const nextSeed=()=>query.has('seed')?Number(query.get('seed'))>>>0:randomSeed();
  let matchSeed,description;
+ // Older local wrappers also load app.js and may omit the practice toolbar.
+ const practicePanel=$('practiceTools');
+ let practice=false,canPractice=false;
  let game=null,view,ui,worker,chosen=0,prepared=false,viewReady=false,playing=false,readOnly=false,paused=false,finished=false;
  let viCharge=false,aim='',drag=null,miniDrag=false,held=false,timer=-1,latest=0,previous=null,entered=0;
  let fov=40,counter=0,stamp=performance.now(),fps=0,frames=0,baseTick=0,lastSample=0,tickHz=0;
@@ -94,7 +97,11 @@
    view.frameIn(f,now,first);
    if(m.ended)finished=true;
    $('hud').hidden=false;$('lobby').hidden=true;
-   if(first&&f.tick===0&&!readOnly)ui.notify('Ctrl + Q / W / E 升級技能　·　P 商店',3300);
+   if(practice){
+     $('practiceLevel').disabled=f.me.level>=18;
+     $('practiceLevel').firstElementChild.textContent=f.me.level>=18?'已滿級':'升一級';
+   }
+   if(first&&f.tick===0&&!readOnly)ui.notify(practice?'其他英雄待命　·　Tab 接手英雄　·　練習不錄回放':'Ctrl + Q / W / E 升級技能　·　P 商店',3300);
    if(m.paused){$('menu').hidden=false;$('menuTitle').textContent='已暫停'}
    else if(!finished)$('menu').hidden=true;
    if(now-lastSample>1300&&!paused){
@@ -107,6 +114,16 @@
  }
  function event(m){
    if(m.type==='frame'){frame(m.frame,m);return}
+   if(m.type==='practice'&&playing&&practice&&m.seat===game?.seat){
+     if(m.error){
+       ui.notify(({Dead:'需等英雄復活',Unavailable:'已達最高等級',Disabled:'動作結束後再試',InvalidPoint:'請選擇地圖內的位置'})[m.error]||'練習操作失敗');
+     }else if(m.action==='Gold')ui.notify('＋1,000 金幣',900);
+     else if(m.action==='LevelUp')ui.notify('已升至 '+m.level+' 級',900);
+     else if(m.action.Teleport){
+       view.focus=m.pos;view.locked=true;lastMove=null;marker(m.pos);
+     }
+     return
+   }
    if(m.type==='fault'){error(new Error(m.error+' '+(m.stack||'')));return}
    if(m.type==='clock'){stats.gameClock=m;return}
    if(m.type==='receipt'){
@@ -132,7 +149,7 @@
      const src=URL.createObjectURL(new Blob([RiftRuntime.worker],{type:'text/javascript'}));
      worker=new Worker(src);
      worker.onmessage=({data:m})=>{
-       if(m.type==='ready'){URL.revokeObjectURL(src);description=m.description;stats.rules=description.rules;resolve();return}
+       if(m.type==='ready'){URL.revokeObjectURL(src);description=m.description;canPractice=!!practicePanel&&!!m.practice;stats.rules=description.rules;resolve();return}
        if(m.type==='fault')reject(Error(m.error));
        event(m)
      };
@@ -161,7 +178,7 @@
    if(playing||i<0||i>=10)return;chosen=i;
    ui.choose(i);if(viewReady)view.showHero(ui.lineup[i].index)
  }
- function startMatch(tape=null,seed=matchSeed){
+ function startMatch(tape=null,seed=matchSeed,practiceRequested=false){
    if(!prepared||live||replayNotice.open)return;
    if(tape){
      const reason=replayProblem(tape);
@@ -172,6 +189,9 @@
      if(seat>=0)chosen=seat;
      ui.lineup=roster;
    }else if(seed!==matchSeed)draft(seed);
+   practice=canPractice&&!tape&&practiceRequested===true;
+   if(practicePanel)practicePanel.hidden=!practice;
+   $('saveTape').hidden=practice;
    ui.reset();view.sceneReset();view.motion.speed=1;view.motion.buffer=1.25;entered=performance.now();
    game=null;playing=true;finished=false;paused=false;readOnly=!!tape;viCharge=false;held=false;setAim('');lastMove=null;
    stats.frames.length=stats.inputs.length=stats.ticks.length=stats.receipts.length=stats.applied.length=0;stats.lost=0;stats.firstFrame=0;stats.final=null;
@@ -180,11 +200,12 @@
    $('menu').hidden=true;
    $('enter').disabled=true;
    $('loadState').textContent='正在建立對局';
-   tell({op:'start',seed,seat:chosen,lineup:ui.lineup.map(h=>h.index),tape,scenario:instrumentation?query.get('scenario'):null});
+   tell({op:'start',seed,seat:chosen,lineup:ui.lineup.map(h=>h.index),tape,practice,scenario:instrumentation?query.get('scenario'):null});
  }
  function returnLobby(){
     if(live)return;
     playing=false;game=null;paused=false;finished=false;
+    practice=false;if(practicePanel)practicePanel.hidden=true;setAim('');
     tell({op:'stop'});LocalSound.reset();ui.reset();view.sceneReset();$('hud').hidden=true;
     $('lobby').hidden=false;$('enter').disabled=false;
     $('loadState').textContent='右鍵移動或攻擊　·　? 操作說明';lobby(nextSeed())
@@ -207,9 +228,17 @@
      ui.mapPos({clientX:pointer.x,clientY:pointer.y}):view.ground(pointer.x,pointer.y)
  }
  function marker(point,attack=false){view.marker(point,attack)}
+ function practiceTool(action){
+   if(!practice||!active())return;
+   if(action==='Teleport'){
+     setAim(aim==='T'?'':'T');
+     if(aim==='T')ui.notify('左鍵點擊場地或小地圖瞬移　·　右鍵取消',2500);
+   }else tell({op:'practice',seat:game.seat,action})
+ }
  function issue(label){
    if(!active())return;
    const p=locationAtPointer(),n='QWER'.indexOf(label);
+   if(label==='T'){practiceTool({Teleport:p});return}
    if(n>=0){
      const skill=ui.hero.kit[n];const kind=skill.target;
      if(kind==='Passive'){ui.notify('這是被動技能');return}
@@ -237,12 +266,14 @@
  }
  function setAim(label){
     aim=label;view.world.classList.toggle('attack',!!label);
+    if(practicePanel)$('practiceTeleport').setAttribute('aria-pressed',String(aim==='T'));
     view.aim=label?previewAim:null
  }
  function previewAim(v){
    const m=v.frame?.me;if(!m)return;
    const a=m.pos,b=locationAtPointer(),index='QWER'.indexOf(aim);
    const paint='#63e4f4cc';
+   if(aim==='T'){v.ring(b,65,paint,2,'#31dded40');return}
    if(index===-1){const ability=ui.summoners[aim==='D'?0:1]?.toLowerCase();const radius=aim==='A'?m.range:aim==='4'?RiftContent.jungle.ward_range:RiftContent.jungle[ability+'_range'];if(radius)v.ring(a,radius,paint,1.4,'#24bac415');return}
    const d=ui.hero.kit[index],cfg=d.stats;
    const rank=m.rank[index]||1;
@@ -331,6 +362,7 @@ function inputs(){
    };
    $('mini').onpointerdown=e=>{
      e.preventDefault();cursor(e);const p=ui.mapPos(e);
+     if(aim==='T'&&e.button===2){setAim('');return}
      if(e.button===2&&!readOnly){action({Move:p});marker(p)}
      else if(!e.button&&aim){issue(aim);setAim('')}
      else if(!e.button){view.locked=false;view.focus=p;miniDrag=true}
@@ -360,12 +392,23 @@ function inputs(){
       const speeds=[1,2,4,8,16,.5];const i=speeds.indexOf(parseFloat($('toggleSpeed').textContent));
       const speed=speeds[(i+1)%speeds.length];view.motion.setSpeed(speed,performance.now(),Math.max(1,speed*1.25));$('toggleSpeed').textContent=speed+'×';tell({op:'speed',value:speed})
    };
-   $('restart').onclick=()=>{draft(nextSeed());startMatch()};
+   $('restart').onclick=()=>{if(practice)startMatch(null,matchSeed,true);else{draft(nextSeed());startMatch()}};
    $('shuffle').hidden=fixedTeams;
    $('shuffle').onclick=()=>lobby(randomSeed(),true);
    $('roster').onclick=returnLobby;
    $('saveTape').onclick=()=>tell({op:'tape'});
    $('enter').onclick=()=>startMatch();
+   if(practicePanel){
+     $('practiceStart').onclick=()=>startMatch(null,matchSeed,true);
+     $('practiceGold').onclick=()=>practiceTool('Gold');
+     $('practiceLevel').onclick=()=>practiceTool('LevelUp');
+     $('practiceTeleport').onclick=()=>practiceTool('Teleport');
+     $('practiceToggle').onclick=()=>{
+       const actions=$('practiceActions');
+       actions.hidden=!actions.hidden;
+       $('practiceToggle').setAttribute('aria-expanded',String(!actions.hidden));
+     };
+   }
    document.querySelectorAll('[data-close]').forEach(btn=>btn.onclick=()=>{$(btn.dataset.close).hidden=true;$('tip').hidden=true});
    document.querySelectorAll('.helpBtn').forEach(el=>el.onclick=()=>{$('help').hidden=!$('help').hidden});
    document.querySelectorAll('.fullBtn').forEach(el=>el.onclick=()=>{
@@ -400,6 +443,10 @@ function inputs(){
      if(!game||paused||!$('help').hidden||!$('shop').hidden)return;
      if(label==='Y'){view.locked=!view.locked;return}
      if(!active())return;
+     if(practice&&!e.ctrlKey&&!e.shiftKey&&['L','G','T'].includes(label)){
+       e.preventDefault();
+       practiceTool(({L:'LevelUp',G:'Gold',T:'Teleport'})[label]);return
+     }
      if('QWER'.split('').includes(label)){
        e.preventDefault();
        if(e.ctrlKey){action({Learn:label});return}
@@ -459,6 +506,7 @@ function inputs(){
     await Promise.all([kernel,view.load(show)]);
     prepared=true;viewReady=true;stats.loaded=performance.now()-start;
     $('openTape').disabled=live;
+    if(practicePanel)$('practiceStart').disabled=live||!canPractice;
     $('lobby').classList.add('ready');$('enter').disabled=false;
     $('loadState').textContent='右鍵移動或攻擊　·　? 操作說明';
     view.showHero(ui.lineup[chosen].index);

@@ -2,6 +2,10 @@
 use crate::*;
 use serde::Deserialize;
 use serde_json::{Value, json};
+mod practice;
+#[cfg(test)]
+mod practice_tests;
+use practice::PracticeAction;
 
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
@@ -14,6 +18,13 @@ enum Request {
         limit: Option<u32>,
         #[serde(default)]
         record: bool,
+        #[serde(default)]
+        practice: bool,
+    },
+    Practice {
+        route: Route,
+        seat: u8,
+        action: PracticeAction,
     },
     Reset {
         route: Route,
@@ -65,6 +76,9 @@ enum Request {
 pub struct Session {
     pub host: MatchHost,
     traces: std::collections::BTreeMap<Route, TraceLog>,
+    // Local-only permission. A normal World, replay, snapshot or fork never
+    // gains these controls by receiving a regular player command.
+    practice: std::collections::BTreeSet<Route>,
 }
 impl Session {
     pub fn request(&mut self, bytes: &[u8]) -> Vec<u8> {
@@ -94,7 +108,11 @@ impl Session {
                 roster,
                 limit,
                 record,
+                practice,
             } => {
+                if practice && (record || map != MapKind::Rift) {
+                    return Err(Reject::InvalidConfig);
+                }
                 if self.host.len() >= 128 {
                     return Err(Reject::Capacity);
                 }
@@ -105,16 +123,32 @@ impl Session {
                     limit: limit.unwrap_or(HOUR_TICKS),
                 };
                 let route = self.host.create(cfg)?;
+                if practice {
+                    self.practice.insert(route);
+                }
                 let w = self.host.world_mut(route)?;
                 if record {
                     w.begin_recording()?;
                 }
                 json!({"route":route,"config":w.config()})
             }
+            Practice {
+                route,
+                seat,
+                action,
+            } => {
+                if !self.practice.contains(&route) {
+                    return Err(Reject::InvalidCommand);
+                }
+                practice::apply(self.host.world_mut(route)?, seat, action)?
+            }
             Reset { route, seed } => {
                 let mut cfg = self.host.world(route)?.config();
                 cfg.seed = seed;
                 let next = self.host.reset(route, cfg)?;
+                if self.practice.remove(&route) {
+                    self.practice.insert(next);
+                }
                 self.traces.remove(&route);
                 json!({"route":next})
             }
@@ -193,6 +227,9 @@ impl Session {
             Hash { route } => json!({"hash":self.host.world(route)?.hash()}),
             ReplayDigest { route } => json!({"hash":self.host.world(route)?.replay_digest()?}),
             Fork { route } => {
+                if self.practice.contains(&route) {
+                    return Err(Reject::InvalidCommand);
+                }
                 if self.host.len() >= 128 {
                     return Err(Reject::Capacity);
                 }
@@ -200,6 +237,7 @@ impl Session {
             }
             Close { route } => {
                 self.host.close(route)?;
+                self.practice.remove(&route);
                 self.traces.remove(&route);
                 json!({"closed":true})
             }

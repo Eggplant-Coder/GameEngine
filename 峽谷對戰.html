@@ -6,6 +6,7 @@
 <title>召喚峽谷 · 5v5 對戰</title>
 <link rel="icon" href="./client/assets/icons/ashe.png">
 <link rel="stylesheet" href="./client/rift.css">
+<link rel="stylesheet" href="./client/practice.css">
 </head>
 <body>
 <canvas id="world" aria-label="三維召喚峽谷戰場"></canvas>
@@ -15,7 +16,7 @@
   <header class="lobby-header">
     <div class="heading"><i class="crest">V</i><div><h1>召喚峽谷</h1><small>SUMMONER’S RIFT</small></div></div>
     <div class="selection-label"><span>5 <em>V</em> 5</span><b>選擇你的英雄</b></div>
-    <div class="lobby-actions"><button id="openTape" class="outline">載入回放</button><button class="outline helpBtn" aria-label="操作說明">?</button><button class="outline fullBtn" aria-label="全螢幕">⛶</button></div>
+    <div class="lobby-actions"><button id="practiceStart" class="outline" disabled title="使用所選英雄，其他英雄待命，不錄製回放">練習模式</button><button id="openTape" class="outline">載入回放</button><button class="outline helpBtn" aria-label="操作說明">?</button><button class="outline fullBtn" aria-label="全螢幕">⛶</button></div>
   </header>
   <div id="blueRoster" class="roster blue"></div>
   <div id="redRoster" class="roster red"></div>
@@ -58,6 +59,15 @@
   <div id="tools"><button id="audio" aria-pressed="false" title="切換本機技能音效">音效關</button><button id="pickDebug" aria-pressed="false" aria-keyshortcuts="V" title="顯示小兵選取範圍 (V)">選取 V</button><button id="pauseBtn" title="暫停 (Esc)">Ⅱ</button><button class="helpBtn">?</button><button class="fullBtn">⛶</button></div>
   <div id="pickLegend" hidden><span>敵兵</span><span>友兵</span><span>右鍵目標</span></div>
   <div class="playback panel" id="playback" hidden><span>回放</span><button id="toggleSpeed">1×</button></div>
+  <aside id="practiceTools" class="panel" hidden aria-label="練習工具">
+    <button id="practiceToggle" aria-expanded="true" aria-controls="practiceActions" title="展開或收起練習工具">練習模式</button>
+    <div id="practiceActions">
+      <button id="practiceLevel" aria-keyshortcuts="L"><span>升一級</span><kbd>L</kbd></button>
+      <button id="practiceGold" aria-keyshortcuts="G"><span>＋1,000 金幣</span><kbd>G</kbd></button>
+      <button id="practiceTeleport" aria-pressed="false" aria-keyshortcuts="T" title="再點場地或小地圖，右鍵取消"><span>瞬移</span><kbd>T</kbd></button>
+      <small>Tab 切換英雄</small>
+    </div>
+  </aside>
 </section>
 <section id="shop" class="modal panel" hidden>
   <header><h2>道具商店</h2><div id="funds"></div><button data-close="shop" aria-label="關閉商店">×</button></header>
