@@ -50,12 +50,38 @@ impl EffectDefinition {
                 .enumerate()
                 .all(|(i, c)| !self.conditions[..i].contains(c))
     }
+    pub(crate) fn direct_kill_selector(&self) -> bool {
+        use crate::parameters::{AttackSource, Exclusion};
+        let excluded = [
+            Exclusion::JunglePlant,
+            Exclusion::NonTurretStructure,
+            Exclusion::SecondaryDamage,
+        ];
+        self.triggers == [Trigger::OnKill]
+            && self.from.is_none()
+            && self.target == Recipient::Owner
+            && self.timing == Timing::Once
+            && self.conditions.len() == 2
+            && self
+                .conditions
+                .contains(&Condition::KilledWith(AttackSource::EmpoweredBasicAttack))
+            && self.conditions.iter().any(|c| match c {
+                Condition::Exclude(kinds) => {
+                    kinds.len() == excluded.len() && excluded.iter().all(|k| kinds.contains(k))
+                }
+                _ => false,
+            })
+            && matches!(self.basic_effects.as_slice(), [BasicEffect::UpdateCounter(c)] if c.permanent == Some(true))
+    }
     pub(crate) fn valid_selector(&self) -> bool {
         // Compiling a reserve graph is independent from certifying a live handler.
         if !self.valid_arrays() || self.area_query.is_some() {
             return false;
         }
         if self.triggers.len() == 1 && self.conditions.is_empty() {
+            return true;
+        }
+        if self.direct_kill_selector() {
             return true;
         }
         if let [Condition::EndReasonIn(reasons)] = self.conditions.as_slice()
@@ -294,6 +320,11 @@ impl Ability {
     /// Named parameters that moved from V2 stats to a typed V3 producer.
     /// Never duplicate the authored numbers in a second mutable table.
     pub(crate) fn action_value(&self, key: &str) -> Option<f64> {
+        if key == "range_bonus"
+            && let Some(p) = self.strike()
+        {
+            return Some(p.range);
+        }
         if let Some(r) = self.recast {
             match key {
                 "charges" => return Some(r.initial_recasts.into()),
@@ -312,15 +343,15 @@ impl Ability {
         {
             return Some(if key == "range" { *range } else { speed.base });
         }
-        let p = self.projectile()?;
         if key == "sight" {
-            return self.matching(&[Trigger::OnAreaStart]).find_map(|d| {
-                match d.basic_effects.first() {
+            return self
+                .matching(&[Trigger::OnAreaStart, Trigger::OnRelease])
+                .find_map(|d| match d.basic_effects.first() {
                     Some(BasicEffect::Vision { radius, .. }) => *radius,
                     _ => None,
-                }
-            });
+                });
         }
+        let p = self.projectile()?;
         match key {
             "range" => p.range,
             "speed" => p.speed,
@@ -344,7 +375,10 @@ impl Ability {
         }
     }
 
-    pub(crate) fn validate_plan(&self) -> Result<(), String> {
+    pub(crate) fn validate_plan(
+        &self,
+        plan: Option<&crate::composition::Plan>,
+    ) -> Result<(), String> {
         let positive = |n: f64| n.is_finite() && n > 0.;
         if self.effects.iter().any(|d| d.inherit_duration) && self.duration_ms == 0 {
             return Err("missing duration".into());
@@ -429,12 +463,14 @@ impl Ability {
                     BasicEffect::EmpowerAttack {
                         permissions: Some(_),
                         ..
-                    } => {
+                    } if !matches!(plan, Some(crate::composition::Plan::StackingStrike(_))) => {
                         return Err(error(
                             "EmpowerAttack.permissions: unsupported attack policy",
                         ));
                     }
-                    BasicEffect::CreateArea(AreaDefinition { delay_ms: 1.., .. }) => {
+                    BasicEffect::CreateArea(AreaDefinition { delay_ms: 1.., .. })
+                        if !matches!(plan, Some(crate::composition::Plan::GroundField { .. })) =>
+                    {
                         return Err(error("CreateArea.delay_ms: delayed creation unsupported"));
                     }
                     BasicEffect::SendProjectile(p) => {

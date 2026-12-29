@@ -94,11 +94,11 @@ fn tether_slow_and_reveal_stop_after_exit() {
     aim(&mut w, 9, Slot::R, 0., 0.);
     go(&mut w, 20);
     assert_eq!(w.s.units[victim].slow, 0.2);
-    assert!(w.s.units[victim].revealed_until[Team::Red.side()] >= w.tick());
+    assert!(w.effects(Team::Red, &w.s.units[victim], None).revealed > w.tick());
     at_pos(&mut w, 0, 1050., 0.);
     go(&mut w, 4);
     assert!(w.s.units[victim].slow_until <= w.tick());
-    assert!(w.s.units[victim].revealed_until[Team::Red.side()] <= w.tick());
+    assert_eq!(w.effects(Team::Red, &w.s.units[victim], None).revealed, 0);
 }
 
 // Ask the derived deserializer for its public tag list, including variants
@@ -170,6 +170,36 @@ fn bindings(effects: &[EffectDefinition], ir: Option<&EventIndex>) -> Value {
     json!(out)
 }
 
+// The old route is still useful for comparisons, but "Custom" alone does
+// not describe the operations the new contract actually bound.
+fn composed_entry(ir: &EventIndex) -> Option<Value> {
+    use crate::composition::Plan;
+    Some(match ir.plan.as_deref()? {
+        Plan::StackingStrike(p) => json!({
+            "rule":p.source,"entry":"OnRelease","target":"Owner","time":"AttackWindup","windup":"BasicAttack",
+            "damage_rule":p.damage,"kill_rule":p.kill,"operations":["EmpowerAttack","OnEmpoweredHit.Damage","OnKill.UpdateCounter"]
+        }),
+        Plan::TimedForm { form, reduced } => json!({
+            "rule":form,"entry":"OnRelease","time":"SpellDuration","target":"Owner",
+            "cooldown_slot":reduced.map(|i|Slot::ALL[i as usize]),
+            "operations":["CreateArea","BonusHealth","FlatArmor","FlatMagicResistance","Size","AttackRange","OnAreaPulse.Damage"]
+        }),
+        Plan::GroundField { vision } => json!({
+            "entry":"OnRelease", "target":"Ground", "time":"Release + AreaStart",
+            "vision_rule":vision, "operations":["CreateArea","Vision","OnAreaStart.Damage","OnAreaPulse.Damage","WhileInsideArea.ArmorReduction"]
+        }),
+        Plan::EnemyRamps(p) => json!({
+            "rule": p.rule, "entry": "OnRelease", "target": "EnemyHero",
+            "time": "duration_ms", "range": p.range,
+            "operations": p.curves.iter().map(|c| format!("{:?}", c.attribute)).collect::<Vec<_>>()
+        }),
+        Plan::LevelLifeSteal(_) => json!({
+            "rule": 0, "entry": "OnStats", "target": "Owner",
+            "time": "ChampionLevel", "operations": ["LifeSteal"]
+        }),
+    })
+}
+
 #[test]
 fn support_inventory() {
     let schema = json!({
@@ -189,7 +219,7 @@ fn support_inventory() {
             assert_eq!(registered, domain == "live");
             for (i, s) in kit.spells.iter().enumerate() {
                 let name = format!("{}.{}", kit.key, ["P", "Q", "W", "E", "R"][i]);
-                let ir = EventIndex::compile_spell(s).expect("invalid spell graph");
+                let ir = kit.compile_slot(i).expect("invalid spell graph");
                 // Check the *original* slot, even for candidates. This does
                 // not register it or bypass any kit-level or roster checks.
                 let binding_error = s.validate(&kit.key, i).err();
@@ -208,14 +238,17 @@ fn support_inventory() {
                 for rule in &s.effects {
                     if !rule.valid_selector() {
                         blockers.insert(&rule.key, "selector");
-                    } else if !rule.valid_header(ranks) {
+                    } else if !rule.valid_header_with_parent(ranks, s.duration_ms) {
                         blockers.insert(&rule.key, "header");
                     }
                 }
                 let info = json!({
                     "domain": domain, "contract": contract, "incomplete": ir.incomplete,
-                    "route": s.route(), "plan": s.validate_plan().is_ok(), "blockers": blockers,
+                    "cooldown_start":s.cooldown_start,
+                    "route": s.route(), "plan": s.validate_plan(ir.plan.as_deref()).is_ok(), "blockers": blockers,
                     "binding_error": binding_error,
+                    "legacy_binding_error": s.validate_legacy(&kit.key, i).err().map(|e| format!("{name}: {e}")),
+                    "execution": composed_entry(&ir),
                     "registered": registered, "rules": bindings(&s.effects, Some(&ir)),
                 });
                 assert!(entries.insert(name, info).is_none());

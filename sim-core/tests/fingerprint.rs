@@ -15,6 +15,31 @@ fn source_notes_and_indicator_do_not_change_real_combat_rules() {
 }
 use serde_json::json;
 #[test]
+fn visibility_defaults_are_equivalent_but_detection_and_occlusion_are_gameplay() {
+    let canonical = |vision: serde_json::Value| {
+        fingerprint::canonical_catalog(
+            json!({
+                "champions":[],"items":[],
+                "kits":[{"key":"nasus","spells":[{"effects":[{"basic_effects":[{"Vision":vision}]}]}]}]
+            }),
+            &["nasus"],
+        )
+    };
+    let radius = canonical(json!({"radius":200}));
+    assert_eq!(
+        radius,
+        canonical(json!({"radius":200,"detection":"Standard","occlusion":"RadiusOnly"}))
+    );
+    assert_ne!(
+        radius,
+        canonical(json!({"radius":200,"detection":"TrueSight"}))
+    );
+    assert_ne!(
+        radius,
+        canonical(json!({"radius":200,"occlusion":"LineOfSight"}))
+    );
+}
+#[test]
 fn active_values_and_priority_are_hashed_but_provenance_is_not() {
     let source = json!({"champions":[{"key":"a","hp":1,"source":{"url":"url"}},{"key":"reserve","hp":2}],"kits":[{"key":"a","spells":[{"name":"label","effects":[1,2]}]}],"items":[],"lane":{"sources":{"a":42},"speed":33}});
     let digest = |t| fingerprint::canonical_catalog(t, &["a"]);

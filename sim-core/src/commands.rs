@@ -133,7 +133,13 @@ impl World {
         let empowered = self.s.heroes[seat]
             .runtime
             .empowered
-            .is_some_and(|(_, until)| until > t);
+            .is_some_and(|(inv, until)| {
+                until > t
+                    && inv
+                        .read(&self.rules)
+                        .strike()
+                        .is_none_or(|p| p.uncancellable)
+            });
         if let Some(s) = actor.swing
             && s.garen_q_rank.is_none()
             && !empowered
@@ -213,6 +219,8 @@ impl World {
                 u.previous = h.home;
                 u.path = Default::default();
                 u.life += 1;
+                u.revealed_until = [0; 2];
+                u.tracked = false;
                 u.attacks_at = t;
                 let id = h.id;
                 self.refresh_stats(i);

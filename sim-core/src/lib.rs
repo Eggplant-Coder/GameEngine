@@ -16,6 +16,8 @@ mod objectives;
 pub use lanes::Summary;
 mod actions;
 mod bindings;
+#[cfg(test)]
+mod candidate;
 mod catalog;
 #[cfg(test)]
 mod champion_catalog_test;
@@ -40,6 +42,7 @@ pub(crate) use definitions::{ControlKind, Inputs, Overlap, StatChange};
 mod collision;
 mod combat;
 mod commands;
+mod composition;
 mod darius;
 #[cfg(test)]
 mod duels;
@@ -96,7 +99,7 @@ pub mod version {
         *include_bytes!(concat!(env!("OUT_DIR"), "/rules.fingerprint"));
     pub const REPLAY: u32 = 3;
     pub const DIGEST: u32 = 2;
-    pub const SNAPSHOT: &[u8; 4] = b"LS12";
+    pub const SNAPSHOT: &[u8; 4] = b"LS13";
     pub const BINARY: &[u8; 4] = b"LRP3";
 }
 pub mod resolution;
@@ -121,9 +124,11 @@ pub use catalog::{
     Ability, Aim, AmmoDefinition, Applies, Catalog, ChampionDef, General, Item, Kit, School,
 };
 pub use combat::{AttackTag, DamageType, contact};
+pub use definitions::{Detection, Occlusion};
 pub use grid::{Bounds, Grid};
 pub use host::MatchHost;
 pub use ldb::{ASHE_SAMPLE, ASHE_SOURCE, Ldb};
+pub use phases::CooldownStartPolicy;
 pub use replay::{Input, Recorded, Replay};
 pub use rules::*;
 pub use types::*;

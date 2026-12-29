@@ -202,7 +202,10 @@ fn only_supported_dash_permissions_are_accepted() {
         assert!(err.contains(token), "{err}");
     }
     let previous: Ability = serde_json::from_str(include_str!("amumu_q.json")).unwrap();
-    assert!(previous.valid("amumu", 1));
+    assert!(
+        !previous.valid("amumu", 1),
+        "unbound legacy dash reveal must stay rejected"
+    );
 }
 
 #[test]

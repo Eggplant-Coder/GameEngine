@@ -200,7 +200,7 @@ impl World {
             post_mitigation: post,
         }
     }
-    fn incoming(&self, h: &Impact, key: u64) -> Option<Proposal> {
+    fn incoming(&self, h: &Impact, key: u64, include_on_hit: bool) -> Option<Proposal> {
         let u = self.s.units.get(h.target)?;
         if u.seat
             .is_some_and(|s| self.s.heroes[s as usize].gear.stasis > self.s.tick)
@@ -221,7 +221,7 @@ impl World {
             || h.skill
                 .is_some_and(|k| self.rules.spell(k.champion, k.slot).unwrap().on_hit()))
             && caps.on_hit();
-        let on_hit = if applies_hit {
+        let on_hit = if applies_hit && include_on_hit {
             attacker.map_or(0., |a| a.on_hit + self.item_attack(h, a, u))
         } else {
             0.
@@ -267,7 +267,7 @@ impl World {
             if a.champion == Champion::Ashe {
                 raw += h.damage * a.gear.crit * extra
             } else if h.critical {
-                raw += h.damage * extra
+                raw += h.strike.map_or(h.damage, |s| s.crit_base) * extra
             }
         }
         let mut kind = h.damage_type;
@@ -586,7 +586,7 @@ impl World {
         for (i, h) in hits.iter().enumerate() {
             if h.tag != AttackTag::Shield
                 && !self.avoid_contact(h)
-                && let Some(p) = self.incoming(h, i as u64)
+                && let Some(p) = self.incoming(h, i as u64, true)
             {
                 for id in [p.source, p.target] {
                     if let Some(balance) = self.ledger_balance(id) {
@@ -614,7 +614,19 @@ impl World {
             .ok_or(Reject::Capacity)?;
         for entry in &mut result.entries {
             entry.event_id += base;
-            let impact = &hits[entry.root as usize];
+            let impact = &mut hits[entry.root as usize];
+            // A lethal basic can contain inline item damage. Compare its
+            // direct part against the actual shield + HP loss before writing
+            // balances back. No second proposal, crit roll or on-hit callback.
+            if entry.lethal && entry.parent.is_none() && impact.strike.is_some() {
+                let direct = self
+                    .incoming(impact, entry.root, false)
+                    .expect("admitted impact")
+                    .amount;
+                if let Some(strike) = &mut impact.strike {
+                    strike.needed_item_damage = direct + 1e-9 < entry.absorbed + entry.loss;
+                }
+            }
             if let Some(local_parent) = entry.parent_event_id {
                 entry.parent_event_id = Some(base + local_parent);
                 entry.root_event_id = base + local_parent;
@@ -862,7 +874,9 @@ impl World {
                 t + u.control(t, h.stun),
                 0.,
             );
-            u.interrupt_basic()
+            if !u.locked_strike(&self.s.heroes, &self.rules, t) {
+                u.interrupt_basic()
+            }
         }
         if h.silence > 0 {
             self.s.effects.apply(
@@ -955,6 +969,8 @@ impl World {
             let i = seat as usize;
             self.close_toggle(i, fields::ToggleEnd::SourceLost);
             if let Some(b) = self.s.heroes[i].runtime.form {
+                self.s.units[e.target].radius =
+                    self.rules.champions[self.s.heroes[i].champion as usize].radius;
                 self.s.magic.areas.retain(|a| {
                     a.spell.owner != e.target
                         || a.spell.cast != b.cast
@@ -980,7 +996,13 @@ impl World {
                 h.deaths += 1;
                 h.respawn_tick = t + crate::economy::respawn(&self.rules.general, h.level, t);
                 h.cast = None;
-                h.finish_empower_cooldown(t);
+                h.finish_empower_cooldown(t, &self.rules, self.s.battle.as_ref(), Team::of(v));
+                if let Some(d) = h.runtime.defense.take() {
+                    h.finish_effect_cooldown(d.inv, t, &self.rules, self.s.battle.as_ref());
+                }
+                if let Some(p) = h.runtime.phase.take() {
+                    h.finish_effect_cooldown(p.inv, t, &self.rules, self.s.battle.as_ref());
+                }
                 let last_toggle_end = h.runtime.last_toggle_end;
                 h.runtime = spell_effects::Runtime {
                     last_toggle_end,

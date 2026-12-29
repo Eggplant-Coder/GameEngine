@@ -106,7 +106,7 @@ pub struct DashPermissions {
     #[serde(default)]
     pub distance_dependent: bool,
 }
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct AttackPermissions {
     pub uncancellable_windup: Option<bool>,
@@ -144,7 +144,7 @@ pub struct ExtraPerStack {
     pub max_mana: f64,
     pub use_precast_stacks: bool,
 }
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct DamagePolicy {
     #[serde(default)]

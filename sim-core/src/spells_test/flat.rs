@@ -195,13 +195,7 @@ fn bandages() -> World {
     // its names separately, while this fixture only installs the projectile.
     q.validate("amumu", 1).unwrap();
     q.index = Some(Box::new(crate::actions::EventIndex::build(&q)));
-    rules.isolated[1] = Some(q);
-    let index = rules
-        .champions
-        .iter()
-        .position(|c| c.key == "amumu")
-        .unwrap();
-    rules.champions.swap(Champion::Amumu as usize, index);
+    rules.install_partial(Champion::Amumu, [None, Some(q), None, None, None]);
     let mut cfg = Config::fixture(27);
     cfg.roster[..5].fill(Champion::Amumu);
     let state = state::State::fixture(cfg, &rules);
@@ -345,14 +339,14 @@ fn veigar() -> World {
     let input: serde_json::Value =
         serde_json::from_str(include_str!("veigar_partial.json")).unwrap();
     let mut r = Rules::from_validated(read_catalog(PACK).unwrap(), [38; 32]);
+    let mut slots: [Option<Ability>; 5] = Default::default();
     for (i, k) in ["P", "Q", "W_without_vision", "E"].iter().enumerate() {
         let mut def: SpellDefinition = serde_json::from_value(input[k].clone()).unwrap();
         assert!(def.valid("veigar", i), "{k}");
         def.index = Some(Box::new(crate::actions::EventIndex::build(&def)));
-        r.isolated[i] = Some(def);
+        slots[i] = Some(def);
     }
-    let id = r.champions.iter().position(|c| c.key == "veigar").unwrap();
-    r.champions.swap(Champion::Veigar as usize, id);
+    r.install_partial(Champion::Veigar, slots);
     let mut cfg = Config::fixture(39);
     cfg.roster[0] = Champion::Veigar;
     let state = state::State::fixture(cfg, &r);

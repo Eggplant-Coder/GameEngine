@@ -28,7 +28,14 @@ impl World {
                     t + 2,
                     0.,
                 );
-                self.s.units[target].revealed_until[inv.team.side()] = t + 2;
+                sight::grant(
+                    &mut self.s.sight_sources,
+                    target,
+                    &mut self.s.units[target],
+                    inv.team,
+                    Detection::TrueSight,
+                    t + 2,
+                );
             }
             _ => {}
         }
@@ -157,7 +164,14 @@ impl World {
                 return true;
             }
             dash.end = v.pos;
-            self.s.units[id].revealed_until[inv.team.side()] = t + 2;
+            sight::grant(
+                &mut self.s.sight_sources,
+                id,
+                &mut self.s.units[id],
+                inv.team,
+                Detection::TrueSight,
+                t + 2,
+            );
             self.s.effects.apply(
                 inv.owner,
                 &mut self.s.units[inv.owner],
@@ -255,7 +269,14 @@ impl World {
                 t + at(inv.stat(&self.rules, "delay")),
             ));
             let v = &mut self.s.units[id];
-            v.revealed_until[inv.team.side()] = until;
+            sight::grant(
+                &mut self.s.sight_sources,
+                id,
+                v,
+                inv.team,
+                Detection::TrueSight,
+                until,
+            );
             if v.immune_until <= t && (v.magic_until <= t || v.magic_shield <= 0.) {
                 self.s.effects.apply(
                     id,
@@ -269,7 +290,9 @@ impl World {
                         .duration_at(inv.key.rank),
                     0.,
                 );
-                v.interrupt_basic()
+                if !v.locked_strike(&self.s.heroes, &self.rules, t) {
+                    v.interrupt_basic()
+                }
             }
             return true;
         }

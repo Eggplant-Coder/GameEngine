@@ -6,7 +6,7 @@ use crate::{
     definitions::EndReason,
     graph::{RuleId, System},
     spellbook::{Area, Invocation},
-    state::{Zone, ZoneKind},
+    state::Zone,
     *,
 };
 use serde::{Deserialize, Serialize};
@@ -121,6 +121,8 @@ pub(crate) struct Queue {
     pub delivered: Vec<Message>,
     #[cfg(test)]
     pub entries: Vec<Trigger>,
+    #[cfg(test)]
+    pub ramp_work: Vec<(u64, RuleId, usize)>,
 }
 impl Queue {
     #[cfg(test)]
@@ -140,6 +142,7 @@ impl Queue {
         {
             self.delivered.clear();
             self.entries.clear();
+            self.ramp_work.clear();
         }
     }
     pub fn finish(&self) -> Result<(), Reject> {
@@ -464,8 +467,11 @@ impl World {
                     return Err(Reject::InvalidTarget);
                 };
                 inv.producer = Some(m.rule);
-                self.s.heroes[seat as usize].runtime.empowered =
-                    Some((inv, m.tick + rule.duration_at(inv.key.rank)));
+                self.s.heroes[seat as usize].arm_attack(
+                    inv,
+                    m.tick + rule.duration_at(inv.key.rank),
+                    def,
+                );
                 if *reset_attack {
                     self.s.units[inv.owner].attacks_at = m.tick;
                 }
@@ -568,7 +574,7 @@ impl World {
                     until,
                     radius: *radius,
                     owner: inv.owner,
-                    kind: ZoneKind::Sight,
+                    kind: rule.zone_kind(),
                 });
             }
             _ => return Err(Reject::InvalidConfig),

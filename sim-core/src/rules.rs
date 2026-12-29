@@ -12,7 +12,7 @@ impl General {
 #[derive(Debug)]
 pub struct Rules {
     #[cfg(test)]
-    pub(crate) isolated: [Option<Ability>; 5],
+    pub(crate) candidates: candidate::Registry,
     /// Stable wire-ID prefix, followed by unregistered stat rows sorted by key.
     pub champions: Box<[ChampionDef]>,
     pub general: General,
@@ -79,12 +79,12 @@ impl Rules {
         champions
             .sort_unstable_by(|a, b| id(&a.key).cmp(&id(&b.key)).then_with(|| a.key.cmp(&b.key)));
         kits.sort_unstable_by_key(|kit| id(&kit.key));
-        for spell in kits.iter_mut().flat_map(|k| &mut k.spells) {
-            spell.index = Some(Box::new(crate::actions::EventIndex::build(spell)));
+        for kit in &mut kits {
+            kit.index_spells().expect("validated spell bindings");
         }
         Self {
             #[cfg(test)]
-            isolated: Default::default(),
+            candidates: Default::default(),
             champions: champions.into_boxed_slice(),
             kits: kits.into_boxed_slice(),
             carve: effects::SharedStackRule::carve(&items),
@@ -101,6 +101,10 @@ impl Rules {
             return self.champions.get(id as usize);
         }
         let extra = &self.champions[Champion::COUNT..];
+        #[cfg(test)]
+        if !self.candidates.is_empty() {
+            return extra.iter().find(|row| row.key == key);
+        }
         extra
             .binary_search_by(|entry| entry.key.as_str().cmp(key))
             .ok()
@@ -109,7 +113,7 @@ impl Rules {
     pub fn spell(&self, c: Champion, slot: Slot) -> Option<&Ability> {
         #[cfg(test)]
         if c as usize >= Champion::COUNT {
-            return self.isolated[slot.index() + 1].as_ref();
+            return self.candidate_slot(c, slot.index() + 1);
         }
         self.kits
             .get(c as usize)
@@ -122,12 +126,19 @@ impl Rules {
     pub(crate) fn try_passive(&self, c: Champion) -> Option<&Ability> {
         #[cfg(test)]
         if c as usize >= Champion::COUNT {
-            return self.isolated[0].as_ref();
+            return self.candidate_slot(c, 0);
         }
         self.kits.get(c as usize).map(|k| &k.spells[0])
     }
     pub fn passive(&self, c: Champion) -> &Ability {
         self.try_passive(c).expect("playable passive")
+    }
+    pub(crate) fn snapshot_fingerprint(&self) -> [u8; 32] {
+        #[cfg(test)]
+        if !self.candidates.is_empty() {
+            return self.test_fingerprint();
+        }
+        version::FINGERPRINT
     }
 }
 fn ranked(values: &[f64], rank: u8) -> f64 {
@@ -212,6 +223,11 @@ impl Ability {
             .unwrap_or_else(|| panic!("missing {}.{}", self.name, key))
     }
     pub fn value(&self, key: &str, rank: u8) -> Option<f64> {
+        if key == "range_bonus"
+            && let Some(composition::Plan::TimedForm { form, .. }) = self.composition()
+        {
+            return Some(self.effects[usize::from(*form)].modifier(StatChange::AttackRange, rank));
+        }
         self.stats
             .get(key)
             .map(|v| ranked(v, rank))
@@ -227,13 +243,16 @@ impl Ability {
         self.cooldown_at(rank, haste, 0)
     }
     pub(crate) fn cooldown_at(&self, rank: u8, haste: f64, stacks: u32) -> u32 {
+        cooldown::duration(self.base_cooldown_seconds(rank, stacks), haste)
+    }
+    pub(crate) fn base_cooldown_seconds(&self, rank: u8, stacks: u32) -> f64 {
         let mut seconds = ranked(&self.cd, rank);
         if let Some(scale) = &self.cooldown_scale {
             seconds *= scale
                 .multiplier_per_step
                 .powf((stacks / u32::from(scale.stack_step)) as f64);
         }
-        cooldown::duration(seconds, haste)
+        seconds
     }
 }
 pub fn resisted(raw: f64, armor: f64) -> f64 {

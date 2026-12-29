@@ -16,8 +16,12 @@ class Release(unittest.TestCase):
     def test_manifest(self):
         m = json.loads((PLAY / 'version.json').read_bytes())
         self.assertEqual(m["wire"], [2, 1])
-        self.assertEqual(m["formats"]["ldb"], 15)
-        self.assertEqual(m["formats"]["snapshot"], "LS12")
+        # An installed release can still use the previous, sealed table.
+        with (PLAY/'rules.ldb').open('rb') as pack:
+            self.assertEqual(pack.read(4), b'LDB\0')
+            self.assertEqual(m["formats"]["ldb"], int.from_bytes(pack.read(4), 'little'))
+        self.assertIn(m["formats"]["ldb"], (15, 16, 17))
+        self.assertIn(m["formats"]["snapshot"], ("LS12","LS13"))
         self.assertEqual(m["formats"]["replay_digest"], 2)
         self.assertEqual(m["formats"]["replay_binary"], "LRP3")
         self.assertRegex(m["rules_fingerprint"], r"^[a-f0-9]{64}$")
@@ -63,7 +67,7 @@ class Release(unittest.TestCase):
             tape, snap = h.tape(w), h.snapshot(w)
             self.assertEqual(tape[:4], b'LRP3')
             self.assertEqual(h.recording_digest(w),tape[56:88].hex())
-            self.assertEqual(snap[:4], b'LS12')
+            self.assertIn(snap[:4], (b'LS12',b'LS13'))
             self.assertEqual(h.digest(h.replay(tape)),h.digest(w))
             for bad in [b'LRP2'+tape[4:],tape[:-1],tape+b' ',tape[:8]+bytes(32)+tape[40:]]:
                 with self.assertRaises(EngineError):

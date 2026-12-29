@@ -208,6 +208,22 @@ pub enum InFlight {
 pub enum Lifetime {
     SourceArea,
     Impact,
+    SourceDash,
+    SourceMark,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Detection {
+    #[default]
+    Standard,
+    TrueSight,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Occlusion {
+    #[default]
+    RadiusOnly,
+    LineOfSight,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -628,6 +644,10 @@ pub enum BasicEffect {
     Vision {
         lifetime: Option<Lifetime>,
         radius: Option<f64>,
+        #[serde(default)]
+        detection: Detection,
+        // Absence is legal for a unit. Explicit area options are not.
+        occlusion: Option<Occlusion>,
     },
     CooldownRefund {
         exclude_spell: Option<String>,
@@ -1395,6 +1415,10 @@ impl EffectDefinition {
     }
 
     pub(crate) fn valid_header(&self, ranks: usize) -> bool {
+        self.valid_header_with_parent(ranks, 0)
+    }
+
+    pub(crate) fn valid_header_with_parent(&self, ranks: usize, parent_ms: u32) -> bool {
         if !self.valid_selector() {
             return false;
         }
@@ -1411,7 +1435,15 @@ impl EffectDefinition {
         {
             return false;
         }
-        let lifetime = ranked || (1..=MAX_MS).contains(&self.duration_ms);
+        if self.inherit_duration
+            && (self.timing != Duration
+                || ranked
+                || self.duration_ms != 0
+                || !(1..=MAX_MS).contains(&parent_ms))
+        {
+            return false;
+        }
+        let lifetime = self.inherit_duration || ranked || (1..=MAX_MS).contains(&self.duration_ms);
         let timed = match self.timing {
             Once => self.duration_ms == 0 && self.stacking.is_none(),
             Duration => lifetime && self.stacking.is_some(),

@@ -181,13 +181,13 @@ fn size_then_damage_and_cooldown_are_independent_of_rule_order() {
     for reverse in [false, true] {
         let mut w = scene(Champion::Nasus);
         if reverse {
-            let a = std::sync::Arc::get_mut(&mut w.rules).unwrap().isolated[4]
-                .as_mut()
-                .unwrap();
-            a.effects.swap(0, 1);
-            a.index = Some(Box::new(
-                crate::graph::EventIndex::compile_spell(a).unwrap(),
-            ));
+            let a = std::sync::Arc::get_mut(&mut w.rules)
+                .unwrap()
+                .test_spell_mut(Champion::Nasus, Slot::R);
+            let mut kit = super::v3_scenarios::submitted(Champion::Nasus);
+            kit.spells[4].effects.swap(0, 1);
+            kit.index_spells().unwrap();
+            *a = kit.spells[4].clone();
         }
         let hero = w.actor(0);
         let enemy = at_pos(&mut w, 5, 200., 0.);
@@ -209,13 +209,17 @@ fn size_then_damage_and_cooldown_are_independent_of_rule_order() {
             World::restore_using(w.route(), &w.snapshot().unwrap(), w.rules.clone()).unwrap();
         for g in [&mut w, &mut copy] {
             aim(g, 0, Slot::Q, 0., 0.);
-            assert_eq!(g.s.heroes[0].ready[0], g.tick() + base.div_ceil(2));
+            assert!(g.s.heroes[0].ready[0] <= g.tick());
             let left = form.until - g.tick() + 1;
             go(g, left);
             assert!(g.s.heroes[0].runtime.form.is_none());
             assert!(g.s.magic.areas.is_empty());
             aim(g, 0, Slot::Q, 0., 0.);
-            assert_eq!(g.s.heroes[0].ready[0], g.tick() + base);
+            assert!(g.s.heroes[0].ready[0] <= g.tick());
+            let end = g.s.heroes[0].runtime.empowered.unwrap().1;
+            let wait = end + 1 - g.tick();
+            go(g, wait);
+            assert_eq!(g.s.heroes[0].ready[0], end + base);
         }
         assert_eq!(copy.hash(), w.hash());
     }
@@ -367,9 +371,9 @@ fn immediate_pool_keeps_ten_ticks_without_an_eleventh_on_expiry() {
 fn pulse_and_boundary_fact_reach_distinct_bindings_once_each() {
     for boundary in [Trigger::OnAreaStart, Trigger::OnAreaEnd] {
         let mut w = scene(Champion::Nasus);
-        let d = std::sync::Arc::get_mut(&mut w.rules).unwrap().isolated[3]
-            .as_mut()
-            .unwrap();
+        let d = std::sync::Arc::get_mut(&mut w.rules)
+            .unwrap()
+            .test_spell_mut(Champion::Nasus, Slot::E);
         d.effects
             .iter_mut()
             .find(|e| e.key == "initial_damage")
@@ -456,9 +460,9 @@ fn bounded_area_rejects_zero_cap_and_non_periodic_cap() {
 #[test]
 fn natural_deadline_without_a_scheduled_pulse_never_generates_a_free_tick() {
     let mut w = scene(Champion::Nasus);
-    let def = std::sync::Arc::get_mut(&mut w.rules).unwrap().isolated[3]
-        .as_mut()
-        .unwrap();
+    let def = std::sync::Arc::get_mut(&mut w.rules)
+        .unwrap()
+        .test_spell_mut(Champion::Nasus, Slot::E);
     def.area_mut().unwrap().duration_ms = 4999;
     let id = at_pos(&mut w, 5, 300., 0.);
     aim(&mut w, 0, Slot::E, 300., 0.);

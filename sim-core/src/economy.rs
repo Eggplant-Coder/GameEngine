@@ -101,6 +101,9 @@ impl World {
         u.item_tenacity = stat(r, h, "tenacity");
         u.pass_through = stat(r, h, "ghost") > 0.;
         let form = h.runtime.form.unwrap_or_default();
+        if h.runtime.form.is_some() {
+            u.radius = def.radius * (1. + form.size);
+        }
         h.bonus_hp = stat(r, h, "hp") + form.hp;
         h.item_as = stat(r, h, "attack_speed");
         h.on_hit = gear.on_hit;
@@ -139,32 +142,32 @@ impl World {
         u.range = def.range + form.range;
         u.armor += form.armor;
         if let Some(p) = r.try_passive(h.champion) {
-            for rule in p.listeners(None, &[OnStats]) {
-                for op in &rule.basic_effects {
-                    if let BasicEffect::ModifyStat {
-                        stat,
-                        values,
-                        scaling: Some(scale),
-                    } = op
-                    {
-                        let tier = scale
-                            .levels
-                            .partition_point(|n| *n <= h.level)
-                            .saturating_sub(1);
-                        match stat {
-                            StatChange::LifeSteal => h.lifesteal += values[tier],
-                            StatChange::RangeBonus => u.range += values[tier],
-                            _ => {}
+            if let Some(bonus) = p.passive_lifesteal(h.level) {
+                h.lifesteal += bonus;
+            } else {
+                for rule in p.listeners(None, &[OnStats]) {
+                    for op in &rule.basic_effects {
+                        if let BasicEffect::ModifyStat {
+                            stat: StatChange::RangeBonus,
+                            values,
+                            scaling: Some(scale),
+                        } = op
+                        {
+                            let tier = scale
+                                .levels
+                                .partition_point(|n| *n <= h.level)
+                                .saturating_sub(1);
+                            u.range += values[tier];
                         }
-                    }
-                    if matches!(
-                        op,
-                        BasicEffect::Control {
-                            kind: ControlKind::Ghost,
-                            ..
+                        if matches!(
+                            op,
+                            BasicEffect::Control {
+                                kind: ControlKind::Ghost,
+                                ..
+                            }
+                        ) {
+                            u.pass_through = true
                         }
-                    ) {
-                        u.pass_through = true
                     }
                 }
             }

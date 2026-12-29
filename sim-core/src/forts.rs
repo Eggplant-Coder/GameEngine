@@ -116,6 +116,8 @@ impl World {
                 }
                 f.respawn = 0;
                 u.life += 1;
+                u.revealed_until = [0; 2];
+                u.tracked = false;
                 u.hp = u.max_hp * if f.tier == 4 { 0.4 } else { 1. };
                 u.swing = None;
                 u.order = Order::Idle;

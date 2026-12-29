@@ -8,7 +8,7 @@ ROOT=Path(__file__).resolve().parents[1]
 ENG=ROOT; PLAY=ENG/'play'; MODELS=PLAY/'models'
 CLIENT=ENG/'client'
 SOURCE=CLIENT/'assets'
-RULES_PACK_VERSION=15
+RULES_PACK_VERSION=17
 def load(path):return json.loads(path.read_bytes())
 def compact(x):return json.dumps(x,ensure_ascii=False,separators=(',',':'))
 def encode(data):return base64.b64encode(data).decode()
@@ -58,13 +58,25 @@ def project_abilities(kits):
                 expose('limit', window['max_recasts'])
                 expose('window', window['window_ms']/1000)
                 expose('period', window['period_ms']/1000)
+            field = any('CreateArea' in op for e in spell['effects'] for op in e['basic_effects'])
             for effect in spell['effects']:
                 for op in effect['basic_effects']:
                     if dash := op.get('Dash'):
                         expose('range', dash.get('range'))
                         expose('dash', dash.get('speed', {}).get('base'))
-                    if op.get('Vision', {}).get('lifetime') == 'SourceArea':
-                        expose('sight', op['Vision']['radius'])
+                    if vision := op.get('Vision'):
+                        if vision.get('lifetime') == 'SourceArea' or (field and effect['triggers'] == ['OnRelease']):
+                            expose('sight', vision.get('radius'))
+                    if arm := op.get('EmpowerAttack'):
+                        bonus = (arm.get('permissions') or {}).get('bonus_range')
+                        # Older reserve drafts can still carry an identical
+                        # display copy. Never mask a conflicting second value.
+                        if bonus is not None and stats.get('range_bonus') != [bonus]:
+                            expose('range_bonus', bonus)
+                    if (mod := op.get('ModifyStat')) and effect.get('inherit_duration') and mod['stat'] == 'AttackRange':
+                        if 'range_bonus' in stats:
+                            raise ValueError(f"duplicate attack range in {kit['key']} {spell['name']}")
+                        stats['range_bonus'] = list(mod['values'])
                     if p := op.get('SendProjectile'):
                         for key in ('range', 'speed', 'count'):
                             expose(key, p.get(key))

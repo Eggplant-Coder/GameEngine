@@ -383,7 +383,7 @@
             "timing": "Duration",
             "duration_ms": 1000,
             "stacking": {"scope":"SourceTarget","max":1,"on_reapply":"Refresh"},
-            "basic_effects": [{"Control":{"kind":"Reveal"}}]
+            "basic_effects": [{"Vision":{"detection":"TrueSight"}}]
           }
         ]
       }
@@ -1214,7 +1214,7 @@
             "timing": "Duration",
             "duration_ms": 1000,
             "stacking": {"scope":"SourceTarget","max":1,"on_reapply":"Refresh"},
-            "basic_effects": [{"Control":{"kind":"Reveal"}}]
+            "basic_effects": [{"Vision":{"detection":"Standard"}}]
           },
           {
             "key": "shift",
@@ -1966,7 +1966,7 @@
             "timing": "Duration",
             "duration_ms": 1500,
             "stacking": {"scope":"SourceTarget","max":1,"on_reapply":"Refresh"},
-            "basic_effects": [{"Control":{"kind":"Reveal"}}]
+            "basic_effects": [{"Vision":{"detection":"Standard"}}]
           },
           {
             "key": "beam",
@@ -2150,7 +2150,7 @@
             "triggers": ["WhileTethered"],
             "target": "HitTarget",
             "timing": "Once",
-            "basic_effects": [{"ModifyStat":{"stat":"Slow","values":[0.2]}},{"Control":{"kind":"Reveal"}}]
+            "basic_effects": [{"ModifyStat":{"stat":"Slow","values":[0.2]}},{"Vision":{"detection":"TrueSight"}}]
           },
           {
             "key": "stun",

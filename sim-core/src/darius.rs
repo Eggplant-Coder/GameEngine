@@ -1,7 +1,7 @@
 use crate::{
     combat::{AttackTag, Impact},
     spellbook::*,
-    state::{CastState, Zone, ZoneKind},
+    state::{CastState, Zone},
     *,
 };
 
@@ -49,7 +49,7 @@ impl World {
                 let dir = inv.dir;
                 self.s.zones.push(Zone {
                     area_cast: None,
-                    kind: ZoneKind::Sight,
+                    kind: inv.read(&self.rules).effect(Trigger::OnRelease).zone_kind(),
                     center: p + dir * (v("radius") * 0.5),
                     radius: inv.read(&self.rules).effect(Trigger::OnRelease).radius(),
                     owner: inv.owner,

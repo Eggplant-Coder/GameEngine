@@ -25,11 +25,21 @@ pub struct World {
     pub(crate) usage: Usage,
 }
 impl World {
-    pub fn new(key: Route, mut cfg: Config) -> Result<Self, Reject> {
+    pub fn new(key: Route, cfg: Config) -> Result<Self, Reject> {
+        Self::new_using(key, cfg, shared_rules())
+    }
+    pub(crate) fn new_using(
+        key: Route,
+        mut cfg: Config,
+        rules: Arc<Rules>,
+    ) -> Result<Self, Reject> {
         if key.generation == 0 || cfg.limit == 0 || cfg.limit > MAX_WORLD_TICKS {
             return Err(Reject::InvalidConfig);
         }
-        let rules = shared_rules();
+        #[cfg(test)]
+        if !rules.accepts_roster(&cfg.roster) {
+            return Err(Reject::InvalidConfig);
+        }
         match cfg.map {
             MapKind::Barrage => cfg.roster = [Champion::Ashe; SEATS],
             MapKind::Teamfight => cfg.roster = DEFAULT_ROSTER,
@@ -217,79 +227,6 @@ impl World {
         } else {
             Err(Reject::InvalidTarget)
         }
-    }
-    pub(crate) fn visible(&self, team: Team, u: &Unit) -> bool {
-        if u.team == team {
-            return true;
-        }
-        if !u.alive() || u.untargetable > self.s.tick {
-            return false;
-        }
-        if u.kind == Kind::Super && self.s.battle.is_some() {
-            return true;
-        }
-        if team != Team::Neutral
-            && (u.revealed_until[team.side()] > self.s.tick || self.dash_reveals(team, u))
-        {
-            return true;
-        }
-        if u.stealth_at.is_some_and(|t| t <= self.s.tick) {
-            return self.control_vision(team, u.pos)
-                || self.vision.any(Bounds::disc(u.pos, 0.), |i| {
-                    self.s.units.get(i).is_some_and(|v| {
-                        v.alive()
-                            && v.team == team
-                            && v.kind == Kind::Turret
-                            && u.pos.distance(v.pos) <= 1100.
-                            && rift().sight(v.pos, u.pos)
-                    })
-                });
-        }
-        if let Some(b) = &self.s.battle
-            && b.jungle.shrines.iter().any(|&(owner, p, ends)| {
-                owner == team
-                    && ends > self.s.tick
-                    && (u.pos - p).len2() <= self.rules.jungle.assumptions.shrine_sight.powi(2)
-                    && rift().sight(p, u.pos)
-            })
-        {
-            return true;
-        }
-        if self.s.zones.iter().any(|z| {
-            z.until > self.tick()
-                && match z.kind {
-                    ZoneKind::Sight => self.s.units.get(z.owner).is_some_and(|a| a.team == team),
-                    ZoneKind::Reveal(who) => who == team,
-                }
-                && (z.center - u.pos).len2() <= z.radius * z.radius
-        }) {
-            return true;
-        }
-        self.vision.any(Bounds::disc(u.pos, 0.), |id| {
-            let Some(v) = self.s.units.get(id) else {
-                return false;
-            };
-            v.team == team
-                && v.alive()
-                && v.sight > 0.
-                && !(v.kind == Kind::Ward
-                    && v.stealth_at.is_some()
-                    && self.control_vision(team.opp(), v.pos))
-                && (v.pos - u.pos).len2() <= v.sight * v.sight
-                && (self.s.battle.is_none() || {
-                    let a = if v.kind.structure() {
-                        v.pos.towards(u.pos, v.radius)
-                    } else {
-                        v.pos
-                    };
-                    let b = if u.kind.structure() {
-                        u.pos.towards(v.pos, u.radius)
-                    } else {
-                        u.pos
-                    };
-                    rift().sight(a, b)
-                })
-        })
     }
     pub(crate) fn actor(&self, seat: u8) -> EntityId {
         self.s.heroes[seat as usize].id
@@ -718,6 +655,7 @@ impl World {
         self.dispatch.finish()?;
         self.s.closed_event = self.s.event_serial;
         self.s.tick += 1;
+        self.s.prune_sight_sources();
         self.record_sight();
         if let Some(log) = &mut self.replay_log {
             log.capture(tick, &self.trace, &self.s.events)?;
@@ -747,7 +685,7 @@ impl World {
         let mut bytes = Vec::with_capacity(HEADER + payload.len());
         bytes.extend_from_slice(MAGIC);
         bytes.extend(version::R.to_le_bytes());
-        bytes.extend(version::FINGERPRINT);
+        bytes.extend(self.rules.snapshot_fingerprint());
         bytes.extend(Sha256::digest(&payload));
         bytes.extend(payload);
         Ok(bytes)
@@ -764,22 +702,45 @@ impl World {
         if key.generation == 0
             || bytes.len() < HEADER
             || bytes.len() as u64 > SNAP_LIMIT + HEADER as u64
-            || !bytes.starts_with(MAGIC)
+            || !(bytes.starts_with(MAGIC) || bytes.starts_with(b"LS12"))
         {
             return Err(Reject::InvalidSnapshot);
         }
-        if bytes[4..8] != version::R.to_le_bytes() || bytes[8..40] != version::FINGERPRINT {
+        if bytes[4..8] != version::R.to_le_bytes() || bytes[8..40] != rules.snapshot_fingerprint() {
             return Err(Reject::WrongVersion);
         }
         if bytes[40..HEADER] != Sha256::digest(&bytes[HEADER..])[..] {
             return Err(Reject::InvalidSnapshot);
         }
+        // Same-R LS12 has the same prefix (including the original two
+        // ZoneKind discriminants), without the final sight source table.
+        let upgraded;
+        let payload = if bytes.starts_with(b"LS12") {
+            let mut buf = bytes[HEADER..].to_vec();
+            bincode::serialize_into(&mut buf, &crate::sight::Sources::default())
+                .map_err(|_| Reject::InvalidSnapshot)?;
+            upgraded = buf;
+            &upgraded[..]
+        } else {
+            &bytes[HEADER..]
+        };
         let s: State = bincode::DefaultOptions::new()
             .with_fixint_encoding()
             .with_limit(SNAP_LIMIT)
             .reject_trailing_bytes()
-            .deserialize(&bytes[HEADER..])
+            .deserialize(payload)
             .map_err(|_| Reject::InvalidSnapshot)?;
+        if bytes.starts_with(b"LS12")
+            && s.zones
+                .iter()
+                .any(|z| matches!(z.kind, ZoneKind::Field(..)))
+        {
+            return Err(Reject::InvalidSnapshot);
+        }
+        #[cfg(test)]
+        if !rules.accepts_roster(&s.cfg.roster) {
+            return Err(Reject::InvalidSnapshot);
+        }
         if !s.consistent(&rules) {
             return Err(Reject::InvalidSnapshot);
         }

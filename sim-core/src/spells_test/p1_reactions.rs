@@ -176,13 +176,17 @@ fn charge_strikes_refund_only_other_spells_and_control_on_the_third() {
     w.s.units[enemy].max_hp = 5000.;
     w.s.heroes[0].ready = [0, 500, 600, 700];
     aim(&mut w, 0, Slot::Q, 0., 0.);
-    let first = w.s.heroes[0].ready[0];
+    let first = w
+        .rules
+        .spell(Champion::XinZhao, Slot::Q)
+        .unwrap()
+        .cooldown(1);
     for n in 1..=3 {
         let mut h = Impact::basic(owner, enemy, 10.);
         w.enhanced_basic(&mut h, &mut vec![]);
         w.settle(vec![h]).unwrap();
         let ready = w.s.heroes[0].ready;
-        assert_eq!(ready[0], first);
+        assert_eq!(ready[0], if n == 3 { first } else { 0 });
         assert_eq!(ready[1], 500 - n * ms(1000));
         assert_eq!(w.s.units[enemy].stunned > 0, n == 3);
     }
@@ -354,7 +358,12 @@ fn multi_attack_cooldown_starts_after_the_last_strike_or_timeout() {
         let id = w.actor(0);
         let enemy = at_pos(&mut w, 5, 150., 0.);
         aim(&mut w, 0, Slot::Q, 0., 0.);
-        let cd = w.s.heroes[0].ready[0];
+        let cd = w
+            .rules
+            .spell(Champion::XinZhao, Slot::Q)
+            .unwrap()
+            .cooldown(1);
+        assert_eq!(w.s.heroes[0].ready[0], 0);
         let end = w.s.heroes[0].runtime.empowered.unwrap().1;
         let start = if timeout {
             go(&mut w, end + 1);

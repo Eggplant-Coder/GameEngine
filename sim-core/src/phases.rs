@@ -73,8 +73,74 @@ impl Charge {
         }
     }
 }
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum CooldownStartPolicy {
+    #[default]
+    #[serde(rename = "OnCast")]
+    Cast,
+    #[serde(rename = "OnRelease")]
+    Release,
+    #[serde(rename = "OnEffectEnd")]
+    EffectEnd,
+}
+
 impl Ability {
+    fn validate_cooldown_start(&self) -> Result<(), String> {
+        if self.stats.contains_key("cd_starts_post_effect") {
+            return Err("stats.cd_starts_post_effect was replaced by cooldown_start".into());
+        }
+        if self.cooldown_start == CooldownStartPolicy::Cast {
+            return Ok(());
+        }
+        if self.ammo.is_some()
+            || self.toggle
+            || self.charge.is_some()
+            || self.recast.is_some()
+            || self.cooldown_scale.is_some()
+            || self.target_type == crate::catalog::TargetType::Passive
+        {
+            return Err("cooldown_start: incompatible with this spell lifecycle".into());
+        }
+        if self.cooldown_start == CooldownStartPolicy::Release {
+            if self.channel.is_some() || !self.effects.iter().any(|e| e.listens(Trigger::OnRelease))
+            {
+                return Err("cooldown_start: no ordinary release".into());
+            }
+            return Ok(());
+        }
+        let mut owners = self.effects.iter().filter(|e| {
+            matches!(
+                e.basic_effects.first(),
+                Some(BasicEffect::EmpowerAttack { .. } | BasicEffect::Dodge { .. })
+            )
+        });
+        let owner = owners
+            .next()
+            .filter(|e| e.timing == Timing::Duration && e.from.is_none() && e.duration_ms > 0);
+        let expected = if self.channel.is_some() {
+            Trigger::OnChannelComplete
+        } else {
+            Trigger::OnRelease
+        };
+        if owners.next().is_some()
+            || owner.is_none_or(|e| {
+                e.triggers != [expected]
+                    || !e.conditions.is_empty()
+                    || (self.channel.is_some()
+                        && !matches!(
+                            e.basic_effects.first(),
+                            Some(BasicEffect::EmpowerAttack { .. })
+                        ))
+            })
+        {
+            return Err(
+                "cooldown_start: OnEffectEnd needs one timed attack or defense owner".into(),
+            );
+        }
+        Ok(())
+    }
     pub(crate) fn validate_phases(&self) -> Result<(), String> {
+        self.validate_cooldown_start()?;
         let channel = self.channel.as_ref();
         let charge = self.charge.as_ref();
         if channel.is_some() || charge.is_some() {
@@ -144,9 +210,9 @@ impl Ability {
         }
         if self.duration_ms > MAX_MS
             || self.cooldown_modifier.as_ref().is_some_and(|m| {
-                m.apply_to_running
-                    || !m.multiplier.is_finite()
+                !m.multiplier.is_finite()
                     || m.multiplier <= 0.
+                    || m.multiplier > 1.
                     || self.duration_ms == 0
             })
         {

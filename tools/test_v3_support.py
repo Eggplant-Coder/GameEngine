@@ -111,6 +111,43 @@ class Support(unittest.TestCase):
         self.assertIn('soraka.Q.travel', cap['QueryArea']['world'])
         self.assertNotIn('soraka.Q.travel', cap['Vision']['world'])
 
+    def test_p3_composed_contracts_are_not_kit_registration(self):
+        rows = self.report['entries']
+        for slot in 'PQWER':
+            entry = rows['nasus.' + slot]
+            self.assertTrue(entry['contract'])
+            self.assertFalse(entry['released'])
+            if slot in 'PW':
+                self.assertTrue(any(f'::p3_{slot.lower()}::' in name for name in entry['world_tests']))
+                self.assertIn('nasus.' + slot, entry['legacy_binding_error'])
+                self.assertEqual(entry['execution']['operations'], ['LifeSteal'] if slot == 'P'
+                                 else ['MovementSpeed', 'AttackSpeed'])
+                self.assertEqual(entry['execution']['entry'], 'OnStats' if slot == 'P' else 'OnRelease')
+            elif slot == 'E':
+                self.assertEqual(entry['execution']['entry'], 'OnRelease')
+                self.assertEqual(entry['execution']['time'], 'Release + AreaStart')
+                self.assertIn('CreateArea.delay_ms', entry['legacy_binding_error'])
+            elif slot == 'R':
+                self.assertEqual(entry['execution']['cooldown_slot'], 'Q')
+                self.assertEqual(entry['execution']['time'], 'SpellDuration')
+                self.assertIn('duration', entry['legacy_binding_error'])
+            else:
+                self.assertEqual(entry['execution']['entry'], 'OnRelease')
+                self.assertEqual(entry['execution']['windup'], 'BasicAttack')
+                self.assertEqual(entry['cooldown_start'], 'OnEffectEnd')
+                self.assertIn('EmpowerAttack.permissions', entry['legacy_binding_error'])
+
+    def test_cooldown_owners_are_explicit_and_scoped(self):
+        rows = self.report['entries']
+        self.assertEqual({name for name, e in rows.items() if e.get('cooldown_start') == 'OnEffectEnd'},
+                         {'nasus.Q', 'jax.W', 'jax.E', 'kassadin.W', 'blitzcrank.E',
+                          'gragas.W', 'xinzhao.Q', 'chogath.E'})
+        for entry in rows.values():
+            if entry['domain'] == 'live':
+                self.assertEqual(entry['cooldown_start'], 'OnCast')
+            if entry.get('cooldown_start') == 'OnEffectEnd':
+                self.assertTrue(any('::p3_cooldown::' in case for case in entry['world_tests']))
+
     def test_direct_contract_is_independent_from_the_isolated_world(self):
         rows = self.report['entries']
         self.assertTrue(rows['veigar.Q']['contract'])

@@ -66,25 +66,6 @@ impl World {
             dash.follow_life = Some(life);
         }
     }
-    pub(crate) fn dash_reveals(&self, team: Team, v: &state::Unit) -> bool {
-        v.tracked
-            && v.alive()
-            && self.s.heroes.iter().any(|hero| {
-                let Some(d) = &hero.runtime.dash else {
-                    return false;
-                };
-                d.source.team == team
-                    && d.follow_life == Some(v.life)
-                    && self
-                        .s
-                        .units
-                        .get(hero.id)
-                        .is_some_and(|a| a.alive() && a.life == d.source.owner_life)
-                    && d.target
-                        .and_then(|id| self.s.units.get(id))
-                        .is_some_and(|u| u.serial == v.serial)
-            })
-    }
     pub(crate) fn follow_blade(&mut self, inv: Invocation, target: EntityId) {
         let u = &self.s.units[inv.owner];
         if !u.alive() || u.root > self.s.tick || u.stunned > self.s.tick {
@@ -412,7 +393,12 @@ impl World {
                 && until <= t
             {
                 h.runtime.empowered = None;
-                h.finish_empower_cooldown(until);
+                h.finish_empower_cooldown(
+                    until,
+                    &self.rules,
+                    self.s.battle.as_ref(),
+                    Team::of(i as u8),
+                );
             }
             let mut update = false;
             if h.champion == Champion::Ezreal && h.runtime.expires == t && h.runtime.stacks > 0 {
@@ -501,7 +487,12 @@ impl World {
             return;
         };
         if self.s.tick >= until {
-            self.s.heroes[i as usize].finish_empower_cooldown(until);
+            self.s.heroes[i as usize].finish_empower_cooldown(
+                until,
+                &self.rules,
+                self.s.battle.as_ref(),
+                inv.team,
+            );
             return;
         }
         let def = inv.read(&self.rules);
@@ -513,9 +504,17 @@ impl World {
                     _ => None,
                 });
         if let Some(p) = permissions {
-            let excluded=victim.kind==Kind::Ward || victim.kind.structure()
-                && def.listeners(inv.producer,&[Trigger::OnEmpoweredHit]).any(|r|r.conditions.iter().any(|c|
-                    matches!(c,Condition::Exclude(v) if v.contains(&parameters::Exclusion::Structure))));
+            let excluded = (victim.kind.structure()
+                && p.exclude_target_kind == Some(parameters::Exclusion::Structure))
+                || (victim.kind == Kind::Ward && def.strike().is_none())
+                || (victim.kind.structure()
+                    && def
+                        .listeners(inv.producer, &[Trigger::OnEmpoweredHit])
+                        .any(|r| {
+                            r.conditions.iter().any(|c| matches!(c,
+                        Condition::Exclude(v) if v.contains(&parameters::Exclusion::Structure)
+                    ))
+                        }));
             if excluded || p.consume_only_if.is_some() {
                 self.s.heroes[i as usize].runtime.empowered = Some((inv, until));
                 if excluded || victim.kind.structure() {
@@ -561,7 +560,12 @@ impl World {
         // Single-use and multiple-use empowers share the same final consumption.
         // A conditional on-hit consumer can re-arm itself until control succeeds.
         if hero.runtime.empowered.is_none() {
-            hero.finish_empower_cooldown(self.s.tick);
+            hero.finish_empower_cooldown(
+                self.s.tick,
+                &self.rules,
+                self.s.battle.as_ref(),
+                inv.team,
+            );
         }
         let mut empowered = if let Some(rule) = def
             .listeners(inv.producer, &[Trigger::OnEmpoweredHit])
@@ -596,6 +600,18 @@ impl World {
             h.skill = empowered.skill;
             h.cast = empowered.cast;
             h.producer = empowered.producer;
+            if let Some(p) = def.strike() {
+                // Only the underlying attack and the rank component crit.
+                // Preserve the pre-stack basis at release, before this hit
+                // can change the permanent counter.
+                let formula = def.effects[usize::from(p.damage)].amount();
+                h.strike = Some(combat::DirectStrike {
+                    crit_base: h.damage + formula.by_rank[usize::from(inv.key.rank - 1)],
+                    needed_item_damage: false,
+                });
+                h.cast_life = Some(inv.owner_life);
+                h.window = Some(hit_history::Window::cast(inv.cast));
+            }
             h.damage += empowered.damage;
         }
     }
@@ -645,7 +661,9 @@ impl World {
         };
         let until = t + ticks.max(1);
         u.pushed = Some((p, until));
-        u.interrupt_basic();
+        if !u.locked_strike(&self.s.heroes, &self.rules, t) {
+            u.interrupt_basic();
+        }
         self.s
             .effects
             .apply(id, u, source, t, Status::Stun, until, 0.);

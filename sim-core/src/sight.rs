@@ -1,6 +1,339 @@
 //! Per-team visibility and last known hero positions. Visible references use arena handles.
 use crate::{state::*, *};
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+
+/// Sparse index of extra fixed reveals and mark hosts. The serial is a
+/// lookup hint only: recycled handles and a new life must both fail closed.
+pub(crate) type Sources = BTreeMap<u64, Subject>;
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct Subject {
+    id: EntityId,
+    life: u32,
+    true_until: [u32; 2],
+}
+
+fn index_subject<'a>(sources: &'a mut Sources, id: EntityId, u: &Unit) -> &'a mut Subject {
+    let new = || Subject {
+        id,
+        life: u.life,
+        true_until: [0; 2],
+    };
+    let subject = sources.entry(u.serial).or_insert_with(new);
+    if subject.id != id || subject.life != u.life {
+        *subject = new();
+    }
+    subject
+}
+
+/// Only non-cancellable timed reveals can be merged by maximum deadline.
+/// Dash and mark vision read their host instead.
+pub(crate) fn grant(
+    sources: &mut Sources,
+    id: EntityId,
+    u: &mut Unit,
+    team: Team,
+    kind: Detection,
+    until: u32,
+) {
+    let deadline = match kind {
+        Detection::Standard => &mut u.revealed_until[team.side()],
+        Detection::TrueSight => &mut index_subject(sources, id, u).true_until[team.side()],
+    };
+    *deadline = (*deadline).max(until);
+}
+
+impl State {
+    pub(crate) fn indexed_for_sight(&self, id: EntityId, life: u32) -> bool {
+        self.units
+            .get(id)
+            .and_then(|u| self.sight_sources.get(&u.serial))
+            .is_some_and(|s| s.id == id && s.life == life)
+    }
+    pub(crate) fn index_mark_sight(&mut self, target: EntityId) {
+        index_subject(&mut self.sight_sources, target, &self.units[target]);
+    }
+    pub(crate) fn prune_sight_sources(&mut self) {
+        if self.sight_sources.is_empty() {
+            return;
+        }
+        self.sight_sources.retain(|&serial, s| {
+            self.units
+                .get(s.id)
+                .is_some_and(|u| u.serial == serial && u.life == s.life && u.alive())
+                && (s.true_until.iter().any(|&n| n > self.tick)
+                    || self.effects.marks_on(s.id).iter().any(|m| {
+                        matches!(
+                            m.kind,
+                            spellbook::MarkKind::Attached { .. }
+                                | spellbook::MarkKind::Revealing { .. }
+                        )
+                    }))
+        })
+    }
+    pub(crate) fn valid_sight_sources(&self) -> bool {
+        self.sight_sources.iter().all(|(&serial, s)| {
+            self.units
+                .get(s.id)
+                .is_some_and(|u| u.serial == serial && u.life == s.life)
+                && s.true_until
+                    .iter()
+                    .all(|&n| n <= self.tick.saturating_add(ms(definitions::MAX_MS)))
+        })
+    }
+}
+
+impl Detection {
+    fn allows(self, hidden: bool) -> bool {
+        !hidden || self == Detection::TrueSight
+    }
+}
+
+impl EffectDefinition {
+    pub(crate) fn unit_detection(&self) -> Option<Detection> {
+        self.basic_effects.iter().find_map(|op| match op {
+            BasicEffect::Vision {
+                detection,
+                radius: None,
+                lifetime: None,
+                ..
+            } => Some(*detection),
+            _ => None,
+        })
+    }
+    pub(crate) fn zone_kind(&self) -> ZoneKind {
+        let (d, o) = self
+            .basic_effects
+            .iter()
+            .find_map(|op| match op {
+                BasicEffect::Vision {
+                    detection,
+                    occlusion,
+                    ..
+                } => Some((*detection, occlusion.unwrap_or_default())),
+                _ => None,
+            })
+            .expect("compiled zone must have a Vision operation");
+        match (d, o) {
+            (Detection::Standard, Occlusion::RadiusOnly) => ZoneKind::Sight,
+            _ => ZoneKind::Field(d, o),
+        }
+    }
+}
+
+impl Zone {
+    fn team(&self, units: &Pool<Unit>) -> Option<Team> {
+        match self.kind {
+            ZoneKind::Reveal(team) => Some(team),
+            ZoneKind::Sight | ZoneKind::Field(..) => Some(units.get(self.owner)?.team),
+        }
+    }
+}
+#[cfg(test)]
+thread_local! {
+    pub(crate) static QUERIES: std::cell::Cell<u64> = const {std::cell::Cell::new(0)};
+    pub(crate) static RAYS: std::cell::Cell<u64> = const {std::cell::Cell::new(0)};
+}
 impl World {
+    pub(crate) fn visible(&self, team: Team, u: &Unit) -> bool {
+        #[cfg(test)]
+        crate::sight::QUERIES.with(|n| n.set(n.get() + 1));
+        if u.team == team {
+            return true;
+        }
+        if !u.alive() || u.untargetable > self.s.tick {
+            return false;
+        }
+        if u.kind == Kind::Super && self.s.battle.is_some() {
+            return true;
+        }
+        let hidden = u.stealth_at.is_some_and(|start| start <= self.tick());
+        if team != Team::Neutral && self.unit_reveal_until(team, u, hidden) > self.tick() {
+            return true;
+        }
+        if self.area_visible(team, u, hidden) {
+            return true;
+        }
+        if hidden {
+            return self.control_vision(team, u.pos)
+                || self.vision.any(Bounds::disc(u.pos, 0.), |i| {
+                    self.s.units.get(i).is_some_and(|v| {
+                        v.alive()
+                            && v.team == team
+                            && v.kind == Kind::Turret
+                            && u.pos.distance(v.pos) <= 1100.
+                            && rift().sight(v.pos, u.pos)
+                    })
+                });
+        }
+        if let Some(b) = &self.s.battle
+            && b.jungle.shrines.iter().any(|&(owner, p, ends)| {
+                owner == team
+                    && ends > self.s.tick
+                    && (u.pos - p).len2() <= self.rules.jungle.assumptions.shrine_sight.powi(2)
+                    && rift().sight(p, u.pos)
+            })
+        {
+            return true;
+        }
+        self.vision.any(Bounds::disc(u.pos, 0.), |id| {
+            let Some(v) = self.s.units.get(id) else {
+                return false;
+            };
+            v.team == team
+                && v.alive()
+                && v.sight > 0.
+                && !(v.kind == Kind::Ward
+                    && v.stealth_at.is_some()
+                    && self.control_vision(team.opp(), v.pos))
+                && (v.pos - u.pos).len2() <= v.sight * v.sight
+                && (self.s.battle.is_none() || {
+                    let a = if v.kind.structure() {
+                        v.pos.towards(u.pos, v.radius)
+                    } else {
+                        v.pos
+                    };
+                    let b = if u.kind.structure() {
+                        u.pos.towards(v.pos, u.radius)
+                    } else {
+                        u.pos
+                    };
+                    rift().sight(a, b)
+                })
+        })
+    }
+    fn area_visible(&self, team: Team, u: &Unit, hidden: bool) -> bool {
+        self.s.zones.iter().any(|z| {
+            if z.until <= self.tick()
+                || z.team(&self.s.units) != Some(team)
+                || (z.center - u.pos).len2() > z.radius * z.radius
+            {
+                return false;
+            }
+            // Both requirements belong to this same source.
+            let (detection, occlusion) = match z.kind {
+                ZoneKind::Field(d, o) => (d, o),
+                _ => (Detection::Standard, Occlusion::RadiusOnly),
+            };
+            detection.allows(hidden)
+                && (occlusion == Occlusion::RadiusOnly
+                    || self.s.battle.is_none()
+                    || rift().sight(z.center, u.pos))
+        })
+    }
+
+    fn unit_reveal_until(&self, team: Team, u: &Unit, hidden: bool) -> u32 {
+        let mut until = if hidden {
+            0
+        } else {
+            u.revealed_until[team.side()]
+        };
+        if let Some(s) = self.s.sight_sources.get(&u.serial)
+            && s.life == u.life
+            && self
+                .s
+                .units
+                .get(s.id)
+                .is_some_and(|v| v.serial == u.serial && v.life == u.life)
+        {
+            until = until.max(s.true_until[team.side()]);
+            for m in self.s.effects.marks_on(s.id) {
+                if m.target != s.id || m.life != s.life || m.until <= self.tick() {
+                    continue;
+                }
+                let (key, life) = match m.kind {
+                    spellbook::MarkKind::Attached {
+                        key, caster_life, ..
+                    }
+                    | spellbook::MarkKind::Revealing {
+                        key, caster_life, ..
+                    } => (key, caster_life),
+                    _ => continue,
+                };
+                let Some(caster) = self.s.units.get(m.owner) else {
+                    continue;
+                };
+                if caster.team != team || caster.life != life {
+                    continue;
+                }
+                let detection = self
+                    .rules
+                    .spell(key.champion, key.slot)
+                    .and_then(|d| d.index.as_ref()?.mark_sight);
+                if detection.is_some_and(|d| d.allows(hidden)) {
+                    until = until.max(m.until);
+                }
+            }
+        }
+        if until <= self.tick()
+            && !self.s.magic.links.is_empty()
+            && self.s.magic.links.iter().any(|link| {
+                let inv = link.spell;
+                inv.team == team
+                    && link.until > self.tick()
+                    && link.life == u.life
+                    && self
+                        .s
+                        .units
+                        .get(link.victim)
+                        .is_some_and(|v| v.serial == u.serial)
+                    && self
+                        .s
+                        .units
+                        .get(link.owner)
+                        .is_some_and(|v| v.alive() && v.life == inv.owner_life)
+                    && inv
+                        .read(&self.rules)
+                        .listeners(None, &[Trigger::WhileTethered])
+                        .any(|r| r.unit_detection().is_some_and(|d| d.allows(hidden)))
+            })
+        {
+            until = self.tick() + 1;
+        }
+        if until <= self.tick() && self.follow_sight(team, u, hidden) {
+            until = self.tick() + 1;
+        }
+        until
+    }
+
+    #[cfg(test)]
+    pub(crate) fn dash_reveals(&self, team: Team, v: &Unit) -> bool {
+        self.follow_sight(team, v, v.stealth_at.is_some_and(|t| t <= self.tick()))
+    }
+
+    fn follow_sight(&self, team: Team, v: &Unit, hidden: bool) -> bool {
+        v.tracked
+            && v.alive()
+            && self.s.heroes.iter().any(|hero| {
+                let Some(d) = &hero.runtime.dash else {
+                    return false;
+                };
+                if d.source.team != team
+                    || d.follow_life != Some(v.life)
+                    || !d
+                        .target
+                        .and_then(|id| self.s.units.get(id))
+                        .is_some_and(|target| target.serial == v.serial)
+                    || !self.s.units.get(d.source.owner).is_some_and(|a| {
+                        a.alive() && a.life == d.source.owner_life && hero.id == d.source.owner
+                    })
+                {
+                    return false;
+                }
+                d.source
+                    .producer
+                    .and_then(|id| {
+                        d.source
+                            .read(&self.rules)
+                            .index
+                            .as_ref()?
+                            .rules
+                            .get(usize::from(id))?
+                            .sight
+                    })
+                    .is_some_and(|det| det.allows(hidden))
+            })
+    }
     pub(crate) fn cast_pose(&self, team: Team, u: &Unit, h: &Hero) -> Option<CastPose> {
         if !u.alive() {
             return None;
@@ -272,11 +605,11 @@ impl World {
             blue: h.map_or(0, |h| active(h.buffs.blue)),
             baron: h.map_or(0, |h| active(h.buffs.baron)),
             elder: h.map_or(0, |h| active(h.buffs.elder)),
-            revealed: active(v.revealed_until[team.side()]).max(if self.dash_reveals(team, v) {
-                t + 1
-            } else {
-                0
-            }),
+            revealed: active(self.unit_reveal_until(
+                team,
+                v,
+                v.stealth_at.is_some_and(|start| start <= t),
+            )),
         }
     }
     pub(crate) fn visible_id(&self, team: Team, id: EntityId) -> Option<EntityId> {
@@ -331,10 +664,7 @@ impl World {
             .zones
             .iter()
             .filter_map(|z| {
-                let who = match z.kind {
-                    ZoneKind::Reveal(who) => who,
-                    ZoneKind::Sight => self.s.units.get(z.owner)?.team,
-                };
+                let who = z.team(&self.s.units)?;
                 (who == team && z.until > self.s.tick).then_some(AreaView {
                     team,
                     center: z.center,

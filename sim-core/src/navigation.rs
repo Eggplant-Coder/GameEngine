@@ -192,6 +192,8 @@ impl Rift {
         )
     }
     pub fn sight(&self, a: Point, b: Point) -> bool {
+        #[cfg(test)]
+        crate::sight::RAYS.with(|n| n.set(n.get() + 1));
         let a = self.local(a);
         let b = self.local(b);
         let d = b - a;

@@ -198,7 +198,7 @@ impl World {
                         .as_ref()
                         .filter(|r| self.has_exclusive_mark(i, b, &r.required_mark))
                         .map(|r| r.range),
-                    _ => None,
+                    _ => def.enemy_ramps().map(|p| p.range),
                 }
                 .unwrap_or_else(|| def.stat("range", rank));
                 if u.pos.distance(victim.pos) > range + victim.radius + u.radius {
@@ -253,12 +253,31 @@ impl World {
                 }
             }
         }
-        if champion == Champion::Darius
-            && slot == Slot::R
-            && let Some(z) = target
-        {
-            self.s.units[z].revealed_until[Team::of(i as u8).side()] =
-                t + def.effect(Trigger::OnCast).duration_at(rank);
+        if let Some(z) = target {
+            for rule in def.listeners(None, &[Trigger::OnCast]) {
+                if let Some(mode) = rule.unit_detection() {
+                    sight::grant(
+                        &mut self.s.sight_sources,
+                        z,
+                        &mut self.s.units[z],
+                        Team::of(i as u8),
+                        mode,
+                        t + rule.duration_at(rank),
+                    );
+                }
+            }
+            // The legacy execution reveal remains scoped to this cast until its
+            // detection category is verified. Do not infer it from Control.
+            if champion == Champion::Darius && slot == Slot::R {
+                sight::grant(
+                    &mut self.s.sight_sources,
+                    z,
+                    &mut self.s.units[z],
+                    Team::of(i as u8),
+                    Detection::TrueSight,
+                    t + def.effect(Trigger::OnCast).duration_at(rank),
+                );
+            }
         }
         let h = &mut self.s.heroes[i];
         let u = &mut self.s.units[id];
@@ -278,22 +297,16 @@ impl World {
         if champion == Champion::Darius && slot == Slot::R && recast {
             h.runtime.spend_recast();
         }
-        let mut haste = h
-            .items
-            .iter()
-            .filter_map(|n| self.rules.items.get(n)?.stats.get("haste"))
-            .sum::<f64>();
-        if h.buffs.blue > t {
-            haste += self.rules.jungle.blue_haste[h.level as usize - 1]
-        }
-        if let Some(b) = &self.s.battle {
-            haste += 5. * b.jungle.drakes[u.team.side()][4] as f64
-        }
-        if !recast {
-            h.start_cast_cooldown(slot, def, t, haste);
+        if !recast && def.cooldown_start == CooldownStartPolicy::Cast {
+            let haste = h.spell_haste(&self.rules, self.s.battle.as_ref(), u.team, t);
+            h.start_spell_cooldown(slot, def, rank, t, haste);
         }
         h.recall_until = 0;
-        if def.cast > 0. && u.swing.take().is_some() {
+        if def.cast > 0.
+            && h.armed_strike(&self.rules, t)
+                .is_none_or(|p| !p.uncancellable)
+            && u.swing.take().is_some()
+        {
             u.attacks_at = t;
         }
         self.s.cast_id = c.cast;
@@ -345,12 +358,8 @@ impl World {
                 h.e_next_ms = elapsed_ms(t) + millis(def.stat("recharge", rank))
             }
         }
-        if champion == Champion::Garen && slot == Slot::R {
-            self.s.units[target.unwrap()].revealed_until[Team::of(i as u8).side()] =
-                t + def.effect(Trigger::OnCast).duration_at(rank);
-            if h.spin.is_some() {
-                self.end_spin(i)
-            }
+        if champion == Champion::Garen && slot == Slot::R && h.spin.is_some() {
+            self.end_spin(i)
         }
         self.cancel_for(i, parameters::Action::Cast);
         if !self.rules.spell(champion, slot).unwrap().toggle {
@@ -466,10 +475,18 @@ impl World {
         let team = u.team;
         let pos = u.pos;
         let dir = (c.point - pos).unit();
+        let def = self
+            .rules
+            .spell(self.s.heroes[i].champion, c.slot)
+            .expect("validated skill");
+        if def.cooldown_start == CooldownStartPolicy::Release {
+            let h = &mut self.s.heroes[i];
+            let haste = h.spell_haste(&self.rules, self.s.battle.as_ref(), team, t);
+            h.start_spell_cooldown(c.slot, def, c.rank, t, haste);
+        }
         let hero = &self.s.heroes[i];
         let kind = hero.champion;
         let r = c.rank;
-        let def = self.rules.spell(kind, c.slot).expect("published kit");
         if def.toggle || def.area().is_some_and(|a| a.follows()) {
             let inv = self.invocation(i, c);
             self.start_follow_field(i, inv);

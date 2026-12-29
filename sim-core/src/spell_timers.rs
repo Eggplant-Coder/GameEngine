@@ -44,28 +44,102 @@ impl World {
 }
 
 impl Hero {
-    pub(crate) fn finish_empower_cooldown(&mut self, tick: u32) {
-        if let Some((slot, ticks)) = self.runtime.delayed_cooldown.take() {
-            self.restart_spell(slot, tick, ticks)
+    /// For a defense or a channel that ended without producing an attack.
+    /// The caller takes the owning state before completing its clock.
+    pub(crate) fn finish_effect_cooldown(
+        &mut self,
+        inv: crate::spellbook::Invocation,
+        tick: u32,
+        rules: &crate::Rules,
+        battle: Option<&crate::lanes::Battle>,
+    ) {
+        let def = inv.read(rules);
+        if def.cooldown_start == crate::CooldownStartPolicy::EffectEnd {
+            let haste = self.spell_haste(rules, battle, inv.team, tick);
+            self.start_spell_cooldown(inv.key.slot, def, inv.key.rank, tick, haste);
+        }
+    }
+    pub(crate) fn spell_haste(
+        &self,
+        rules: &crate::Rules,
+        battle: Option<&crate::lanes::Battle>,
+        team: crate::Team,
+        now: u32,
+    ) -> f64 {
+        let mut haste = self
+            .items
+            .iter()
+            .filter_map(|n| rules.items.get(n)?.stats.get("haste"))
+            .sum::<f64>();
+        if self.buffs.blue > now {
+            haste += rules.jungle.blue_haste[self.level as usize - 1];
+        }
+        if let Some(b) = battle {
+            haste += 5. * b.jungle.drakes[team.side()][4] as f64;
+        }
+        haste
+    }
+
+    fn cooldown_factor(&self, slot: Slot, now: u32) -> f64 {
+        self.runtime
+            .form
+            .filter(|form| form.until > now && form.reduced == Some(slot))
+            .map_or(1., |f| f.factor)
+    }
+
+    /// A new form shortens only an existing countdown, exactly once.
+    pub(crate) fn modify_remaining(&mut self, slot: Slot, now: u32, multiplier: f64) {
+        let remaining = cooldown::remaining(self.ready[slot.index()], now);
+        if remaining != 0 && self.runtime.delayed_cooldown.is_none_or(|(s, _)| s != slot) {
+            let ticks = (f64::from(remaining) * multiplier).ceil() as u32;
+            self.restart_spell(slot, now, ticks);
         }
     }
 
-    pub(crate) fn start_cast_cooldown(
+    /// The held attack owns its base duration. No provisional deadline
+    /// is exposed and no haste or form multiplier is sampled on arming.
+    pub(crate) fn arm_attack(
+        &mut self,
+        inv: crate::spellbook::Invocation,
+        until: u32,
+        def: &SpellDefinition,
+    ) {
+        self.runtime.empowered_used = 0;
+        self.runtime.empowered = Some((inv, until));
+        self.runtime.delayed_cooldown =
+            (def.cooldown_start == crate::CooldownStartPolicy::EffectEnd).then(|| {
+                (
+                    inv.key.slot,
+                    crate::millis(def.base_cooldown_seconds(inv.key.rank, self.permanent_stacks)),
+                )
+            });
+    }
+
+    pub(crate) fn finish_empower_cooldown(
+        &mut self,
+        tick: u32,
+        rules: &crate::Rules,
+        battle: Option<&crate::lanes::Battle>,
+        team: crate::Team,
+    ) {
+        if let Some((slot, base_ms)) = self.runtime.delayed_cooldown.take() {
+            let haste = self.spell_haste(rules, battle, team, tick);
+            let seconds = f64::from(base_ms) / 1000. * self.cooldown_factor(slot, tick);
+            self.restart_spell(slot, tick, cooldown::duration(seconds, haste))
+        }
+    }
+
+    pub(crate) fn start_spell_cooldown(
         &mut self,
         slot: Slot,
         def: &SpellDefinition,
+        rank: u8,
         now: u32,
         haste: f64,
     ) {
         let k = slot.index();
-        let rank = self.rank[k];
-        let mut ticks = def.cooldown_at(rank, haste, self.permanent_stacks);
-        if let Some(form) = self.runtime.form
-            && form.until > now
-            && form.reduced == Some(slot)
-        {
-            ticks = (f64::from(ticks) * form.factor).ceil() as u32;
-        }
+        let base = def.base_cooldown_seconds(rank, self.permanent_stacks);
+        let ticks = cooldown::duration(base * self.cooldown_factor(slot, now), haste);
         self.ready[k] = if let Some(ammo) = &def.ammo {
             let seconds = ammo.recharge[usize::from(rank - 1).min(ammo.recharge.len() - 1)];
             let interval = cooldown::recharge_ms(seconds, haste);

@@ -599,7 +599,7 @@
             "triggers": ["OnProjectileHit"],
             "target": "HitTarget",
             "timing": "Once",
-            "basic_effects": [{"Control":{"kind":"RevealDuringDash"}}]
+            "basic_effects": [{"Vision":{"detection":"Standard","lifetime":"SourceDash"}}]
           }
         ],
         "ammo": {"max":2,"recharge":[16,15,14,13,12],"static_cd":true}
@@ -1068,7 +1068,8 @@
         "cast": 0,
         "cost": [1],
         "cd": [7],
-        "stats": {"range_bonus":[50],"cd_starts_post_effect":[1]},
+        "cooldown_start": "OnEffectEnd",
+        "stats": {"range_bonus":[50]},
         "effects": [
           {
             "key": "passive_damage",
@@ -1241,7 +1242,7 @@
         "cast": 0,
         "cost": [0],
         "cd": [0],
-        "stats": {"level_steps":[1,7,13]},
+        "stats": {},
         "effects": [
           {
             "key": "life_steal",
@@ -1258,7 +1259,8 @@
         "cast": 0,
         "cost": [20],
         "cd": [7.5,6.5,5.5,4.5,3.5],
-        "stats": {"range_bonus":[50],"windup":[0.167],"cd_starts_post_effect":[1]},
+        "cooldown_start": "OnEffectEnd",
+        "stats": {},
         "effects": [
           {
             "key": "empower_attack",
@@ -1361,7 +1363,7 @@
         "cast": 0.25,
         "cost": [60,70,80,90,100],
         "cd": [12],
-        "stats": {"range":[650],"sight":[200]},
+        "stats": {"range":[650]},
         "effects": [
           {
             "key": "field",
@@ -1432,7 +1434,7 @@
         "cast": 0.2,
         "cost": [100],
         "cd": [120,100,80],
-        "stats": {"range_bonus":[50]},
+        "stats": {},
         "effects": [
           {
             "key": "aura",
@@ -1486,7 +1488,7 @@
           }
         ],
         "duration_ms": 15000,
-        "cooldown_modifier": {"spell":"Siphoning Strike","multiplier":0.5,"apply_to_running":false}
+        "cooldown_modifier": {"spell":"Siphoning Strike","multiplier":0.5,"apply_to_running":true}
       }
     ]
   },
@@ -1652,7 +1654,8 @@
         "cast": 0,
         "cost": [25],
         "cd": [7,6.5,6,5.5,5],
-        "stats": {"cd_starts_post_effect":[1]},
+        "cooldown_start": "OnEffectEnd",
+        "stats": {},
         "effects": [
           {
             "key": "empower_attack",
@@ -1873,7 +1876,8 @@
         "cast": 0,
         "cost": [30],
         "cd": [5],
-        "stats": {"radius":[250],"range_bonus":[50],"cd_starts_post_effect":[1]},
+        "cooldown_start": "OnEffectEnd",
+        "stats": {"radius":[250],"range_bonus":[50]},
         "effects": [
           {
             "key": "damage_reduction",
@@ -2436,7 +2440,8 @@
         "cost": [30],
         "cd": [8,7,6,5,4],
         "target_type": "Self",
-        "stats": {"cd_starts_post_effect":[1]},
+        "cooldown_start": "OnEffectEnd",
+        "stats": {},
         "effects": [
           {
             "key": "spike_attacks",
@@ -2706,7 +2711,8 @@
         "cost": [30],
         "cd": [7,6.5,6,5.5,5],
         "target_type": "Self",
-        "stats": {"cd_starts_post_effect":[1]},
+        "cooldown_start": "OnEffectEnd",
+        "stats": {},
         "effects": [
           {
             "key": "three_attacks",
@@ -2907,7 +2913,7 @@
             "timing": "Duration",
             "duration_ms": 3000,
             "stacking": {"scope":"SourceTarget","max":1,"on_reapply":"Refresh"},
-            "basic_effects": [{"Mark":{"name":"Challenged","mode":"Exclusive"}},{"Control":{"kind":"Reveal"}}]
+            "basic_effects": [{"Mark":{"name":"Challenged","mode":"Exclusive"}},{"Vision":{"detection":"Standard"}}]
           },
           {
             "key": "extend_existing_buffs",
@@ -3200,7 +3206,8 @@
         "cost": [30],
         "cd": [7,6,5,4,3],
         "target_type": "Self",
-        "stats": {"cd_starts_post_effect":[1]},
+        "cooldown_start": "OnEffectEnd",
+        "stats": {},
         "effects": [
           {
             "key": "empower_attack_or_leap",
@@ -3247,7 +3254,8 @@
         "cost": [50,60,70,80,90],
         "cd": [17,15,13,11,9],
         "target_type": "Self",
-        "stats": {"radius":[375],"cd_starts_post_effect":[1]},
+        "cooldown_start": "OnEffectEnd",
+        "stats": {"radius":[375]},
         "effects": [
           {
             "key": "evasion",

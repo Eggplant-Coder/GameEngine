@@ -8,7 +8,7 @@ pub(crate) struct Rejuvenation {
 }
 
 use crate::{
-    definitions::{AreaLifetime, Recipient},
+    definitions::AreaLifetime,
     spellbook::{Area, Invocation},
     *,
 };
@@ -42,10 +42,10 @@ impl Form {
             cast: inv.cast,
             ..Default::default()
         };
-        for d in def
-            .listeners(None, &[Trigger::OnRelease])
-            .filter(|d| d.inherit_duration && d.target == Recipient::Owner)
-        {
+        if let Some(crate::composition::Plan::TimedForm { form: id, reduced }) = def.composition() {
+            let d = &def.effects[usize::from(*id)];
+            form.reduced = reduced.map(|i| Slot::ALL[usize::from(i)]);
+            form.factor = def.cooldown_modifier.as_ref().unwrap().multiplier;
             for op in &d.basic_effects {
                 if let BasicEffect::ModifyStat { stat, values, .. } = op {
                     let n = values[usize::from(inv.key.rank - 1).min(values.len() - 1)];
@@ -94,14 +94,14 @@ impl World {
             #[cfg(test)]
             self.dispatch.entries.push(trigger);
         } else {
-            let mut form = Form::at_release(inv, def, until);
-            if let Some(c) = &def.cooldown_modifier {
-                form.reduced = Slot::ALL.into_iter().find(|s| {
-                    self.rules
-                        .spell(inv.key.champion, *s)
-                        .is_some_and(|a| a.name == c.spell)
-                });
-                form.factor = c.multiplier;
+            let form = Form::at_release(inv, def, until);
+            if let Some(slot) = form.reduced
+                && def
+                    .cooldown_modifier
+                    .as_ref()
+                    .is_some_and(|m| m.apply_to_running)
+            {
+                self.s.heroes[i].modify_remaining(slot, t, form.factor);
             }
             self.s.heroes[i].runtime.form = Some(form);
             self.refresh_stats(i);
@@ -210,6 +210,7 @@ impl World {
                     || !self.s.units[h.id].alive()
             }) {
                 h.runtime.form = None;
+                self.s.units[h.id].radius = self.rules.champions[h.champion as usize].radius;
                 self.refresh_stats(i);
             }
         }

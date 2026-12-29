@@ -79,10 +79,10 @@ fn new_formats_bind_rules_not_build_or_adapter() {
 }
 
 #[test]
-fn ls12_checks_format_rules_and_integrity() {
+fn ls13_checks_format_rules_and_integrity() {
     let w = World::new(Route::new(1, 1), Config::rift(1)).unwrap();
     let good = w.snapshot().unwrap();
-    assert_eq!(&good[..4], b"LS12");
+    assert_eq!(&good[..4], b"LS13");
     assert_eq!(&good[4..8], version::R.to_le_bytes());
     let mut previous = good.clone();
     previous[..4].copy_from_slice(b"LS11");

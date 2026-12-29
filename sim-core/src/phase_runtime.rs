@@ -279,6 +279,9 @@ impl World {
         let inv = p.inv;
         let d = inv.read(&self.rules);
         let t = self.tick();
+        if !complete {
+            self.s.heroes[i].finish_effect_cooldown(inv, t, &self.rules, self.s.battle.as_ref());
+        }
         if let Some(rule) = d.listeners(None, &[Trigger::WhileChanneling]).next() {
             self.s.effects.apply(
                 inv.owner,

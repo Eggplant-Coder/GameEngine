@@ -120,6 +120,13 @@ pub(crate) struct Unit {
     pub life: u32,
 }
 impl Unit {
+    pub(crate) fn locked_strike(&self, heroes: &[Hero], rules: &Rules, t: u32) -> bool {
+        self.swing.is_some()
+            && self
+                .seat
+                .and_then(|s| heroes[usize::from(s)].armed_strike(rules, t))
+                .is_some_and(|p| p.uncancellable)
+    }
     pub fn interrupt_basic(&mut self) {
         if self.swing.is_some_and(|s| s.garen_q_rank.is_none()) {
             self.swing = None;
@@ -325,6 +332,17 @@ pub(crate) struct Hero {
     pub buffs: crate::trinkets::Buffs,
 }
 impl Hero {
+    pub(crate) fn armed_strike<'a>(
+        &self,
+        rules: &'a Rules,
+        t: u32,
+    ) -> Option<&'a composition::Strike> {
+        let (inv, until) = self.runtime.empowered.as_ref()?;
+        if t >= *until {
+            return None;
+        }
+        inv.read(rules).strike()
+    }
     pub fn spawn(
         pool: &mut Pool<Unit>,
         rules: &Rules,
@@ -378,7 +396,10 @@ impl Hero {
             ap: 0.,
             bonus_hp: 0.,
             on_hit: 0.,
-            lifesteal: 0.,
+            lifesteal: rules
+                .try_passive(champion)
+                .and_then(|p| p.passive_lifesteal(1))
+                .unwrap_or(0.),
             omnivamp: 0.,
             item_as: 0.,
             mana_regen: 0.,
@@ -457,6 +478,7 @@ pub(crate) struct Shot {
 pub(crate) enum ZoneKind {
     Sight,
     Reveal(Team),
+    Field(Detection, Occlusion),
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub(crate) struct Zone {
@@ -505,6 +527,8 @@ pub(crate) struct State {
     pub first_blood: bool,
     pub winner: Option<Team>,
     pub paused: bool,
+    // LS13 appends sparse, subject-scoped vision to the LS12 state.
+    pub sight_sources: crate::sight::Sources,
 }
 impl State {
     pub fn fixture(cfg: Config, rules: &Rules) -> Self {
@@ -543,6 +567,7 @@ impl State {
             first_blood: false,
             winner: None,
             paused: false,
+            sight_sources: Default::default(),
         }
     }
 }

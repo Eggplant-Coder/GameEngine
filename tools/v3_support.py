@@ -293,6 +293,11 @@ def main():
             print(describe(key, row))
             if row.get('binding_error'):
                 print('  ', row['binding_error'])
+            if route := row.get('execution'):
+                print('  ', route['entry'], '->', route['target'], '->',
+                      ' + '.join(route['operations']), f"({route['time']})")
+                if row.get('legacy_binding_error'):
+                    print('   舊契約', row['legacy_binding_error'])
             if row['review_note']:
                 print('  ', row['review_note'])
             if not row['reviewed']:

@@ -342,6 +342,8 @@ fn valid_binding(id: u16, e: &EffectDefinition) -> bool {
                 Vision {
                     radius: Some(radius),
                     lifetime: None,
+                    detection: Detection::Standard,
+                    occlusion: None,
                 },
             ],
         ) => {

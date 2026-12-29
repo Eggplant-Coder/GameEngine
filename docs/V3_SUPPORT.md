@@ -12,7 +12,7 @@
 | 群組 | 項目 | 規則 | 正式驗證 | 有單局正例 | 有拒絕案例 | 已發行 | 證據齊 |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | 正式技能 | 50 | 142 | 50 | 50 | 0 | 50 | 50 |
-| 候選技能 | 60 | 208 | 4 | 51 | 1 | 0 | 0 |
+| 候選技能 | 60 | 208 | 9 | 53 | 1 | 0 | 0 |
 | 具效果的裝備與夥伴規則組 | 36 | 60 | 36 | 36 | 0 | 36 | 36 |
 
 ## 待補單局證據的能力
@@ -56,13 +56,13 @@
 | 診斷 | 欄位數 | 如何解讀 |
 |---|---:|---|
 | `incomplete` | 8 | 原圖標記參數或時序未齊，施法入口會拒絕。先查資料缺口。 |
-| `plan` | 20 | validate_plan 未通過。檢查位移、發射、強化或重施參數的支援組合。 |
-| `selector` | 28 | valid_selector 未通過。檢查多事件、條件、目標查詢的組合。 |
-| `header` | 1 | 事件選擇通過，valid_header 未通過。核對持續時間、週期與疊層。 |
-| `contract` | 15 | 其他正式驗證未通過。逐欄列出人工核對的路由或效果綁定差異，不假定只有單一原因。 |
+| `plan` | 18 | validate_plan 未通過。檢查位移、發射、強化或重施參數的支援組合。 |
+| `selector` | 27 | valid_selector 未通過。檢查多事件、條件、目標查詢的組合。 |
+| `header` | 0 | 事件選擇通過，valid_header 未通過。核對持續時間、週期與疊層。 |
+| `contract` | 13 | 其他正式驗證未通過。逐欄列出人工核對的路由或效果綁定差異，不假定只有單一原因。 |
 
-已通過單欄正式驗證的候選項目為 veigar.P、veigar.Q、veigar.E、amumu.Q。
-另有 47 欄具備局部單局正例，但仍未通過正式驗證。可從[正式路由與綁定](../sim-core/src/spell_contracts.rs)、[動作驗證](../sim-core/src/actions.rs)、[事件輸入](../sim-core/src/bindings.rs)及[原圖完整性](../sim-core/src/graph.rs)追查。
+已通過單欄正式驗證的候選項目為 veigar.P、veigar.Q、veigar.E、amumu.Q、nasus.P、nasus.Q、nasus.W、nasus.E、nasus.R。
+另有 44 欄具備局部單局正例，但仍未通過正式驗證。可從[正式路由與綁定](../sim-core/src/spell_contracts.rs)、[動作驗證](../sim-core/src/actions.rs)、[事件輸入](../sim-core/src/bindings.rs)及[原圖完整性](../sim-core/src/graph.rs)追查。
 
 離線報告與命令列會顯示 Rust 正式驗證的第一個拒絕原因（binding_error）。修正這一項後，仍須重驗其他條件及操作。
 
@@ -85,7 +85,7 @@
 | malphite.E | contract | 3/3 | Circle 的正式入口要求 Ground 與中心暈眩分支，這招是自身圓形傷害及降攻速。 |
 | malphite.R | plan | 3/3 | 有速度和距離的單次位移與現有可重施位移的條件不同。 |
 | amumu.P | selector (bonus_true_damage, curse, curse_from_ultimate, refresh_curse) | 3/4 | 需區分先上印記、傷害後上印記與刷新印記的時序。 · `refresh_curse` |
-| amumu.Q | 通過 | 4/5 | `reveal` |
+| amumu.Q | 通過 | 5/5 | — |
 | amumu.W | contract | 2/2 | 引擎預設第一跳為一個間隔。以候選欄位原樣驗證開關、付款和傷害，正式名錄仍未啟用。 |
 | amumu.E | contract | 2/4 | 自身範圍傷害與普攻受擊減傷、退冷卻在同一欄，未符合正式 Circle 綁定。 · `search` · `damage` |
 | amumu.R | contract | 3/3 | 自身圓形查詢附帶擊落與暈眩，未符合正式 Circle 的 Ground 入口。 · `damage` (Control) |
@@ -99,19 +99,19 @@
 | kassadin.W | plan、selector (empowered_damage, mana_restore, passive_damage) | 3/4 | 強化普攻帶有額外使用限制，尚須處理被動與強化的互斥。 · `passive_damage` 需分開驗證普通附傷和強化時排除被動。 |
 | kassadin.E | selector (nearby_cast_refund) | 4/4 | 附近施法的條件尚未納入正式選擇器，局部測試已驗證範圍與退冷卻。 |
 | kassadin.R | contract | 3/3 | Blink 入口要求抵達後發射追蹤彈，這招是疊層耗魔與落點傷害。 |
-| nasus.P | contract | 1/1 | check_custom 未登錄按等級增加吸血的被動組合。 |
-| nasus.Q | plan、selector (kill_stacks) | 3/3 | 需支援強化普攻擊殺後依目標群組累加的條件。 |
-| nasus.W | contract | 1/1 | 單體緩速與攻速降低隨時間增加，此 Custom 指定技不在正式路由。 |
-| nasus.E | plan | 4/5 | 初始傷害與五次週期傷害分開驗證。正式路由仍限制區域延遲建立。 · `vision` |
-| nasus.R | header (empower) | 3/3 | 引擎預設第一跳為一個間隔。實測 30 跳，最後一跳使用同次釋放的範圍。整套角色仍需正式執行契約。 |
+| nasus.P | 通過 | 1/1 | — |
+| nasus.Q | 通過 | 3/3 | — |
+| nasus.W | 通過 | 1/1 | — |
+| nasus.E | 通過 | 5/5 | — |
+| nasus.R | 通過 | 3/3 | — |
 | blitzcrank.P | selector (mana_barrier) | 1/1 | 需要一併處理傷害跨越生命門檻與冷卻就緒。 |
 | blitzcrank.Q | selector (pull_reveal) | 4/5 | `launch` 需驗證末端矩形與大目標邊界。 · `damage` · `pull_reveal` (Control) |
 | blitzcrank.W | contract | 3/3 | 攻速實例自然到期才觸發自我緩速，提前解除或死亡不補發。正式技能契約仍未登錄。 |
-| blitzcrank.E | plan、selector (knockup) | 2/3 | 擊飛免疫與強化消耗條件必須同時通過。 · `bonus_damage` |
+| blitzcrank.E | plan、selector (knockup) | 2/3 | 擊飛被免疫時保留強化，成功擊飛後才開始冷卻。正式綁定仍需支援條件式消耗。 · `bonus_damage` |
 | blitzcrank.R | selector (destroy_shields, lightning, lightning_stack) | 4/6 | `lightning_stack` · `lightning` 缺少被動落雷疊層、延時與消耗的完整案例。 |
 | gragas.P | selector (happy_hour_heal) | 1/1 | 需處理技能啟動並且被動冷卻已結束的條件。 |
 | gragas.Q | incomplete | 5/6 | `vision` 落地視野半徑未提供，測試移除此項。 |
-| gragas.W | plan | 2/3 | 引導完成後產生的強化普攻帶有額外使用限制。 · `bonus_damage` |
+| gragas.W | plan | 2/3 | 引導完成後的強化在消耗或到期才開始冷卻。暫定引導中斷時開始冷卻，尚待實測。 · `bonus_damage` |
 | gragas.E | incomplete、plan | 4/4 | `collision_damage` 缺少擊退參數，碰撞傷害與退款的測試移除位移操作。 |
 | gragas.R | incomplete | 2/3 | `explosion` 缺少擊退速度，固定飛行時間測試只驗傷害路徑。 · `vision` 爆炸視野半徑未提供。 |
 | tristana.P | contract | 1/1 | check_custom 未登錄同時修改普攻與兩個技能射程的被動組合。 |
@@ -122,7 +122,7 @@
 | chogath.P | selector (kill_sustain) | 1/1 | `kill_sustain` 已有小兵擊殺、依等級回魔與回血。其餘目標排除及溢補仍需逐項驗證。 |
 | chogath.Q | selector (slow) | 0/5 | `impact` · `telegraph_vision` · `damage` · `knockup` · `slow` 需驗證擊飛免疫、淨化與落地緩速的區別。 |
 | chogath.W | selector (silence) | 0/3 | `cone` · `damage` · `silence` 缺少英雄與河蟹以外目標不受沉默的案例。 |
-| chogath.E | plan、selector (damage, monster_damage) | 0/5 | `spike_attacks` · `launch_spikes` 需驗證穿透彈與體型門檻，最後兩段容差重疊。 · `damage` · `monster_damage` · `slow` |
+| chogath.E | plan、selector (damage, monster_damage) | 1/5 | 已測三擊、到期與排除建築的冷卻，未驗證棘刺發射與穿透。 · `launch_spikes` 需驗證穿透彈與體型門檻，最後兩段容差重疊。 · `damage` · `monster_damage` · `slow` |
 | chogath.R | selector (feast_stacks, non_champion_damage) | 0/4 | lethal_indicator 只讀可見英雄生命與傷害公式，確認提示不改寫護盾或世界。正式吞噬結算與堆疊仍需另驗。 · `champion_damage` · `non_champion_damage` · `feast_stacks` 需驗證有限來源共用六層及永久成長。 · `feast_stats` |
 | xinzhao.P | selector (determination_damage, determination_from_w, determination_heal, determination_stacks) | 0/4 | `determination_stacks` 傷害與治療獨立計數，需驗證攻擊與命中的不同消耗時點。 · `determination_from_w` · `determination_damage` · `determination_heal` |
 | xinzhao.Q | plan、selector (third_hit_knockup) | 3/4 | `attack_damage` |
@@ -131,7 +131,7 @@
 | xinzhao.R | incomplete、selector (basic_attack_challenge, charge_challenge, displace) | 3/6 | `charge_challenge` 已測主要目標與丟失。主要目標為小兵時的最遠英雄分支仍須單獨驗收。 · `search` · `damage` · `displace` 擊退速度曲線未提供，原始動作被標記為不完整。 · `guard` 已驗證直接、間接來源與界線。跨多跳持續傷害仍待驗。 |
 | jax.P | selector (angling, attack_speed_stacks) | 0/3 | `attack_speed_stacks` · `attack_speed` · `angling` 漁獲分布未提供，只有平均間隔。 |
 | jax.Q | incomplete、plan、selector (attack_order, damage) | 1/3 | 僅測抵達後的攻擊意圖。原始跳躍因速度未提供仍在付款前拒絕，沒有補造軌跡。 · `leap` 缺少跳躍速度與落地命中距離。 · `damage` |
-| jax.W | plan | 0/2 | `empower_attack_or_leap` 缺少普攻與跳躍同時符合時只消耗一次的案例。 · `bonus_damage` |
+| jax.W | plan | 1/2 | `empower_attack_or_leap` 缺少普攻與跳躍同時符合時只消耗一次的案例。 · `bonus_damage` |
 | jax.E | selector (dodge_stacks) | 6/6 | — |
 | jax.R | selector (attack_counter, empowered_windup, on_hit_damage, resistances) | 0/6 | `attack_counter` · `empowered_windup` · `on_hit_damage` · `search` · `active_damage` · `resistances` 需按實際命中英雄數量驗證雙防、觸發閾值與狀態還原。 |
 
@@ -245,7 +245,7 @@
 | `CampReward` | EffectSystem | 0 | 0 | 1 | 1 | 1 | 1 |
 | `CompanionProgress` | EffectSystem | 0 | 0 | 1 | 1 | 1 | 1 |
 | `CompanionStrike` | EffectSystem | 0 | 0 | 1 | 1 | 1 | 1 |
-| `Control` | EffectSystem | 22 | 25 | 3 | 37 | 25 | 25 |
+| `Control` | EffectSystem | 18 | 23 | 3 | 33 | 21 | 21 |
 | `CooldownRefund` | SpellSystem | 6 | 6 | 0 | 11 | 6 | 6 |
 | `CopyEffect` | EffectSystem | 0 | 1 | 0 | 1 | 0 | 0 |
 | `CreateArea` | AreaSystem | 2 | 6 | 0 | 8 | 2 | 2 |
@@ -253,7 +253,7 @@
 | `Dash` | MovementSystem | 2 | 6 | 0 | 7 | 2 | 2 |
 | `Displace` | MovementSystem | 0 | 5 | 0 | 2 | 0 | 0 |
 | `Dodge` | DamageSystem | 0 | 1 | 0 | 1 | 0 | 0 |
-| `EmpowerAttack` | SpellSystem | 3 | 8 | 0 | 9 | 3 | 3 |
+| `EmpowerAttack` | SpellSystem | 3 | 8 | 0 | 11 | 3 | 3 |
 | `EndArea` | AreaSystem | 1 | 1 | 0 | 2 | 1 | 1 |
 | `EndEffect` | EffectSystem | 0 | 1 | 0 | 1 | 0 | 0 |
 | `ExtendDuration` | EffectSystem, SpellSystem | 3 | 1 | 0 | 4 | 3 | 3 |
@@ -277,7 +277,7 @@
 | `Shield` | EffectSystem | 4 | 3 | 5 | 12 | 9 | 9 |
 | `SmiteUpgrade` | EffectSystem | 0 | 0 | 1 | 1 | 1 | 1 |
 | `UpdateCounter` | EffectSystem, ItemSystem | 4 | 16 | 5 | 16 | 9 | 9 |
-| `Vision` | VisionSystem | 7 | 6 | 1 | 8 | 8 | 8 |
+| `Vision` | VisionSystem | 11 | 8 | 1 | 15 | 12 | 12 |
 
 ### Condition（43）
 
@@ -387,12 +387,12 @@
 | `OnProc` | SpellSystem | 0 | 0 | 2 | 2 | 2 | 2 |
 | `OnProjectileArrival` | ProjectileSystem | 2 | 1 | 0 | 3 | 2 | 2 |
 | `OnProjectileEnd` | ProjectileSystem | 0 | 1 | 0 | 1 | 0 | 0 |
-| `OnProjectileHit` | ProjectileSystem | 14 | 22 | 0 | 27 | 14 | 14 |
+| `OnProjectileHit` | ProjectileSystem | 14 | 22 | 0 | 28 | 14 | 14 |
 | `OnPull` | MovementSystem | 1 | 0 | 0 | 1 | 1 | 1 |
 | `OnPurchase` | ItemSystem | 0 | 0 | 4 | 4 | 4 | 4 |
 | `OnRecast` | SpellSystem | 2 | 2 | 0 | 4 | 2 | 2 |
 | `OnRegenPulse` | EffectSystem | 1 | 0 | 3 | 4 | 4 | 4 |
-| `OnRelease` | SpellSystem | 40 | 50 | 0 | 75 | 40 | 40 |
+| `OnRelease` | SpellSystem | 40 | 50 | 0 | 78 | 40 | 40 |
 | `OnReturnHit` | ProjectileSystem | 1 | 1 | 0 | 1 | 1 | 1 |
 | `OnShieldPass` | ProjectileSystem | 1 | 0 | 0 | 1 | 1 | 1 |
 | `OnSiphon` | EffectSystem | 1 | 0 | 0 | 1 | 1 | 1 |

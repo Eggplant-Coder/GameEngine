@@ -69,6 +69,10 @@ impl Timeline {
 
 impl World {
     pub fn begin_recording(&mut self) -> Result<(), Reject> {
+        #[cfg(test)]
+        if !self.rules.candidates.is_empty() {
+            return Err(Reject::InvalidConfig);
+        }
         if self.tick() != 0
             || self.replay_log.is_some()
             || self.s.last_seq.iter().any(Option::is_some)
@@ -109,6 +113,9 @@ impl World {
                            e.marks.iter().collect::<Vec<_>>(),e.periodic,e.ended,e.potions]
             }),
         );
+        if !s.sight_sources.is_empty() {
+            append(&mut h, &("sight_sources", &s.sight_sources));
+        }
         Ok(h.finalize().into())
     }
 }

@@ -3,7 +3,7 @@
 // Keep the header at 48 bytes. Starting at LDB10 the version lives in the
 // existing u32 after the magic, without a second single-digit version.
 pub(crate) const PACK_MAGIC: &[u8; 4] = b"LDB\0";
-pub(crate) const PACK_VERSION: u32 = 15;
+pub(crate) const PACK_VERSION: u32 = 17;
 
 use crate::definitions::{self, EffectDefinition, Trigger};
 #[derive(Debug, Serialize, Deserialize)]
@@ -187,6 +187,8 @@ impl Catalog {
             && self.kits.iter().all(|k| {
                 k.source.verified()
                     && crate::roster::Champion::from_key(&k.key).is_some()
+                    && k.validate_attack_delivery(&self.champions).is_ok()
+                    && (0..k.spells.len()).all(|slot| k.cooldown_target(slot).is_ok())
                     && k.spells.iter().enumerate().all(|(i, s)| s.valid(&k.key, i))
                     && k.spells.iter().all(|s| {
                         s.effects
@@ -477,6 +479,8 @@ pub struct TargetFilter {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SpellDefinition {
+    #[serde(default)]
+    pub cooldown_start: crate::phases::CooldownStartPolicy,
     pub channel: Option<crate::phases::Channel>,
     pub windup_multiplier: Option<f64>,
     pub ramp: Option<crate::policies::Ramp>,
@@ -562,11 +566,21 @@ impl SpellDefinition {
 
     pub(crate) fn validate(&self, champ: &str, slot: usize) -> Result<(), String> {
         let name = ["P", "Q", "W", "E", "R"].get(slot).ok_or("invalid slot")?;
-        self.validate_slot(champ, slot)
+        self.validate_slot(champ, slot, crate::graph::EventIndex::compile_spell)
             .map_err(|e| format!("{champ}.{name}: {e}"))
     }
 
-    fn validate_slot(&self, champ: &str, slot: usize) -> Result<(), String> {
+    #[cfg(test)]
+    pub(crate) fn validate_legacy(&self, champ: &str, slot: usize) -> Result<(), String> {
+        self.validate_slot(champ, slot, crate::graph::EventIndex::compile_graph)
+    }
+
+    fn validate_slot(
+        &self,
+        champ: &str,
+        slot: usize,
+        compile: fn(&Self) -> Result<crate::graph::EventIndex, String>,
+    ) -> Result<(), String> {
         let max = match slot {
             0 => 18,
             4 => 3,
@@ -596,7 +610,7 @@ impl SpellDefinition {
         }) {
             return Err("ammo: invalid charges or recharge schedule".into());
         }
-        let ir = crate::graph::EventIndex::compile_spell(self)?;
+        let ir = compile(self)?;
         if ir.incomplete {
             for (i, e) in self.effects.iter().enumerate() {
                 for (j, op) in e.basic_effects.iter().enumerate() {
@@ -610,8 +624,8 @@ impl SpellDefinition {
             }
             return Err("incomplete event graph".into());
         }
-        self.validate_plan()?;
-        crate::bindings::check_handlers(self)?;
+        self.validate_plan(ir.plan.as_deref())?;
+        crate::bindings::check_handlers(self, ir.plan.as_deref())?;
         if !(self.cost.iter().chain(&self.cd).all(|v| *v >= 0.)
             && self.cast.is_finite()
             && self.cast >= 0.
@@ -622,7 +636,7 @@ impl SpellDefinition {
         {
             return Err("invalid name, cast, cost or cd".into());
         }
-        crate::spell_contracts::validate_spell(self, champ, slot, max)
+        crate::spell_contracts::validate_spell(self, champ, slot, max, ir.plan.as_deref())
     }
 }
 

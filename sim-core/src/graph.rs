@@ -10,10 +10,14 @@ pub struct Rule {
     pub target_ref: Option<RuleId>,
     pub base_hit: Option<RuleId>,
     pub ramp_from: Option<RuleId>,
+    /// Attached to the actual Dash or Mark host, never a global key.
+    pub sight: Option<Detection>,
 }
 
 #[derive(Clone, Debug)]
 pub(crate) struct EventIndex {
+    pub mark_sight: Option<Detection>,
+    pub plan: Option<Box<crate::composition::Plan>>,
     pub by_event: [u32; Trigger::COUNT],
     pub actions: u32,
     pub incomplete: bool,
@@ -118,6 +122,12 @@ impl EventIndex {
     }
 
     pub fn compile_spell(spell: &crate::catalog::Ability) -> Result<Self, String> {
+        let mut ir = Self::compile_graph(spell)?;
+        ir.plan = crate::composition::Plan::compile(spell, &ir)?;
+        Ok(ir)
+    }
+
+    pub(crate) fn compile_graph(spell: &crate::catalog::Ability) -> Result<Self, String> {
         spell.validate_phases()?;
         let mut ir = Self::compile_edges(
             &spell.effects,
@@ -228,6 +238,8 @@ impl EventIndex {
             return Err("effects: more than 31 local rules".into());
         }
         let mut index = Self {
+            mark_sight: None,
+            plan: None,
             by_event: [0; Trigger::COUNT],
             actions: 0,
             incomplete: false,
@@ -389,10 +401,24 @@ impl EventIndex {
                 target_ref,
                 base_hit,
                 ramp_from: None,
+                sight: None,
             };
             index.by_source[from.map_or(0, |id| id as usize + 1)] |= bit;
             for t in d.events() {
                 index.by_event[t as usize] |= bit;
+            }
+        }
+        crate::bindings::bind_vision(defs, &mut index.rules)?;
+        // Attached marks carry a spell key, so the slot must identify one
+        // projectile mark unambiguously even with several producers.
+        let mut marks = defs.iter().zip(&index.rules).filter(|(d, _)| {
+            d.listens(Trigger::OnProjectileHit)
+                && matches!(d.basic_effects[0], BasicEffect::Mark { .. })
+        });
+        if let Some((_, rule)) = marks.next() {
+            index.mark_sight = rule.sight;
+            if marks.any(|(_, r)| r.sight.is_some() || index.mark_sight.is_some()) {
+                return Err("ambiguous SourceMark host".into());
             }
         }
         for (i, rule) in index.rules.iter().enumerate() {
@@ -421,6 +447,7 @@ impl EventIndex {
             + std::mem::size_of_val(&*self.rules)
             + std::mem::size_of_val(&*self.by_source)
     }
+    #[cfg(test)]
     pub fn build(spell: &crate::catalog::Ability) -> Self {
         Self::compile_spell(spell).expect("validated rules")
     }

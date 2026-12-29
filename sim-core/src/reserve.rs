@@ -60,6 +60,7 @@ pub fn validate(kits: &[Kit], live: &Catalog) -> Result<(), String> {
         {
             return Err(format!("reserve key/source conflict: {}", k.key));
         }
+        k.validate_attack_delivery(&live.champions)?;
         let has_spell = |name: &str| k.spells.iter().any(|a| a.name == name);
         let mut marks = BTreeSet::new();
         let mut counters = BTreeSet::new();
@@ -109,12 +110,7 @@ pub fn validate(kits: &[Kit], live: &Catalog) -> Result<(), String> {
                 return Err(fail("invalid targeting, timing or cost"));
             }
             EventIndex::compile_spell(s).map_err(|msg| fail(&msg))?;
-            if s.cooldown_modifier
-                .as_ref()
-                .is_some_and(|m| !has_spell(&m.spell))
-            {
-                return Err(fail("unknown cooldown modifier slot"));
-            }
+            k.cooldown_target(i).map_err(|msg| fail(&msg))?;
             let local = |name: &str| s.effects.iter().any(|e| e.key == name);
             if s.cost.health.as_ref().is_some_and(|p| {
                 !has_effect(&p.reduction_if_effect)

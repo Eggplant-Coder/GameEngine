@@ -14,7 +14,7 @@ macro_rules! champions {
         #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
         #[repr(u8)]
         pub enum Champion { $($name),+,
-            // Single-skill fixtures use reserve stat rows without allocating wire IDs.
+            // Test-only reserve kits never allocate playable wire IDs.
             #[cfg(test)]
             Amumu,
             #[cfg(test)]

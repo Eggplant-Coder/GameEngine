@@ -3,13 +3,19 @@
 use crate::{state::*, *};
 impl State {
     fn valid_attachment(&self, m: &spellbook::Mark, rules: &Rules) -> bool {
-        let spellbook::MarkKind::Attached {
-            key,
-            cast,
-            caster_life,
-        } = m.kind
-        else {
-            return true;
+        use spellbook::MarkKind;
+        let (key, cast, caster_life) = match m.kind {
+            MarkKind::Attached {
+                key,
+                cast,
+                caster_life,
+            }
+            | MarkKind::Revealing {
+                key,
+                cast,
+                caster_life,
+            } => (key, cast, caster_life),
+            _ => return true,
         };
         let Some(owner) = self.units.get(m.owner) else {
             return false;
@@ -32,6 +38,26 @@ impl State {
         let Some(spell) = rules.spell(key.champion, key.slot) else {
             return false;
         };
+        let has_sight = spell
+            .index
+            .as_ref()
+            .is_some_and(|ir| ir.mark_sight.is_some());
+        if has_sight && !self.indexed_for_sight(m.target, m.life) {
+            return false;
+        }
+        if matches!(m.kind, MarkKind::Revealing { .. }) {
+            return has_sight
+                && m.stacks == 1
+                && m.amount == 0.
+                && spell.effects.iter().any(|d| {
+                    d.listens(Trigger::OnProjectileHit)
+                        && matches!(
+                            d.basic_effects.first(),
+                            Some(BasicEffect::Mark { end: None, .. })
+                        )
+                        && m.start.checked_add(d.duration_at(key.rank)) == Some(m.until)
+                });
+        }
         spell.effects.iter().any(|rule| {
             matches!(rule.basic_effects.first(), Some(BasicEffect::Mark {end: Some(end),..})
                 if u16::from(m.stacks)<=end.at_stacks)
@@ -412,9 +438,16 @@ impl State {
             }
             if rt.empowered.is_some_and(|(inv, _)| {
                 !owned(&inv) || !matches!(producer(&inv), Some(BasicEffect::EmpowerAttack { .. }))
-            }) || rt
-                .delayed_cooldown
-                .is_some_and(|(slot, _)| rt.empowered.is_none_or(|(inv, _)| inv.key.slot != slot))
+            }) || rt.delayed_cooldown
+                != rt.empowered.and_then(|(inv, _)| {
+                    let d = inv.read(r);
+                    (d.cooldown_start == CooldownStartPolicy::EffectEnd).then(|| {
+                        (
+                            inv.key.slot,
+                            millis(d.base_cooldown_seconds(inv.key.rank, h.permanent_stacks)),
+                        )
+                    })
+                })
                 || rt
                     .phase
                     .is_some_and(|p| !active(&p.inv) || !p.valid(r, life, self.tick))
@@ -452,11 +485,14 @@ impl State {
                 return false;
             }
         }
-        if self.zones.iter().any(|v| {
-            ![v.center.x, v.center.y, v.radius]
-                .iter()
-                .all(|n| n.is_finite())
-        }) || !self.effects.valid(self.tick)
+        if !self.valid_sight_sources()
+            || self.zones.iter().any(|v| {
+                ![v.center.x, v.center.y, v.radius]
+                    .iter()
+                    .all(|n| n.is_finite())
+                    || v.radius <= 0.
+            })
+            || !self.effects.valid(self.tick)
             || !self
                 .effects
                 .marks

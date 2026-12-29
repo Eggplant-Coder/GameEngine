@@ -202,6 +202,8 @@ fn missing_or_unsourced_behavior_cannot_be_published_as_a_live_binding() {
         .basic_effects[0] = BasicEffect::Vision {
         lifetime: Some(definitions::Lifetime::SourceArea),
         radius: None,
+        detection: Detection::Standard,
+        occlusion: None,
     };
     assert!(!missing.valid("lux", 3));
     original

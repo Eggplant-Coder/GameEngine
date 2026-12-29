@@ -148,6 +148,11 @@ pub(crate) enum MarkKind {
     Flux,
     Bleed,
     Dent,
+    Revealing {
+        key: SpellKey,
+        cast: u64,
+        caster_life: u32,
+    },
 }
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 pub(crate) struct Mark {
@@ -367,19 +372,7 @@ impl World {
             None if a
                 .listeners(None, &[Trigger::OnCast])
                 .any(|e| matches!(e.basic_effects[0], BasicEffect::Heal { .. })) => {}
-            None if a.aim() == Aim::Enemy
-                && a.listeners(None, &[Trigger::OnRelease]).any(|e| {
-                    e.basic_effects.iter().any(|op| match op {
-                        BasicEffect::ModifyStat {
-                            scaling: Some(curve),
-                            ..
-                        } => !curve.ramp_per_second_by_rank.is_empty(),
-                        _ => false,
-                    })
-                }) =>
-            {
-                self.apply_ramp(inv)
-            }
+            None if a.enemy_ramps().is_some() => self.apply_ramp(inv),
             None if a.aim() == Aim::Ally => {
                 let Some(id) = c.target else { return };
                 let u = &mut self.s.units[id];
@@ -455,7 +448,7 @@ impl World {
                 let until = a
                     .area()
                     .map_or(start + 1, |zone| start + ms(zone.life_ms(a)));
-                for rule in a.listeners(None, &[Trigger::OnRelease]) {
+                let mut sight = |rule: &definitions::EffectDefinition, origin: u32| {
                     if let Some(BasicEffect::Vision {
                         radius: Some(radius),
                         ..
@@ -465,10 +458,19 @@ impl World {
                             area_cast: None,
                             owner: inv.owner,
                             center: p,
-                            until: start + rule.duration_at(inv.key.rank),
+                            until: origin + rule.duration_at(inv.key.rank),
                             radius: *radius,
-                            kind: ZoneKind::Sight,
+                            kind: rule.zone_kind(),
                         })
+                    }
+                };
+                if let Some(crate::composition::Plan::GroundField { vision }) = a.composition() {
+                    // The field delay doesn't extend independent release sight.
+                    sight(&a.effects[usize::from(*vision)], t);
+                } else {
+                    // R002 query areas keep their existing impact-relative deadline.
+                    for rule in a.listeners(None, &[Trigger::OnRelease]) {
+                        sight(rule, start);
                     }
                 }
                 self.s.magic.areas.push(Area {
@@ -488,14 +490,7 @@ impl World {
                 } else {
                     a.effect(Trigger::OnNextAttack)
                 };
-                h.runtime.empowered_used = 0;
-                if a.value("cd_starts_post_effect", inv.key.rank) == Some(1.) {
-                    h.runtime.delayed_cooldown = Some((
-                        inv.key.slot,
-                        h.ready[inv.key.slot.index()].saturating_sub(t),
-                    ));
-                }
-                h.runtime.empowered = Some((inv, t + lifetime.duration_at(inv.key.rank)));
+                h.arm_attack(inv, t + lifetime.duration_at(inv.key.rank), a);
                 let u = &mut self.s.units[h.id];
                 if *reset_attack {
                     u.attacks_at = t;
@@ -1050,7 +1045,7 @@ impl World {
                 until: t + a.effect(Trigger::OnTrail).duration_at(inv.key.rank),
                 radius: a.effect(Trigger::OnTrail).radius(),
                 owner: inv.owner,
-                kind: ZoneKind::Sight,
+                kind: a.effect(Trigger::OnTrail).zone_kind(),
             })
         }
         self.grid

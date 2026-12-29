@@ -87,17 +87,7 @@ impl World {
         {
             return;
         }
-        if def.value("cd_starts_post_effect", inv.key.rank) == Some(1.) {
-            let start = d
-                .until
-                .saturating_sub(d.binding(&self.rules).duration_at(inv.key.rank));
-            let h = &mut self.s.heroes[i];
-            h.restart_spell(
-                inv.key.slot,
-                t,
-                h.ready[inv.key.slot.index()].saturating_sub(start),
-            );
-        }
+        self.s.heroes[i].finish_effect_cooldown(inv, t, &self.rules, self.s.battle.as_ref());
         self.dispatch_effect_end(
             Invocation {
                 precast_stacks: d.count,
@@ -448,17 +438,15 @@ impl World {
                 target_life: self.s.units[target].life,
                 until: end,
             });
-            if r.basic_effects.iter().any(|op| {
-                matches!(
-                    op,
-                    BasicEffect::Control {
-                        kind: ControlKind::Reveal,
-                        ..
-                    }
-                )
-            }) {
-                let seen = &mut self.s.units[target].revealed_until[inv.team.side()];
-                *seen = (*seen).max(end);
+            if let Some(mode) = r.unit_detection() {
+                sight::grant(
+                    &mut self.s.sight_sources,
+                    target,
+                    &mut self.s.units[target],
+                    inv.team,
+                    mode,
+                    end,
+                );
             }
         }
     }

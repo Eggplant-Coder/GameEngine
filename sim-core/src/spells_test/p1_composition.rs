@@ -158,7 +158,10 @@ fn cast_and_impact_reveals_start_at_the_correct_event() {
         let side = Team::of(seat).side();
         if cast {
             targeted(&mut w, seat, slot, enemy);
-            assert_eq!(w.s.units[enemy].revealed_until[side], ms(duration));
+            assert_eq!(
+                w.effects(Team::of(seat), &w.s.units[enemy], None).revealed,
+                ms(duration)
+            );
         } else {
             aim(&mut w, seat, slot, 150., 0.);
             assert_eq!(w.s.units[enemy].revealed_until[side], 0);

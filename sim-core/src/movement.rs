@@ -221,8 +221,12 @@ impl World {
         }) {
             return None;
         }
+        let target_life = v.life;
         let u = &mut self.s.units[id];
         if u.attacks_at <= self.s.tick && u.attack_speed > 0. {
+            let strike = u
+                .seat
+                .and_then(|s| self.s.heroes[usize::from(s)].armed_strike(&self.rules, self.s.tick));
             let garen_q_rank = u.seat.and_then(|i| {
                 let h = &self.s.heroes[i as usize];
                 (h.champion == Champion::Garen && h.q_until > self.s.tick).then_some(h.rank[0])
@@ -248,10 +252,13 @@ impl World {
             });
             if let Some(seat) = u.seat {
                 let h = &mut self.s.heroes[seat as usize];
-                if h.champion == Champion::Vi
-                    && let Some((_, end)) = &mut h.runtime.empowered
+                if (h.champion == Champion::Vi || strike.is_some())
+                    && let Some((inv, end)) = &mut h.runtime.empowered
                     && *end > self.s.tick
                 {
+                    if strike.is_some() {
+                        inv.selected = Some((target, target_life));
+                    }
                     *end = (*end).max(self.s.tick + windup + 1);
                 }
             }

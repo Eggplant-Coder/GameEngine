@@ -15,6 +15,7 @@ pub(crate) struct Runtime {
     pub puddle_cooldown: u32,
     pub empowered: Option<(Invocation, u32)>,
     pub empowered_used: u8,
+    /// Empowered attack slot and unmodified milliseconds, held until consumption.
     pub delayed_cooldown: Option<(Slot, u32)>,
     pub attack_speed_source: Option<(Slot, u8, u32)>,
     pub challenge: Option<crate::reactions::Challenge>,
@@ -266,10 +267,22 @@ impl World {
                     .effect(Trigger::OnTetherEnd)
                     .duration_at(inv.key.rank);
                 hits.push(h);
-                v.revealed_until[inv.team.side()] = t + h.stun;
+                if let Some(mode) = inv
+                    .read(&self.rules)
+                    .effect(Trigger::WhileTethered)
+                    .unit_detection()
+                {
+                    sight::grant(
+                        &mut self.s.sight_sources,
+                        link.victim,
+                        v,
+                        inv.team,
+                        mode,
+                        t + h.stun,
+                    );
+                }
                 return false;
             }
-            v.revealed_until[inv.team.side()] = t + 1;
             if v.magic_until <= t || v.magic_shield == 0. {
                 self.s.effects.slow(
                     link.victim,
@@ -495,9 +508,10 @@ impl World {
             .is_none_or(|life| life == self.s.units[h.owner].life);
         let target = h.target;
         let v = &self.s.units[target];
-        if v.kind == Kind::Ward || v.team == team {
+        if v.team == team || (v.kind == Kind::Ward && h.strike.is_none()) {
             return;
         }
+        let ward = v.kind == Kind::Ward;
         if let Some(key) = h.skill {
             let large = matches!(v.kind, Kind::Siege | Kind::Super)
                 || v.monster.is_some_and(|m| {
@@ -515,27 +529,61 @@ impl World {
                 self.gain_stacks(i, None, Trigger::OnSpellHit, false);
             }
             if e.lethal
-                && h.tag == AttackTag::Basic
-                && !matches!(vkind_for_counter, Kind::Nexus | Kind::Inhibitor)
+                && same_life
+                && key.champion == self.s.heroes[i].champion
                 && let Some(def) = self.rules.spell(key.champion, key.slot)
+                && let Some(plan) = def.strike()
             {
-                for rule in def.listeners(None, &[Trigger::OnKill]) {
-                    if let BasicEffect::UpdateCounter(c) = &rule.basic_effects[0]
-                        && c.permanent == Some(true)
-                    {
-                        let n = if large || hero_hit {
-                            c.hero_large_minion_or_large_monster_add.or(c.add)
-                        } else {
-                            c.add
-                        };
-                        let stacks = &mut self.s.heroes[i].permanent_stacks;
-                        *stacks = stacks.saturating_add(n.unwrap_or_default().into());
+                let rule = &def.effects[usize::from(plan.kill)];
+                if rule.conditions.iter().all(|condition| match condition {
+                    Condition::KilledWith(parameters::AttackSource::EmpoweredBasicAttack) => {
+                        h.tag == AttackTag::Basic
+                            && h.contact_event == Some(Trigger::OnEmpoweredHit)
+                            && h.cast.is_some()
+                            && h.producer == Some(plan.source)
+                            && h.strike.is_some()
                     }
+                    Condition::Exclude(kinds) => kinds.iter().all(|exclude| match exclude {
+                        parameters::Exclusion::NonTurretStructure => {
+                            !vkind_for_counter.structure() || vkind_for_counter == Kind::Turret
+                        }
+                        parameters::Exclusion::SecondaryDamage => {
+                            e.parent_event_id.is_none()
+                                && h.cause.is_none()
+                                && !h.area
+                                && !h.reflected
+                                && h.strike.is_some_and(|s| !s.needed_item_damage)
+                        }
+                        // Plants aren't represented by any current unit group.
+                        // An unknown future kind must opt in to kill credit.
+                        parameters::Exclusion::JunglePlant => {
+                            vkind_for_counter.minion()
+                                || vkind_for_counter.structure()
+                                || matches!(
+                                    vkind_for_counter,
+                                    Kind::Hero | Kind::Monster | Kind::Summon | Kind::Ward
+                                )
+                        }
+                        _ => false,
+                    }),
+                    _ => false,
+                }) && let BasicEffect::UpdateCounter(c) = &rule.basic_effects[0]
+                {
+                    let add = if large || hero_hit {
+                        c.hero_large_minion_or_large_monster_add
+                    } else {
+                        c.add
+                    };
+                    let stacks = &mut self.s.heroes[i].permanent_stacks;
+                    *stacks = stacks.saturating_add(u32::from(add.expect("compiled stack count")));
                 }
             }
             if e.lethal && h.projectile {
                 self.gain_stacks(i, Some(key.slot), Trigger::OnKill, large);
             }
+        }
+        if ward {
+            return;
         }
         self.refresh_passive_marks(self.s.heroes[i].champion, h);
         if same_life && h.tag == AttackTag::Basic && self.s.units[target].kind == Kind::Hero {
@@ -635,12 +683,33 @@ impl World {
                 let duration = rule.duration_at(key.rank);
                 for op in &rule.basic_effects {
                     match *op {
+                        BasicEffect::Vision {
+                            detection,
+                            lifetime: None,
+                            radius: None,
+                            ..
+                        } => {
+                            sight::grant(
+                                &mut self.s.sight_sources,
+                                target,
+                                u,
+                                team,
+                                detection,
+                                t + duration,
+                            );
+                        }
                         BasicEffect::Control {
                             policy: None,
                             kind: ControlKind::Reveal,
                         } => {
-                            u.revealed_until[team.side()] =
-                                u.revealed_until[team.side()].max(t + duration);
+                            sight::grant(
+                                &mut self.s.sight_sources,
+                                target,
+                                u,
+                                team,
+                                Detection::Standard,
+                                t + duration,
+                            );
                         }
                         BasicEffect::Control { policy: None, kind } if can_control => {
                             let status = match kind {
@@ -667,9 +736,16 @@ impl World {
                                     .is_some_and(|(inv, _)| Some(inv.cast) == h.cast)
                             {
                                 self.s.heroes[i].runtime.empowered = None;
-                                self.s.heroes[i].finish_empower_cooldown(t);
+                                self.s.heroes[i].finish_empower_cooldown(
+                                    t,
+                                    &self.rules,
+                                    self.s.battle.as_ref(),
+                                    team,
+                                );
                             }
-                            if matches!(status, Status::Stun | Status::Charm) {
+                            if matches!(status, Status::Stun | Status::Charm)
+                                && !u.locked_strike(&self.s.heroes, &self.rules, t)
+                            {
                                 u.interrupt_basic();
                             }
                             if status == Status::Charm

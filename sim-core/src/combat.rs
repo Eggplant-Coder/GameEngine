@@ -22,8 +22,18 @@ pub enum AttackTag {
     Handle,
     Shield,
 }
+/// Created only on melee release, after the saved work queue was drained.
+/// The direct strike and item damage still have a single ledger entry.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct DirectStrike {
+    pub crit_base: f64,
+    pub needed_item_damage: bool,
+}
+
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 pub(crate) struct Impact {
+    #[serde(skip)]
+    pub strike: Option<DirectStrike>,
     pub projectile: bool,
     pub origin: Option<Point>,
     pub skill: Option<crate::spellbook::SpellKey>,
@@ -52,6 +62,7 @@ impl Impact {
     pub fn spell(owner: EntityId, target: EntityId, damage: f64, damage_type: DamageType) -> Self {
         Self {
             owner,
+            strike: None,
             cast_life: None,
             target,
             damage,
@@ -155,12 +166,21 @@ impl World {
         let mut launches = Vec::new();
         for (id, u) in self.s.units.iter() {
             let Some(s) = u.swing else { continue };
+            let strike = u.seat.and_then(|seat| {
+                let hero = &self.s.heroes[usize::from(seat)];
+                let plan = hero.armed_strike(&self.rules, t)?;
+                Some((plan, hero.runtime.empowered.as_ref()?.0.selected))
+            });
             let valid = self.s.units.get(s.target).is_some_and(|v| {
                 v.alive()
                     && u.alive()
                     && self.exposed(v)
+                    && strike.is_none_or(|(_, selected)| {
+                        selected == Some((s.target, v.life)) && v.untargetable <= t
+                    })
                     && (s.garen_q_rank.is_some()
-                        || ((u.team == Team::Neutral || self.visible(u.team, v)) && u.stunned <= t))
+                        || ((u.team == Team::Neutral || self.visible(u.team, v))
+                            && (u.stunned <= t || strike.is_some_and(|(p, _)| p.uncancellable))))
             });
             if !valid || s.finish <= t {
                 launches.push((id, s.target, valid, s.garen_q_rank))
@@ -328,7 +348,7 @@ impl World {
                             area_cast: None,
                             center,
                             owner: p.owner,
-                            kind: ZoneKind::Sight,
+                            kind: rule.zone_kind(),
                             until: t + rule.duration(),
                             radius: rule.radius(),
                         })
@@ -379,7 +399,7 @@ impl World {
                             center,
                             radius: r.effect(Trigger::OnImpact).radius(),
                             owner: p.owner,
-                            kind: ZoneKind::Sight,
+                            kind: r.effect(Trigger::OnImpact).zone_kind(),
                             until: t + r.effect(Trigger::OnImpact).duration(),
                         });
                         for (b, u) in units.iter() {

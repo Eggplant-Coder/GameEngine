@@ -13,6 +13,8 @@ enum Op {
     Stat(StatChange),
     Control(ControlKind),
     Sight,
+    UnitSight,
+    LinkedSight,
     Counter,
     CritSlow,
     DistanceStun,
@@ -127,8 +129,21 @@ fn op_kind(op: &BasicEffect, ranks: usize, def: &EffectDefinition) -> Option<Op>
         }
         Control { policy: None, kind } => Op::Control(*kind),
         Vision {
+            radius: None,
+            lifetime: None,
+            occlusion: None,
+            ..
+        } if def.timing == Timing::Duration || def.listens(Trigger::WhileTethered) => Op::UnitSight,
+        Vision {
+            radius: None,
+            lifetime: Some(Lifetime::SourceDash),
+            occlusion: None,
+            ..
+        } => Op::LinkedSight,
+        Vision {
             radius: Some(radius),
             lifetime,
+            ..
         } if positive(*radius)
             && *lifetime
                 == def
@@ -324,10 +339,52 @@ impl Bindings<'_> {
     }
 }
 
+enum Contract {
+    Composed,
+    Legacy,
+}
+
+// Pick one contract. A partially bound program cannot fall through to a
+// legacy handler, even if its aim or trigger happens to match one.
+fn valid_route(
+    a: &Ability,
+    champ: &str,
+    slot: usize,
+    ranks: usize,
+    plan: Option<&crate::composition::Plan>,
+) -> Result<Contract, String> {
+    if let Some(plan) = plan {
+        use crate::roster::Champion;
+        // R002 handlers can implicitly consume a slot. Freeze specifically
+        // that append-only ID prefix, not future registrations or seat count.
+        if Champion::from_key(champ).is_some_and(|c| c as u8 <= Champion::Morgana as u8) {
+            return Err("cannot replace an unmigrated registered slot".into());
+        }
+        plan.validate_slot(slot, ranks)?;
+        return Ok(Contract::Composed);
+    }
+    if !valid_legacy_route(a, champ, slot) {
+        let entry = a
+            .effects
+            .iter()
+            .find(|e| e.is_action())
+            .unwrap_or(&a.effects[0]);
+        return Err(format!(
+            "{}: no {:?} execution route for {:?} with {:?} targeting {:?}",
+            entry.key,
+            a.route(),
+            a.aim(),
+            entry.triggers,
+            entry.target
+        ));
+    }
+    Ok(Contract::Legacy)
+}
+
 // The semantic rules below describe which payloads a handler consumes. The
 // transport is checked separately to prevent a custom release from receiving a
 // different program with the same stats (e.g. a passive with a projectile).
-fn valid_route(a: &Ability, champ: &str, slot: usize) -> bool {
+fn valid_legacy_route(a: &Ability, champ: &str, slot: usize) -> bool {
     use Aim::*;
     use Route::*;
     let d = a.route();
@@ -658,6 +715,7 @@ pub(crate) fn validate_spell(
     champ: &str,
     slot: usize,
     ranks: usize,
+    plan: Option<&crate::composition::Plan>,
 ) -> Result<(), String> {
     use ControlKind::*;
     use Op::*;
@@ -726,13 +784,15 @@ pub(crate) fn validate_spell(
         if e.adjustment.is_some()
             || e.cooldown_ms != 0
             || e.radius != 0.
-            || !e.valid_header(ranks)
+            || !e.valid_header_with_parent(ranks, a.duration_ms)
             || (e.triggers.len() > 1 && e.listens(Trigger::OnHit) && !a.on_hit())
             || (!e.is_action() && e.basic_effects.iter().any(BasicEffect::world_action))
             || ((!e.conditions.is_empty() || e.triggers.len() > 1)
                 && !e.listens(OnAreaEnd)
                 && !e.listens(OnTakedown)
                 && !e.listens(OnRecast)
+                && !(e.direct_kill_selector()
+                    && matches!(plan, Some(crate::composition::Plan::StackingStrike(_))))
                 && (!matches!(a.route(), Route::Projectile | Route::Return | Route::Blink)
                     || a.area().is_some()
                     || a.flux()))
@@ -792,15 +852,12 @@ pub(crate) fn validate_spell(
             ));
         }
     }
-    if !valid_route(a, champ, slot) {
-        let entry = defs.iter().find(|e| e.is_action()).unwrap_or(&defs[0]);
-        return Err(format!(
-            "{}: no {d:?} execution route for {:?} with {:?} targeting {:?}",
-            entry.key,
-            a.aim(),
-            entry.triggers,
-            entry.target
-        ));
+    if matches!(
+        valid_route(a, champ, slot, ranks, plan)?,
+        Contract::Composed
+    ) {
+        // The compiled plan already accounted for every parameter and op.
+        return Ok(());
     }
     validate_parameters(a, champ, slot, ranks)?;
     let mut rules = Bindings {
@@ -873,15 +930,8 @@ pub(crate) fn validate_spell(
             {
                 return Err("OnProjectileHit: missing valid damage binding".into());
             }
-            if a.follow_contact()
-                && !req(
-                    OnProjectileHit,
-                    HitTarget,
-                    Once,
-                    &[Control(RevealDuringDash)],
-                )
-            {
-                return Err("OnProjectileHit: missing RevealDuringDash".into());
+            if a.follow_contact() && !req(OnProjectileHit, HitTarget, Once, &[LinkedSight]) {
+                return Err("OnProjectileHit: missing Vision bound to SourceDash".into());
             }
             req(OnKill, Owner, Once, &[Grant]);
             // Effects on a direct hit are composable. Each type may appear once.
@@ -914,11 +964,11 @@ pub(crate) fn validate_spell(
         }
         Route::Blink => {
             req(OnProjectileHit, HitTarget, Once, &[Damage(Magic)])
-                && req(OnSpellHit, HitTarget, Duration, &[Control(Reveal)])
+                && req(OnSpellHit, HitTarget, Duration, &[UnitSight])
         }
         Route::Ray => {
             req(OnAreaHit, AreaEnemies, Once, &[Damage(Magic)])
-                && req(OnSpellHit, HitTarget, Duration, &[Control(Reveal)])
+                && req(OnSpellHit, HitTarget, Duration, &[UnitSight])
         }
         Route::Circle if a.cast_query() => req(OnImpact, AreaEnemies, Once, &[Damage(Magic)]),
         Route::Circle => {
@@ -1041,7 +1091,7 @@ fn check_custom(a: &Ability, champ: &str, slot: usize, rules: &mut Bindings<'_>)
         }
         ("garen", 4) => {
             req(OnRelease, EnemyHero, Once, &[Damage(True)])
-                && req(OnCast, EnemyHero, Duration, &[Control(Reveal)])
+                && req(OnCast, EnemyHero, Duration, &[UnitSight])
         }
         ("masteryi", 0) => {
             req(OnBasicAttack, Owner, Duration, &[Counter])
@@ -1161,12 +1211,7 @@ fn check_custom(a: &Ability, champ: &str, slot: usize, rules: &mut Bindings<'_>)
         ("morgana", 4) => {
             req(OnTetherHit, AreaEnemies, Once, &[Damage(Magic)])
                 && req(OnRelease, Owner, Duration, &[Stat(MoveSpeed)])
-                && req(
-                    WhileTethered,
-                    HitTarget,
-                    Once,
-                    &[Stat(Slow), Control(Reveal)],
-                )
+                && req(WhileTethered, HitTarget, Once, &[Stat(Slow), UnitSight])
                 && req(OnTetherEnd, HitTarget, Duration, &[Control(Stun)])
         }
         _ => false,

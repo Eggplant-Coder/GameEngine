@@ -57,58 +57,54 @@ impl World {
     }
 
     pub(crate) fn apply_ramp(&mut self, inv: Invocation) {
-        let t = self.tick();
         let Some((target, life)) = inv.selected else {
             return;
         };
-        let Some(u) =
-            self.s.units.get_mut(target).filter(|u| {
-                u.alive() && u.life == life && u.immune_until <= t && u.magic_until <= t
-            })
-        else {
+        let t = self.tick();
+        let Some(u) = self.s.units.get_mut(target).filter(|u| {
+            u.kind == Kind::Hero
+                && u.team == inv.team.opp()
+                && u.life == life
+                && u.alive()
+                && u.untargetable <= t
+                && u.immune_until <= t
+                && u.magic_until <= t
+        }) else {
             return;
         };
-        for rule in inv.read(&self.rules).listeners(None, &[Trigger::OnRelease]) {
-            let duration = u.control(t, rule.duration_at(inv.key.rank));
-            for op in &rule.basic_effects {
-                let BasicEffect::ModifyStat {
-                    stat,
-                    values,
-                    scaling: Some(curve),
-                } = op
-                else {
-                    continue;
-                };
-                if u.slow_immune > t
-                    && (*stat == StatChange::Slow || curve.blocked_by_slow_immunity == Some(true))
-                {
-                    continue;
-                }
-                let kind = match stat {
-                    StatChange::Slow => Status::Slow,
-                    StatChange::AttackSpeedReduction => Status::Cripple,
-                    _ => continue,
-                };
-                let i = inv.key.rank as usize - 1;
-                let to = curve.max_by_rank[i];
-                let ramp_ms =
-                    ((to - values[0]) / curve.ramp_per_second_by_rank[i] * 1000.).round() as u32;
-                let span = if curve.max_at_modified_duration_end == Some(true) {
-                    ramp_ms.min(elapsed_ms(duration))
-                } else {
-                    ramp_ms
-                };
-                self.s.effects.linear(
-                    target,
-                    u,
-                    inv.owner,
-                    kind,
-                    t,
-                    t + duration,
-                    values[0],
-                    span,
-                    to,
-                );
+        let spell = inv.read(&self.rules);
+        let plan = spell.enemy_ramps().expect("compiled targeted ramp");
+        let duration = u.control(t, spell.effects[usize::from(plan.rule)].duration());
+        #[cfg(test)]
+        self.dispatch.ramp_work.push((inv.cast, plan.rule, 0));
+        for curve in &plan.curves {
+            if u.slow_immune > t && curve.blocked_by_slow_immunity {
+                continue;
+            }
+            let kind = match curve.attribute {
+                composition::Attribute::MovementSpeed => Status::Slow,
+                composition::Attribute::AttackSpeed => Status::Cripple,
+            };
+            let ramp = curve.ranks[usize::from(inv.key.rank - 1)];
+            let span = if curve.cap_at_expiry {
+                ramp.span_ms.min(elapsed_ms(duration))
+            } else {
+                ramp.span_ms
+            };
+            self.s.effects.linear(
+                target,
+                u,
+                inv.owner,
+                kind,
+                t,
+                t + duration,
+                curve.base,
+                span,
+                ramp.to,
+            );
+            #[cfg(test)]
+            {
+                self.dispatch.ramp_work.last_mut().unwrap().2 += 1;
             }
         }
     }

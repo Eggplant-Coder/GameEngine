@@ -50,7 +50,7 @@ def main():
     manifest=dict(**info,browser_files=browser_files,rules=native,schema=STAMP.hex(),wire=[SCHEMA['major'],SCHEMA['minor']],
         **spec,status='local',version=label(spec['release']),rules_fingerprint=fingerprint,
         player_data_hash=sha(ENG/'play/player-data.json'),wire_schema_hash=STAMP.hex(),
-        readable_snapshots=[wc['formats']['snapshot']],formats=wc['formats'],
+        readable_snapshots=['LS12',wc['formats']['snapshot']],formats=wc['formats'],
         binary=sha(dest),wasm=sha(wasm),ldb=sha(pack),controller=sha(ENG/'client/controller.js'),
         controller_adapter=sha(ENG/'client/player-input.js'),
         nav=sha(REPO/'client/assets/maps/rift-nav.bin'),

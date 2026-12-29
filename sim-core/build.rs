@@ -10,6 +10,9 @@ mod catalog;
 #[path = "src/clock.rs"]
 mod clock;
 #[allow(dead_code)]
+#[path = "src/composition.rs"]
+mod composition;
+#[allow(dead_code)]
 #[path = "src/definitions.rs"]
 mod definitions;
 mod fingerprint;
@@ -50,7 +53,9 @@ fn skill_graphs(kits: &[catalog::Kit], hash: &str) -> serde_json::Value {
     let mut spells = Vec::new();
     for kit in kits {
         for (slot, spell) in kit.spells.iter().enumerate() {
-            let idx = graph::EventIndex::build(spell);
+            let idx = kit
+                .compile_slot(slot)
+                .expect("validated ability graph and kit references");
             let rules: Vec<_> = spell
                 .effects
                 .iter()
@@ -150,7 +155,11 @@ fn main() {
         general: serde_json::from_slice(&general).unwrap(),
     };
     for kit in &tables.kits {
+        kit.validate_attack_delivery(&tables.champions)
+            .unwrap_or_else(|e| panic!("content/abilities.json {e}"));
         for (i, spell) in kit.spells.iter().enumerate() {
+            kit.cooldown_target(i)
+                .unwrap_or_else(|e| panic!("content/abilities.json {e}"));
             spell
                 .validate(&kit.key, i)
                 .unwrap_or_else(|e| panic!("content/abilities.json {e}"));

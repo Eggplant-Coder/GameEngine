@@ -8,25 +8,27 @@ pub(super) fn submitted(champ: Champion) -> Kit {
     kits.into_iter().find(|k| k.key == champ.key()).unwrap()
 }
 
+// Legacy per-mechanic fixtures only. Use candidate::full_world for unfiltered
+// admission, interaction and completeness tests.
 pub(super) fn scene(champ: Champion) -> World {
     let mut rules = Rules::from_validated(read_catalog(PACK).unwrap(), [45; 32]);
-    let k = submitted(champ);
-    let row = rules.champions.iter().position(|s| s.key == k.key).unwrap();
-    rules.champions.swap(champ as usize, row);
-    for (i, mut def) in k.spells.into_iter().enumerate() {
+    let mut k = submitted(champ);
+    for def in &mut k.spells {
         // Run only the sourced portion in these isolated cases. In particular a
         // missing vision radius or displacement parameter is not filled by guessing.
         for rule in &mut def.effects {
             rule.basic_effects.retain(|op| match op {
-                BasicEffect::Vision { radius: None, .. } => false,
+                BasicEffect::Vision { radius: None, .. } => {
+                    rule.target != definitions::Recipient::Ground
+                }
                 BasicEffect::Displace(d) => d.speed.is_some(),
                 _ => true,
             });
         }
         def.effects.retain(|d| !d.basic_effects.is_empty());
-        def.index = Some(Box::new(crate::graph::EventIndex::build(&def)));
-        rules.isolated[i] = Some(def)
     }
+    k.index_spells().unwrap();
+    rules.install_partial(champ, k.spells.map(Some));
     let mut cfg = Config::fixture(41);
     cfg.roster[0] = champ;
     let state = state::State::fixture(cfg, &rules);

@@ -25,11 +25,40 @@ impl World {
             let def = self.rules.spell(key.champion, key.slot).unwrap();
             let contacts = def.listeners(h.producer, &[Trigger::OnProjectileHit]);
             for d in contacts {
-                if let Some(BasicEffect::Mark { .. }) = d.basic_effects.first()
+                if let Some(BasicEffect::Mark { end, .. }) = d.basic_effects.first()
                     && let Some(cast) = h.cast
                     && v.alive()
                 {
                     let id = def.rule_id(d);
+                    let linked = def.index.as_ref().unwrap().rules[id as usize]
+                        .sight
+                        .is_some();
+                    if linked && end.is_none() {
+                        let life = h.cast_life.unwrap_or(owner.life);
+                        let index=self.s.effects.marks_on(target).iter().position(|m|m.owner==h.owner &&
+                            matches!(m.kind,MarkKind::Revealing{key:k,..} if k.slot==key.slot));
+                        self.s.effects.write_mark(
+                            Mark {
+                                id: 0,
+                                owner: h.owner,
+                                target,
+                                life: v.life,
+                                start: t,
+                                until: t + d.duration_at(key.rank),
+                                amount: 0.,
+                                stacks: 1,
+                                pulses: None,
+                                kind: MarkKind::Revealing {
+                                    key,
+                                    cast,
+                                    caster_life: life,
+                                },
+                            },
+                            index,
+                        );
+                        self.s.index_mark_sight(target);
+                        return;
+                    }
                     let Some(damage) = def.listeners(Some(id), &[Trigger::OnSpellDetonate]).next()
                     else {
                         continue;
@@ -62,6 +91,9 @@ impl World {
                         },
                         index,
                     );
+                    if linked {
+                        self.s.index_mark_sight(target);
+                    }
                     return;
                 }
             }

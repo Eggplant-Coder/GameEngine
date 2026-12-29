@@ -107,12 +107,15 @@
     }
   },
   "garen.R": {
-    "signature": "ff27f4ce2be43e715a14b84c64b34277cdd226370b4e54319e0a67cd7be4e959",
+    "signature": "9efdb02a3ea47540dc28b858a4d6d9df43c90133f797254f6d4a70f3dc2b07d7",
     "world": {
       "spells_test::skill_review::garen::r_true_damage_scales_with_missing_health_not_max_hp": [
         "damage"
       ],
       "spells_test::p1_composition::cast_and_impact_reveals_start_at_the_correct_event": [
+        "reveal"
+      ],
+      "spells_test::p3_sight::shipped_true_and_ordinary_contacts_obey_stealth_and_expiry": [
         "reveal"
       ]
     }
@@ -346,7 +349,7 @@
     }
   },
   "ezreal.E": {
-    "signature": "b520976b25f9aae7f5207d4f57c7e65bb1cac0f01f05c361a74d8b18243acf8e",
+    "signature": "d4b4601742be666616b4efbb806cd9f8891a243bc52d988655f1ed0f4c70c3e6",
     "world": {
       "spells_test::skill_review::ezreal::e_targets_marked_champion_over_nearer_enemy": [
         "shift",
@@ -354,6 +357,9 @@
         "damage"
       ],
       "spells_test::p1_composition::cast_and_impact_reveals_start_at_the_correct_event": [
+        "reveal"
+      ],
+      "spells_test::p3_sight::shipped_true_and_ordinary_contacts_obey_stealth_and_expiry": [
         "reveal"
       ]
     }
@@ -565,13 +571,16 @@
     }
   },
   "lux.R": {
-    "signature": "5a797bd3574cd3954f348bddf8853ce039acec611173270fda0557791987e4a2",
+    "signature": "164b66f7a3d3b8a3fa0a082b192f2e0b6cc9dd72998e31cef9c3ba54245282a0",
     "world": {
       "spells_test::skill_review::lux::r_detonates_then_reapplies_illumination": [
         "beam",
         "damage"
       ],
       "spells_test::p1_composition::cast_and_impact_reveals_start_at_the_correct_event": [
+        "reveal"
+      ],
+      "spells_test::p3_sight::shipped_true_and_ordinary_contacts_obey_stealth_and_expiry": [
         "reveal"
       ]
     }
@@ -626,7 +635,7 @@
     }
   },
   "morgana.R": {
-    "signature": "d450c70002b6ad8d5f9bb743b6329dea54737a98d02c2be4bd2547fa69cdf99b",
+    "signature": "a32477e8ff46a102e6d962acedd208a73964507cad52b8d7d38c38c78d068520",
     "world": {
       "spells_test::skill_review::morgana::r_broken_link_cannot_reconnect_or_stun": [
         "tether",
@@ -635,6 +644,9 @@
       ],
       "spells_test::v3_support::tether_slow_and_reveal_stop_after_exit": [
         "slow"
+      ],
+      "spells_test::p3_sight::shipped_true_and_ordinary_contacts_obey_stealth_and_expiry": [
+        "slow/Vision"
       ]
     }
   },
@@ -682,6 +694,10 @@
   "veigar.E": {
     "signature": "27e92672fbaea25f67bb87b8e8e7c3e9a3a50d0e90623c146bd4cb1350f30579",
     "world": {
+      "spells_test::p3_candidates::event_horizon_on_formation_only_stuns_the_stationary_edge_target": [
+        "cage",
+        "stun"
+      ],
       "spells_test::v3_scenarios::ring_catches_an_entire_step_through_both_edges": [
         "cage",
         "stun"
@@ -788,7 +804,7 @@
     "note": "需區分先上印記、傷害後上印記與刷新印記的時序。"
   },
   "amumu.Q": {
-    "signature": "a46a5945bd5cb4b96fac81a588bc8894a520a4c48c75c0d8f45bbb44aa316069",
+    "signature": "98125cef19152800b198f9a163c4bd91202dd734c98a36d84e83a73962d72ba5",
     "world": {
       "spells_test::flat::amumu_q_five_casts_only_the_contact_owner_moves": [
         "bandage",
@@ -802,11 +818,22 @@
       ],
       "spells_test::p1_area::dash_mask_and_cast_agree_and_dont_disable_the_follow_movement": [
         "dash_to_target"
+      ],
+      "spells_test::p3_sight::bandage_reveals_only_its_nonstealthed_target_and_only_while_following": [
+        "reveal",
+        "dash_to_target"
+      ],
+      "spells_test::p3_sight::stationary_brush_monster_and_neighbor_have_distinct_visibility": [
+        "reveal",
+        "bandage",
+        "dash_to_target"
       ]
     },
     "checks": [
       "spells_test::v3_reserve::no_drift_between_original_isolated_inputs_and_reserve",
-      "spells_test::p1_bindings::only_supported_dash_permissions_are_accepted"
+      "spells_test::p1_bindings::only_supported_dash_permissions_are_accepted",
+      "spells_test::p3_sight::source_dash_requires_one_local_host_and_no_ground_parameters",
+      "spells_test::p3_sight::interrupted_and_intercepted_bandages_never_grant_sight"
     ]
   },
   "amumu.W": {
@@ -953,12 +980,18 @@
     "note": "指定追蹤彈與施放時自身魔法盾共存，不能以一般直線碰撞彈處理。"
   },
   "kassadin.W": {
-    "signature": "d1b58f8670a59aab5cdc981792dfdceafb2dff1b4850892237e1981eaacdb783",
+    "signature": "0f099ad9f31eee6681ff9c40a7648eb295c6d017fbaf59e02cf4e328efff7394",
     "world": {
       "spells_test::v3_scenarios::enhanced_magic_attack_restores_missing_mana_after_a_valid_hit": [
         "empower_attack",
         "empowered_damage",
         "mana_restore"
+      ],
+      "spells_test::p3_cooldown::seven_empowers_hold_until_timeout_including_after_restore": [
+        "empower_attack"
+      ],
+      "spells_test::p3_cooldown::seven_empowers_commit_on_the_actual_last_attack": [
+        "empower_attack"
       ]
     },
     "gaps": {
@@ -994,49 +1027,170 @@
     "note": "Blink 入口要求抵達後發射追蹤彈，這招是疊層耗魔與落點傷害。"
   },
   "nasus.P": {
-    "signature": "198c3bb6eaf75720fb7d07ace36e1140512767998f17ad34baf3112406b257b0",
+    "signature": "125c5cdb6400be69956b910ce4bcdb93a0775859f8627e5550e06eef85fb04a1",
+    "checks": [
+      "spells_test::p3_p::level_table_is_the_only_authoritative_source",
+      "spells_test::p3_p::reject_incomplete_or_unread_passive_parameters"
+    ],
     "world": {
+      "spells_test::p3_p::spawn_level_up_refresh_and_inventory_use_one_contribution": [
+        "life_steal"
+      ],
+      "spells_test::p3_p::basic_attack_heals_from_actual_loss_and_survives_reload": [
+        "life_steal"
+      ],
       "spells_test::v3_scenarios::level_scaled_passives_use_hero_level_not_skill_rank": [
         "life_steal"
       ]
-    },
-    "note": "check_custom 未登錄按等級增加吸血的被動組合。"
+    }
   },
   "nasus.Q": {
-    "signature": "c07063e2a0449c22bb3c6a3daf1fe225bfde5ddcae3fb3f7cb96bce0d57ab551",
+    "signature": "379d9dd0fbec08ee9b30f2d4365683659a84cade4810c0740eb6ac2b3e7ae879",
+    "checks": [
+      "spells_test::p3_q::direct_strike_contract_uses_edges_policies_and_a_unique_counter",
+      "spells_test::p3_q::melee_strike_requires_a_consumer_and_does_not_steal_a_ranged_slot",
+      "spells_test::p3_cooldown::nasus_q_requires_a_bound_effect_and_no_fixed_legacy_timer"
+    ],
     "world": {
+      "spells_test::p3_q::critical_strike_scales_flat_rank_damage_but_not_stacks_or_items": [
+        "empower_attack",
+        "bonus_damage"
+      ],
+      "spells_test::p3_q::committed_strike_survives_move_stop_and_stun_but_not_target_loss": [
+        "empower_attack"
+      ],
+      "spells_test::p3_q::attack_moves_into_range_and_uses_both_range_sources_once": [
+        "empower_attack"
+      ],
+      "spells_test::p3_q::normal_commands_last_hit_melee_then_siege_and_keep_stacks_after_death": [
+        "empower_attack",
+        "bonus_damage",
+        "kill_stacks"
+      ],
+      "spells_test::p3_q::same_tick_credit_follows_the_lethal_entry_and_is_order_independent": [
+        "kill_stacks"
+      ],
+      "spells_test::p3_q::stack_credit_requires_a_direct_lethal_empowered_contact": [
+        "kill_stacks"
+      ],
+      "spells_test::p3_candidates::two_nasus_share_only_the_definition_not_attacks_stacks_or_lives": [
+        "empower_attack",
+        "kill_stacks"
+      ],
       "spells_test::v3_scenarios::empowered_last_hit_awards_once_and_survives_stat_refresh": [
         "empower_attack",
         "bonus_damage",
         "kill_stacks"
+      ],
+      "spells_test::p3_cooldown::seven_empowers_hold_until_timeout_including_after_restore": [
+        "empower_attack"
+      ],
+      "spells_test::p3_cooldown::seven_empowers_commit_on_the_actual_last_attack": [
+        "empower_attack"
+      ],
+      "spells_test::p3_cooldown::nasus_q_inherits_current_attack_speed_instead_of_a_fixed_timer": [
+        "empower_attack"
+      ],
+      "spells_test::p3_cooldown::released_time_uses_current_haste_and_rounds_once": [
+        "empower_attack"
       ]
-    },
-    "note": "需支援強化普攻擊殺後依目標群組累加的條件。"
+    }
   },
   "nasus.W": {
     "signature": "cf668b55764b8ca92b6d93ecfaf729cd4e7ec2028f2e000a60286790b15cb91c",
+    "checks": [
+      "spells_test::p3_w::wither_validates_by_operation_not_champion_or_local_key",
+      "spells_test::p3_w::each_ramp_requires_a_consumed_policy_and_five_legal_ranks",
+      "spells_test::p3_w::do_not_accept_foreign_inputs_or_partially_bound_curves"
+    ],
     "world": {
+      "spells_test::p3_candidates::rift_from_spawn_to_contact_uses_normal_seat_commands": [
+        "wither"
+      ],
+      "spells_test::p3_candidates::two_kits_keep_original_stats_slots_and_cooldowns_on_either_team": [
+        "wither"
+      ],
+      "spells_test::p3_w::rank_curves_have_one_start_maximum_and_expiration": [
+        "wither"
+      ],
+      "spells_test::p3_w::one_release_visits_both_operations_exactly_once": [
+        "wither"
+      ],
+      "spells_test::p3_w::tenacity_refresh_and_independent_owners_do_not_leak": [
+        "wither"
+      ],
       "spells_test::v3_scenarios::wither_changes_both_speeds_and_expires": [
         "wither"
       ]
-    },
-    "note": "單體緩速與攻速降低隨時間增加，此 Custom 指定技不在正式路由。"
+    }
   },
   "nasus.E": {
-    "signature": "13f501783d8777e172dd25978bd87ecf438f88dd29e3b8e3c201e2af01581e4b",
+    "signature": "862f1205d61151393119719723333f2e6889b529cd8fa0d3a656d9d1cc4ce125",
+    "checks": [
+      "spells_test::p3_e::binds_release_and_delayed_area_by_source_and_operation",
+      "spells_test::p3_e::malformed_field_cannot_lose_an_operation_or_mix_clocks",
+      "spells_test::p3_sight::ground_modes_keep_radius_required_but_make_line_of_sight_optional"
+    ],
     "world": {
+      "spells_test::p3_e::release_sight_precedes_damage_and_expires_independently": [
+        "field",
+        "vision",
+        "initial_damage",
+        "burn",
+        "armor_reduction"
+      ],
+      "spells_test::p3_e::leaving_reentering_and_two_casters_refresh_only_their_own_shred": [
+        "field",
+        "armor_reduction"
+      ],
+      "spells_test::p3_e::real_brush_hidden_targets_take_ground_damage_without_granting_target_lock": [
+        "field",
+        "vision",
+        "initial_damage",
+        "burn",
+        "armor_reduction"
+      ],
+      "spells_test::p3_candidates::full_kit_field_and_form_baseline_uses_the_unmodified_program": [
+        "field",
+        "vision",
+        "initial_damage",
+        "burn"
+      ],
       "spells_test::v3_scenarios::zone_first_hit_then_five_pulses_final_once_and_lingering_shred": [
         "field",
         "initial_damage",
         "burn",
         "armor_reduction"
       ]
-    },
-    "note": "初始傷害與五次週期傷害分開驗證。正式路由仍限制區域延遲建立。"
+    }
   },
   "nasus.R": {
-    "signature": "787dc7bbc694fde820f54afb67979a8512b85b77e586c1e2cae62900a399e839",
+    "signature": "cf2e2eb746c9e51b0ae6f0ac55052c63c68b2257a90d7c7f54e9634e2e54e49c",
+    "checks": [
+      "spells_test::p3_r::form_contract_has_one_deadline_and_five_distinct_stats",
+      "spells_test::p3_r::cooldown_reference_must_resolve_to_exactly_one_other_active_slot",
+      "spells_test::p1_area::omitted_first_pulse_waits_one_period_while_explicit_zero_fires_at_start"
+    ],
     "world": {
+      "spells_test::p3_r::level_one_form_caps_all_thirty_hits_and_expires_once": [
+        "aura",
+        "empower",
+        "aura_damage"
+      ],
+      "spells_test::p3_r::losing_one_owner_does_not_remove_the_other_form": [
+        "empower",
+        "aura"
+      ],
+      "spells_test::p3_r::q_multiplier_is_sampled_on_consumption_or_expiry": [
+        "empower"
+      ],
+      "spells_test::p3_r::releasing_r_halves_only_the_remaining_cooldown_once": [
+        "empower"
+      ],
+      "spells_test::p3_candidates::full_kit_field_and_form_baseline_uses_the_unmodified_program": [
+        "aura",
+        "empower"
+      ],
       "spells_test::v3_scenarios::authored_follow_areas_cast_with_one_period_delay_and_ranked_damage": [
         "aura",
         "aura_damage"
@@ -1054,12 +1208,17 @@
         "aura",
         "empower",
         "aura_damage"
+      ],
+      "spells_test::p3_cooldown::strike_and_form_released_on_the_same_tick_get_one_reduction": [
+        "empower"
+      ],
+      "spells_test::p3_cooldown::r_expiry_leaves_the_short_deadline_alone": [
+        "empower"
+      ],
+      "spells_test::p3_cooldown::active_q_deadlines_are_never_scaled_twice_or_extended": [
+        "empower"
       ]
-    },
-    "checks": [
-      "spells_test::p1_area::omitted_first_pulse_waits_one_period_while_explicit_zero_fires_at_start"
-    ],
-    "note": "引擎預設第一跳為一個間隔。實測 30 跳，最後一跳使用同次釋放的範圍。整套角色仍需正式執行契約。"
+    }
   },
   "blitzcrank.P": {
     "signature": "08a984c4e1b15bcc8494fc39125b41c626ead92e5b3019ae1927b5898286314e",
@@ -1118,14 +1277,20 @@
     "note": "攻速實例自然到期才觸發自我緩速，提前解除或死亡不補發。正式技能契約仍未登錄。"
   },
   "blitzcrank.E": {
-    "signature": "5d12150acf659c6c8a08e41e8cd97fe653a410b6582407b52e578156a0f206c2",
+    "signature": "9d8b6bd41c8a1ecc4b526f683ef380e01fa1d8c57b3cbafc9c0cca4bf4395191",
     "world": {
       "spells_test::v3_scenarios::empowered_fist_consumes_only_on_eligible_knockup": [
         "empower_attack",
         "knockup"
+      ],
+      "spells_test::p3_cooldown::seven_empowers_hold_until_timeout_including_after_restore": [
+        "empower_attack"
+      ],
+      "spells_test::p3_cooldown::seven_empowers_commit_on_the_actual_last_attack": [
+        "empower_attack"
       ]
     },
-    "note": "擊飛免疫與強化消耗條件必須同時通過。"
+    "note": "擊飛被免疫時保留強化，成功擊飛後才開始冷卻。正式綁定仍需支援條件式消耗。"
   },
   "blitzcrank.R": {
     "signature": "7204d8f20d73d08efacecb499334938d2306aeb17fa84ae7725b46f0651ad6f3",
@@ -1169,7 +1334,7 @@
     }
   },
   "gragas.W": {
-    "signature": "0d15a3d5f261a63c8af52753c5177fff6a52195816174ac2174299279d8efb8d",
+    "signature": "e1f40f1875181bc63c4a300eaba9a641e218f93eb5934d3566928ce6c4d6f9dc",
     "world": {
       "spells_test::v3_scenarios::charge_completion_grants_one_empowered_attack_unless_interrupted": [
         "damage_reduction",
@@ -1177,9 +1342,15 @@
       ],
       "spells_test::p1_phases::gragas_cannot_attack_while_drinking_and_only_completes_once": [
         "empower_attack"
+      ],
+      "spells_test::p3_cooldown::seven_empowers_hold_until_timeout_including_after_restore": [
+        "empower_attack"
+      ],
+      "spells_test::p3_cooldown::seven_empowers_commit_on_the_actual_last_attack": [
+        "empower_attack"
       ]
     },
-    "note": "引導完成後產生的強化普攻帶有額外使用限制。"
+    "note": "引導完成後的強化在消耗或到期才開始冷卻。暫定引導中斷時開始冷卻，尚待實測。"
   },
   "gragas.E": {
     "signature": "0a839f4d6d074e38a14d3208f45155b4bc963ff16577a3b37723939f01a201ff",
@@ -1309,14 +1480,23 @@
     }
   },
   "chogath.E": {
-    "signature": "049d6bf43d36b16e75d724abe0ceb9e487e7309787138fd65e9c74fe7f597c63",
+    "signature": "16ba1a6224fdd2dc5f5bef64e5eedf961f2105e121c7a63003113265573b822e",
     "checks": [
       "spells_test::v3_reserve::submitted_branches_keep_units_counters_and_cross_slot_links",
       "spells_test::v3_reserve::draft_damage_separates_current_hp_max_hp_and_cast_counters"
     ],
     "gaps": {
       "launch_spikes": "需驗證穿透彈與體型門檻，最後兩段容差重疊。"
-    }
+    },
+    "world": {
+      "spells_test::p3_cooldown::seven_empowers_hold_until_timeout_including_after_restore": [
+        "spike_attacks"
+      ],
+      "spells_test::p3_cooldown::seven_empowers_commit_on_the_actual_last_attack": [
+        "spike_attacks"
+      ]
+    },
+    "note": "已測三擊、到期與排除建築的冷卻，未驗證棘刺發射與穿透。"
   },
   "chogath.R": {
     "signature": "41321b410c714d66ec310c12e390f4c5508f60c9a0f470039eb0c19298c58d0d",
@@ -1340,7 +1520,7 @@
     }
   },
   "xinzhao.Q": {
-    "signature": "e6c58b50e13de8693cbd36c439e7d37d8dd5fe13d1acec5cbd7a43dbd3413293",
+    "signature": "5c6edbbe0a84656f54ace58557ab87d56415e381d4c1abf2cd900d2b41984bb0",
     "world": {
       "spells_test::p1_reactions::charge_strikes_refund_only_other_spells_and_control_on_the_third": [
         "three_attacks",
@@ -1349,11 +1529,17 @@
       ],
       "spells_test::p1_reactions::multi_attack_cooldown_starts_after_the_last_strike_or_timeout": [
         "three_attacks"
+      ],
+      "spells_test::p3_cooldown::seven_empowers_hold_until_timeout_including_after_restore": [
+        "three_attacks"
+      ],
+      "spells_test::p3_cooldown::seven_empowers_commit_on_the_actual_last_attack": [
+        "three_attacks"
       ]
     }
   },
   "xinzhao.W": {
-    "signature": "9fec305f433557267b9c420e660debf1c5b26bf5b899e0edd80ae5258d7d10f6",
+    "signature": "65647feb0c48c099db096829c4b9d8693dc74163fa68565b418757f3bc2bb66e",
     "checks": [
       "spells_test::v3_reserve::three_new_kits_keep_cast_inputs_and_explicit_producers",
       "spells_test::v3_reserve::submitted_branches_keep_units_counters_and_cross_slot_links",
@@ -1378,6 +1564,9 @@
       ],
       "spells_test::p1_reactions::arrival_attack_speed_extends_only_its_active_source_and_target_loss_cancels_arrival": [
         "extend_existing_buffs"
+      ],
+      "spells_test::p3_sight::vi_and_xin_reveal_only_the_selected_target_at_the_correct_strength": [
+        "thrust_challenge/Vision"
       ]
     }
   },
@@ -1444,13 +1633,21 @@
     "note": "僅測抵達後的攻擊意圖。原始跳躍因速度未提供仍在付款前拒絕，沒有補造軌跡。"
   },
   "jax.W": {
-    "signature": "7544ca009c0f3fd3f6e4b5e71798eb44dc8145ec26582285baffefc5f6884fe1",
+    "signature": "9f3c5918b2a1fba66f19d2fe4d98117d4c9ec7563af8af2ce3414a1d824ae152",
     "gaps": {
       "empower_attack_or_leap": "缺少普攻與跳躍同時符合時只消耗一次的案例。"
+    },
+    "world": {
+      "spells_test::p3_cooldown::seven_empowers_hold_until_timeout_including_after_restore": [
+        "empower_attack_or_leap"
+      ],
+      "spells_test::p3_cooldown::seven_empowers_commit_on_the_actual_last_attack": [
+        "empower_attack_or_leap"
+      ]
     }
   },
   "jax.E": {
-    "signature": "0ab9b951b770155b18cb46a836e70203f97fd2f750bdb1ac5cd33f6fdb0c429a",
+    "signature": "7438a09f922f6c8474aea7513321bd83daeb0f11e30c33e5023d6977f97ec3c7",
     "checks": [
       "spells_test::v3_reserve::three_new_kits_keep_cast_inputs_and_explicit_producers",
       "spells_test::v3_reserve::submitted_branches_keep_units_counters_and_cross_slot_links",
@@ -1481,6 +1678,9 @@
       "spells_test::p1_reactions::expiry_and_manual_exit_cannot_duplicate_or_restart_a_counterattack": [
         "counterattack",
         "damage"
+      ],
+      "spells_test::p3_cooldown::pending_attack_and_defense_have_independent_deadlines": [
+        "end_evasion"
       ]
     }
   },

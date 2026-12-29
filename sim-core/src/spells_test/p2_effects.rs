@@ -481,9 +481,9 @@ fn end_follows_the_authored_producer_even_when_the_other_modifier_outlives_it() 
     // Rebind only the listener within the isolated graph. Both effects and
     // the slow are the supplied W definitions.
     let mut w = scene(Champion::Blitzcrank);
-    let def = std::sync::Arc::get_mut(&mut w.rules).unwrap().isolated[2]
-        .as_mut()
-        .unwrap();
+    let def = std::sync::Arc::get_mut(&mut w.rules)
+        .unwrap()
+        .test_spell_mut(Champion::Blitzcrank, Slot::W);
     def.effects
         .iter_mut()
         .find(|e| e.key == "self_slow")
@@ -521,9 +521,9 @@ fn replacing_or_refreshing_an_instance_never_reuses_the_retired_cast() {
         let first_id = first.id;
         let inv = **first.on_end.as_ref().unwrap();
         if replace {
-            let def = std::sync::Arc::get_mut(&mut w.rules).unwrap().isolated[2]
-                .as_mut()
-                .unwrap();
+            let def = std::sync::Arc::get_mut(&mut w.rules)
+                .unwrap()
+                .test_spell_mut(Champion::Blitzcrank, Slot::W);
             def.effects[inv.producer.unwrap() as usize]
                 .stacking
                 .as_mut()
@@ -576,9 +576,9 @@ fn replacing_or_refreshing_an_instance_never_reuses_the_retired_cast() {
 fn independent_end_bindings_and_ambiguous_shared_reapplication() {
     use definitions::{Reapply, Scope};
     let mut w = scene(Champion::Blitzcrank);
-    let def = std::sync::Arc::get_mut(&mut w.rules).unwrap().isolated[2]
-        .as_mut()
-        .unwrap();
+    let def = std::sync::Arc::get_mut(&mut w.rules)
+        .unwrap()
+        .test_spell_mut(Champion::Blitzcrank, Slot::W);
     let speed = def
         .effects
         .iter()

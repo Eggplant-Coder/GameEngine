@@ -5,6 +5,24 @@ from package import ENG, load, project_abilities, validate_graphs
 
 
 class SkillGraphs(unittest.TestCase):
+    def test_projection_derives_independent_attack_ranges_and_release_vision(self):
+        kits = load(ENG / 'content/reserve/abilities.json')
+        kit = next(row for row in kits if row['key'] == 'nasus')
+        data = project_abilities([kit])[0]['spells']
+        for slot, key, expected in ((1, 'range_bonus', 50), (3, 'sight', 200), (4, 'range_bonus', 50)):
+            self.assertNotIn(key, kit['spells'][slot]['stats'])
+            self.assertEqual(data[slot]['stats'][key], [expected])
+        kit['spells'][1]['effects'][0]['basic_effects'][0]['EmpowerAttack']['permissions']['bonus_range'] += 1
+        changed = project_abilities([kit])[0]['spells']
+        self.assertEqual(changed[1]['stats']['range_bonus'], [51])
+        self.assertEqual(changed[4]['stats']['range_bonus'], [50])
+        self.assertNotIn('windup', kit['spells'][1]['stats'])
+        self.assertEqual(data[1]['cooldown_start'], 'OnEffectEnd')
+        self.assertEqual(project_abilities([kit])[0]['spells'][1]['stats']['range_bonus'], [51])
+        kit['spells'][1]['stats']['range_bonus'] = [50]
+        with self.assertRaises(ValueError):
+            project_abilities([kit])
+
     @classmethod
     def setUpClass(cls):
         cls.kits = load(ENG / 'content/abilities.json')
