@@ -2520,6 +2520,8 @@
    ]
   ],
   "dash": false,
+  "impacts": 2,
+  "fullImpacts": 2,
   "killImpact": true,
   "frames": [
    122,

@@ -2,6 +2,7 @@
 // the rigs. No controller calls or unobserved targets are used here.
 globalThis.RiftRosterEffects=(()=>{
   const dt=RiftContent.tick_ms/1000;
+  const maxPulses=80;
   const {Brush,at,dir,pos}=RiftSkillBrush;
   const {flight}=RiftSpellEffects;
   const id=h=>h==null?undefined:h.generation===1?h.slot:h.slot+':'+h.generation;
@@ -100,8 +101,22 @@ globalThis.RiftRosterEffects=(()=>{
     solar(z,k){RiftRosterShots.solar(this.packs.get('Leona'),at(z.center,15),z.radius,k)}
     visible(p,r=420){return this.view.effectVisible({x:p.x,y:p.z},p.y,r)}
     pulse(hero,slot,start,target,point,life=.45,extra={}){
-      if(!this.has(hero)||!point||this.pulses.length>=80)return;
+      if(!this.has(hero)||!point||this.pulses.length>=maxPulses)return;
       this.pulses.push({hero,slot,start,target,point,life,...extra})
+    }
+    landGuillotine(e,caster,victim){
+      const pack=this.packs.get('Darius');
+      if(!pack||!victim||victim.team===caster.team)return;
+      // A crowded fight may already have filled the budget with minor hits.
+      // Keep the existing bound and give the landing priority over one of them.
+      if(this.pulses.length>=maxPulses){
+        const index=this.pulses.findIndex(p=>p.slot!=='R');
+        if(index>=0)this.pulses.splice(index,1)
+      }
+      // A ground impact owns a copy of the visible position. Never attach
+      // its lifetime to the victim, who may disappear on this same tick.
+      this.pulse('Darius','R',e.tick,null,at(victim.pos,78),pack.fx.r_tar_03[2].life,
+        {source:id(e.source),from:at(caster.pos,80)})
     }
     // A mark in the public view contains a count but no champion key. Link
     // only a compatible hit on the same target. Discard ambiguous matches.
@@ -154,6 +169,12 @@ globalThis.RiftRosterEffects=(()=>{
       for(const e of f.events){
         const k=id(e.source),a=fresh.get(k),u=units.get(k),target=id(e.target);
         if(e.kind==='Hit'||e.kind==='Death'){this.pendingHits.push(e);continue}
+        // Release is delivered once on the display clock. Hit is delayed
+        // until the next sample and is also emitted for ordinary bleeds.
+        if(e.kind?.Release==='R'&&target!=null){
+          const caster=u??this.previous.get(k);
+          if(caster?.champion==='Darius')this.landGuillotine(e,caster,units.get(target)??this.previous.get(target))
+        }
         if(!a||!u)continue;
         const face=heading(v.actors.get(k),u);
         const slot=e.kind?.Release??e.kind?.Channel;
@@ -303,7 +324,6 @@ globalThis.RiftRosterEffects=(()=>{
           else if(!basic&&recent('Q'))slot='Q'
         }else if(hero==='Darius'){
           if(basic&&a.basic.slot==='W')slot='W';
-          else if(a.R?.released===e.tick&&a.R.target===target)slot='R';
           else if(a.Q?.end===e.tick)slot='Q'
         }else if(hero==='Morgana'){
           if(valid(enemy)&&enemy.effects.rooted>now&&enemy.effects.rooted!==prior?.effects.rooted){
@@ -336,8 +356,7 @@ globalThis.RiftRosterEffects=(()=>{
         if(slot){
           const kill=!valid(enemy)&&valid(prior)&&events.some(event=>event.kind==='Death'&&
             event.tick===e.tick&&id(event.source)===k&&id(event.target)===target);
-          const life=hero==='Darius'&&slot==='R'?this.packs.get(hero).fx.r_tar_03[2].life:.4;
-          this.pulse(hero,slot,e.tick,kill?null:target,point,life,{source:k,from:at(u.pos,80)})
+          this.pulse(hero,slot,e.tick,kill?null:target,point,.4,{source:k,from:at(u.pos,80)})
         }
       }
       for(const [k,mark]of this.marks){

@@ -39,6 +39,7 @@ globalThis.RosterReview=(()=>{
   v.focus={x:A.x+(B.x-A.x)*center,y:A.y+(B.y-A.y)*center-lift};
   if(label==='Darius.R')v.focus={x:A.x,y:A.y-178};
   const rec=v.fx.roster.packs.get(champ),batch=rec.b;
+  const slams=new Set(),fullSlams=new Set();
   function feed(n){
     const limit=Math.ceil(n);
     while(scene.n<limit){
@@ -87,7 +88,17 @@ globalThis.RosterReview=(()=>{
     }
     result.clips.add(actor?.current?.getClip().name||'-');
     for(const k of rec.used)result.systems.add(k);
-    if(label==='Darius.R'&&result.orders.length===1&&rec.used.has('r_tar_03'))result.killImpact=true;
+    if(label==='Darius.R'){
+      for(const p of v.fx.roster.pulses){
+        if(p.hero!==champ||p.slot!=='R'||p.source!==i)continue;
+        slams.add(p);
+        // A lingering floor stain from the first R cannot validate the second.
+        if((f.tick-p.start)*ms<250&&['r_tar','r_tar_02','r_tar_03','r_tar_04'].every(k=>rec.used.has(k)))
+          fullSlams.add(p.start)
+      }
+      result.impacts=slams.size;result.fullImpacts=fullSlams.size;
+      if(result.orders.length===1&&fullSlams.size===1)result.killImpact=true
+    }
     if(champ==='Garen'&&v.garenSpin?.slots?.get(i)?.active)result.systems.add('e_spin');
     const native=v.fx.native.get(champ)?.batch;
     if(native?.count)result.systems.add('P4-'+champ);
@@ -112,7 +123,8 @@ globalThis.RosterReview=(()=>{
       result.hit===1,'missing windup, sweep or single hit');
     if(label==='Darius.W')check(result.clips.has('spell2_idle')&&result.clips.has('spell2')&&
       result.events.some(e=>e[1]==='BasicRelease'),'missing armed pose or empowered strike');
-    if(label==='Darius.R')check(result.orders.join('/')==='R/R'&&result.killImpact&&result.events.some(e=>e[1]==='Death')&&
+    if(label==='Darius.R')check(result.orders.join('/')==='R/R'&&result.impacts===2&&result.fullImpacts===2&&
+      result.killImpact&&result.events.some(e=>e[1]==='Death')&&
       ['r_tar','r_tar_02','r_tar_03','r_tar_04','r_refresh_01'].every(k=>result.systems.has(k)),
       'execution, landing layers or reset missing');
     if(label==='Ahri.R')check(result.orders.join('/')==='R/R/R'&&result.hit===3,'three dashes expected');

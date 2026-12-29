@@ -27,6 +27,9 @@
      RosterReview.frame(ctx,0,0,canvas.width,canvas.height,RosterReview.crop(trial.scene));
      frames.push(canvas.toDataURL('image/jpeg',.949).split(',')[1])
    }
+   // The 60 Hz capture crosses deaths on sub-tick frames. Validate both
+   // landings on that exact timeline before the encoder replaces the clip.
+   if(cursor===config.frames&&config.slug==='darius-r')trial.report();
    return frames
  }
  window.motionProbe={all,start,next}

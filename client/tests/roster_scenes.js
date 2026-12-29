@@ -105,7 +105,11 @@ globalThis.RosterScenes=(()=>{
     let n=0;
     return {initial,champ,cn,slot,label,key,i,foe,d,castSlot,frames,shift,A,B,
       count:frames[2]+14,get n(){return n},
-      step(){orders(++n);w.run(1);return w.delta(i)}
+      step(ticks=1){
+        // A spectator packet contains all events since the last read.
+        for(let j=0;j<ticks;j++){orders(++n);w.run(1)}
+        return w.delta(i)
+      }
     }
   }
   return {rows,setup}
