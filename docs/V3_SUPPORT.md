@@ -106,7 +106,7 @@
 | nasus.R | header (empower) | 3/3 | 引擎預設第一跳為一個間隔。實測 30 跳，最後一跳使用同次釋放的範圍。整套角色仍需正式執行契約。 |
 | blitzcrank.P | selector (mana_barrier) | 1/1 | 需要一併處理傷害跨越生命門檻與冷卻就緒。 |
 | blitzcrank.Q | selector (pull_reveal) | 4/5 | `launch` 需驗證末端矩形與大目標邊界。 · `damage` · `pull_reveal` (Control) |
-| blitzcrank.W | contract | 3/3 | Custom 未登錄加攻速、移速衰減與結束後自我緩速。 |
+| blitzcrank.W | contract | 3/3 | 攻速實例自然到期才觸發自我緩速，提前解除或死亡不補發。正式技能契約仍未登錄。 |
 | blitzcrank.E | plan、selector (knockup) | 2/3 | 擊飛免疫與強化消耗條件必須同時通過。 · `bonus_damage` |
 | blitzcrank.R | selector (destroy_shields, lightning, lightning_stack) | 4/6 | `lightning_stack` · `lightning` 缺少被動落雷疊層、延時與消耗的完整案例。 |
 | gragas.P | selector (happy_hour_heal) | 1/1 | 需處理技能啟動並且被動冷卻已結束的條件。 |
@@ -132,7 +132,7 @@
 | jax.P | selector (angling, attack_speed_stacks) | 0/3 | `attack_speed_stacks` · `attack_speed` · `angling` 漁獲分布未提供，只有平均間隔。 |
 | jax.Q | incomplete、plan、selector (attack_order, damage) | 1/3 | 僅測抵達後的攻擊意圖。原始跳躍因速度未提供仍在付款前拒絕，沒有補造軌跡。 · `leap` 缺少跳躍速度與落地命中距離。 · `damage` |
 | jax.W | plan | 0/2 | `empower_attack_or_leap` 缺少普攻與跳躍同時符合時只消耗一次的案例。 · `bonus_damage` |
-| jax.E | selector (counterattack, dodge_stacks) | 6/6 | — |
+| jax.E | selector (dodge_stacks) | 6/6 | — |
 | jax.R | selector (attack_counter, empowered_windup, on_hit_damage, resistances) | 0/6 | `attack_counter` · `empowered_windup` · `on_hit_damage` · `search` · `active_damage` · `resistances` 需按實際命中英雄數量驗證雙防、觸發閾值與狀態還原。 |
 
 ### 正式技能
@@ -297,7 +297,7 @@
 | `CounterTiming` | 依規則 | 0 | 1 | 0 | 0 | 0 | 0 |
 | `CreditWithin` | 依規則 | 1 | 0 | 0 | 1 | 1 | 1 |
 | `CrossesHealthThreshold` | 依規則 | 0 | 1 | 0 | 1 | 0 | 0 |
-| `EndReasonIn` | 依規則 | 1 | 1 | 0 | 2 | 1 | 1 |
+| `EndReasonIn` | 依規則 | 1 | 2 | 0 | 3 | 1 | 1 |
 | `Enemy` | 依規則 | 0 | 4 | 0 | 2 | 0 | 0 |
 | `ExactStacks` | 依規則 | 0 | 1 | 0 | 1 | 0 | 0 |
 | `Exclude` | 依規則 | 0 | 8 | 0 | 6 | 0 | 0 |

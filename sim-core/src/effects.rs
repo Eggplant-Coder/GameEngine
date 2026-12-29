@@ -1,7 +1,13 @@
 //! World-owned timed state. The target index owns the instances. Unit contains
 //! only the derived values read on the hot path. Marks and periodic payloads
 //! have separate columns so ticking damage never visits movement modifiers.
-use crate::{periodic::Periodic, spellbook::Mark, state::Unit, *};
+use crate::{
+    definitions::{EndReason, Reapply},
+    periodic::Periodic,
+    spellbook::{Invocation, Mark},
+    state::Unit,
+    *,
+};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -125,7 +131,7 @@ impl SlowCurve {
     }
 }
 
-#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub(crate) struct EffectInstance {
     pub id: u64,
     // For shared stacks this identifies the last contributor, not an owner.
@@ -141,9 +147,66 @@ pub(crate) struct EffectInstance {
     origin: Option<Point>,
     // Only the two passes of this particular returning shield may refresh each other.
     flight: Option<EntityId>,
+    // Only producers with an actual end listener retain their cast snapshot.
+    pub(crate) on_end: Option<Box<Invocation>>,
+}
+
+/// An observed termination awaiting dispatch, never a second deadline.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub(crate) struct EffectEnd {
+    pub id: u64,
+    pub target: EntityId,
+    pub life: u32,
+    pub kind: Status,
+    pub reason: EndReason,
+    pub inv: Invocation,
 }
 
 impl EffectInstance {
+    // Serial allocation and refresh belong to add(), after eligibility checks.
+    fn new(source: EntityId, life: u32, kind: Status, start: u32, until: u32, amount: f64) -> Self {
+        Self {
+            id: 0,
+            source,
+            life,
+            kind,
+            start,
+            until,
+            amount,
+            shared: None,
+            flight: None,
+            origin: None,
+            decay: 0.,
+            curve: SlowCurve::Constant,
+            on_end: None,
+        }
+    }
+
+    fn finish(&mut self, target: EntityId, reason: EndReason, out: &mut Vec<EffectEnd>) {
+        if let Some(inv) = self.on_end.take() {
+            out.push(EffectEnd {
+                id: self.id,
+                target,
+                life: self.life,
+                kind: self.kind,
+                reason,
+                inv: *inv,
+            });
+        }
+    }
+    fn same_binding(&self, other: &Self) -> bool {
+        match (&self.on_end, &other.on_end) {
+            (None, None) => true,
+            (Some(a), Some(b)) => {
+                a.owner == b.owner
+                    && a.owner_life == b.owner_life
+                    && a.key.champion == b.key.champion
+                    && a.key.slot == b.key.slot
+                    && a.producer == b.producer
+            }
+            _ => false,
+        }
+    }
     fn magnitude(&self) -> f64 {
         self.amount * f64::from(self.shared.map_or(1, |s| s.count))
     }
@@ -156,7 +219,7 @@ pub(crate) struct EffectSystem {
     pub(crate) timed: BTreeMap<EntityId, Vec<EffectInstance>>,
     pub marks: BTreeMap<EntityId, Vec<Mark>>,
     pub periodic: Vec<Periodic>,
-    pub continuations: Vec<timelines::Continuation>,
+    pub(crate) ended: Vec<EffectEnd>,
     // At most one queued potion timeline per hero. Indexing by seat avoids
     // allocating or scanning an entity map during upkeep.
     pub potions: [Option<PulseSchedule>; SEATS],
@@ -329,21 +392,18 @@ impl EffectSystem {
             target,
             u,
             EffectInstance {
-                id: 0,
-                flight: None,
-                source,
-                life: u.life,
-                kind: rule.kind,
-                start: t,
-                until: t + rule.duration,
-                amount: rule.per_stack,
                 shared: Some(SharedStacks {
                     count: 1,
                     limit: rule.limit,
                 }),
-                decay: 0.,
-                curve: SlowCurve::Constant,
-                origin: None,
+                ..EffectInstance::new(
+                    source,
+                    u.life,
+                    rule.kind,
+                    t,
+                    t + rule.duration,
+                    rule.per_stack,
+                )
             },
         );
     }
@@ -362,20 +422,7 @@ impl EffectSystem {
         self.add(
             target,
             u,
-            EffectInstance {
-                id: 0,
-                flight: None,
-                shared: None,
-                source,
-                life: u.life,
-                kind,
-                start: t,
-                until,
-                amount,
-                decay: 0.,
-                curve: SlowCurve::Constant,
-                origin: None,
-            },
+            EffectInstance::new(source, u.life, kind, t, until, amount),
         )
     }
     #[allow(clippy::too_many_arguments)]
@@ -395,18 +442,8 @@ impl EffectSystem {
             id,
             u,
             EffectInstance {
-                id: 0,
-                source,
-                kind,
-                start,
-                until,
-                amount,
-                life: u.life,
-                decay: 0.,
-                origin: None,
-                shared: None,
-                flight: None,
                 curve: SlowCurve::Linear { start, span, to },
+                ..EffectInstance::new(source, u.life, kind, start, until, amount)
             },
         );
     }
@@ -439,18 +476,8 @@ impl EffectSystem {
             target,
             u,
             EffectInstance {
-                id: 0,
-                source: hit.owner,
-                life: u.life,
-                kind: Shield,
-                start: t,
-                until,
-                amount: hit.damage,
-                shared: None,
-                decay: 0.,
-                curve: SlowCurve::Constant,
-                origin: None,
                 flight,
+                ..EffectInstance::new(hit.owner, u.life, Shield, t, until, hit.damage)
             },
         );
     }
@@ -476,7 +503,80 @@ impl EffectSystem {
             Self::refresh(u, list, kind, t);
         }
     }
-    fn add(&mut self, target: EntityId, u: &mut Unit, mut e: EffectInstance) {
+    // Both the live executor and snapshot validator resolve the authored stat.
+    pub(crate) fn owner_modifier(stat: StatChange) -> Option<Status> {
+        match stat {
+            StatChange::AttackSpeed => Some(AttackSpeed),
+            StatChange::DamageReduction => Some(Reduction),
+            StatChange::MoveSpeed | StatChange::DecayingMoveSpeed => Some(Haste),
+            _ => None,
+        }
+    }
+    pub(crate) fn apply_modifier(
+        &mut self,
+        u: &mut Unit,
+        inv: Invocation,
+        def: &Ability,
+        t: u32,
+    ) -> Result<Status, Reject> {
+        let rule = &def.effects[inv.producer.ok_or(Reject::InvalidConfig)? as usize];
+        let Some(BasicEffect::ModifyStat { stat, scaling, .. }) = rule.basic_effects.first() else {
+            return Err(Reject::InvalidConfig);
+        };
+        let kind = Self::owner_modifier(*stat).ok_or(Reject::InvalidConfig)?;
+        let duration = rule.duration_at(inv.key.rank);
+        let mut e = EffectInstance::new(
+            inv.owner,
+            u.life,
+            kind,
+            t,
+            t + duration,
+            rule.stat(inv.key.rank),
+        );
+        match stat {
+            StatChange::DamageReduction => {
+                e.amount = (e.amount
+                    + inv.ap * scaling.as_ref().and_then(|s| s.ap_ratio).unwrap_or(0.))
+                .min(1.);
+            }
+            StatChange::MoveSpeed => {
+                let (span, to) = scaling
+                    .as_ref()
+                    .and_then(|s| s.linear_decay_ms.zip(s.decay_to))
+                    .ok_or(Reject::InvalidConfig)?;
+                e.curve = SlowCurve::Linear { start: t, span, to };
+            }
+            StatChange::DecayingMoveSpeed => e.decay = e.amount / duration.max(1) as f64,
+            _ => {}
+        }
+        if def
+            .listeners(inv.producer, &[Trigger::OnEffectEnd])
+            .next()
+            .is_some()
+        {
+            e.on_end = Some(Box::new(inv));
+            self.insert(
+                inv.owner,
+                u,
+                e,
+                Some(rule.stacking.ok_or(Reject::InvalidConfig)?),
+            );
+        } else {
+            self.add(inv.owner, u, e);
+        }
+        Ok(kind)
+    }
+
+    fn add(&mut self, target: EntityId, u: &mut Unit, e: EffectInstance) {
+        self.insert(target, u, e, None);
+    }
+    fn insert(
+        &mut self,
+        target: EntityId,
+        u: &mut Unit,
+        mut e: EffectInstance,
+        policy: Option<definitions::Stacking>,
+    ) {
         if e.until <= e.start || !u.alive() {
             return;
         }
@@ -484,9 +584,13 @@ impl EffectSystem {
         let list = self.timed.entry(target).or_default();
         let kind = e.kind;
         let t = e.start;
+        let reapply = policy.map_or(Reapply::Refresh, |p| p.on_reapply);
         if let Some(old) = list.iter_mut().find(|v| {
-            if v.life != e.life || v.kind != kind || v.until <= e.start {
+            if v.life != e.life || v.kind != kind || v.until <= e.start || !v.same_binding(&e) {
                 return false;
+            }
+            if let Some(p) = policy {
+                return p.scope != definitions::Scope::Independent;
             }
             // The outer map already selects the target. A shared stack
             // matches even if the next application comes from another ally.
@@ -506,6 +610,19 @@ impl EffectSystem {
                 _ => false,
             }
         }) {
+            if reapply == Reapply::Ignore {
+                return;
+            }
+            if reapply == Reapply::NewInstance {
+                // Single-instance policy: the old binding is retired before
+                // installing the new one. Its notification owns the old cast.
+                old.finish(target, EndReason::Replaced, &mut self.ended);
+                self.serial += 1;
+                e.id = self.serial;
+                *old = e;
+                Self::refresh(u, list, kind, t);
+                return;
+            }
             e.id = old.id;
             if let (Some(next), Some(previous)) = (&mut e.shared, old.shared) {
                 next.count = previous.count.saturating_add(1).min(next.limit);
@@ -549,18 +666,8 @@ impl EffectSystem {
             target,
             u,
             EffectInstance {
-                id: 0,
-                flight: None,
-                shared: None,
-                source,
-                life: u.life,
-                kind: Slow,
-                start: t,
-                until: t + u.control(t, ticks),
-                amount,
-                decay: 0.,
                 curve,
-                origin: None,
+                ..EffectInstance::new(source, u.life, Slow, t, t + u.control(t, ticks), amount)
             },
         )
     }
@@ -577,18 +684,8 @@ impl EffectSystem {
             target,
             u,
             EffectInstance {
-                id: 0,
-                flight: None,
-                shared: None,
-                source,
-                life: u.life,
-                kind: Fear,
-                start: t,
-                until,
-                amount: 0.,
-                decay: 0.,
-                curve: SlowCurve::Constant,
                 origin: Some(center),
+                ..EffectInstance::new(source, u.life, Fear, t, until, 0.)
             },
         );
     }
@@ -603,8 +700,13 @@ impl EffectSystem {
         let list = self.timed.get_mut(&target);
         if let Some(list) = list {
             // A source-specific dispel cannot remove other holders' shared stacks.
-            list.retain(|e| {
-                e.kind != kind || source.is_some_and(|s| e.shared.is_some() || s != e.source)
+            list.retain_mut(|e| {
+                let keep =
+                    e.kind != kind || source.is_some_and(|s| e.shared.is_some() || s != e.source);
+                if !keep {
+                    e.finish(target, EndReason::Dispelled, &mut self.ended);
+                }
+                keep
             });
             Self::refresh(u, list, kind, t);
             if list.is_empty() {
@@ -629,18 +731,8 @@ impl EffectSystem {
             target,
             u,
             EffectInstance {
-                id: 0,
-                flight: None,
-                shared: None,
-                source,
-                life: u.life,
-                kind,
-                start: t,
-                until: t + ticks,
-                amount,
                 decay: amount / ticks.max(1) as f64,
-                curve: SlowCurve::Constant,
-                origin: None,
+                ..EffectInstance::new(source, u.life, kind, t, t + ticks, amount)
             },
         )
     }
@@ -671,8 +763,17 @@ impl EffectSystem {
             e.amount -= debit;
             cost -= debit;
         }
-        list.retain(|e| e.kind != kind || e.amount > 0.);
+        list.retain_mut(|e| {
+            let keep = e.kind != kind || e.amount > 0.;
+            if !keep {
+                e.finish(target, EndReason::Consumed, &mut self.ended);
+            }
+            keep
+        });
         Self::refresh(u, list, kind, t);
+        if list.is_empty() {
+            self.timed.remove(&target);
+        }
     }
     /// Remove the previous scan's area contributions without clearing
     /// ordinary silences. A fresh scan renews only actual occupants.
@@ -696,16 +797,30 @@ impl EffectSystem {
         let mut stats_dirty = 0;
         self.timed.retain(|&target, list| {
             let Some(u) = units.get_mut(target) else {
+                for e in list {
+                    e.finish(target, EndReason::Death, &mut self.ended);
+                }
                 return false;
             };
             let mut dirty = 0u32;
             let mut slows = 0;
             let mut changing = false;
             list.retain_mut(|e| {
-                let mut keep = e.life == u.life && u.alive() && e.until > t;
+                let dead = e.life != u.life || !u.alive();
+                let mut keep = !dead && e.until > t;
                 if keep && e.decay > 0. && t > e.start {
                     e.amount = (e.amount - e.decay).max(0.);
                     keep = e.amount > 0.;
+                }
+                if !keep {
+                    let reason = if dead {
+                        EndReason::Death
+                    } else if t >= e.until {
+                        EndReason::Expired
+                    } else {
+                        EndReason::Consumed
+                    };
+                    e.finish(target, reason, &mut self.ended);
                 }
                 if keep && e.kind == Slow {
                     slows += 1;
@@ -794,6 +909,7 @@ impl EffectSystem {
             .iter()
             .flatten()
             .all(|p| p.valid() && p.repeating() && p.end() >= t)
+            && self.ended.iter().all(|e| valid(e.id, t, t))
             && self.timed.values().flatten().all(|e| {
                 valid(e.id, e.start, e.until)
                     && e.shared.is_none_or(|s| s.count > 0 && s.count <= s.limit)
@@ -813,7 +929,9 @@ impl EffectSystem {
                     m.target == *id
                         && valid(m.id, m.start, m.until)
                         && m.amount.is_finite()
-                        && m.stacks > 0
+                        // An attached charge starts empty. State::consistent
+                        // checks its caster, target and detonation policy.
+                        && (m.stacks > 0 || matches!(m.kind, spellbook::MarkKind::Attached { .. }))
                 })
             })
             && self

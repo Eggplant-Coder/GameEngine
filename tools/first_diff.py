@@ -98,7 +98,7 @@ def explain(x,y):
 def compare(tapes):
     current=version()
     for v in tapes:
-        if (v.get('version')!=3 or v.get('digest_version')!=1 or v.get('r')!=current['release']['r']
+        if (v.get('version')!=3 or v.get('digest_version')!=current['formats']['replay_digest'] or v.get('r')!=current['release']['r']
                 or bytes(v['rules_fingerprint']).hex()!=current['rules_fingerprint'] or not (0<v['until']<=CAP)):
             raise ValueError('Unsupported recording version, rules or duration')
         ts=[c['submitted'] for c in v['commands']]
@@ -144,7 +144,7 @@ def main():
         def fixture(kind):
             m=version()
             return dict(seed=4242,rules_fingerprint=list(bytes.fromhex(m['rules_fingerprint'])),version=3,until=145,
-                 digest_version=1,r=m['release']['r'],map='Rift',limit=CAP,roster=m['roster'],
+                 digest_version=m['formats']['replay_digest'],r=m['release']['r'],map='Rift',limit=CAP,roster=m['roster'],
                  commands=[dict(submitted=15,tick=15,seat=0,seq=1,kind=kind)])
         same=fixture('Stop')
         changed=fixture(dict(Move={'x':0,'y':0}))

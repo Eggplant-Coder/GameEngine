@@ -1,4 +1,5 @@
-//! ReplayDigest v1. Only explicitly recorded worlds pay per-command / per-tick costs.
+//! ReplayDigest v2 adds independent scheduled work and terminal effect bindings.
+//! Only explicitly recorded worlds pay per-command / per-tick costs.
 //! These fields belong to the replay contract. Preserve the logical projection
 //! when changing storage. No snapshot bytes, presentation buffers or route IDs.
 use crate::*;
@@ -22,7 +23,7 @@ fn append(hash: &mut Sha256, value: &impl Serialize) {
 impl Timeline {
     pub fn new(cfg: Config) -> Self {
         let mut hash = Sha256::new()
-            .chain_update(b"rift-replay-digest-v1\0")
+            .chain_update(format!("rift-replay-digest-v{}\0", version::DIGEST).as_bytes())
             .chain_update(version::FINGERPRINT);
         append(&mut hash, &cfg);
         Self { hash, next: [1; 2] }
@@ -90,21 +91,22 @@ impl World {
         let s = &self.s;
         let magic = &s.magic;
         let e = &s.effects;
-        // Explicit groups make changes to the LS layout independent from v1.
+        // Explicit groups make changes to the LS layout independent from the digest.
         append(
             &mut h,
             &json!({
                 "end":[s.tick,s.winner,self.truncated(),s.first_blood],
-                "clocks":[s.rng,s.serial,s.cast_id,s.event_serial],
+                "clocks":[s.rng,s.serial,s.cast_id,s.event_serial,s.closed_event],
                 "input":[s.pending,s.epoch,s.last_seq],
                 "players":[s.heroes,s.last_seen,s.enemy_inventory],
                 "map":s.battle,
                 "units":s.units.replay_rows(),
-                "shots":[s.shots,s.delayed,s.zones,s.barriers,s.cast_hits],
+                "shots":[s.shots,s.zones,s.barriers,s.cast_hits],
+                "scheduled":s.scheduled,
                 "magic":[magic.guards,magic.flights.replay_rows(),magic.areas,magic.links,
                          magic.immediate,magic.ring_locks.iter().collect::<Vec<_>>()],
                 "effects":[e.serial,e.area_silence,e.timed.iter().collect::<Vec<_>>(),
-                           e.marks.iter().collect::<Vec<_>>(),e.periodic,e.continuations,e.potions]
+                           e.marks.iter().collect::<Vec<_>>(),e.periodic,e.ended,e.potions]
             }),
         );
         Ok(h.finalize().into())

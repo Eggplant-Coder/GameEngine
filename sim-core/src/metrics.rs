@@ -58,7 +58,7 @@ impl World {
         counts[12] = s.events[0].log.len().max(s.events[1].log.len()) as u32;
         counts[13] = self.trace.len() as u32;
         counts[14] = s.magic.flights.len() as u32;
-        counts[15] = s.delayed.len() as u32;
+        counts[15] = s.scheduled.len() as u32;
         let usage = &mut self.usage;
         usage.samples += 1;
         for (old, current) in usage.peaks.iter_mut().zip(counts) {

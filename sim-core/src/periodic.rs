@@ -1,5 +1,5 @@
 //! Periodic damage is per source, target generation, life and effect. Refreshing
-//! a timer preserves its next pulse. Delayed damage cannot re-trigger itself.
+//! a timer preserves its next pulse. Independent one-shots live in scheduled.rs.
 use crate::{combat::*, resolution::Applied, *};
 use serde::{Deserialize, Serialize};
 
@@ -13,8 +13,6 @@ pub(crate) enum Effect {
     Red,
     Void,
     Elder,
-    Execute,
-    Echo(School),
     Scorch(School),
     Torment(School),
 }
@@ -31,7 +29,10 @@ pub(crate) struct Periodic {
 }
 impl Periodic {
     pub fn valid(&self) -> bool {
-        self.damage.is_finite() && self.damage >= 0. && self.schedule.valid()
+        self.damage.is_finite()
+            && self.damage >= 0.
+            && self.schedule.valid()
+            && self.schedule.repeating()
     }
 }
 impl World {
@@ -56,6 +57,7 @@ impl World {
         let t = self.s.tick;
         let life = self.s.units[target].life;
         let [first, spacing, duration] = times;
+        debug_assert!(spacing >= TICK_MS);
         if let Some(v) = self.s.effects.periodic.iter_mut().find(|v| {
             v.owner == source && v.target == target && v.life == life && v.effect == effect
         }) {
@@ -79,37 +81,28 @@ impl World {
         let t = self.s.tick;
         let units = &self.s.units;
         self.s.effects.periodic.retain_mut(|p| {
-            let Some(v) = units
+            if units
                 .get(p.target)
-                .filter(|v| v.life == p.life && v.alive())
-            else {
+                .is_none_or(|v| v.life != p.life || !v.alive())
+            {
                 return false;
-            };
+            }
             if units.get(p.owner).is_none() || t > p.schedule.end() {
                 return false;
             }
             if let Some(due) = p.schedule.pop(t) {
-                let mut hit = Impact::spell(
+                let damage_type = match p.effect {
+                    Effect::Scorch(school) | Effect::Torment(school) => school.into(),
+                    Effect::Red | Effect::Void | Effect::Elder => DamageType::True,
+                };
+                hits.push(Impact::periodic(
                     p.owner,
                     p.target,
-                    if p.effect == Effect::Execute {
-                        v.max_hp + v.shield + v.stone + v.overheal + 1.
-                    } else {
-                        p.damage
-                    },
-                    DamageType::True,
-                );
-                if let Effect::Echo(school) | Effect::Scorch(school) | Effect::Torment(school) =
-                    p.effect
-                {
-                    hit.damage_type = school.into();
-                }
-                hit.tag = AttackTag::Periodic;
-                hit.window = Some(hit_history::Window::Pulse { id: p.id, due });
-                hits.push(hit);
-                if !p.schedule.repeating() {
-                    return false;
-                }
+                    p.damage,
+                    damage_type,
+                    p.id,
+                    due,
+                ));
             }
             // A hit in this same tick may extend the window. Keep its phase
             // even after consuming the last pulse, until all primary hits land.
@@ -202,7 +195,13 @@ impl World {
             if execute {
                 self.s.units[target].elder_lock = t + at(self.rules.objectives.elder_lock);
                 let delay = self.rules.objectives.elder_delay;
-                self.pulse(owner, target, Effect::Execute, 0., [delay, 0., delay]);
+                self.schedule_damage(
+                    e,
+                    owner,
+                    target,
+                    millis(delay),
+                    scheduled::DelayedDamage::Execute,
+                );
             }
         }
     }

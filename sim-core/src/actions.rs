@@ -58,6 +58,40 @@ impl EffectDefinition {
         if self.triggers.len() == 1 && self.conditions.is_empty() {
             return true;
         }
+        if let [Condition::EndReasonIn(reasons)] = self.conditions.as_slice()
+            && let [event] = self.triggers.as_slice()
+        {
+            if !EndReason::valid_for(*event, reasons) {
+                return false;
+            }
+            return match event {
+                Trigger::OnAreaEnd => !self.is_action(),
+                Trigger::OnEffectEnd => {
+                    self.from.is_some()
+                        && self.target == Recipient::Owner
+                        && matches!(
+                            (self.timing, self.basic_effects.as_slice()),
+                            (
+                                Timing::Duration,
+                                [BasicEffect::ModifyStat {
+                                    stat: StatChange::Slow,
+                                    scaling: None,
+                                    ..
+                                }]
+                            ) | (
+                                Timing::Once,
+                                [BasicEffect::QueryArea {
+                                    shape: Shape::Circle,
+                                    delay_ms: 0,
+                                    travel: None,
+                                    ..
+                                }]
+                            )
+                        )
+                }
+                _ => false,
+            };
+        }
         if self.is_action() {
             return self.conditions.is_empty()
                 && self.triggers.len() == 2
@@ -70,9 +104,6 @@ impl EffectDefinition {
                         ..
                     })
                 );
-        }
-        if self.triggers.as_slice() == [Trigger::OnAreaEnd] {
-            return matches!(self.conditions.as_slice(),[Condition::EndReasonIn(v)] if !v.is_empty() && v.iter().enumerate().all(|(i,x)|!v[..i].contains(x)));
         }
         if self.triggers.as_slice() == [Trigger::OnTakedown] {
             return self.conditions.len()==3 && self.conditions.contains(&Condition::OwnerAlive)

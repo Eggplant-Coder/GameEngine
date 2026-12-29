@@ -1026,6 +1026,7 @@ mod p1_composition;
 mod p1_cooldowns;
 mod p1_phases;
 mod p1_reactions;
+mod p2_effects;
 mod shared_stacks;
 mod single_match;
 mod skill_review;

@@ -313,7 +313,7 @@ class Host:
     def recording_digest(self,w):
         """Digest of a recording in progress. Independent of the debug World hash."""
         data=self.tape(w)
-        if len(data)<88 or data[:4]!=b'LRP3' or int.from_bytes(data[48:52],'little')!=1:
+        if len(data)<88 or data[:4]!=b'LRP3' or int.from_bytes(data[48:52],'little')!=2:
             raise EngineError('Unsupported native recording or digest')
         return data[56:88].hex()
     def replay(self,tape):return self._load('replay',tape)

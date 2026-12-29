@@ -13,6 +13,14 @@
   "ashe.Q": {
     "signature": "026cf54550b9b86825fdbd33849db51f7e4f1aaee0f82720d9748624d0aea0b9",
     "world": {
+      "spells_test::p2_effects::flurry_launch_offsets_are_absolute_and_never_advance_on_launch_tick": [
+        "flurry"
+      ],
+      "spells_test::p2_effects::replay_cutoff_with_four_pending_arrows_is_deterministic": [
+        "stacks",
+        "focus",
+        "flurry"
+      ],
       "spells_test::skill_review::ashe::q_four_stacks_one_attack_five_arrows_one_on_hit": [
         "stacks",
         "focus",
@@ -1083,15 +1091,31 @@
     }
   },
   "blitzcrank.W": {
-    "signature": "528b67020b5232077cee46b5b75e3b06f2d08711d2738008bafafa08d2edca97",
+    "signature": "2fd49db52f4de80e60ab3f8482407b1d318dd0c426cfb6f2f6140a46ee4a25ac",
     "world": {
+      "spells_test::p2_effects::overdrive_follows_attack_speed_lifetime_not_its_original_deadline": [
+        "attack_speed",
+        "movement_speed",
+        "self_slow"
+      ],
+      "spells_test::p2_effects::dispel_overdrive_does_not_leave_a_delayed_slow": [
+        "attack_speed",
+        "self_slow"
+      ],
+      "spells_test::p2_effects::overdrive_death_and_respawn_cancel_the_old_life": [
+        "self_slow"
+      ],
+      "spells_test::p2_effects::overdrive_instances_are_isolated_and_only_its_listener_fires": [
+        "attack_speed",
+        "self_slow"
+      ],
       "spells_test::v3_scenarios::overdrive_curves_and_on_end_slow_do_not_repeat": [
         "attack_speed",
         "movement_speed",
         "self_slow"
       ]
     },
-    "note": "Custom 未登錄加攻速、移速衰減與結束後自我緩速。"
+    "note": "攻速實例自然到期才觸發自我緩速，提前解除或死亡不補發。正式技能契約仍未登錄。"
   },
   "blitzcrank.E": {
     "signature": "5d12150acf659c6c8a08e41e8cd97fe653a410b6582407b52e578156a0f206c2",
@@ -1221,6 +1245,12 @@
   "tristana.E": {
     "signature": "e43370f792b032541d56382227ed464069e16cca996fe6e24ba33f2884c6cf4e",
     "world": {
+      "spells_test::p2_effects::zero_stack_bomb_roundtrips_and_detonates_once": [
+        "launch",
+        "bomb",
+        "bomb_stacks",
+        "bomb_damage"
+      ],
       "spells_test::v3_scenarios::stack_deadline_is_not_refreshed_and_one_detonation_owns_reset": [
         "launch",
         "bomb",
@@ -1427,6 +1457,12 @@
       "spells_test::v3_reserve::draft_damage_separates_current_hp_max_hp_and_cast_counters"
     ],
     "world": {
+      "spells_test::p2_effects::counter_strike_recast_and_expiry_share_one_terminal_event": [
+        "evasion/Dodge",
+        "end_evasion",
+        "counterattack",
+        "damage"
+      ],
       "spells_test::p1_reactions::counter_strike_counts_only_dodges_and_detonates_once_on_either_exit": [
         "evasion/Dodge",
         "end_evasion",
@@ -1559,6 +1595,15 @@
   "item.6655": {
     "signature": "4296cecb76a28f9a726ccda3e20c56e5e171c11b7de8e61bff92abe298fa1833",
     "world": {
+      "equipment_test::migration::p2_scheduled::luden_single_charge_uses_only_eligible_secondaries_and_ticks_16_once": [
+        "echo"
+      ],
+      "equipment_test::migration::p2_scheduled::echo_preserves_predeath_damage_and_tracks_target_life_not_radius": [
+        "echo"
+      ],
+      "equipment_test::migration::p2_scheduled::echo_never_uses_a_recycled_source_or_retargets_stasis": [
+        "echo"
+      ],
       "equipment_test::migration::alternator_and_echo_use_distinct_cooldown_keys": [
         "echo"
       ]

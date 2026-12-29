@@ -1637,6 +1637,7 @@
             "key": "self_slow",
             "from": "attack_speed",
             "triggers": ["OnEffectEnd"],
+            "conditions": [{"EndReasonIn":["Expired"]}],
             "target": "Owner",
             "timing": "Duration",
             "duration_ms": 1500,

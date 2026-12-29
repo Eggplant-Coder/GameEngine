@@ -102,6 +102,30 @@ pub(crate) fn check_inputs(
     use Condition::*;
     use Trigger::*;
     let source = producer.and_then(|p| p.basic_effects.first());
+    // A single owner may refresh its own modifier. A shared target stack
+    // cannot silently switch the binding to whichever caster contributed last.
+    if t == OnEffectEnd && matches!(source, Some(BasicEffect::ModifyStat { .. })) {
+        let p = producer.unwrap();
+        if p.timing != Timing::Duration
+            || p.target != Recipient::Owner
+            || !matches!(
+                p.stacking,
+                Some(
+                    Stacking {
+                        scope: Scope::Target | Scope::SourceTarget,
+                        max: 1,
+                        on_reapply: Reapply::Refresh | Reapply::NewInstance | Reapply::Ignore,
+                    } | Stacking {
+                        scope: Scope::Independent,
+                        max: 1,
+                        on_reapply: Reapply::NewInstance,
+                    }
+                )
+            )
+        {
+            return Err("OnEffectEnd requires an unambiguous modifier instance".into());
+        }
+    }
     let unit = supplies_unit(t, source, rule, unit_cast);
     if rule.target == Recipient::HitTarget && !unit {
         return Err("target: HitTarget requires a contact or selected unit".into());
@@ -110,11 +134,7 @@ pub(crate) fn check_inputs(
         // Exhaustive so new predicates cannot silently acquire an input schema.
         let available = match condition {
             HealthLost => reads_settled_contact(t, rule),
-            EndReasonIn(v) => {
-                matches!(t, OnAreaEnd | OnEffectEnd)
-                    && !v.is_empty()
-                    && v.iter().enumerate().all(|(j, r)| !v[..j].contains(r))
-            }
+            EndReasonIn(v) => EndReason::valid_for(t, v),
             Hero | Minion | Monster | TargetKinds(_) | TargetAlive | Enemy | InRange
             | HasMark(_) | UnmarkedAtHit(_) | ExactStacks(_) => unit,
             Exclude(kinds) => unit && !kinds.is_empty(),

@@ -176,6 +176,26 @@ pub enum Condition {
 pub enum EndReason {
     Recast,
     Expired,
+    Dispelled,
+    Consumed,
+    Replaced,
+    Death,
+}
+impl EndReason {
+    pub(crate) fn valid_for(event: Trigger, reasons: &[Self]) -> bool {
+        !reasons.is_empty()
+            && reasons
+                .iter()
+                .enumerate()
+                .all(|(i, r)| !reasons[..i].contains(r))
+            && match event {
+                Trigger::OnAreaEnd => reasons
+                    .iter()
+                    .all(|r| matches!(r, Self::Expired | Self::Recast)),
+                Trigger::OnEffectEnd => true,
+                _ => false,
+            }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

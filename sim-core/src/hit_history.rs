@@ -47,6 +47,10 @@ pub(crate) enum Window {
         id: u64,
         due: u32,
     },
+    Scheduled {
+        event: u64,
+        slot: u16,
+    },
     AreaPulse {
         cast: u64,
         due: u32,

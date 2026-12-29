@@ -260,11 +260,12 @@ fn changed_echo_has_only_one_secondary_target_and_a_configured_delay() {
     w.settle(vec![Impact::spell(a, b, 10., DamageType::Magic)])
         .unwrap();
     close(w.s.units[b].hp, 9928.);
-    assert_eq!(w.s.effects.periodic.len(), 1);
-    assert_eq!(w.s.effects.periodic[0].schedule.next(), 10);
+    assert!(w.s.effects.periodic.is_empty());
+    assert_eq!(w.s.scheduled.len(), 1);
+    assert_eq!(w.s.scheduled[0].due, 10);
     let mut hits = vec![];
     w.s.tick = 10;
-    w.pulses(&mut hits, crate::periodic::PulsePass::BeforeHits);
+    w.scheduled_hits(&mut hits);
     assert_eq!(hits.len(), 1);
     assert_eq!(hits[0].target, c);
     close(hits[0].damage, 62.);

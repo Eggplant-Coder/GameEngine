@@ -95,8 +95,8 @@ pub mod version {
     pub const FINGERPRINT: [u8; 32] =
         *include_bytes!(concat!(env!("OUT_DIR"), "/rules.fingerprint"));
     pub const REPLAY: u32 = 3;
-    pub const DIGEST: u32 = 1;
-    pub const SNAPSHOT: &[u8; 4] = b"LS11";
+    pub const DIGEST: u32 = 2;
+    pub const SNAPSHOT: &[u8; 4] = b"LS12";
     pub const BINARY: &[u8; 4] = b"LRP3";
 }
 pub mod resolution;
@@ -104,6 +104,7 @@ mod roster;
 pub use roster::{Champion, DEFAULT_ROSTER, Roster, SEATS, TEAM_SIZE};
 mod rules;
 mod scenes;
+mod scheduled;
 mod settle;
 #[cfg(test)]
 mod spells_test;

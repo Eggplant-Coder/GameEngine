@@ -41,8 +41,8 @@ fn new_formats_bind_rules_not_build_or_adapter() {
     let s = recorded();
     let mut v = serde_json::to_value(s.tape()).unwrap();
     assert_eq!(v["version"], 3);
-    assert_eq!(v["digest_version"], 1);
-    assert_eq!(v["r"], 1);
+    assert_eq!(v["digest_version"], 2);
+    assert_eq!(v["r"], version::R);
     assert_eq!(v["rules_fingerprint"].as_array().unwrap().len(), 32);
     assert_ne!(s.tape().hash, s.world().hash());
     v["a"] = json!(88);
@@ -79,11 +79,14 @@ fn new_formats_bind_rules_not_build_or_adapter() {
 }
 
 #[test]
-fn ls11_checks_format_rules_and_integrity() {
+fn ls12_checks_format_rules_and_integrity() {
     let w = World::new(Route::new(1, 1), Config::rift(1)).unwrap();
     let good = w.snapshot().unwrap();
-    assert_eq!(&good[..4], b"LS11");
-    assert_eq!(&good[4..8], 1u32.to_le_bytes());
+    assert_eq!(&good[..4], b"LS12");
+    assert_eq!(&good[4..8], version::R.to_le_bytes());
+    let mut previous = good.clone();
+    previous[..4].copy_from_slice(b"LS11");
+    assert!(World::restore(w.route(), &previous).is_err());
     for i in [3, 4, 8, 39, 40, 71, good.len() - 1] {
         let mut bad = good.clone();
         bad[i] ^= 1;

@@ -681,14 +681,18 @@ impl World {
                 amount * (1. + unused_bonus * unused as f64),
                 school.into(),
             ));
-            for (_, _, id) in orbs.into_iter().take(cap) {
-                self.pulse_ms(
+            for (index, (_, _, id)) in orbs.into_iter().take(cap).enumerate() {
+                self.schedule_damage(
+                    e,
                     h.owner,
                     id,
-                    Effect::Echo(school),
-                    amount,
-                    [delay_ms, 0, delay_ms],
-                )
+                    delay_ms,
+                    scheduled::DelayedDamage::Echo {
+                        index: index as u8,
+                        school,
+                        amount,
+                    },
+                );
             }
         }
         if ability && let Some(key) = items::burn(&held) {

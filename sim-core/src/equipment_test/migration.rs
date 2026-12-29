@@ -582,4 +582,5 @@ fn stronger_grievous_wounds_expires_before_the_weaker_source() {
     close(w.s.units[a].healing(40), 1.);
 }
 
+mod p2_scheduled;
 mod parameters;

@@ -145,6 +145,8 @@ impl Catalog {
         let mut keys = std::collections::BTreeSet::new();
         self.general.passive_every_ms >= crate::clock::TICK_MS
             && valid_period(self.objectives.void_tick)
+            && (1..=crate::clock::elapsed_ms(crate::clock::MAX_WORLD_TICKS))
+                .contains(&crate::clock::millis(self.objectives.elder_delay))
             && valid_period(self.lane.fountain_period)
             && valid_period(self.jungle.smite_recharge)
             && self.jungle.ward_recharge.into_iter().all(valid_period)

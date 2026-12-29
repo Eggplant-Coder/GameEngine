@@ -65,6 +65,15 @@ impl<T> Pool<T> {
         self.values.push(x);
         id
     }
+    /// Pending actions may refer to an earlier occupant of a recycled slot.
+    pub(crate) fn known_generation(&self, id: EntityId) -> bool {
+        id.generation > 0
+            && self.slots.get(id.slot as usize).is_some_and(|slot| {
+                id.generation < slot.generation
+                    || (id.generation == slot.generation
+                        && (slot.row.is_some() || slot.generation == u32::MAX))
+            })
+    }
     fn row(&self, id: EntityId) -> Option<usize> {
         let entry = self.slots.get(id.slot as usize)?;
         if entry.generation != id.generation {

@@ -1,94 +1,59 @@
-//! Finite continuations for state expiry and interruptible channels. The
-//! original invocation carries rank and source life across snapshot boundaries.
-use crate::{spellbook::Invocation, *};
-use serde::{Deserialize, Serialize};
+//! Dispatch observed ends, without a second timer or a second copy of the listener.
+use crate::{definitions::EndReason, spellbook::Invocation, *};
 
-#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
-pub(crate) struct Continuation {
-    pub inv: Invocation,
-    pub due: u32,
-    pub trigger: Trigger,
-}
 impl World {
-    pub(crate) fn defer_rule(
-        &mut self,
-        mut inv: Invocation,
-        from: u8,
-        trigger: Trigger,
-        ticks: u32,
-    ) {
-        inv.producer = Some(from);
-        self.s.effects.continuations.retain(|job| {
-            !(job.inv.owner == inv.owner
-                && job.inv.key.slot == inv.key.slot
-                && job.inv.producer == inv.producer)
-        });
-        self.s.effects.continuations.push(Continuation {
-            inv,
-            due: self.s.tick + ticks,
-            trigger,
-        });
+    pub(crate) fn dispatch_effect_end(&mut self, inv: Invocation, reason: EndReason) {
+        if inv
+            .read(&self.rules)
+            .listeners(inv.producer, &[Trigger::OnEffectEnd])
+            .next()
+            .is_some()
+        {
+            self.route_ops(
+                inv,
+                Trigger::OnEffectEnd,
+                dispatch::Payload::Launch,
+                Some(reason),
+            );
+            self.flush_launch();
+        }
     }
 
-    pub(crate) fn continue_actions(&mut self) {
-        if self.s.effects.continuations.is_empty() {
-            return;
-        }
-        let mut jobs = std::mem::take(&mut self.s.effects.continuations);
-        jobs.retain(|job| {
-            let t = self.tick();
-            let inv = job.inv;
-            let Some(owner) = self
-                .s
-                .units
-                .get(inv.owner)
-                .filter(|u| u.life == inv.owner_life && u.alive())
-            else {
-                return false;
-            };
-            let Some(i) = owner.seat else { return false };
-            if job.trigger == Trigger::OnChannelComplete && (owner.stunned > t || owner.silence > t)
-            {
-                self.emit(EventKind::Interrupted, inv.owner, None, 0.);
-                return false;
-            }
-            if t < job.due {
-                return true;
-            }
-            for d in inv
-                .read(&self.rules)
-                .listeners(inv.producer, &[job.trigger])
-            {
-                match d.basic_effects.first() {
-                    Some(BasicEffect::EmpowerAttack { .. }) => {
-                        self.s.heroes[i as usize].runtime.empowered = Some((
-                            Invocation {
-                                producer: Some(inv.read(&self.rules).rule_id(d)),
-                                ..inv
-                            },
-                            t + d.duration_at(inv.key.rank),
-                        ));
+    pub(crate) fn dispatch_ended_effects(&mut self) -> Result<(), Reject> {
+        while !self.s.effects.ended.is_empty() {
+            let mut batch = std::mem::take(&mut self.s.effects.ended);
+            for e in batch.drain(..) {
+                // The end owns the retired binding. Never look up a newer
+                // instance under the same status or act on another life.
+                if self
+                    .s
+                    .units
+                    .get(e.target)
+                    .is_some_and(|u| u.life == e.life && u.alive())
+                    && self
+                        .s
+                        .units
+                        .get(e.inv.owner)
+                        .is_some_and(|u| u.life == e.inv.owner_life && u.alive())
+                {
+                    // Natural expiry was refreshed by upkeep. An early dispel
+                    // also changes the effective AS and windup before orders.
+                    if e.kind == Status::AttackSpeed
+                        && e.reason != EndReason::Expired
+                        && let Some(i) = self.s.units[e.target].seat
+                    {
+                        self.refresh_stats(i as usize);
                     }
-                    Some(BasicEffect::ModifyStat {
-                        stat: StatChange::Slow,
-                        ..
-                    }) => {
-                        self.s.effects.slow(
-                            inv.owner,
-                            &mut self.s.units[inv.owner],
-                            inv.owner,
-                            t,
-                            d.stat(inv.key.rank),
-                            d.duration_at(inv.key.rank),
-                            SlowCurve::Constant,
-                        );
-                    }
-                    _ => unreachable!("validated continuation"),
+                    self.dispatch_effect_end(e.inv, e.reason);
+                    self.dispatch.finish()?;
                 }
             }
-            false
-        });
-        self.s.effects.continuations = jobs;
+            if self.s.effects.ended.is_empty() {
+                self.s.effects.ended = batch;
+                break;
+            }
+        }
+        Ok(())
     }
 
     pub(crate) fn apply_ramp(&mut self, inv: Invocation) {

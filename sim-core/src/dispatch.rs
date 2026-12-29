@@ -415,6 +415,50 @@ impl World {
         let rule = &def.effects[m.rule as usize];
         let op = &rule.basic_effects[m.operation as usize];
         match (m.payload, op) {
+            (
+                Payload::Launch,
+                BasicEffect::ModifyStat {
+                    stat: StatChange::Slow,
+                    ..
+                },
+            ) if m.trigger == Trigger::OnEffectEnd
+                && rule.target == definitions::Recipient::Owner =>
+            {
+                self.s.effects.slow(
+                    inv.owner,
+                    &mut self.s.units[inv.owner],
+                    inv.owner,
+                    m.tick,
+                    rule.stat(inv.key.rank),
+                    rule.duration_at(inv.key.rank),
+                    SlowCurve::Constant,
+                );
+            }
+            (
+                Payload::Launch,
+                BasicEffect::QueryArea {
+                    shape: Shape::Circle,
+                    delay_ms: 0,
+                    travel: None,
+                    ..
+                },
+            ) if m.trigger == Trigger::OnEffectEnd
+                && rule.target == definitions::Recipient::Owner =>
+            {
+                let point = self.s.units[inv.owner].pos;
+                self.s.magic.areas.push(Area {
+                    spell: Invocation {
+                        pos: point,
+                        producer: Some(m.rule),
+                        ..inv
+                    },
+                    point,
+                    start: m.tick,
+                    until: m.tick + 1,
+                    manual: false,
+                    pulses: None,
+                });
+            }
             (Payload::Launch, BasicEffect::EmpowerAttack { reset_attack, .. }) => {
                 let Some(seat) = self.s.units[inv.owner].seat else {
                     return Err(Reject::InvalidTarget);
@@ -426,78 +470,14 @@ impl World {
                     self.s.units[inv.owner].attacks_at = m.tick;
                 }
             }
-            (
-                Payload::Launch,
-                BasicEffect::ModifyStat {
-                    stat: StatChange::DamageReduction,
-                    scaling,
-                    ..
-                },
-            ) => {
-                let n = rule.stat(inv.key.rank)
-                    + inv.ap * scaling.as_ref().and_then(|s| s.ap_ratio).unwrap_or(0.);
-                self.s.effects.apply(
-                    inv.owner,
-                    &mut self.s.units[inv.owner],
-                    inv.owner,
-                    m.tick,
-                    Status::Reduction,
-                    m.tick + rule.duration_at(inv.key.rank),
-                    n.min(1.),
-                );
-            }
-            (
-                Payload::Launch,
-                BasicEffect::ModifyStat {
-                    stat: StatChange::MoveSpeed,
-                    scaling: Some(curve),
-                    ..
-                },
-            ) => {
-                let Some((span, to)) = curve.linear_decay_ms.zip(curve.decay_to) else {
-                    return Err(Reject::InvalidConfig);
-                };
-                self.s.effects.linear(
-                    inv.owner,
-                    &mut self.s.units[inv.owner],
-                    inv.owner,
-                    Status::Haste,
-                    m.tick,
-                    m.tick + rule.duration_at(inv.key.rank),
-                    rule.stat(inv.key.rank),
-                    span,
-                    to,
-                );
-            }
-            (
-                Payload::Launch,
-                BasicEffect::ModifyStat {
-                    stat: StatChange::AttackSpeed,
-                    ..
-                },
-            ) => {
+            (Payload::Launch, BasicEffect::ModifyStat { .. }) => {
+                inv.producer = Some(m.rule);
                 let unit = &mut self.s.units[inv.owner];
-                let Some(seat) = unit.seat else {
-                    return Err(Reject::InvalidTarget);
-                };
-                self.s.effects.apply(
-                    inv.owner,
-                    unit,
-                    inv.owner,
-                    m.tick,
-                    Status::AttackSpeed,
-                    m.tick + rule.duration_at(inv.key.rank),
-                    rule.stat(inv.key.rank),
-                );
-                let duration = rule.duration_at(inv.key.rank);
-                if def
-                    .listeners(Some(m.rule), &[Trigger::OnEffectEnd])
-                    .next()
-                    .is_some()
-                {
-                    self.defer_rule(inv, m.rule, Trigger::OnEffectEnd, duration)
+                let kind = self.s.effects.apply_modifier(unit, inv, def, m.tick)?;
+                if kind == Status::AttackSpeed {
+                    let seat = unit.seat.ok_or(Reject::InvalidTarget)?;
+                    self.refresh_stats(seat as usize);
                 }
-                self.refresh_stats(seat as usize);
             }
             (Payload::Launch, BasicEffect::SendProjectile(p)) => {
                 inv.producer = Some(m.rule);
@@ -544,24 +524,6 @@ impl World {
                     return Err(Reject::InvalidTarget);
                 };
                 self.start_data_dash(seat as usize, inv);
-            }
-            (
-                Payload::Launch,
-                BasicEffect::ModifyStat {
-                    stat: StatChange::DecayingMoveSpeed,
-                    ..
-                },
-            ) => {
-                let t = self.tick();
-                self.s.effects.decaying(
-                    inv.owner,
-                    &mut self.s.units[inv.owner],
-                    inv.owner,
-                    t,
-                    Status::Haste,
-                    rule.stat(inv.key.rank),
-                    rule.duration_at(inv.key.rank),
-                )
             }
             _ => return Err(Reject::InvalidConfig),
         }

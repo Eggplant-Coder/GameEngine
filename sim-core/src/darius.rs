@@ -266,7 +266,7 @@ impl World {
                 && u.life == m.life
                 && u.alive()
             {
-                let mut hit = Impact::spell(
+                hits.push(Impact::periodic(
                     m.owner,
                     m.target,
                     m.amount,
@@ -275,10 +275,9 @@ impl World {
                         .primary()
                         .damage_school()
                         .into(),
-                );
-                hit.tag = AttackTag::Periodic;
-                hit.window = Some(hit_history::Window::Pulse { id: m.id, due });
-                hits.push(hit);
+                    m.id,
+                    due,
+                ));
             }
         }
     }

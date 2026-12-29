@@ -242,7 +242,7 @@ fn main() {
         serde_json::to_vec(&preview).unwrap(),
     )
     .unwrap();
-    // Legacy build identity for exact LSB pairing. Never use it for LS11 or Replay v3.
+    // Legacy build identity for exact LSB pairing. Never use it for snapshot or replay compatibility.
     // A change to a unit-test-only module cannot change a normal match.
     // Keep all non-test Rust source bytes, including module declarations.
     let lib = fs::read_to_string("src/lib.rs").unwrap();

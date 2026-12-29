@@ -41,7 +41,7 @@ fn primary_and_restored_state_agree_with_checkpoint() {
         version: 3,
         r: Some(version::R),
         rules_fingerprint: Some(version::FINGERPRINT),
-        digest_version: Some(1),
+        digest_version: Some(version::DIGEST),
         map: Some(MapKind::Rift),
         limit: Some(HOUR_TICKS),
         roster: Some(DEFAULT_ROSTER),

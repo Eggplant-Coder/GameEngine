@@ -75,6 +75,20 @@ impl Impact {
             shred: None,
         }
     }
+    pub(crate) fn periodic(
+        owner: EntityId,
+        target: EntityId,
+        damage: f64,
+        damage_type: DamageType,
+        id: u64,
+        due: u32,
+    ) -> Self {
+        Self {
+            tag: AttackTag::Periodic,
+            window: Some(hit_history::Window::Pulse { id, due }),
+            ..Self::spell(owner, target, damage, damage_type)
+        }
+    }
     pub fn basic(owner: EntityId, target: EntityId, damage: f64) -> Self {
         Self {
             tag: AttackTag::Basic,
@@ -111,6 +125,7 @@ impl World {
         self.camp_actions();
         self.move_summons(&mut hits);
         self.pulses(&mut hits, crate::periodic::PulsePass::BeforeHits);
+        self.scheduled_hits(&mut hits);
         self.separate();
         self.rebuild_index();
         self.turrets();
@@ -237,8 +252,7 @@ impl World {
                     if k == 0 {
                         self.s.shots.push(p)
                     } else {
-                        // Flurry spacing is 1/15 s. Round from launch, not the previous arrow.
-                        self.s.delayed.push((t + at(k as f64 / 15.), p))
+                        self.schedule_arrow(k, p);
                     }
                 }
             } else {
@@ -249,13 +263,7 @@ impl World {
                 hits.push(h)
             }
         }
-        self.s.delayed.retain(|(when, p)| {
-            if *when > t {
-                return true;
-            }
-            self.s.shots.push(p.clone());
-            false
-        });
+        self.launch_scheduled_arrows();
     }
     fn advance_shots(&mut self, hits: &mut Vec<Impact>) {
         let mut shots = std::mem::take(&mut self.s.shots);

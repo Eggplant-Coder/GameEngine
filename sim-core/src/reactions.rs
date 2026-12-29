@@ -3,7 +3,7 @@ use crate::{
     combat::Impact,
     definitions::EndReason,
     parameters::{DamageSource, DodgeSource},
-    spellbook::{Area, Invocation},
+    spellbook::Invocation,
     *,
 };
 use serde::{Deserialize, Serialize};
@@ -98,32 +98,13 @@ impl World {
                 h.ready[inv.key.slot.index()].saturating_sub(start),
             );
         }
-        for rule in def.listeners(inv.producer, &[Trigger::OnEffectEnd]) {
-            if !rule
-                .conditions
-                .iter()
-                .all(|c| matches!(c,Condition::EndReasonIn(v) if v.contains(&reason)))
-            {
-                continue;
-            }
-            if matches!(rule.basic_effects[0], BasicEffect::QueryArea { .. }) {
-                let point = self.s.units[inv.owner].pos;
-                let spell = Invocation {
-                    pos: point,
-                    producer: Some(def.rule_id(rule)),
-                    precast_stacks: d.count,
-                    ..inv
-                };
-                self.s.magic.areas.push(Area {
-                    spell,
-                    point,
-                    start: t,
-                    until: t + 1,
-                    manual: false,
-                    pulses: None,
-                });
-            }
-        }
+        self.dispatch_effect_end(
+            Invocation {
+                precast_stacks: d.count,
+                ..inv
+            },
+            reason,
+        );
     }
     fn active_defense(&self, id: EntityId) -> Option<(usize, Defense)> {
         let u = self.s.units.get(id)?;

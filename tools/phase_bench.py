@@ -29,7 +29,7 @@ def order(w,c):
     return w.command(c['seat'],op,tick=c['tick'],**spec)
 def start_recorded(h,tape):
     h.player_data()
-    if (tape.get('version')!=3 or tape.get('digest_version')!=1 or tape.get('r')!=h.release_version['r']
+    if (tape.get('version')!=3 or tape.get('digest_version')!=2 or tape.get('r')!=h.release_version['r']
             or bytes(tape.get('rules_fingerprint',[])).hex()!=h.rules_fingerprint):
         raise ValueError('Incompatible replay format or rules')
     w=h.create([tape['seed']],roster=tape['roster'],map_name=tape['map'],limit_ms=tape['limit']*h.tick_ms)[0]

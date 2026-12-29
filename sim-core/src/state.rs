@@ -493,7 +493,10 @@ pub(crate) struct State {
     // One opposing team per hero. Equipment knowledge survives death, unlike position.
     pub enemy_inventory: [Option<[u16; 6]>; SEATS],
     pub shots: crate::projectiles::Projectiles,
-    pub delayed: Vec<(u32, Shot)>,
+    pub scheduled: Vec<scheduled::ScheduledAction>,
+    // Hit event IDs are monotonic. One closed-tick watermark rejects stale
+    // producers without retaining an ever-growing set of completed actions.
+    pub closed_event: u64,
     pub zones: Vec<Zone>,
     pub barriers: Vec<SharedBarrier>,
     pub cast_hits: crate::hit_history::CastHits,
@@ -530,7 +533,8 @@ impl State {
             last_seen: Default::default(),
             enemy_inventory: Default::default(),
             shots: Default::default(),
-            delayed: vec![],
+            scheduled: vec![],
+            closed_event: 0,
             zones: vec![],
             barriers: vec![],
             cast_hits: Default::default(),

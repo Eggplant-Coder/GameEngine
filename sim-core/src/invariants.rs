@@ -2,8 +2,57 @@
 //! A pending command's target may legitimately have vanished during its delay.
 use crate::{state::*, *};
 impl State {
+    fn valid_attachment(&self, m: &spellbook::Mark, rules: &Rules) -> bool {
+        let spellbook::MarkKind::Attached {
+            key,
+            cast,
+            caster_life,
+        } = m.kind
+        else {
+            return true;
+        };
+        let Some(owner) = self.units.get(m.owner) else {
+            return false;
+        };
+        let Some(hero) = owner.seat.and_then(|i| self.heroes.get(i as usize)) else {
+            return false;
+        };
+        if hero.id != m.owner
+            || hero.champion != key.champion
+            || !(1..=owner.life).contains(&caster_life)
+            || !(1..=self.cast_id).contains(&cast)
+            || !(1..=hero.rank[key.slot.index()]).contains(&key.rank)
+            || self.units.get(m.target).is_none_or(|u| u.life != m.life)
+            || m.pulses.is_some()
+            || m.amount < 0.
+            || m.until < self.tick
+        {
+            return false;
+        }
+        let Some(spell) = rules.spell(key.champion, key.slot) else {
+            return false;
+        };
+        spell.effects.iter().any(|rule| {
+            matches!(rule.basic_effects.first(), Some(BasicEffect::Mark {end: Some(end),..})
+                if u16::from(m.stacks)<=end.at_stacks)
+                && rule.listens(Trigger::OnProjectileHit)
+                && spell
+                    .listeners(Some(spell.rule_id(rule)), &[Trigger::OnSpellDetonate])
+                    .any(|d| {
+                        matches!(
+                            d.basic_effects.first(),
+                            Some(BasicEffect::Damage {
+                                policy: Some(_),
+                                ..
+                            })
+                        )
+                    })
+        })
+    }
+
     pub(crate) fn consistent(&self, r: &Rules) -> bool {
         if !self.units.valid()
+            || !self.valid_schedule(r)
             || !self.magic.flights.valid()
             || !self.shots.valid()
             || self.tick > self.cfg.limit
@@ -172,19 +221,31 @@ impl State {
                 .basic_effects
                 .first()
         };
-        if self.effects.continuations.iter().any(|job| {
-            !context_ok(&job.inv)
-                || job.due < self.tick
-                || !matches!(
-                    job.trigger,
-                    Trigger::OnChannelComplete | Trigger::OnEffectEnd
-                )
-                || job
-                    .inv
-                    .read(r)
-                    .listeners(job.inv.producer, &[job.trigger])
-                    .next()
-                    .is_none()
+        let end_binding =
+            |target: EntityId, life: u32, kind: Status, inv: &spellbook::Invocation| {
+                context_ok(inv)
+                    && (1..=self.cast_id).contains(&inv.cast)
+                    && inv.owner == target
+                    && life == inv.owner_life
+                    && matches!(producer(inv),Some(BasicEffect::ModifyStat{stat,..})
+                        if effects::EffectSystem::owner_modifier(*stat)==Some(kind))
+                    && inv
+                        .read(r)
+                        .listeners(inv.producer, &[Trigger::OnEffectEnd])
+                        .next()
+                        .is_some()
+            };
+        if self.effects.timed.iter().any(|(&target, list)| {
+            list.iter().any(|e| {
+                e.on_end.as_ref().is_some_and(|inv| {
+                    e.source != inv.owner
+                        || e.until < self.tick
+                        || !end_binding(target, e.life, e.kind, inv)
+                })
+            })
+        }) || self.effects.ended.iter().any(|e| {
+            e.reason == definitions::EndReason::Recast
+                || !end_binding(e.target, e.life, e.kind, &e.inv)
         }) {
             return false;
         }
@@ -396,6 +457,12 @@ impl State {
                 .iter()
                 .all(|n| n.is_finite())
         }) || !self.effects.valid(self.tick)
+            || !self
+                .effects
+                .marks
+                .values()
+                .flatten()
+                .all(|m| self.valid_attachment(m, r))
         {
             return false;
         }

@@ -691,7 +691,7 @@ impl World {
         self.expire_forms();
         self.advance_phases();
         self.ready_shields();
-        self.continue_actions();
+        self.dispatch_ended_effects()?;
         if moved {
             self.rebuild_index()
         }
@@ -714,7 +714,9 @@ impl World {
             });
         }
         self.progress()?;
+        self.dispatch_ended_effects()?;
         self.dispatch.finish()?;
+        self.s.closed_event = self.s.event_serial;
         self.s.tick += 1;
         self.record_sight();
         if let Some(log) = &mut self.replay_log {

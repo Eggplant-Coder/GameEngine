@@ -1,6 +1,7 @@
 """Compatibility boundaries of the installed, local release."""
 import hashlib
 import json
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -16,8 +17,8 @@ class Release(unittest.TestCase):
         m = json.loads((PLAY / 'version.json').read_bytes())
         self.assertEqual(m["wire"], [2, 1])
         self.assertEqual(m["formats"]["ldb"], 15)
-        self.assertEqual(m["formats"]["snapshot"], "LS11")
-        self.assertEqual(m["formats"]["replay_digest"], 1)
+        self.assertEqual(m["formats"]["snapshot"], "LS12")
+        self.assertEqual(m["formats"]["replay_digest"], 2)
         self.assertEqual(m["formats"]["replay_binary"], "LRP3")
         self.assertRegex(m["rules_fingerprint"], r"^[a-f0-9]{64}$")
         self.assertEqual(hashlib.sha256((PLAY / "player-data.json").read_bytes()).hexdigest(), m["player_data_hash"])
@@ -62,11 +63,43 @@ class Release(unittest.TestCase):
             tape, snap = h.tape(w), h.snapshot(w)
             self.assertEqual(tape[:4], b'LRP3')
             self.assertEqual(h.recording_digest(w),tape[56:88].hex())
-            self.assertEqual(snap[:4], b'LS11')
+            self.assertEqual(snap[:4], b'LS12')
             self.assertEqual(h.digest(h.replay(tape)),h.digest(w))
             for bad in [b'LRP2'+tape[4:],tape[:-1],tape+b' ',tape[:8]+bytes(32)+tape[40:]]:
                 with self.assertRaises(EngineError):
                     h.replay(bad)
-            for bad in [b'LS10'+snap[4:],snap[:4]+bytes(4)+snap[8:],snap[:-1]]:
+            for bad in [b'LS11'+snap[4:],snap[:4]+bytes(4)+snap[8:],snap[:-1]]:
                 with self.assertRaises(EngineError):
                     h.restore(bad)
+
+    def test_pre_p2_baseline_rejected_before_replay(self):
+        previous = ROOT/'releases/R001.A001.B0001'
+        old = json.loads((previous/'baseline.json').read_bytes())
+        with Host.published(1) as h:
+            self.assertGreater(h.release_version['r'], old['release']['r'])
+            self.assertGreater(h.release_version['b'], old['release']['b'])
+            self.assertNotEqual(h.rules_fingerprint, old['rules_fingerprint'])
+            self.assertEqual(h.release_version['a'], old['release']['a'])
+            with self.assertRaises(EngineError):
+                h.replay((previous/'sample.lrp').read_bytes())
+
+    def test_recording_with_unlaunched_arrows(self):
+        pending, done = json.loads(subprocess.check_output(
+            ['node', 'reference/pending-volley.cjs'], cwd=ROOT))
+        with Host.published(1) as h:
+            w = h.create([pending['seed']], map_name='Fixture')[0]
+            h.record(w)
+            h.submit([w], [[w.command(0, 'Learn', slot='Q'),
+                            w.command(0, 'AttackMove', point=(2800., -440.))]])
+            cast = pending['commands'][-1]['tick']
+            h.step_ticks([w], cast, mask=0)
+            h.step_ticks([w], pending['until'] - cast, [[w.command(0, 'Cast', slot='Q')]], mask=0)
+            self.assertEqual(h.recording_digest(w), pending['hash'])
+            restored, replayed = h.restore(h.snapshot(w)), h.replay(h.tape(w))
+            for _ in range(done['until'] - pending['until']):
+                self.assertEqual(h.digest(w), h.digest(restored))
+                self.assertEqual(h.digest(w), h.digest(replayed))
+                h.step_ticks([w, restored, replayed], 1, mask=0)
+            self.assertEqual(h.recording_digest(w), done['hash'])
+            self.assertEqual(h.digest(w), h.digest(restored))
+            self.assertEqual(h.digest(w), h.digest(replayed))
