@@ -225,7 +225,7 @@ fn t8_stun_before_or_on_charge_release() {
         );
         go(&mut w, 1);
         assert!(w.s.units[v].stunned > w.tick());
-        assert!(w.s.heroes[7].runtime.charge.is_none());
+        assert!(w.s.heroes[7].runtime.phase.is_none());
         let n = w
             .observe(7)
             .unwrap()

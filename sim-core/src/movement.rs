@@ -27,14 +27,15 @@ impl World {
                 })
                 || hero.runtime.lock > t
                 || hero.runtime.dash.is_some()
-                || hero.runtime.meditation.is_some()
+                || (self.blocked(seat, parameters::Action::Move, false)
+                    && self.blocked(seat, parameters::Action::Attack, false))
                 || hero.recall_until != 0
                 || u.stunned > t
                 || u.swing.is_some()
             {
                 continue;
             }
-            if hero.cast.is_some() {
+            if hero.cast.is_some() || self.blocked(seat, parameters::Action::Attack, false) {
                 // Walking through a windup does not authorize a basic attack.
                 *goal = match u.order {
                     Order::Move(p) | Order::AttackMove(p) => Some(p),
@@ -75,6 +76,9 @@ impl World {
                     }
                 }
             };
+            if self.blocked(seat, parameters::Action::Move, false) {
+                *goal = None;
+            }
         }
         // Evaluate directional bonuses against one pre-move snapshot so
         // team order cannot change which low-health allies are in range.

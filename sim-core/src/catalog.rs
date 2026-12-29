@@ -3,7 +3,7 @@
 // Keep the header at 48 bytes. Starting at LDB10 the version lives in the
 // existing u32 after the magic, without a second single-digit version.
 pub(crate) const PACK_MAGIC: &[u8; 4] = b"LDB\0";
-pub(crate) const PACK_VERSION: u32 = 13;
+pub(crate) const PACK_VERSION: u32 = 15;
 
 use crate::definitions::{self, EffectDefinition, Trigger};
 #[derive(Debug, Serialize, Deserialize)]
@@ -186,6 +186,24 @@ impl Catalog {
                 k.source.verified()
                     && crate::roster::Champion::from_key(&k.key).is_some()
                     && k.spells.iter().enumerate().all(|(i, s)| s.valid(&k.key, i))
+                    && k.spells.iter().all(|s| {
+                        s.effects
+                            .iter()
+                            .flat_map(|d| &d.basic_effects)
+                            .all(|op| match op {
+                                definitions::BasicEffect::Dash {
+                                    permissions: Some(p),
+                                    ..
+                                } => p.allowed_spells.iter().all(|name| {
+                                    k.spells[1..]
+                                        .iter()
+                                        .filter(|a| a.name == *name && a.aim() != Aim::Passive)
+                                        .count()
+                                        == 1
+                                }),
+                                _ => true,
+                            })
+                    })
                     && (k.spells[4].recast.is_none()
                         || k.spells[0].collects_fragments()
                             && k.spells[0].stats.contains_key("window"))
@@ -457,6 +475,14 @@ pub struct TargetFilter {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SpellDefinition {
+    pub channel: Option<crate::phases::Channel>,
+    pub windup_multiplier: Option<f64>,
+    pub ramp: Option<crate::policies::Ramp>,
+    pub lethal_indicator: Option<crate::policies::Hint>,
+    pub cooldown_scale: Option<crate::policies::CooldownScale>,
+    pub charge: Option<crate::phases::Charge>,
+    #[serde(default)]
+    pub toggle: bool,
     #[serde(default)]
     pub ammo: Option<AmmoDefinition>,
     #[serde(default)]
@@ -471,7 +497,14 @@ pub struct SpellDefinition {
     pub target_filter: Option<TargetFilter>,
     pub recast: Option<definitions::Recast>,
     pub cast: f64,
-    pub cost: Vec<f64>,
+    #[serde(default)]
+    pub duration_ms: u32,
+    pub cooldown_modifier: Option<crate::phases::CooldownModifier>,
+    #[serde(
+        serialize_with = "crate::phases::write_cost",
+        deserialize_with = "crate::phases::read_cost"
+    )]
+    pub cost: crate::phases::SpellCost,
     pub cd: Vec<f64>,
     #[serde(default)]
     pub stats: BTreeMap<String, Vec<f64>>,
@@ -522,6 +555,16 @@ impl SpellDefinition {
     }
 
     pub(crate) fn valid(&self, champ: &str, slot: usize) -> bool {
+        self.validate(champ, slot).is_ok()
+    }
+
+    pub(crate) fn validate(&self, champ: &str, slot: usize) -> Result<(), String> {
+        let name = ["P", "Q", "W", "E", "R"].get(slot).ok_or("invalid slot")?;
+        self.validate_slot(champ, slot)
+            .map_err(|e| format!("{champ}.{name}: {e}"))
+    }
+
+    fn validate_slot(&self, champ: &str, slot: usize) -> Result<(), String> {
         let max = match slot {
             0 => 18,
             4 => 3,
@@ -538,9 +581,9 @@ impl SpellDefinition {
             )
         ) && !matches!((self.target_type,self.target_filter),(TargetType::Unit,Some(f)) if !f.kinds.is_empty())
         {
-            return false;
+            return Err("target_filter: expected a nonempty filter only for a unit target".into());
         }
-        self.ammo.as_ref().is_none_or(|a| {
+        if !self.ammo.as_ref().is_none_or(|a| {
             slot != 0
                 && self.aim() != Aim::Passive
                 && a.max > 0
@@ -548,15 +591,36 @@ impl SpellDefinition {
                 && a.recharge.iter().copied().all(valid_period)
                 && !self.stats.contains_key("charges")
                 && !self.stats.contains_key("recharge")
-        }) && self.cost.iter().chain(&self.cd).all(|v| *v >= 0.)
-            && crate::spell_contracts::valid_spell(self, champ, slot, max)
+        }) {
+            return Err("ammo: invalid charges or recharge schedule".into());
+        }
+        let ir = crate::graph::EventIndex::compile_spell(self)?;
+        if ir.incomplete {
+            for (i, e) in self.effects.iter().enumerate() {
+                for (j, op) in e.basic_effects.iter().enumerate() {
+                    if let Some(field) = crate::bindings::missing_input(e, op) {
+                        return Err(format!(
+                            "effects[{i}] {}: basic_effects[{j}] missing {field}",
+                            e.key
+                        ));
+                    }
+                }
+            }
+            return Err("incomplete event graph".into());
+        }
+        self.validate_plan()?;
+        crate::bindings::check_handlers(self)?;
+        if !(self.cost.iter().chain(&self.cd).all(|v| *v >= 0.)
             && self.cast.is_finite()
             && self.cast >= 0.
             && !self.name.is_empty()
-            && [&self.cd, &self.cost]
+            && [&self.cd, &self.cost.mana]
                 .into_iter()
-                .chain(self.stats.values())
-                .all(|v| !v.is_empty() && v.len() <= max && v.iter().all(|n| n.is_finite()))
+                .all(|v| !v.is_empty() && v.len() <= max && v.iter().all(|n| n.is_finite())))
+        {
+            return Err("invalid name, cast, cost or cd".into());
+        }
+        crate::spell_contracts::validate_spell(self, champ, slot, max)
     }
 }
 

@@ -20,40 +20,31 @@
    ]
   },
   {
-   "key": "hunting",
-   "triggers": ["OnMonsterHit"],
-   "target": "Monster",
-   "timing": "Periodic",
-   "duration_ms": 2000,
-   "interval_ms": 1000,
-   "first_pulse_ms": 33,
-   "stacking": {
-    "scope": "Target",
-    "max": 1,
-    "on_reapply": "Refresh"
-   },
-   "radius": 650,
-   "basic_effects": [
-    {
-     "Hunt": {
-      "outgoing": 1.1,
-      "incoming": 0.5
-     }
-    },
-    {
-     "CompanionStrike": {
-      "damage_type": "True",
-      "base": 20,
-      "growth": 130,
-      "bonus_ad": 0.1,
-      "ap": 0.16,
-      "bonus_resist": 0.25,
-      "bonus_hp": 0.04,
-      "heal": 6,
-      "heal_growth": 30
-     }
-    }
-   ]
+    "key": "hunting",
+    "triggers": ["OnMonsterHit"],
+    "target": "Monster",
+    "timing": "Periodic",
+    "duration_ms": 2000,
+    "interval_ms": 1000,
+    "first_pulse_ms": 33,
+    "stacking": {"scope":"Target","max":1,"on_reapply":"Refresh"},
+    "radius": 650,
+    "basic_effects": [
+      {
+        "CompanionStrike": {
+          "damage_type": "True",
+          "base": 20,
+          "growth": 130,
+          "bonus_ad": 0.1,
+          "ap": 0.16,
+          "bonus_resist": 0.25,
+          "bonus_hp": 0.04,
+          "heal": 6,
+          "heal_growth": 30
+        }
+      }
+    ],
+    "adjustment": {"MonsterCombat":{"outgoing":1.1,"incoming":0.5}}
   },
   {
    "key": "meal",

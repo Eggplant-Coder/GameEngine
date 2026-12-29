@@ -191,8 +191,10 @@ fn compound_event_checks_every_condition_once_per_rule() {
 fn bandages() -> World {
     let mut rules = Rules::from_validated(read_catalog(PACK).unwrap(), [37; 32]);
     let mut q = super::v3_scenarios::submitted(Champion::Amumu).spells[1].clone();
-    assert!(q.valid("amumu", 1));
-    q.index = Some(Box::new(crate::actions::EventIndex::build(&q.effects)));
+    // The original permission list is now supported. Kit validation resolves
+    // its names separately, while this fixture only installs the projectile.
+    q.validate("amumu", 1).unwrap();
+    q.index = Some(Box::new(crate::actions::EventIndex::build(&q)));
     rules.isolated[1] = Some(q);
     let index = rules
         .champions
@@ -346,7 +348,7 @@ fn veigar() -> World {
     for (i, k) in ["P", "Q", "W_without_vision", "E"].iter().enumerate() {
         let mut def: SpellDefinition = serde_json::from_value(input[k].clone()).unwrap();
         assert!(def.valid("veigar", i), "{k}");
-        def.index = Some(Box::new(crate::actions::EventIndex::build(&def.effects)));
+        def.index = Some(Box::new(crate::actions::EventIndex::build(&def)));
         r.isolated[i] = Some(def);
     }
     let id = r.champions.iter().position(|c| c.key == "veigar").unwrap();

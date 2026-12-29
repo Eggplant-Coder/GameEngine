@@ -282,11 +282,31 @@ impl World {
         payload: Payload,
         reason: Option<EndReason>,
     ) {
+        self.route_events(inv, &[trigger], payload, reason);
+    }
+
+    /// The graph unions listener masks before posting. A boundary and a
+    /// pulse on the same contact must not post the same operation twice.
+    pub(crate) fn route_events(
+        &mut self,
+        inv: Invocation,
+        events: &[Trigger],
+        payload: Payload,
+        reason: Option<EndReason>,
+    ) {
         let Some(inv) = self.local_event(inv) else {
             return;
         };
         let spell = inv.read(&self.rules);
-        for rule in spell.listeners(inv.producer, &[trigger]) {
+        for rule in spell.listeners(inv.producer, events) {
+            let trigger = if events.len() == 1 {
+                events[0]
+            } else {
+                *events
+                    .iter()
+                    .find(|&&t| rule.listens(t))
+                    .expect("compiled listener")
+            };
             let kind = if let Payload::Contact { target, .. } = payload {
                 Some(self.s.units[target].kind)
             } else {
@@ -312,6 +332,8 @@ impl World {
             }
             if !rule.conditions.iter().all(|cond| match cond {
                 Condition::EndReasonIn(reasons) => reason.is_some_and(|r| reasons.contains(&r)),
+                Condition::UnmarkedAtHit(name)=>matches!(payload,Payload::Contact{target,..}
+                    if self.s.units.get(inv.owner).and_then(|u|u.seat).is_some_and(|i| !self.has_exclusive_mark(i as usize,target,name))),
                 Condition::Exclude(blocked) => kind.is_some_and(|k| {
                     blocked.iter().all(|x| match x {
                         parameters::Exclusion::Monster => k != Kind::Monster,
@@ -393,13 +415,16 @@ impl World {
         let rule = &def.effects[m.rule as usize];
         let op = &rule.basic_effects[m.operation as usize];
         match (m.payload, op) {
-            (Payload::Launch, BasicEffect::Channel {}) => {
-                self.defer_rule(
-                    inv,
-                    m.rule,
-                    Trigger::OnChannelComplete,
-                    rule.duration_at(inv.key.rank),
-                );
+            (Payload::Launch, BasicEffect::EmpowerAttack { reset_attack, .. }) => {
+                let Some(seat) = self.s.units[inv.owner].seat else {
+                    return Err(Reject::InvalidTarget);
+                };
+                inv.producer = Some(m.rule);
+                self.s.heroes[seat as usize].runtime.empowered =
+                    Some((inv, m.tick + rule.duration_at(inv.key.rank)));
+                if *reset_attack {
+                    self.s.units[inv.owner].attacks_at = m.tick;
+                }
             }
             (
                 Payload::Launch,
@@ -474,12 +499,6 @@ impl World {
                 }
                 self.refresh_stats(seat as usize);
             }
-            (Payload::Launch, BasicEffect::ActionLock { .. }) => {
-                if let Some(seat) = self.s.units[inv.owner].seat {
-                    self.s.heroes[seat as usize].runtime.lock = u32::MAX;
-                    self.s.heroes[seat as usize].runtime.lock_cast = Some(inv.cast);
-                }
-            }
             (Payload::Launch, BasicEffect::SendProjectile(p)) => {
                 inv.producer = Some(m.rule);
                 if let Some(acquire) = p.acquire {
@@ -510,14 +529,6 @@ impl World {
                 } else if p.selection == Selection::MarkedFirst {
                     self.launch_marked(inv)
                 } else {
-                    if def.follows_last() {
-                        let Some(seat) = self.s.units[inv.owner].seat else {
-                            return Err(Reject::InvalidTarget);
-                        };
-                        self.s.heroes[seat as usize].runtime.lock_cast = Some(inv.cast);
-                        self.s.heroes[seat as usize].runtime.lock = self.s.tick
-                            + at(inv.stat(&self.rules, "range") / inv.stat(&self.rules, "speed"))
-                    }
                     self.launch(inv, None, inv.power(&self.rules))
                 }
             }
@@ -563,19 +574,16 @@ impl World {
         let rule = &def.effects[m.rule as usize];
         let op = &rule.basic_effects[m.operation as usize];
         match (m.payload, op) {
-            (Payload::Sight { .. }, BasicEffect::RampMultiplier { .. }) => {
-                // The area clock owns the start. Read the multiplier on end only.
-            }
             (Payload::Create { at, burst }, BasicEffect::CreateArea(zone)) => {
                 inv.producer = Some(m.rule);
                 let t = self.tick();
-                let until = if burst { t } else { t + ms(zone.duration_ms) };
+                let until = if burst { t } else { t + ms(zone.life_ms(def)) };
                 self.s.magic.areas.push(Area {
                     spell: inv,
                     point: at,
                     start: t,
                     until,
-                    pulses: None,
+                    pulses: zone.pulses(t, def),
                     manual: burst,
                 });
                 self.route_ops(
@@ -614,13 +622,12 @@ impl World {
         let mut scale = 1.;
         if let Payload::Contact { start, .. } = m.payload
             && let Some(id) = def.index.as_ref().unwrap().rules[m.rule as usize].ramp_from
-            && let BasicEffect::RampMultiplier {
-                ramp_ms, min, max, ..
-            } = def.effects[id as usize].basic_effects[0]
+            && let Some(ramp) = &def.ramp
         {
-            scale = min
-                + (max - min)
-                    * (f64::from(elapsed_ms(m.tick - start)) / f64::from(ramp_ms)).min(1.);
+            debug_assert_eq!(Some(id), inv.producer);
+            scale = ramp.min
+                + (ramp.max - ramp.min)
+                    * (f64::from(elapsed_ms(m.tick - start)) / f64::from(ramp.ramp_ms)).min(1.);
         }
         match (m.payload, op) {
             (
@@ -743,10 +750,25 @@ impl World {
                     minion: u.kind.minion(),
                     max_hp: u.max_hp,
                     missing_fraction: 1. - u.hp / u.max_hp,
+                    missing_hp: u.max_hp - u.hp,
+                    counter: u32::from(inv.precast_stacks),
+                    level: self.s.units[inv.owner]
+                        .seat
+                        .map_or(1, |i| self.s.heroes[i as usize].level),
                     monster: u.kind == Kind::Monster,
                     ..inv.inputs()
                 });
                 amount *= scale;
+                if let BasicEffect::Damage {
+                    policy: Some(p), ..
+                } = op
+                    && let Some(rate) = p.cap_per_second
+                    && m.trigger == Trigger::OnAreaPulse
+                    && let Some(zone) = inv.read(&self.rules).area()
+                {
+                    // Scale by authored time, never by rounded tick length.
+                    amount = amount.min(rate * f64::from(zone.interval_ms) / 1000.);
+                }
                 if let BasicEffect::Damage {
                     policy: Some(policy),
                     ..
@@ -758,15 +780,18 @@ impl World {
                             + b.ap * inv.ap
                             + b.max_mana * inv.max_mana)
                 }
-                let mut hit = Impact::spell(inv.owner, target, amount, rule.damage_school().into());
+                let mut hit = inv.impact(target, amount, rule.damage_school().into());
                 hit.contact_event = Some(m.trigger);
-                hit.skill = Some(inv.key);
-                hit.cast = Some(inv.cast);
-                hit.producer = inv.producer;
                 hit.cause = inv.path.child();
-                hit.window = Some(hit_history::Window::Area {
-                    cast: inv.cast,
-                    due: m.tick,
+                // A real end explosion and its last pulse are separate hits.
+                // Each still has one claim per cast, tick and target life.
+                let cast = inv.cast;
+                let due = m.tick;
+                hit.window = Some(if m.trigger == Trigger::OnAreaPulse {
+                    hit.area = true;
+                    hit_history::Window::AreaPulse { cast, due }
+                } else {
+                    hit_history::Window::Area { cast, due }
                 });
                 hits.push(hit);
             }

@@ -409,7 +409,7 @@ fn rejected_cast_during_meditation_probe() {
         };
         submit(&mut w, 2, 1, 0, cast(Slot::W)).unwrap();
         go(&mut w, 1);
-        assert!(w.s.heroes[2].runtime.meditation.is_some());
+        assert!(w.s.heroes[2].runtime.phase.is_some());
         submit(
             &mut w,
             2,
@@ -425,10 +425,10 @@ fn rejected_cast_during_meditation_probe() {
         go(&mut w, 1);
         if control {
             assert_eq!(outcome(&w, 2, 2), EventKind::Applied);
-            assert!(w.s.heroes[2].runtime.meditation.is_some());
+            assert!(w.s.heroes[2].runtime.phase.is_some());
             continue;
         }
         assert_eq!(outcome(&w, 2, 2), EventKind::Rejected(Reject::Unlearned));
-        assert!(w.s.heroes[2].runtime.meditation.is_some());
+        assert!(w.s.heroes[2].runtime.phase.is_some());
     }
 }

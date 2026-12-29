@@ -291,6 +291,8 @@ def main():
     for key, row in selected.items():
         if args.champion or not row['reviewed'] or (args.strict and not row['ready']):
             print(describe(key, row))
+            if row.get('binding_error'):
+                print('  ', row['binding_error'])
             if row['review_note']:
                 print('  ', row['review_note'])
             if not row['reviewed']:

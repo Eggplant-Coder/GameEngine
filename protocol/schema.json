@@ -2,7 +2,7 @@
  "name": "Rift local pipe",
  "entity_identity": "world_slot_generation",
  "major": 2,
- "minor": 0,
+ "minor": 1,
  "header": "<4sHH32s32sQIIHHI",
  "max_bytes": 67108864,
  "op": [
@@ -157,7 +157,9 @@
   "Herald",
   "Item",
   "BasicRelease",
-  "LastHit"
+  "LastHit",
+  "Channel",
+  "ChannelComplete"
  ],
  "projectiles": [
   "Attack",

@@ -295,10 +295,18 @@ fn cancelled_or_intercepted_flight_releases_only_its_own_lock() {
     aim(&mut w, 4, Slot::E, 840., 0.);
     go(&mut w, 10);
     let flight = w.s.magic.flights.iter().next().unwrap().0;
-    assert!(w.s.heroes[4].runtime.lock > w.tick());
+    assert!(
+        w.s.heroes[4]
+            .runtime
+            .locked(parameters::Action::Move, w.tick())
+    );
     w.cancel_flight(flight).unwrap();
     go(&mut w, 1);
-    assert!(w.s.heroes[4].runtime.lock <= w.tick());
+    assert!(
+        !w.s.heroes[4]
+            .runtime
+            .locked(parameters::Action::Move, w.tick())
+    );
     assert!(w.s.heroes[4].runtime.dash.is_none());
 }
 

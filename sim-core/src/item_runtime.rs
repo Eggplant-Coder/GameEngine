@@ -45,7 +45,9 @@ impl JungleRules {
         value
     }
     pub(crate) fn hunt(&self) -> (f64, f64) {
-        let Op::Hunt { outgoing, incoming } = self.companion(OnMonsterHit).basic_effects[0] else {
+        let Some(crate::policies::Adjustment::MonsterCombat { outgoing, incoming }) =
+            self.companion(OnMonsterHit).adjustment
+        else {
             unreachable!("hunt")
         };
         (outgoing, incoming)
@@ -54,55 +56,50 @@ impl JungleRules {
 
 impl Effect {
     pub(crate) fn recharge(&self) -> (u8, u8, u32) {
-        let Op::Recharge {
-            amount,
-            limit,
-            interval_ms,
-        } = self.basic_effects[0]
-        else {
-            unreachable!("recharge")
+        let Op::UpdateCounter(c) = &self.basic_effects[0] else {
+            unreachable!("energy counter")
         };
-        (amount, limit, interval_ms)
+        let p = c.pulse.expect("energy pulse");
+        (p.amount, p.limit, p.interval_ms)
     }
     pub(crate) fn cooldown(&self) -> u32 {
         ms(self.cooldown_ms)
     }
     pub(crate) fn clocks(&self) -> [u32; 3] {
-        [self.first_pulse_ms, self.interval_ms, self.duration_ms]
+        [self.first_pulse_ms(), self.interval_ms, self.duration_ms]
     }
     pub(crate) fn level_shield(&self, level: u8) -> f64 {
-        match self.basic_effects[0] {
-            Op::LevelShield {
-                low,
-                high,
-                from_level,
-                to_level,
-            } => scaled(level, from_level, to_level, low, high),
-            Op::Overheal {
-                overheal_low,
-                overheal_high,
-                from_level,
-                to_level,
-            } => scaled(level, from_level, to_level, overheal_low, overheal_high),
-            _ => unreachable!("level shield"),
-        }
+        let Some(crate::policies::Curve::Level {
+            low,
+            high,
+            from_level,
+            to_level,
+            ..
+        }) = self.amount().curve
+        else {
+            unreachable!("validated shield")
+        };
+        scaled(level, from_level, to_level, low, high)
     }
     pub(crate) fn ranged_scale(&self, ranged: bool) -> f64 {
-        let Op::RangedScale { ratio } = self.basic_effects[1] else {
-            unreachable!("ranged scale")
+        let Some(crate::policies::Adjustment::Ranged { ratio }) = self.adjustment else {
+            unreachable!("ranged")
         };
         if ranged { ratio } else { 1. }
     }
     pub(crate) fn ramp(&self, elapsed_ms: u32) -> f64 {
-        let Op::DamageRamp {
-            power,
-            interval_ms,
-            max_stacks,
-        } = self.basic_effects[0]
+        let Op::ModifyStat {
+            scaling: Some(s),
+            values,
+            ..
+        } = &self.basic_effects[0]
         else {
-            unreachable!("damage ramp")
+            unreachable!("combat")
         };
-        power * f64::from((elapsed_ms / interval_ms).min(u32::from(max_stacks)))
+        values[0]
+            * f64::from(
+                (elapsed_ms / s.interval_ms.unwrap()).min(u32::from(s.stack_limit.unwrap())),
+            )
     }
 }
 

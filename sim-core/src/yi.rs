@@ -41,20 +41,7 @@ impl World {
                     direction: None,
                 });
             }
-            Slot::W => {
-                u.swing = None;
-                u.attacks_at = t;
-                self.s.effects.apply(
-                    h.id,
-                    u,
-                    h.id,
-                    t,
-                    Status::Reduction,
-                    t + ms(def.effect(Trigger::OnChannel).first_pulse_ms),
-                    def.modifier(StatChange::InitialReduction, c.rank),
-                );
-                h.runtime.meditation = Some((inv, t));
-            }
+            Slot::W => unreachable!("channel begins in SpellSystem"),
             Slot::E => h.runtime.wuju = t + def.effect(Trigger::OnHit).duration_at(c.rank),
             Slot::R => {
                 let until = t + def.effect(Trigger::OnRelease).duration_at(c.rank);
@@ -77,26 +64,6 @@ impl World {
             }
         }
     }
-    pub(crate) fn end_meditation(&mut self, i: usize) {
-        let h = &mut self.s.heroes[i];
-        if let Some((inv, _)) = h.runtime.meditation.take() {
-            let u = &mut self.s.units[h.id];
-            self.s.effects.apply(
-                h.id,
-                u,
-                h.id,
-                self.s.tick,
-                Status::Reduction,
-                self.s.tick
-                    + inv
-                        .read(&self.rules)
-                        .effect(Trigger::WhileChanneling)
-                        .duration_at(inv.key.rank),
-                inv.read(&self.rules)
-                    .modifier(StatChange::DamageReduction, inv.key.rank),
-            );
-        }
-    }
     pub(crate) fn yi_clock(&mut self, i: usize, hits: &mut Vec<Impact>) {
         let t = self.s.tick;
         let h = &mut self.s.heroes[i];
@@ -108,17 +75,18 @@ impl World {
         if t >= r.expires {
             r.stacks = 0
         }
-        if let Some((inv, start)) = r.meditation {
+        if let Some(phase) = r.phase {
+            let (inv, start) = (phase.inv, phase.start);
             let elapsed = t - start;
             let spell = inv.read(&self.rules);
             let channel = spell.effect(Trigger::OnChannel);
             let protection = spell.effect(Trigger::WhileChanneling);
             let v = |n| inv.stat(&self.rules, n);
             let cost = h.max_mana * v("mana_pct") * DT;
-            if u.stunned > t || u.silence > t || h.mana < cost {
-                self.end_meditation(i)
+            if elapsed < phase.until - start && h.mana < cost {
+                self.finish_channel(i, false, false)
             } else {
-                if elapsed < channel.duration_at(inv.key.rank) {
+                if t < phase.until {
                     h.mana -= cost
                 }
                 if r.wuju > t {
@@ -135,7 +103,7 @@ impl World {
                         t,
                     );
                 }
-                if due_from(elapsed, channel.first_pulse_ms, channel.interval_ms) {
+                if due_from(elapsed, channel.first_pulse_ms(), channel.interval_ms) {
                     u.hp = (u.hp
                         + u.healing(t)
                             * channel.amount().eval(Inputs {
@@ -149,7 +117,7 @@ impl World {
                         r.expires = t + p.counter().duration()
                     }
                 }
-                let reduction = if elapsed < ms(channel.first_pulse_ms) {
+                let reduction = if elapsed < ms(channel.first_pulse_ms()) {
                     protection.modifier(StatChange::InitialReduction, inv.key.rank)
                 } else {
                     protection.modifier(StatChange::DamageReduction, inv.key.rank)
@@ -163,8 +131,8 @@ impl World {
                     t + protection.duration_at(inv.key.rank),
                     reduction,
                 );
-                if elapsed >= channel.duration_at(inv.key.rank) {
-                    self.end_meditation(i)
+                if t >= phase.until {
+                    self.finish_channel(i, true, false)
                 }
             }
         }
@@ -343,8 +311,7 @@ impl World {
                 r.stacks = r.stacks.saturating_add(1).min(p.counter().limit())
             }
             r.expires = t + p.counter().duration();
-            hero.ready[0] =
-                hero.ready[0].saturating_sub(q.effect(Trigger::OnBasicAttack).refund_ticks())
+            hero.refund_spell(Slot::Q, q.effect(Trigger::OnBasicAttack).refund_ticks(), 0);
         } else {
             let u = &mut self.s.units[hero.id];
             if r.ultimate > t {
@@ -374,7 +341,7 @@ impl World {
                     .duration_at(hero.rank[2])
             }
         }
-        if r.wuju > t && !self.s.units[h.target].kind.structure() {
+        if hero.runtime.wuju > t && !self.s.units[h.target].kind.structure() {
             let e = self.rules.spell(hero.champion, Slot::E).unwrap();
             let rank = hero.rank[2];
             let power = e.base_damage(Inputs {
@@ -406,15 +373,7 @@ impl World {
             return;
         }
         let r = self.rules.spell(h.champion, Slot::R).unwrap();
-        for cd in &mut h.ready[..3] {
-            if *cd > t {
-                // Subtract the whole ticks refunded. 100 * (1 - 0.7) can exceed 30.
-                let refund = ((*cd - t) as f64 * r.effect(Trigger::OnTakedown).refund_fraction()
-                    + 1e-10)
-                    .floor() as u32;
-                *cd -= refund;
-            }
-        }
+        h.refund_basics_remaining(t, r.effect(Trigger::OnTakedown).refund_fraction());
         if h.runtime.ultimate > t {
             h.runtime.ultimate += r.effect(Trigger::OnTakedown).extension();
             let u = &mut self.s.units[h.id];

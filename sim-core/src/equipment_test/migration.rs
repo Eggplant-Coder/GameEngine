@@ -133,11 +133,11 @@ fn blood_cap(level: u8, field: &str, value: f64) {
 }
 #[test]
 fn bloodthirster_low_drives_absorption() {
-    blood_cap(8, "overheal_low", 87.)
+    blood_cap(8, "low", 87.)
 }
 #[test]
 fn bloodthirster_high_drives_absorption() {
-    blood_cap(18, "overheal_high", 402.)
+    blood_cap(18, "high", 402.)
 }
 
 fn kraken(level: u8, field: &str, value: f64) {
@@ -152,16 +152,24 @@ fn kraken(level: u8, field: &str, value: f64) {
 }
 #[test]
 fn kraken_low_drives_third_hit() {
-    kraken(8, "kraken_low", 76.)
+    kraken(8, "low", 76.)
 }
 #[test]
 fn kraken_high_drives_third_hit() {
-    kraken(18, "kraken_high", 284.)
+    kraken(18, "high", 284.)
 }
 
 fn madness(item: u16, value: f64) {
     let mut w = fixture();
-    change(&mut w, item, "power", value);
+    patch(&mut w, item, |row| {
+        let rule = row["effects"]
+            .as_array_mut()
+            .unwrap()
+            .iter_mut()
+            .find(|d| d["key"] == "suffering")
+            .unwrap();
+        rule["basic_effects"][0]["ModifyStat"]["values"][0] = serde_json::json!(value);
+    });
     equip(&mut w, 1, &[item]);
     close(strike(&mut w, 100.), 100.);
     w.s.tick = ms(990);

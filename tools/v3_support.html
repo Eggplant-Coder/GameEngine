@@ -90,6 +90,7 @@ function entryBox(key,v,only=''){
  tag(positive+' 個單局案例',positive?'good':'warn')+ok(v.ready,'證據齊','待補證據')+'</div>';
  if(!v.reviewed)result+='<p class="note">缺少審查紀錄或內容已變更，未沿用舊案例。</p>';
  if(v.gate.length)result+='<p class="note">'+v.gate.map(g=>esc(reasons[g])).join(' · ')+'</p>';
+ if(v.binding_error)result+='<p class="bad">正式驗證的第一個拒絕原因<br><code>'+esc(v.binding_error)+'</code></p>';
  if(v.review_note)result+='<p>'+esc(v.review_note)+'</p>';
  if(v.note)result+='<p>'+esc(v.note)+'</p>';
  result+=tests('資料、公式與其他檢查',v.checks)+tests('預期拒絕',v.rejections);

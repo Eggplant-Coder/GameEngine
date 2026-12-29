@@ -58,6 +58,26 @@ assert.ok(hits.some(e=>e.source?.slot===8),'no enemy projectile');
 const trace=call({op:'trace',route});
 assert.equal(trace.ticks,tick);
 assert.ok(trace.contacts>=5);
+// The two sustained phases use different terminal events. Exercise the
+// published roster through real input, in a separate match on the same host.
+{
+    const {route: phases} = call({op:'create',map:'Fixture',seed:11014});
+    const send = (seat,tick,seq,kind) => call({op:'submit',route:phases,seat,tick,seq,kind});
+    const use = slot => ({Cast:{slot,point:{x:100,y:500},target:null}});
+    for (const [seat,slot] of [[2,'W'],[7,'Q']]) {
+        send(seat,0,1,{Learn:slot});
+        send(seat,1,2,use(slot));
+    }
+    call({op:'step',route:phases,ticks:39});
+    send(7,39,3,use('Q'));
+    call({op:'step',route:phases,ticks:86});
+    const timeline = (seat,slot) => call({op:'observe',route:phases,seat,after:0}).events
+        .filter(e => e.source?.slot===seat)
+        .flatMap(e => ['Channel','ChannelComplete','Release']
+            .filter(k => e.kind?.[k]===slot).map(k => [e.tick,k]));
+    assert.deepEqual(timeline(2,'W'),[[1,'Channel'],[123,'ChannelComplete']]);
+    assert.deepEqual(timeline(7,'Q'),[[1,'Channel'],[39,'Release']]);
+}
 const native=spawnSync(fileURLToPath(new URL('sim-host.exe',play)),['json'],{
     windowsHide:true,input:requests.join('\n')+'\n',encoding:'utf8',maxBuffer:8*1024*1024,
 });

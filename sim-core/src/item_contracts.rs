@@ -109,6 +109,7 @@ fn valid_binding(id: u16, e: &EffectDefinition) -> bool {
     if e.triggers.len() != 1 || !e.conditions.is_empty() || e.from.is_some() {
         return false;
     }
+    use crate::policies::{Adjustment as A, Curve, Regeneration};
     use BasicEffect::*;
     use ControlKind::{Ghost, Stasis};
     use Operand::*;
@@ -116,6 +117,58 @@ fn valid_binding(id: u16, e: &EffectDefinition) -> bool {
     use School::{Magic, Physical, True};
     use StatChange::*;
     use Trigger::*;
+    let adjusted = match (id, e.triggers[0], &e.target) {
+        (1103, OutOfCombat, _) => {
+            matches!(e.adjustment,Some(A::Rearm{ms,initial_ms}) if time(ms)&&time(initial_ms))
+        }
+        (3157 | 2420, OnUse, _) => {
+            matches!(e.adjustment,Some(A::Consumption{once}) if once==(id==2420))
+        }
+        (3053, OnLowHealth, _) => {
+            matches!(e.adjustment,Some(A::CrossesHealth{fraction}) if ratio(fraction))
+        }
+        (3068 | 6660, OnCombat, _) => {
+            matches!(e.adjustment,Some(A::Minion{ratio}) if positive(ratio))
+        }
+        (3077 | 6631, OnHit, AreaEnemies) | (6672 | 6692, OnMaxStacks, _) | (6692, OnProc, _) => {
+            matches!(e.adjustment,Some(A::Ranged{ratio:r}) if ratio(r))
+        }
+        (3142, OutOfCombat, _) => matches!(e.adjustment,Some(A::CombatGrace{ms}) if time(ms)),
+        (3142, OnUse, _) => matches!(e.adjustment,Some(A::DurationRanged{ms}) if time(ms)),
+        (0, OnMonsterHit, _) => {
+            matches!(e.adjustment,Some(A::MonsterCombat{outgoing,incoming}) if positive(outgoing)&&ratio(incoming))
+        }
+        _ => e.adjustment.is_none(),
+    };
+    if !adjusted
+        || e.target_cap.is_some() != (id == 6655 && e.listens(OnAbilityDamage))
+        || e.target_cap == Some(0)
+        || e.enables.is_some()
+        || e.inherit_duration
+        || e.threshold.is_some()
+        || e.apply_max_to.is_some()
+    {
+        return false;
+    }
+    let curve_only = |amount: &Formula| {
+        *amount
+            == Formula {
+                curve: amount.curve,
+                monster_multiplier: 1.,
+                ..Default::default()
+            }
+    };
+    let level_shield = |amount: &Formula| {
+        curve_only(amount)
+            && matches!(amount.curve,Some(Curve::Level{low,high,from_level,to_level,missing_hp_multiplier:0.}) if curve(low,high,from_level,to_level))
+    };
+    let plain = |c: &crate::parameters::CounterChange| {
+        *c == crate::parameters::CounterChange {
+            name: e.key.clone(),
+            add: Some(1),
+            ..Default::default()
+        }
+    };
     let once = |cd, area| header(e, Timing::Once, Scope::Target, Reapply::Refresh, cd, area);
     let timed = |cd, area| {
         header(
@@ -147,7 +200,7 @@ fn valid_binding(id: u16, e: &EffectDefinition) -> bool {
     };
     let periodic = |scope| {
         header(e, Timing::Periodic, scope, Reapply::Refresh, false, true)
-            && e.first_pulse_ms == e.interval_ms
+            && e.first_pulse_ms() == e.interval_ms
     };
     match (
         id,
@@ -189,12 +242,12 @@ fn valid_binding(id: u16, e: &EffectDefinition) -> bool {
             OnRegenPulse,
             Owner,
             [
-                HealthRegen {
+                ResourceRegen(Regeneration::Health {
                     hp5,
                     interval_ms,
                     melee,
                     ranged,
-                },
+                }),
             ],
         ) => {
             timed(false, false)
@@ -208,12 +261,12 @@ fn valid_binding(id: u16, e: &EffectDefinition) -> bool {
             OnRegenPulse,
             Owner,
             [
-                ResourceRegen {
+                ResourceRegen(Regeneration::Mana {
                     mana,
                     in_combat,
                     no_mana_ratio,
                     interval_ms,
-                },
+                }),
             ],
         ) => {
             timed(false, false)
@@ -223,18 +276,16 @@ fn valid_binding(id: u16, e: &EffectDefinition) -> bool {
                 && interval(*interval_ms)
         }
         (1101..=1103, OnPurchase, Owner, [BindCompanion {}]) => once(false, false),
-        (
-            1101,
-            OnRegenPulse,
-            Owner,
-            [
-                Recharge {
-                    amount,
-                    limit,
-                    interval_ms,
-                },
-            ],
-        ) => once(false, false) && *amount > 0 && amount <= limit && interval(*interval_ms),
+        (1101, OnRegenPulse, Owner, [UpdateCounter(c)]) => {
+            once(false, false)
+                && matches!(c.pulse,Some(crate::policies::CounterPulse{amount,limit,interval_ms}) if amount>0&&amount<=limit&&interval(interval_ms))
+                && *c
+                    == crate::parameters::CounterChange {
+                        name: e.key.clone(),
+                        pulse: c.pulse,
+                        ..Default::default()
+                    }
+        }
         (
             1101,
             OnChargedHit,
@@ -276,20 +327,12 @@ fn valid_binding(id: u16, e: &EffectDefinition) -> bool {
             OutOfCombat,
             Owner,
             [
-                LevelShield {
-                    low,
-                    high,
-                    from_level,
-                    to_level,
+                Shield {
+                    kind: ShieldKind::All,
+                    amount,
                 },
-                CombatDelay { ms, initial_ms },
             ],
-        ) => {
-            once(false, false)
-                && curve(*low, *high, *from_level, *to_level)
-                && time(*ms)
-                && time(*initial_ms)
-        }
+        ) => once(false, false) && level_shield(amount),
         (
             2055,
             OnUse,
@@ -320,12 +363,20 @@ fn valid_binding(id: u16, e: &EffectDefinition) -> bool {
                     policy: None,
                     kind: Stasis,
                 },
-                UseLimit { once: single },
             ],
-        ) => timed(!*single, false) && *single == (id == 2420),
-        (3036, OnDamage, EnemyHero, [BonusHealthAmp { per_hp, cap }]) => {
-            once(false, false) && ratio(*per_hp) && ratio(*cap)
-        }
+        ) => timed(id == 3157, false),
+        (
+            3036,
+            OnDamage,
+            EnemyHero,
+            [
+                ModifyStat {
+                    stat: DamagePerBonusHealth,
+                    values: v,
+                    scaling: None,
+                },
+            ],
+        ) => once(false, false) && fractions(v, 2),
         (
             3044 | 3078,
             OnHit,
@@ -383,9 +434,8 @@ fn valid_binding(id: u16, e: &EffectDefinition) -> bool {
                     kind: ShieldKind::All,
                     amount,
                 },
-                HealthThreshold { fraction },
             ],
-        ) => timed(true, false) && formula(amount, &[BonusHp]) && ratio(*fraction),
+        ) => timed(true, false) && formula(amount, &[BonusHp]),
         (
             3057 | 3078,
             OnCast,
@@ -408,24 +458,19 @@ fn valid_binding(id: u16, e: &EffectDefinition) -> bool {
                     damage_type: Magic,
                     amount,
                 },
-                MinionScale { ratio: r },
             ],
-        ) => {
-            periodic(Scope::Target) && formula(amount, &[BonusHp, Operand::Monster]) && positive(*r)
-        }
+        ) => periodic(Scope::Target) && formula(amount, &[BonusHp, Operand::Monster]),
         (
             3072,
             OnLifesteal,
             Owner,
             [
-                Overheal {
-                    overheal_low,
-                    overheal_high,
-                    from_level,
-                    to_level,
+                Shield {
+                    kind: ShieldKind::Overheal,
+                    amount,
                 },
             ],
-        ) => once(false, false) && curve(*overheal_low, *overheal_high, *from_level, *to_level),
+        ) => once(false, false) && level_shield(amount),
         (
             3075 | 3076,
             OnHitReceived,
@@ -453,9 +498,8 @@ fn valid_binding(id: u16, e: &EffectDefinition) -> bool {
                     damage_type: Physical,
                     amount,
                 },
-                RangedScale { ratio: r },
             ],
-        ) => once(false, true) && formula(amount, &[Ad]) && ratio(*r),
+        ) => once(false, true) && formula(amount, &[Ad]),
         (
             3077,
             OnUse,
@@ -478,9 +522,8 @@ fn valid_binding(id: u16, e: &EffectDefinition) -> bool {
                     stat: FlatMoveSpeed,
                     values: v,
                 },
-                CombatGrace { ms },
             ],
-        ) => once(false, false) && values(v, 2) && time(*ms),
+        ) => once(false, false) && values(v, 2),
         (
             3142,
             OnUse,
@@ -495,9 +538,8 @@ fn valid_binding(id: u16, e: &EffectDefinition) -> bool {
                     policy: None,
                     kind: Ghost,
                 },
-                RangedDuration { ms },
             ],
-        ) => timed(true, false) && values(v, 2) && time(*ms),
+        ) => timed(true, false) && values(v, 2),
         (
             3145,
             OnDamage,
@@ -515,26 +557,37 @@ fn valid_binding(id: u16, e: &EffectDefinition) -> bool {
             WhileInCombat,
             Owner,
             [
-                DamageRamp {
-                    power,
-                    interval_ms,
-                    max_stacks,
+                ModifyStat {
+                    stat: DamageMultiplier,
+                    scaling: Some(s),
+                    values: v,
                 },
             ],
-        ) => once(false, false) && ratio(*power) && interval(*interval_ms) && *max_stacks > 0,
+        ) => {
+            once(false, false)
+                && fractions(v, 1)
+                && s.interval_ms.is_some_and(interval)
+                && s.stack_limit.is_some_and(|n| n > 0)
+        }
         (
             3153,
             OnHit,
             HitTarget,
             [
-                CurrentHealthDamage {
-                    melee,
-                    ranged,
-                    non_hero_cap,
+                Damage {
+                    policy: None,
+                    damage_type: Physical,
+                    amount,
                 },
             ],
-        ) => once(false, false) && ratio(*melee) && ratio(*ranged) && positive(*non_hero_cap),
-        (3153, OnHit, EnemyHero, [Counter {}]) | (6672, OnHit, Owner, [Counter {}]) => counter(),
+        ) => {
+            once(false, false)
+                && curve_only(amount)
+                && matches!(amount.curve,Some(Curve::CurrentHealth{melee,ranged,non_hero_cap})if ratio(melee)&&ratio(ranged)&&positive(non_hero_cap))
+        }
+        (3153, OnHit, EnemyHero, [UpdateCounter(c)]) | (6672, OnHit, Owner, [UpdateCounter(c)]) => {
+            counter() && plain(c)
+        }
         (
             3153,
             OnMaxStacks,
@@ -552,26 +605,22 @@ fn valid_binding(id: u16, e: &EffectDefinition) -> bool {
             OnUse,
             AllyHero,
             [
-                LevelShield {
-                    low,
-                    high,
-                    from_level,
-                    to_level,
+                Shield {
+                    kind: ShieldKind::All,
+                    amount,
                 },
             ],
-        ) => timed(true, true) && curve(*low, *high, *from_level, *to_level),
-        (
-            4401,
-            OnDamageReceived,
-            Owner,
-            [
-                ChargeOnContact {
-                    magic,
-                    control,
-                    magic_lockout_ms,
-                },
-            ],
-        ) => counter() && *magic > 0 && *control > 0 && time(*magic_lockout_ms),
+        ) => timed(true, true) && level_shield(amount),
+        (4401, OnDamageReceived, Owner, [UpdateCounter(c)]) => {
+            counter()
+                && matches!(c.contact,Some(crate::policies::ContactCharge{magic,control,magic_lockout_ms}) if magic>0&&control>0&&time(magic_lockout_ms))
+                && *c
+                    == crate::parameters::CounterChange {
+                        name: e.key.clone(),
+                        contact: c.contact,
+                        ..Default::default()
+                    }
+        }
         (
             4401,
             OnMaxStacks,
@@ -628,41 +677,31 @@ fn valid_binding(id: u16, e: &EffectDefinition) -> bool {
                     damage_type: Magic,
                     amount,
                 },
-                TargetCap { max },
                 Bounce {
                     unused_bonus,
                     delay_ms,
                 },
             ],
         ) => {
-            once(true, true)
-                && formula(amount, &[Ap])
-                && *max > 0
-                && positive(*unused_bonus)
-                && time(*delay_ms)
+            once(true, true) && formula(amount, &[Ap]) && positive(*unused_bonus) && time(*delay_ms)
         }
         (
             6672,
             OnMaxStacks,
             HitTarget,
             [
-                LevelDamage {
+                Damage {
+                    policy: None,
                     damage_type: Physical,
-                    kraken_low,
-                    kraken_high,
-                    from_level,
-                    to_level,
-                    missing_hp_multiplier,
+                    amount,
                 },
-                RangedScale { ratio: r },
             ],
         ) => {
             once(false, false)
-                && curve(*kraken_low, *kraken_high, *from_level, *to_level)
-                && ratio(*r)
-                && positive(*missing_hp_multiplier)
+                && curve_only(amount)
+                && matches!(amount.curve,Some(Curve::Level{low,high,from_level,to_level,missing_hp_multiplier}) if curve(low,high,from_level,to_level)&&positive(missing_hp_multiplier))
         }
-        (6692, OnDamage, EnemyHero, [Counter {}]) => counter(),
+        (6692, OnDamage, EnemyHero, [UpdateCounter(c)]) => counter() && plain(c),
         (
             6692,
             OnMaxStacks,
@@ -673,14 +712,12 @@ fn valid_binding(id: u16, e: &EffectDefinition) -> bool {
                     damage_type: Physical,
                     amount,
                 },
-                RangedScale { ratio: r },
             ],
         ) => {
             once(true, false)
                 && formula(amount, &[MaxHp])
                 && amount.by_rank.is_empty()
                 && ratio(amount.target_max_hp)
-                && ratio(*r)
         }
         (
             6692,
@@ -691,9 +728,8 @@ fn valid_binding(id: u16, e: &EffectDefinition) -> bool {
                     kind: ShieldKind::All,
                     amount,
                 },
-                RangedScale { ratio: r },
             ],
-        ) => timed(false, false) && formula(amount, &[BonusAd]) && ratio(*r),
+        ) => timed(false, false) && formula(amount, &[BonusAd]),
 
         // One definition for all three companions. The evolved effects stay on
         // their originating item, including after it has left the inventory.
@@ -707,12 +743,7 @@ fn valid_binding(id: u16, e: &EffectDefinition) -> bool {
                 && c.final_cost > 0
                 && positive(c.bonus_gold)
         }
-        (
-            0,
-            OnMonsterHit,
-            Recipient::Monster,
-            [Hunt { outgoing, incoming }, CompanionStrike(c)],
-        ) => {
+        (0, OnMonsterHit, Recipient::Monster, [CompanionStrike(c)]) => {
             header(
                 e,
                 Timing::Periodic,
@@ -720,9 +751,7 @@ fn valid_binding(id: u16, e: &EffectDefinition) -> bool {
                 Reapply::Refresh,
                 false,
                 true,
-            ) && positive(*outgoing)
-                && ratio(*incoming)
-                && c.damage_type == True
+            ) && c.damage_type == True
                 && [
                     c.base,
                     c.growth,

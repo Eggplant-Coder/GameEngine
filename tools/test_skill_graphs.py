@@ -50,6 +50,95 @@ class SkillGraphs(unittest.TestCase):
         self.assertIn('veigar.R', reserve['notes'])
         self.assertIn('malphite.W', reserve['notes'])
 
+    def test_cooldown_ownership_cannot_drift_back_to_a_removed_system(self):
+        from package import load_reserve
+        preview = load_reserve(self.file.parent, self.kits)
+        for g, kits in [(self.graph, self.kits), (preview['graphs'], preview['kits'])]:
+            nodes = [n for s in g['spells'] for n in s['rules']]
+            self.assertFalse(any('CooldownSystem' in n['listeners'] for n in nodes))
+            for n in nodes:
+                for op in n['operations']:
+                    self.assertNotEqual(op['system'], 'CooldownSystem')
+                    if op['kind'] == 'CooldownRefund':
+                        self.assertEqual(op['system'], 'SpellSystem')
+            for key in ['listeners', 'operations']:
+                with self.subTest(field=key):
+                    stale = copy.deepcopy(g)
+                    node = stale['spells'][0]['rules'][0]
+                    if key == 'listeners':
+                        node['listeners'][0] = 'CooldownSystem'
+                    else:
+                        node['operations'][0]['system'] = 'CooldownSystem'
+                    with self.assertRaises(ValueError):
+                        validate_graphs(kits, stale, g['rules_hash'])
+
+    def test_all_skill_diagrams_expose_phase_fields_without_extra_nodes(self):
+        import json
+        import subprocess
+        from package import load_reserve
+        graph = dict(self.graph, kits=self.kits, reserve=load_reserve(self.file.parent, self.kits))
+        script = r'''
+          const assert = require('node:assert/strict');
+          const data = JSON.parse(require('node:fs').readFileSync(0, 'utf8'));
+          globalThis.RiftContent = {rules_hash: data.rules_hash};
+          globalThis.RiftSkillGraphs = data;
+          require('./client/skill-graph.js');
+          for (const [draft, kits] of [[false,data.kits], [true,data.reserve.kits]]) {
+            for (const kit of kits) for (const [i,spell] of kit.spells.entries()) {
+              const slot = 'PQWER'[i];
+              const id = kit.key + '.' + slot;
+              const html = skillDiagram(kit.key, slot, spell, draft);
+              for (const entry of spell.effects.flatMap(e => e.basic_effects)) {
+                const area = entry.CreateArea;
+                if (!area?.interval_ms) continue;
+                const first = area.first_pulse_ms ?? area.interval_ms;
+                assert.ok(html.includes('首跳 '+first+' ms'), id);
+                if (area.max_pulses) assert.ok(html.includes('最多 '+area.max_pulses+' 跳'), id);
+              }
+              const ids = [...html.matchAll(/data-rule-id="([0-9]+)"/g)].map(m => +m[1]);
+              assert.deepEqual(ids.sort((a,b) => a-b), spell.effects.map((_,n) => n), id);
+              for (const k of ['channel','toggle','charge','duration_ms','cooldown_modifier',
+                                'windup_multiplier','ramp','cooldown_scale','lethal_indicator']) {
+                if (spell[k]) assert.ok(html.includes('<b>'+k+'</b>'), id+' '+k);
+              }
+              if (spell.cost && !Array.isArray(spell.cost)) assert.ok(html.includes('<b>cost</b>'),id);
+            }
+          }
+        '''
+        subprocess.run(['node', '-e', script], cwd=ENG, input=json.dumps(graph).encode(), check=True)
+
+    def test_area_damage_has_one_clock_and_no_repeated_expiry_binding(self):
+        from package import load_reserve
+        reserve = load_reserve(self.file.parent, self.kits)
+        periods = {}
+        for kit in self.kits + reserve['kits']:
+            for slot, spell in zip('PQWER', kit['spells'], strict=True):
+                label = kit['key'] + '.' + slot
+                for field in spell['effects']:
+                    area = field['basic_effects'][0].get('CreateArea')
+                    if not area or not area.get('interval_ms'):
+                        continue
+                    gap = area['interval_ms']
+                    first = area.get('first_pulse_ms', gap)
+                    duration = area.get('duration_ms', spell.get('duration_ms'))
+                    count = None if duration is None else (duration - first) // gap + 1
+                    if 'max_pulses' in area:
+                        count = min(count, area['max_pulses'])
+                    periods[label] = (first, gap, count)
+                    children = [r for r in spell['effects'] if r.get('from') == field['key']]
+                    damage = [(r, op['Damage']) for r in children for op in r['basic_effects'] if 'Damage' in op]
+                    for pulse, amount in damage:
+                        if 'OnAreaPulse' not in pulse['triggers']:
+                            continue
+                        self.assertEqual(pulse['timing'], 'Once', label)
+                        for end, extra in damage:
+                            if end is not pulse and 'OnAreaEnd' in end['triggers']:
+                                self.assertNotEqual((end['target'], extra), (pulse['target'], amount), label)
+        self.assertEqual(periods, {
+            'morgana.W': (0, 500, 10), 'amumu.W': (500, 500, None),
+            'nasus.E': (1000, 1000, 5), 'nasus.R': (500, 500, 30)
+        })
+
     def test_external_selection_shape_preserved(self):
         raw = copy.deepcopy(self.kits)
         projected = project_abilities(raw)

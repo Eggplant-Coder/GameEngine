@@ -23,21 +23,44 @@ class Support(unittest.TestCase):
         r = self.report
         for family, names in self.probe['schema'].items():
             self.assertEqual(set(names), set(r['matrix'][family]))
-        self.assertIn('Counter', r['matrix']['BasicEffect'])
+        self.assertIn('UpdateCounter', r['matrix']['BasicEffect'])
+        self.assertNotIn('Counter', r['matrix']['BasicEffect'])
         self.assertIn('Counter', r['matrix']['Condition'])
-        self.assertNotEqual(r['matrix']['BasicEffect']['Counter']['uses'],
+        self.assertNotEqual(r['matrix']['BasicEffect']['UpdateCounter']['uses'],
                             r['matrix']['Condition']['Counter']['uses'])
         self.assertEqual(set(inventory()), set(r['entries']))
         self.assertIn('item.2003', r['entries'])
         self.assertIn('companion', r['entries'])
-        self.assertFalse(r['matrix']['BasicEffect']['CombatGrace']['spell_graph'])
-        self.assertTrue(r['matrix']['BasicEffect']['CombatGrace']['item_contract'])
+        self.assertFalse(r['matrix']['BasicEffect']['BindCompanion']['spell_graph'])
+        self.assertTrue(r['matrix']['BasicEffect']['BindCompanion']['item_contract'])
         self.assertEqual(r['matrix']['Condition']['HealthLost']['uses'], [])
         self.assertEqual(r['matrix']['Condition']['HealthLost']['runtime'], 'unverified')
         self.assertEqual(r['entries']['lux.E']['domain'], 'live')
         self.assertTrue(r['entries']['lux.E']['released'])
         self.assertFalse(any(e['released'] for e in r['entries'].values()
                              if e['domain'] == 'reserve'))
+
+    def test_p1_operations_and_scoped_evidence(self):
+        ops = self.report['matrix']['BasicEffect']
+        self.assertEqual(len(ops), 39)
+        self.assertTrue(all(row['ready'] for row in self.report['entries'].values()
+                            if row['domain'] in ('live', 'item')))
+        self.assertFalse(ops.keys() & {
+            'Aura', 'QuerySequence', 'Ray', 'Counter', 'Toggle', 'Channel',
+            'StackScaledManaCost', 'ApplyMaxStacks', 'UseLimit', 'Recharge',
+        })
+        for operation, name in [
+            ('CooldownRefund', 'xinzhao.Q.other_cooldowns'),
+            ('Dodge', 'jax.E.evasion'),
+            ('PreventDamage', 'xinzhao.R.guard'),
+            ('CopyEffect', 'soraka.W.transfer_rejuvenation'),
+            ('IssueAttackOrder', 'jax.Q.attack_order'),
+            ('UpdateCounter', 'item.1101.embers'),
+        ]:
+            self.assertIn(name, ops[operation]['world'])
+        self.assertIn('amumu.W.field', ops['CreateArea']['world'])
+        self.assertIn('nasus.R.aura', ops['CreateArea']['world'])
+        self.assertNotIn('soraka.Q.rejuvenation_return', ops['SendProjectile']['world'])
 
     def test_ignored_tests_and_old_console_text_are_not_evidence(self):
         output = ('test spells_test::v3_support::support_inventory ... ok\n'
@@ -59,18 +82,22 @@ class Support(unittest.TestCase):
 
     def test_full_graph_is_not_full_execution(self):
         rows = self.report['entries']
-        for name in ('veigar.R', 'amumu.W', 'nasus.R'):
-            self.assertTrue(rows[name]['incomplete'])
-            self.assertTrue(rows[name]['rejections'])
-            self.assertFalse(rows[name]['world_tests'])
+        self.assertTrue(rows['veigar.R']['incomplete'])
+        self.assertTrue(rows['veigar.R']['rejections'])
+        self.assertFalse(rows['veigar.R']['world_tests'])
+        for name in ('amumu.W', 'nasus.R'):
+            self.assertFalse(rows[name]['incomplete'])
+            self.assertFalse(rows[name]['released'])
+            self.assertTrue(rows[name]['world_tests'])
+        self.assertNotIn('burn_final', rows['nasus.E']['rules'])
         w = rows['xinzhao.W']
         self.assertFalse(w['released'])
         self.assertIn('plan', w['gate'])
-        self.assertFalse(w['world_tests'])
+        self.assertTrue(w['world_tests'])
         self.assertTrue(w['checks'])
-        sequence = self.report['matrix']['BasicEffect']['QuerySequence']
-        self.assertFalse(sequence['world'])
-        self.assertFalse(sequence['released'])
+        sequence = self.report['matrix']['BasicEffect']['QueryArea']
+        self.assertIn('xinzhao.W.slash_sequence', sequence['world'])
+        self.assertNotIn('xinzhao.W.slash_sequence', sequence['released'])
         self.assertIn('xinzhao.W.slash_sequence', sequence['uses'])
 
     def test_partial_case_cannot_certify_omitted_effect(self):
@@ -91,6 +118,19 @@ class Support(unittest.TestCase):
         self.assertTrue(rows['kassadin.E']['world_tests'])
         self.assertIn('nearby_cast_refund', rows['kassadin.E']['blockers'])
         self.assertFalse(rows['kassadin.E']['contract'])
+
+    def test_binding_diagnostics_follow_the_original_definition(self):
+        rows = self.report['entries']
+        self.assertTrue(rows['amumu.Q']['world_tests'])
+        self.assertTrue(rows['amumu.Q']['contract'])
+        self.assertFalse(rows['amumu.Q']['released'])
+        for key, entry in rows.items():
+            if entry['domain'] == 'item':
+                continue
+            if entry['contract']:
+                self.assertIsNone(entry['binding_error'])
+            else:
+                self.assertIn(key, entry['binding_error'])
 
     def test_new_or_changed_kit_does_not_inherit_a_verified_sibling(self):
         reviews = copy.deepcopy(self.reviews)

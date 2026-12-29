@@ -562,7 +562,7 @@ impl SpellStock {
         }
         debug_assert!(self.spent < max);
         self.spent = self.spent.saturating_add(1);
-        let ready = tick + lockout;
+        let ready = cooldown::start(tick, lockout);
         if self.spent == max {
             ready.max(ms(self.next_ms))
         } else {

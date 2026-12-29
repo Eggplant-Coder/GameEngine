@@ -31,11 +31,14 @@ pub(crate) struct Impact {
     pub shield_ticks: u32,
     pub critical: bool,
     pub owner: EntityId,
+    /// A delayed cast may outlive its caster. Entity handles survive respawn.
+    pub cast_life: Option<u32>,
     pub target: EntityId,
     pub damage: f64,
     pub cast: Option<u64>,
     pub producer: Option<u8>,
     pub contact_event: Option<Trigger>,
+    pub attack_number: u8,
     pub area: bool,
     pub reflected: bool,
     pub cause: Option<crate::resolution::DamageCause>,
@@ -49,6 +52,7 @@ impl Impact {
     pub fn spell(owner: EntityId, target: EntityId, damage: f64, damage_type: DamageType) -> Self {
         Self {
             owner,
+            cast_life: None,
             target,
             damage,
             damage_type,
@@ -61,6 +65,7 @@ impl Impact {
             cast: None,
             producer: None,
             contact_event: None,
+            attack_number: 0,
             area: false,
             reflected: false,
             cause: None,

@@ -47,12 +47,12 @@ impl World {
             // A ready recast replaces the initial cooldown during the recast window.
             // Mana, crowd control and valid targets are not part of the cooldown signal.
             let runtime = &h.runtime;
-            let ready_at = if runtime.recasts > 0 && runtime.recast_until > tick {
+            let ready_at = if runtime.has_recast(tick) {
                 runtime.recast_ready
             } else {
                 h.ready[3]
             };
-            if ready_at <= tick {
+            if cooldown::ready(ready_at, tick) {
                 mask |= 1 << seat;
             }
         }
@@ -109,7 +109,21 @@ impl World {
             {
                 return false;
             }
-            if !free || u.silence > t || h.rank[s] == 0 {
+            if let Some(p) = h.runtime.phase
+                && p.inv.key.slot == Slot::ALL[s]
+                && let Some(plan) = p.channel_recast(&self.rules)
+            {
+                return free
+                    && !p.cut(&self.rules, u, t)
+                    && u.silence <= t
+                    && p.shots.ready(t, plan.initial_recasts, p.window(plan));
+            }
+            if !self.dash_allows(i, Slot::ALL[s])
+                || self.blocked(i, parameters::Action::Cast, true)
+                || !free
+                || u.silence > t
+                || h.rank[s] == 0
+            {
                 return false;
             }
             if self
@@ -120,8 +134,13 @@ impl World {
             {
                 return false;
             }
+            if let Some(d) = h.runtime.defense.filter(|d| d.inv.key.slot == Slot::ALL[s])
+                && let Some((enabled, cost)) = d.manual(&self.rules, t)
+            {
+                return enabled && h.mana >= cost;
+            }
             if h.champion == Champion::Vi {
-                if s == 0 && h.runtime.charge.is_some() {
+                if s == 0 && h.runtime.phase.is_some() {
                     return u.root <= t;
                 }
                 if s == 2 && h.e_charges == 0 {
@@ -134,10 +153,9 @@ impl World {
                     .spell(h.champion, Slot::R)
                     .is_some_and(|a| a.recast.is_some()))
                 && s == 3
-                && h.runtime.recast_until > t
-                && h.runtime.recasts > 0
+                && h.runtime.has_recast(t)
             {
-                return h.runtime.recast_ready <= t && u.root <= t;
+                return cooldown::ready(h.runtime.recast_ready, t) && u.root <= t;
             }
             if self
                 .rules
@@ -166,8 +184,24 @@ impl World {
             {
                 return false;
             }
-            h.ready[s] <= t
+            h.runtime
+                .delayed_cooldown
+                .is_none_or(|(slot, _)| slot.index() != s)
+                && cooldown::ready(h.ready[s], t)
                 && self.rules.spell(h.champion, Slot::ALL[s]).is_some_and(|a| {
+                    if a.index.as_ref().is_none_or(|ir| ir.incomplete) {
+                        return false;
+                    }
+                    if a.toggle && h.runtime.toggle.is_some_and(|x| x.key.slot == Slot::ALL[s]) {
+                        return true;
+                    }
+                    if a.cost
+                        .health
+                        .as_ref()
+                        .is_some_and(|p| u.hp < u.max_hp * p.minimum_cast_health_fraction)
+                    {
+                        return false;
+                    }
                     a.active_cost(
                         if h.runtime.expires > t {
                             h.runtime.stacks
@@ -180,19 +214,21 @@ impl World {
         });
         let jungle = matches!(i, 2 | 7);
         Actions {
-            locomotion: (free
-                || !self.done()
-                    && u.alive()
-                    && u.stunned <= t
-                    && h.cast.is_some_and(|c| {
-                        self.rules
-                            .spell(h.champion, c.slot)
-                            .is_some_and(|s| s.can_move_during_cast)
-                    }))
+            locomotion: !self.blocked(i, parameters::Action::Move, true)
+                && (free
+                    || !self.done()
+                        && u.alive()
+                        && u.stunned <= t
+                        && h.cast.is_some_and(|c| {
+                            self.rules
+                                .spell(h.champion, c.slot)
+                                .is_some_and(|s| s.can_move_during_cast)
+                        }))
                 && u.root <= t
                 && h.runtime.lock <= t
                 && h.runtime.dash.is_none(),
-            attack: free
+            attack: !self.blocked(i, parameters::Action::Attack, true)
+                && free
                 && h.spin.is_none()
                 && h.runtime.dash.is_none()
                 && h.runtime.lock <= t
@@ -322,16 +358,23 @@ impl World {
             }
         }
         for f in &self.s.magic.areas {
-            if f.spell.team == team || self.point_shown(team, f.point) {
-                let key = f.spell.key;
-                areas.push(AreaView {
-                    team: f.spell.team,
-                    center: f.point,
-                    radius: f
+            let Some((center, radius)) = self.field_geometry(f) else {
+                continue;
+            };
+            if f.spell.team == team
+                || (self.point_shown(team, center)
+                    && (!f
                         .spell
                         .read(&self.rules)
                         .area()
-                        .map_or_else(|| f.spell.stat(&self.rules, "radius"), |area| area.radius),
+                        .is_some_and(|a| a.follows())
+                        || self.visible_id(team, f.spell.owner).is_some()))
+            {
+                let key = f.spell.key;
+                areas.push(AreaView {
+                    team: f.spell.team,
+                    center,
+                    radius,
                     until: f.until,
                     kind: 10 + key.champion as u16 * 4 + key.slot as u16,
                 })
@@ -357,6 +400,37 @@ impl World {
                 radius: self.rules.objectives.attack_reveal_range,
                 kind: ZoneKind::Reveal(v.team),
             })
+        }
+    }
+}
+
+impl World {
+    /// Optional UI comparison against current HP. Does not submit a damage
+    /// event, consume a shield, or expose a hidden target.
+    pub fn lethal_hint(&self, seat: u8, slot: Slot, target: EntityId) -> Option<bool> {
+        let h = self.s.heroes.get(seat as usize)?;
+        let rank = h.rank[slot.index()];
+        let d = self.rules.spell(h.champion, slot)?;
+        let hint = d.lethal_indicator.as_ref()?;
+        if rank == 0 || !hint.indicator_only || !hint.ignores_shields_and_invulnerability {
+            return None;
+        }
+        let victim = self.s.units.get(target)?;
+        if victim.kind != Kind::Hero
+            || victim.team != Team::of(seat).opp()
+            || !self.visible(Team::of(seat), victim)
+        {
+            return None;
+        }
+        let rule = d.effects.iter().find(|e| e.key == hint.damage_ref)?;
+        let amount = rule.damage(Inputs {
+            rank,
+            ap: h.ap,
+            bonus_hp: h.bonus_hp,
+            ..Default::default()
+        });
+        match hint.compares {
+            parameters::CompareWith::CurrentHealth => Some(victim.hp <= amount),
         }
     }
 }

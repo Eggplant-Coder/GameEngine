@@ -47,6 +47,8 @@ fn event(b: &mut Buffer, e: &Event) {
         Item => (23, 0),
         BasicRelease => (24, 0),
         LastHit => (25, 0),
+        Channel(slot) => (26, slot as u32),
+        ChannelComplete(slot) => (27, slot as u32),
     };
     b.extend(e.id.to_le_bytes());
     b.extend(e.seq.unwrap_or(0).to_le_bytes());
@@ -492,5 +494,37 @@ impl Output {
             .map(|(i, v)| (i as u32, v.as_slice()))
             .collect::<Vec<_>>();
         build(op, id, n, 0, &tables)
+    }
+}
+
+#[test]
+fn channel_events_are_distinct_and_keep_slot_offsets() {
+    let schema: serde_json::Value =
+        serde_json::from_slice(include_bytes!("../../protocol/schema.json")).unwrap();
+    for (kind, name, code) in [
+        (EventKind::Release(Slot::E), "Release", 3),
+        (EventKind::Channel(Slot::E), "Channel", 26),
+        (EventKind::ChannelComplete(Slot::E), "ChannelComplete", 27),
+    ] {
+        let mut frame = vec![];
+        event(
+            &mut frame,
+            &Event {
+                id: 1,
+                tick: 0,
+                seq: None,
+                source: None,
+                target: None,
+                value: 0.,
+                kind,
+            },
+        );
+        assert_eq!(frame.len(), stride(EVENTS));
+        assert_eq!(u32::from_le_bytes(frame[20..24].try_into().unwrap()), code);
+        assert_eq!(
+            u32::from_le_bytes(frame[40..44].try_into().unwrap()),
+            Slot::E as u32
+        );
+        assert_eq!(schema["events"][code as usize], name);
     }
 }

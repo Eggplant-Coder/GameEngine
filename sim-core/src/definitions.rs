@@ -85,7 +85,8 @@ pub enum Trigger {
     OnMarkPulse,
     OnEffectPulse,
     OnEffectEnd,
-    WhileToggled,
+    OnToggleOn,
+    OnToggleOff,
     OnAreaStart,
     OnEmpoweredAttack,
     OnDodge,
@@ -363,6 +364,8 @@ fn write_selection<S: serde::Serializer>(v: &Selection, s: S) -> Result<S::Ok, S
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ProjectileSpec {
+    pub return_path: Option<crate::policies::ReturnPath>,
+    pub owner_lockout: Option<crate::phases::Lockout>,
     #[serde(default)]
     pub interception: InterceptPass,
     pub range: Option<f64>,
@@ -399,6 +402,20 @@ pub enum Destination {
 }
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub enum Shape {
+    Line,
+    ConeUnion {
+        count: u8,
+        /// Deadlines are offsets from the triggering event, including the window end.
+        #[serde(default)]
+        first_pulse_ms: Option<u32>,
+        interval_ms: u32,
+        window_ms: u32,
+        cone_radius: f64,
+        cone_angle: f64,
+        close_radius: f64,
+        direction: crate::parameters::AimDirection,
+    },
+
     Circle,
     Cone,
     Ring {
@@ -463,9 +480,16 @@ pub struct Stacking {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct EffectDefinition {
+    pub adjustment: Option<crate::policies::Adjustment>,
+    pub target_cap: Option<u8>,
+    pub threshold: Option<u8>,
+    pub apply_max_to: Option<String>,
+    pub enables: Option<String>,
     pub key: String,
     pub from: Option<String>,
     pub area_query: Option<crate::parameters::AreaQuery>,
+    #[serde(default)]
+    pub inherit_duration: bool,
     pub triggers: Vec<Trigger>,
     #[serde(default)]
     pub conditions: Vec<Condition>,
@@ -478,7 +502,7 @@ pub struct EffectDefinition {
     #[serde(default)]
     pub interval_ms: u32,
     #[serde(default)]
-    pub first_pulse_ms: u32,
+    pub first_pulse_ms: Option<u32>,
     #[serde(default)]
     pub stacking: Option<Stacking>,
     #[serde(default)]
@@ -494,25 +518,13 @@ pub enum BasicEffect {
     RestartCooldown {
         starts_if_health_damage: bool,
     },
-    StealMovementSpeed {
-        source_effect: String,
-        use_raw_speed_lost: bool,
-        snapshot_on_hit: bool,
-    },
-    EnableEffect {
-        effect: String,
-    },
     Mark {
         name: String,
-    },
-    MaintainMark {
-        name: String,
         #[serde(default)]
-        apply_if_missing: bool,
-    },
-    Toggle {
-        mana_per_second: f64,
-        stop_when_unaffordable: bool,
+        mode: crate::policies::MarkMode,
+        radius: Option<f64>,
+        enables: Option<String>,
+        end: Option<crate::policies::Bomb>,
     },
     ReduceDamage {
         damage_type: School,
@@ -520,71 +532,19 @@ pub enum BasicEffect {
         max_damage_fraction: f64,
         pre_mitigation: bool,
     },
-    ReturnEffect {
-        effect: String,
-        once_per_cast: bool,
-        interceptable: bool,
-    },
-    SpendHealth {
-        max_hp: f64,
-        reduction_if_effect: String,
-        reduction_by_rank: Vec<f64>,
-        minimum_cast_health_fraction: f64,
-        minimum_remaining_health: f64,
-    },
     CopyEffect {
         spell: String,
         effect: String,
         duration_ms: u32,
         eligible_from: String,
     },
-    RestoreMissingMana {
-        missing_mana_by_rank: Vec<f64>,
-        vs_champion_multiplier: f64,
-    },
-    StackScaledManaCost {
-        counter: String,
-        cost_by_stack: Vec<f64>,
-        replaces_base_cost: bool,
-    },
     UpdateCounter(crate::parameters::CounterChange),
-    Aura {
-        radius: f64,
-        radius_per_bonus_size_percent: f64,
-        interval_ms: u32,
-        duration_ms: u32,
-    },
-    ModifyCooldown {
-        spell: String,
-        multiplier: f64,
-    },
     Displace(crate::parameters::Displacement),
-    ActionLock {
-        actions: Vec<crate::parameters::Action>,
-        until: crate::parameters::End,
-        post_hit_ms: u32,
-    },
+    Lockout(crate::phases::Lockout),
     RemoveShields {
         damage_mitigating_only: bool,
         before_damage: bool,
         ignores_spell_shield: bool,
-    },
-    RampMultiplier {
-        ramp_ms: u32,
-        min: f64,
-        max: f64,
-        affects: Vec<String>,
-    },
-    Channel {},
-    UseAttackWindup {
-        multiplier: f64,
-    },
-    DetonateMark {
-        at_expiration: bool,
-        at_stacks: u16,
-        delay_for_spell: String,
-        delay_until: crate::parameters::End,
-        expiration_still_detonates: bool,
     },
     SendProjectile(ProjectileSpec),
     CreateArea(AreaDefinition),
@@ -605,16 +565,6 @@ pub enum BasicEffect {
         #[serde(default)]
         delay_from: DelayFrom,
     },
-    Ray {},
-    GainStacks {
-        amount: u16,
-        #[serde(default)]
-        large_amount: Option<u16>,
-    },
-    ScaleCooldown {
-        stack_step: u16,
-        multiplier_per_step: f64,
-    },
     Dash {
         permissions: Option<crate::parameters::DashPermissions>,
         range: Option<f64>,
@@ -630,95 +580,14 @@ pub enum BasicEffect {
     },
     // Additional operations used by equipment. Cooldowns and pulse clocks
     // belong to the binding, while each operation owns its actual coefficients.
-    DamageRamp {
-        power: f64,
-        interval_ms: u32,
-        max_stacks: u8,
-    },
-    HealthRegen {
-        hp5: f64,
-        interval_ms: u32,
-        melee: f64,
-        ranged: f64,
-    },
-    ResourceRegen {
-        mana: f64,
-        in_combat: f64,
-        no_mana_ratio: f64,
-        interval_ms: u32,
-    },
+    ResourceRegen(crate::policies::Regeneration),
     PlaceWard(WardSpec),
-    UseLimit {
-        once: bool,
-    },
-    BonusHealthAmp {
-        per_hp: f64,
-        cap: f64,
-    },
-    MinionScale {
-        ratio: f64,
-    },
-    RangedScale {
-        ratio: f64,
-    },
-    RangedDuration {
-        ms: u32,
-    },
-    HealthThreshold {
-        fraction: f64,
-    },
-    Overheal {
-        overheal_low: f64,
-        overheal_high: f64,
-        from_level: u8,
-        to_level: u8,
-    },
-    CombatGrace {
-        ms: u32,
-    },
-    CombatDelay {
-        ms: u32,
-        initial_ms: u32,
-    },
-    CurrentHealthDamage {
-        melee: f64,
-        ranged: f64,
-        non_hero_cap: f64,
-    },
-    LevelShield {
-        low: f64,
-        high: f64,
-        from_level: u8,
-        to_level: u8,
-    },
-    ChargeOnContact {
-        magic: u8,
-        control: u8,
-        magic_lockout_ms: u32,
-    },
     Bounce {
         unused_bonus: f64,
         delay_ms: u32,
     },
-    LevelDamage {
-        damage_type: School,
-        kraken_low: f64,
-        kraken_high: f64,
-        from_level: u8,
-        to_level: u8,
-        missing_hp_multiplier: f64,
-    },
     BindCompanion {},
-    Recharge {
-        amount: u8,
-        limit: u8,
-        interval_ms: u32,
-    },
     CompanionProgress(CompanionProgress),
-    Hunt {
-        outgoing: f64,
-        incoming: f64,
-    },
     CompanionStrike(CompanionStrike),
     CampReward(CampReward),
     SmiteUpgrade(SmiteUpgrade),
@@ -736,29 +605,12 @@ pub enum BasicEffect {
         kind: ShieldKind,
         amount: Formula,
     },
-    Counter {},
-    Threshold {
-        hits: u8,
-    },
-    TargetCap {
-        max: u8,
-    },
     Vision {
         lifetime: Option<Lifetime>,
         radius: Option<f64>,
     },
-    AmplifySlow {
-        multiplier: f64,
-    },
-    DistanceStun {
-        min_ms: u32,
-        ms_per_unit: f64,
-    },
-    GainResists {
-        limit: u16,
-        per_stack: f64,
-    },
     CooldownRefund {
+        exclude_spell: Option<String>,
         #[serde(default)]
         once_per_cast: bool,
         #[serde(default)]
@@ -767,23 +619,14 @@ pub enum BasicEffect {
         fraction: f64,
     },
     ExtendDuration {
+        #[serde(default)]
+        by_cast_time: Vec<crate::parameters::EffectRef>,
         scope: Option<DurationScope>,
         mode: Option<ExtendMode>,
+        #[serde(default)]
         ms: u32,
     },
-    ConvertDamage {
-        damage_type: School,
-    },
-    RestoreMana {
-        amount: f64,
-        refund_cost: bool,
-    },
-    RefundManaFraction {
-        fraction: f64,
-    },
-    RefreshMark {
-        radius: f64,
-    },
+    RestoreMana(crate::policies::Mana),
     Control {
         policy: Option<crate::parameters::ControlPolicy>,
         kind: ControlKind,
@@ -792,41 +635,6 @@ pub enum BasicEffect {
         scaling: Option<Box<crate::parameters::Scaling>>,
         stat: StatChange,
         values: Vec<f64>,
-    },
-    ApplyMaxStacks {
-        effect_ref: String,
-    },
-    RestoreManaByLevel {
-        by_level: Vec<f64>,
-    },
-    LethalIndicator {
-        damage_ref: String,
-        compares: crate::parameters::CompareWith,
-        ignores_shields_and_invulnerability: bool,
-        indicator_only: bool,
-    },
-    RefundOtherCooldowns {
-        flat_ms: u32,
-        exclude_spell: String,
-    },
-    QuerySequence {
-        count: u8,
-        /// Deadlines are offsets from the triggering event, including the window end.
-        first_pulse_ms: u32,
-        interval_ms: u32,
-        window_ms: u32,
-        cone_radius: f64,
-        cone_angle: f64,
-        close_radius: f64,
-        direction: crate::parameters::AimDirection,
-    },
-    SetExclusiveMark {
-        name: String,
-        max_targets_per_caster: u8,
-        replace_previous: bool,
-    },
-    ExtendByCastTime {
-        effects: Vec<crate::parameters::EffectRef>,
     },
     PreventDamage {
         source: crate::parameters::DamageSource,
@@ -875,12 +683,16 @@ pub enum ControlKind {
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 pub enum ShieldKind {
+    Overheal,
     All,
     Magic,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 pub enum StatChange {
+    DamageMultiplier,
+    DamagePerBonusHealth,
+    CriticalSlowMultiplier,
     Size,
     Armor,
     AttackSpeedReduction,
@@ -1005,9 +817,11 @@ pub struct Inputs {
     pub stacks: u8,
 }
 
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Formula {
+    pub curve: Option<crate::policies::Curve>,
+    pub reference: Option<String>,
     #[serde(default)]
     pub armor: f64,
     #[serde(default)]
@@ -1171,6 +985,9 @@ impl Formula {
         self.ad + value(&self.ad_by_rank, rank)
     }
     pub(crate) fn valid(&self, ranks: usize) -> bool {
+        if self.curve.is_some() || self.reference.is_some() {
+            return false;
+        }
         let tables = [
             &self.by_rank,
             &self.ad_by_rank,
@@ -1295,35 +1112,97 @@ pub enum Overlap {
 #[serde(deny_unknown_fields)]
 pub struct AreaDefinition {
     #[serde(default)]
+    pub anchor: AreaAnchor,
+    #[serde(default)]
+    pub lifetime: AreaLifetime,
+    #[serde(default)]
+    pub radius_per_bonus_size_percent: f64,
+    #[serde(default)]
     pub delay_ms: u32,
     pub shape: Shape,
     pub radius: f64,
+    #[serde(default)]
     pub duration_ms: u32,
     #[serde(default)]
     pub interval_ms: u32,
     #[serde(default)]
-    pub first_pulse_ms: u32,
+    pub first_pulse_ms: Option<u32>,
+    /// Optional bound on scheduled pulses. Does not shorten the area itself.
+    #[serde(default)]
+    pub max_pulses: Option<u32>,
     pub overlap: Overlap,
 }
 pub(crate) const MAX_MS: u32 = 14_400_000;
 
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub enum AreaAnchor {
+    #[default]
+    Fixed,
+    FollowOwner,
+}
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub enum AreaLifetime {
+    #[default]
+    Duration,
+    WhileSourceActive,
+}
 impl AreaDefinition {
+    pub fn follows(&self) -> bool {
+        self.anchor == AreaAnchor::FollowOwner
+    }
+    pub fn life_ms(&self, spell: &crate::catalog::Ability) -> u32 {
+        if self.lifetime == AreaLifetime::WhileSourceActive {
+            MAX_MS
+        } else if self.duration_ms != 0 {
+            self.duration_ms
+        } else {
+            spell.duration_ms
+        }
+    }
+    pub(crate) fn pulses(
+        &self,
+        start: u32,
+        spell: &crate::catalog::Ability,
+    ) -> Option<crate::clock::PulseSchedule> {
+        if self.interval_ms == 0 {
+            return None;
+        }
+        let first = self.first_pulse_ms.unwrap_or(self.interval_ms);
+        let life = self.life_ms(spell);
+        let end = self.max_pulses.map_or(life, |count| {
+            let span = self.interval_ms.saturating_mul(count.saturating_sub(1));
+            life.min(first.saturating_add(span))
+        });
+        Some(crate::clock::PulseSchedule::from_ms(
+            start,
+            first,
+            self.interval_ms,
+            end,
+        ))
+    }
+
     pub fn valid(&self, pulse: bool) -> bool {
         self.radius.is_finite()
             && self.radius > 0.
             && (1..=MAX_MS).contains(&self.duration_ms)
             && if pulse {
                 (TICK_MS..=MAX_MS).contains(&self.interval_ms)
-                    && self.first_pulse_ms < self.duration_ms
+                    && self.first_pulse_ms.unwrap_or(self.interval_ms) <= self.duration_ms
+                    && self.max_pulses != Some(0)
             } else {
                 self.interval_ms == 0
-                    && self.first_pulse_ms == 0
+                    && self.first_pulse_ms.unwrap_or(0) == 0
+                    && self.max_pulses.is_none()
                     && self.overlap == Overlap::Independent
             }
     }
 }
 
 impl EffectDefinition {
+    /// An omitted offset waits one interval. Zero remains an explicit value.
+    pub fn first_pulse_ms(&self) -> u32 {
+        self.first_pulse_ms.unwrap_or(self.interval_ms)
+    }
     pub fn duration(&self) -> u32 {
         ms(self.duration_ms)
     }
@@ -1345,8 +1224,7 @@ impl EffectDefinition {
     }
     pub fn damage_school(&self) -> School {
         match self.payload() {
-            BasicEffect::Damage { damage_type, .. }
-            | BasicEffect::ConvertDamage { damage_type } => *damage_type,
+            BasicEffect::Damage { damage_type, .. } => *damage_type,
             _ => unreachable!("validated damage"),
         }
     }
@@ -1434,24 +1312,28 @@ impl EffectDefinition {
                 radius: Some(radius),
                 ..
             }
-            | BasicEffect::RefreshMark { radius } => radius,
+            | BasicEffect::Mark {
+                radius: Some(radius),
+                ..
+            } => radius,
             _ => unreachable!("validated radius"),
         }
     }
     pub fn slow_multiplier(&self) -> f64 {
-        let BasicEffect::AmplifySlow { multiplier } = self.basic_effects[0] else {
-            unreachable!("validated boost")
-        };
-        multiplier
+        self.stat(1)
     }
     pub fn distance_stun(&self, distance: f64) -> u32 {
-        let BasicEffect::DistanceStun {
+        let BasicEffect::Control {
+            policy: Some(policy),
+            ..
+        } = &self.basic_effects[0]
+        else {
+            unreachable!("distance stun")
+        };
+        let crate::policies::Distance {
             min_ms,
             ms_per_unit,
-        } = self.basic_effects[0]
-        else {
-            unreachable!("validated distance stun")
-        };
+        } = policy.distance.expect("distance stun");
         crate::clock::at(
             (distance * ms_per_unit).clamp(f64::from(min_ms), f64::from(self.duration_ms)) / 1000.,
         )
@@ -1465,7 +1347,9 @@ impl EffectDefinition {
     pub fn refund_fraction(&self) -> f64 {
         match self.basic_effects[0] {
             BasicEffect::CooldownRefund { fraction, .. }
-            | BasicEffect::RefundManaFraction { fraction } => fraction,
+            | BasicEffect::RestoreMana(crate::policies::Mana::PaidFraction { fraction }) => {
+                fraction
+            }
             _ => unreachable!("validated refund"),
         }
     }
@@ -1479,17 +1363,15 @@ impl EffectDefinition {
             .expect("validated extension")
     }
     pub fn threshold(&self) -> u8 {
-        match self.basic_effects[1] {
-            BasicEffect::Threshold { hits } => hits,
-            BasicEffect::TargetCap { max } => max,
-            _ => unreachable!("validated threshold"),
-        }
+        self.threshold
+            .or(self.target_cap)
+            .expect("validated threshold")
     }
     pub fn gained_resists(&self) -> (u16, f64) {
-        let BasicEffect::GainResists { limit, per_stack } = self.basic_effects[0] else {
-            unreachable!("validated resistances")
+        let BasicEffect::UpdateCounter(c) = &self.basic_effects[0] else {
+            unreachable!("resist counter")
         };
-        (limit, per_stack)
+        (c.max.unwrap(), self.modifier(StatChange::FlatArmor, 1))
     }
 
     pub(crate) fn valid_header(&self, ranks: usize) -> bool {
@@ -1517,8 +1399,8 @@ impl EffectDefinition {
                 lifetime
                     && self.stacking.is_some()
                     && (TICK_MS..=MAX_MS).contains(&self.interval_ms)
-                    && self.first_pulse_ms >= TICK_MS
-                    && self.first_pulse_ms <= self.duration_ms
+                    && self.first_pulse_ms() >= TICK_MS
+                    && self.first_pulse_ms() <= self.duration_ms
             }
         };
         if self.key.is_empty()
@@ -1527,7 +1409,7 @@ impl EffectDefinition {
                 .bytes()
                 .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'_')
             || !timed
-            || self.timing != Periodic && (self.interval_ms != 0 || self.first_pulse_ms != 0)
+            || self.timing != Periodic && (self.interval_ms != 0 || self.first_pulse_ms() != 0)
         {
             return false;
         }

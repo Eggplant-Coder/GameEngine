@@ -146,10 +146,7 @@
     "cost": 400,
     "sell": 160,
     "recipe": [],
-    "stats": {
-      "ap": 18,
-      "hp": 90
-    },
+    "stats": {"ap":18,"hp":90},
     "group": "starter",
     "source": {
       "url": "https://wiki.leagueoflegends.com/en-us/Doran%27s_Ring",
@@ -165,18 +162,7 @@
         "triggers": ["OnHit"],
         "target": "Minion",
         "timing": "Once",
-        "basic_effects": [
-          {
-            "Damage": {
-              "damage_type": "Physical",
-              "amount": {
-                "by_rank": [
-                  5
-                ]
-              }
-            }
-          }
-        ]
+        "basic_effects": [{"Damage":{"damage_type":"Physical","amount":{"by_rank":[5]}}}]
       },
       {
         "key": "drain",
@@ -184,21 +170,8 @@
         "target": "Owner",
         "timing": "Duration",
         "duration_ms": 5000,
-        "stacking": {
-          "scope": "Target",
-          "max": 1,
-          "on_reapply": "Refresh"
-        },
-        "basic_effects": [
-          {
-            "ResourceRegen": {
-              "mana": 1,
-              "in_combat": 2,
-              "no_mana_ratio": 0.45,
-              "interval_ms": 1000
-            }
-          }
-        ]
+        "stacking": {"scope":"Target","max":1,"on_reapply":"Refresh"},
+        "basic_effects": [{"ResourceRegen":{"Mana":{"mana":1,"in_combat":2,"no_mana_ratio":0.45,"interval_ms":1000}}}]
       }
     ]
   },
@@ -208,9 +181,7 @@
     "cost": 450,
     "sell": 180,
     "recipe": [],
-    "stats": {
-      "hp": 110
-    },
+    "stats": {"hp":110},
     "group": "starter",
     "source": {
       "url": "https://wiki.leagueoflegends.com/en-us/Doran%27s_Shield",
@@ -226,18 +197,7 @@
         "triggers": ["OnHit"],
         "target": "Minion",
         "timing": "Once",
-        "basic_effects": [
-          {
-            "Damage": {
-              "damage_type": "Physical",
-              "amount": {
-                "by_rank": [
-                  5
-                ]
-              }
-            }
-          }
-        ]
+        "basic_effects": [{"Damage":{"damage_type":"Physical","amount":{"by_rank":[5]}}}]
       },
       {
         "key": "endure",
@@ -245,21 +205,8 @@
         "target": "Owner",
         "timing": "Duration",
         "duration_ms": 8000,
-        "stacking": {
-          "scope": "Target",
-          "max": 1,
-          "on_reapply": "Refresh"
-        },
-        "basic_effects": [
-          {
-            "HealthRegen": {
-              "hp5": 4,
-              "interval_ms": 1000,
-              "melee": 5,
-              "ranged": 3.75
-            }
-          }
-        ]
+        "stacking": {"scope":"Target","max":1,"on_reapply":"Refresh"},
+        "basic_effects": [{"ResourceRegen":{"Health":{"hp5":4,"interval_ms":1000,"melee":5,"ranged":3.75}}}]
       }
     ]
   },
@@ -343,16 +290,8 @@
     "name": "Stridebreaker",
     "cost": 3300,
     "sell": 2310,
-    "recipe": [
-      3077,
-      3044,
-      1042
-    ],
-    "stats": {
-      "ad": 40,
-      "attack_speed": 0.25,
-      "hp": 450
-    },
+    "recipe": [3077,3044,1042],
+    "stats": {"ad":40,"attack_speed":0.25,"hp":450},
     "group": "hydra",
     "source": {
       "url": "https://wiki.leagueoflegends.com/en-us/Stridebreaker",
@@ -369,21 +308,8 @@
         "target": "AreaEnemies",
         "timing": "Once",
         "radius": 350,
-        "basic_effects": [
-          {
-            "Damage": {
-              "damage_type": "Physical",
-              "amount": {
-                "ad": 0.4
-              }
-            }
-          },
-          {
-            "RangedScale": {
-              "ratio": 0.5
-            }
-          }
-        ]
+        "basic_effects": [{"Damage":{"damage_type":"Physical","amount":{"ad":0.4}}}],
+        "adjustment": {"Ranged":{"ratio":0.5}}
       },
       {
         "key": "breaking_shockwave",
@@ -391,30 +317,12 @@
         "target": "AreaEnemies",
         "timing": "Duration",
         "duration_ms": 3000,
-        "stacking": {
-          "scope": "SourceTarget",
-          "max": 1,
-          "on_reapply": "Refresh"
-        },
+        "stacking": {"scope":"SourceTarget","max":1,"on_reapply":"Refresh"},
         "cooldown_ms": 15000,
         "radius": 450,
         "basic_effects": [
-          {
-            "Damage": {
-              "damage_type": "Physical",
-              "amount": {
-                "ad": 0.8
-              }
-            }
-          },
-          {
-            "ModifyStat": {
-              "stat": "Slow",
-              "values": [
-                0.35
-              ]
-            }
-          }
+          {"Damage":{"damage_type":"Physical","amount":{"ad":0.8}}},
+          {"ModifyStat":{"stat":"Slow","values":[0.35]}}
         ]
       },
       {
@@ -423,21 +331,8 @@
         "target": "Owner",
         "timing": "Duration",
         "duration_ms": 3000,
-        "stacking": {
-          "scope": "Target",
-          "max": 1,
-          "on_reapply": "Refresh"
-        },
-        "basic_effects": [
-          {
-            "ModifyStat": {
-              "stat": "MoveSpeed",
-              "values": [
-                0.35
-              ]
-            }
-          }
-        ]
+        "stacking": {"scope":"Target","max":1,"on_reapply":"Refresh"},
+        "basic_effects": [{"ModifyStat":{"stat":"MoveSpeed","values":[0.35]}}]
       }
     ]
   },
@@ -446,16 +341,8 @@
     "name": "Blade of the Ruined King",
     "cost": 3200,
     "sell": 2240,
-    "recipe": [
-      1053,
-      1043,
-      1037
-    ],
-    "stats": {
-      "ad": 40,
-      "attack_speed": 0.25,
-      "lifesteal": 0.1
-    },
+    "recipe": [1053,1043,1037],
+    "stats": {"ad":40,"attack_speed":0.25,"lifesteal":0.1},
     "group": "Blade of the Ruined King",
     "source": {
       "url": "https://wiki.leagueoflegends.com/en-us/Blade_of_the_Ruined_King",
@@ -473,10 +360,9 @@
         "timing": "Once",
         "basic_effects": [
           {
-            "CurrentHealthDamage": {
-              "melee": 0.09,
-              "ranged": 0.06,
-              "non_hero_cap": 100
+            "Damage": {
+              "damage_type": "Physical",
+              "amount": {"curve":{"CurrentHealth":{"melee":0.09,"ranged":0.06,"non_hero_cap":100}}}
             }
           }
         ]
@@ -487,16 +373,8 @@
         "target": "EnemyHero",
         "timing": "Duration",
         "duration_ms": 6000,
-        "stacking": {
-          "scope": "SourceTarget",
-          "max": 3,
-          "on_reapply": "AddStackAndRefresh"
-        },
-        "basic_effects": [
-          {
-            "Counter": {}
-          }
-        ]
+        "stacking": {"scope":"SourceTarget","max":3,"on_reapply":"AddStackAndRefresh"},
+        "basic_effects": [{"UpdateCounter":{"name":"claw","add":1}}]
       },
       {
         "key": "claw_slow",
@@ -504,22 +382,9 @@
         "target": "EnemyHero",
         "timing": "Duration",
         "duration_ms": 1000,
-        "stacking": {
-          "scope": "SourceTarget",
-          "max": 1,
-          "on_reapply": "Refresh"
-        },
+        "stacking": {"scope":"SourceTarget","max":1,"on_reapply":"Refresh"},
         "cooldown_ms": 15000,
-        "basic_effects": [
-          {
-            "ModifyStat": {
-              "stat": "Slow",
-              "values": [
-                0.3
-              ]
-            }
-          }
-        ]
+        "basic_effects": [{"ModifyStat":{"stat":"Slow","values":[0.3]}}]
       }
     ]
   },
@@ -585,16 +450,8 @@
     "name": "Sunfire Aegis",
     "cost": 2800,
     "sell": 1960,
-    "recipe": [
-      6660,
-      1031,
-      1028
-    ],
-    "stats": {
-      "haste": 10,
-      "armor": 50,
-      "hp": 350
-    },
+    "recipe": [6660,1031,1028],
+    "stats": {"haste":10,"armor":50,"hp":350},
     "group": "immolate",
     "source": {
       "url": "https://wiki.leagueoflegends.com/en-us/Sunfire_Aegis",
@@ -613,31 +470,14 @@
         "duration_ms": 3000,
         "interval_ms": 1000,
         "first_pulse_ms": 1000,
-        "stacking": {
-          "scope": "Target",
-          "max": 1,
-          "on_reapply": "Refresh"
-        },
+        "stacking": {"scope":"Target","max":1,"on_reapply":"Refresh"},
         "radius": 325,
         "basic_effects": [
           {
-            "Damage": {
-              "damage_type": "Magic",
-              "amount": {
-                "by_rank": [
-                  20
-                ],
-                "bonus_hp": 0.015,
-                "monster_multiplier": 1.8
-              }
-            }
-          },
-          {
-            "MinionScale": {
-              "ratio": 1.5
-            }
+            "Damage": {"damage_type":"Magic","amount":{"by_rank":[20],"bonus_hp":0.015,"monster_multiplier":1.8}}
           }
-        ]
+        ],
+        "adjustment": {"Minion":{"ratio":1.5}}
       }
     ]
   },
@@ -646,14 +486,8 @@
     "name": "Zhonya's Hourglass",
     "cost": 3250,
     "sell": 2275,
-    "recipe": [
-      1058,
-      2420
-    ],
-    "stats": {
-      "ap": 105,
-      "armor": 50
-    },
+    "recipe": [1058,2420],
+    "stats": {"ap":105,"armor":50},
     "group": "stasis",
     "source": {
       "url": "https://wiki.leagueoflegends.com/en-us/Zhonya%27s_Hourglass",
@@ -670,24 +504,10 @@
         "target": "Owner",
         "timing": "Duration",
         "duration_ms": 2500,
-        "stacking": {
-          "scope": "Target",
-          "max": 1,
-          "on_reapply": "Refresh"
-        },
+        "stacking": {"scope":"Target","max":1,"on_reapply":"Refresh"},
         "cooldown_ms": 120000,
-        "basic_effects": [
-          {
-            "Control": {
-              "kind": "Stasis"
-            }
-          },
-          {
-            "UseLimit": {
-              "once": false
-            }
-          }
-        ]
+        "basic_effects": [{"Control":{"kind":"Stasis"}}],
+        "adjustment": {"Consumption":{"once":false}}
       }
     ]
   },
@@ -696,15 +516,8 @@
     "name": "Luden's Echo",
     "cost": 2750,
     "sell": 1925,
-    "recipe": [
-      3802,
-      3145
-    ],
-    "stats": {
-      "ap": 100,
-      "haste": 10,
-      "mana": 600
-    },
+    "recipe": [3802,3145],
+    "stats": {"ap":100,"haste":10,"mana":600},
     "group": "Luden's Echo",
     "source": {
       "url": "https://wiki.leagueoflegends.com/en-us/Luden%27s_Echo",
@@ -723,29 +536,10 @@
         "cooldown_ms": 12000,
         "radius": 600,
         "basic_effects": [
-          {
-            "Damage": {
-              "damage_type": "Magic",
-              "amount": {
-                "by_rank": [
-                  75
-                ],
-                "ap": 0.05
-              }
-            }
-          },
-          {
-            "TargetCap": {
-              "max": 5
-            }
-          },
-          {
-            "Bounce": {
-              "unused_bonus": 0.2,
-              "delay_ms": 528
-            }
-          }
-        ]
+          {"Damage":{"damage_type":"Magic","amount":{"by_rank":[75],"ap":0.05}}},
+          {"Bounce":{"unused_bonus":0.2,"delay_ms":528}}
+        ],
+        "target_cap": 5
       }
     ]
   },
@@ -754,17 +548,8 @@
     "name": "Locket of the Iron Solari",
     "cost": 2200,
     "sell": 1540,
-    "recipe": [
-      3067,
-      1029,
-      1033
-    ],
-    "stats": {
-      "haste": 10,
-      "armor": 30,
-      "mr": 30,
-      "hp": 200
-    },
+    "recipe": [3067,1029,1033],
+    "stats": {"haste":10,"armor":30,"mr":30,"hp":200},
     "group": "Locket of the Iron Solari",
     "source": {
       "url": "https://wiki.leagueoflegends.com/en-us/Locket_of_the_Iron_Solari",
@@ -781,20 +566,14 @@
         "target": "AllyHero",
         "timing": "Duration",
         "duration_ms": 2500,
-        "stacking": {
-          "scope": "Target",
-          "max": 1,
-          "on_reapply": "Refresh"
-        },
+        "stacking": {"scope":"Target","max":1,"on_reapply":"Refresh"},
         "cooldown_ms": 90000,
         "radius": 850,
         "basic_effects": [
           {
-            "LevelShield": {
-              "low": 290,
-              "high": 360,
-              "from_level": 8,
-              "to_level": 18
+            "Shield": {
+              "kind": "All",
+              "amount": {"curve":{"Level":{"low":290,"high":360,"from_level":8,"to_level":18}}}
             }
           }
         ]
@@ -850,15 +629,8 @@
     "name": "Bloodthirster",
     "cost": 3400,
     "sell": 2380,
-    "recipe": [
-      1038,
-      1037,
-      1053
-    ],
-    "stats": {
-      "ad": 80,
-      "lifesteal": 0.15
-    },
+    "recipe": [1038,1037,1053],
+    "stats": {"ad":80,"lifesteal":0.15},
     "group": "Bloodthirster",
     "source": {
       "url": "https://wiki.leagueoflegends.com/en-us/Bloodthirster",
@@ -876,11 +648,9 @@
         "timing": "Once",
         "basic_effects": [
           {
-            "Overheal": {
-              "overheal_low": 165,
-              "overheal_high": 315,
-              "from_level": 8,
-              "to_level": 18
+            "Shield": {
+              "kind": "Overheal",
+              "amount": {"curve":{"Level":{"from_level":8,"to_level":18,"low":165,"high":315}}}
             }
           }
         ]
@@ -892,16 +662,8 @@
     "name": "Kraken Slayer",
     "cost": 3000,
     "sell": 2100,
-    "recipe": [
-      6690,
-      3051,
-      1043
-    ],
-    "stats": {
-      "ad": 45,
-      "attack_speed": 0.4,
-      "ms_percent": 0.04
-    },
+    "recipe": [6690,3051,1043],
+    "stats": {"ad":45,"attack_speed":0.4,"ms_percent":0.04},
     "group": "Kraken Slayer",
     "source": {
       "url": "https://wiki.leagueoflegends.com/en-us/Kraken_Slayer",
@@ -918,16 +680,8 @@
         "target": "Owner",
         "timing": "Duration",
         "duration_ms": 4000,
-        "stacking": {
-          "scope": "Target",
-          "max": 3,
-          "on_reapply": "AddStackAndRefresh"
-        },
-        "basic_effects": [
-          {
-            "Counter": {}
-          }
-        ]
+        "stacking": {"scope":"Target","max":3,"on_reapply":"AddStackAndRefresh"},
+        "basic_effects": [{"UpdateCounter":{"name":"bring_it_down","add":1}}]
       },
       {
         "key": "kraken_strike",
@@ -936,21 +690,15 @@
         "timing": "Once",
         "basic_effects": [
           {
-            "LevelDamage": {
+            "Damage": {
               "damage_type": "Physical",
-              "kraken_low": 150,
-              "kraken_high": 200,
-              "from_level": 8,
-              "to_level": 18,
-              "missing_hp_multiplier": 0.75
-            }
-          },
-          {
-            "RangedScale": {
-              "ratio": 0.8
+              "amount": {
+                "curve": {"Level":{"from_level":8,"to_level":18,"missing_hp_multiplier":0.75,"low":150,"high":200}}
+              }
             }
           }
-        ]
+        ],
+        "adjustment": {"Ranged":{"ratio":0.8}}
       }
     ]
   },
@@ -960,15 +708,8 @@
     "name": "Eclipse",
     "cost": 2900,
     "sell": 2030,
-    "recipe": [
-      3133,
-      1037,
-      1036
-    ],
-    "stats": {
-      "ad": 60,
-      "haste": 15
-    },
+    "recipe": [3133,1037,1036],
+    "stats": {"ad":60,"haste":15},
     "group": "Eclipse",
     "source": {
       "url": "https://wiki.leagueoflegends.com/en-us/Eclipse",
@@ -985,16 +726,8 @@
         "target": "EnemyHero",
         "timing": "Duration",
         "duration_ms": 2000,
-        "stacking": {
-          "scope": "SourceTarget",
-          "max": 2,
-          "on_reapply": "AddStackAndRefresh"
-        },
-        "basic_effects": [
-          {
-            "Counter": {}
-          }
-        ]
+        "stacking": {"scope":"SourceTarget","max":2,"on_reapply":"AddStackAndRefresh"},
+        "basic_effects": [{"UpdateCounter":{"name":"ever_rising_moon","add":1}}]
       },
       {
         "key": "moon_damage",
@@ -1002,21 +735,8 @@
         "target": "EnemyHero",
         "timing": "Once",
         "cooldown_ms": 6000,
-        "basic_effects": [
-          {
-            "Damage": {
-              "damage_type": "Physical",
-              "amount": {
-                "target_max_hp": 0.08
-              }
-            }
-          },
-          {
-            "RangedScale": {
-              "ratio": 0.625
-            }
-          }
-        ]
+        "basic_effects": [{"Damage":{"damage_type":"Physical","amount":{"target_max_hp":0.08}}}],
+        "adjustment": {"Ranged":{"ratio":0.625}}
       },
       {
         "key": "moon_shield",
@@ -1024,29 +744,9 @@
         "target": "Owner",
         "timing": "Duration",
         "duration_ms": 2000,
-        "stacking": {
-          "scope": "Target",
-          "max": 1,
-          "on_reapply": "Refresh"
-        },
-        "basic_effects": [
-          {
-            "Shield": {
-              "kind": "All",
-              "amount": {
-                "by_rank": [
-                  150
-                ],
-                "bonus_ad": 0.4
-              }
-            }
-          },
-          {
-            "RangedScale": {
-              "ratio": 0.5
-            }
-          }
-        ]
+        "stacking": {"scope":"Target","max":1,"on_reapply":"Refresh"},
+        "basic_effects": [{"Shield":{"kind":"All","amount":{"by_rank":[150],"bonus_ad":0.4}}}],
+        "adjustment": {"Ranged":{"ratio":0.5}}
       }
     ]
   },
@@ -1156,9 +856,7 @@
     "cost": 450,
     "sell": 0,
     "recipe": [],
-    "stats": {
-      "jungle": 1
-    },
+    "stats": {"jungle":1},
     "group": "starter",
     "source": {
       "url": "https://wiki.leagueoflegends.com/en-us/Mosstomper_Seedling",
@@ -1174,11 +872,7 @@
         "triggers": ["OnPurchase"],
         "target": "Owner",
         "timing": "Once",
-        "basic_effects": [
-          {
-            "BindCompanion": {}
-          }
-        ]
+        "basic_effects": [{"BindCompanion":{}}]
       },
       {
         "key": "courage",
@@ -1187,20 +881,13 @@
         "timing": "Once",
         "basic_effects": [
           {
-            "LevelShield": {
-              "low": 200,
-              "high": 360,
-              "from_level": 10,
-              "to_level": 18
-            }
-          },
-          {
-            "CombatDelay": {
-              "ms": 10000,
-                "initial_ms": 2000
+            "Shield": {
+              "kind": "All",
+              "amount": {"curve":{"Level":{"low":200,"high":360,"from_level":10,"to_level":18}}}
             }
           }
-        ]
+        ],
+        "adjustment": {"Rearm":{"ms":10000,"initial_ms":2000}}
       }
     ]
   },
@@ -1210,9 +897,7 @@
     "cost": 450,
     "sell": 0,
     "recipe": [],
-    "stats": {
-      "jungle": 1
-    },
+    "stats": {"jungle":1},
     "group": "starter",
     "source": {
       "url": "https://wiki.leagueoflegends.com/en-us/Scorchclaw_Pup",
@@ -1228,26 +913,14 @@
         "triggers": ["OnPurchase"],
         "target": "Owner",
         "timing": "Once",
-        "basic_effects": [
-          {
-            "BindCompanion": {}
-          }
-        ]
+        "basic_effects": [{"BindCompanion":{}}]
       },
       {
         "key": "embers",
         "triggers": ["OnRegenPulse"],
         "target": "Owner",
         "timing": "Once",
-        "basic_effects": [
-          {
-            "Recharge": {
-              "amount": 3,
-              "limit": 100,
-              "interval_ms": 500
-            }
-          }
-        ]
+        "basic_effects": [{"UpdateCounter":{"name":"embers","pulse":{"amount":3,"limit":100,"interval_ms":500}}}]
       },
       {
         "key": "scorch",
@@ -1257,22 +930,9 @@
         "duration_ms": 4000,
         "interval_ms": 1000,
         "first_pulse_ms": 1000,
-        "stacking": {
-          "scope": "SourceTarget",
-          "max": 1,
-          "on_reapply": "Refresh"
-        },
+        "stacking": {"scope":"SourceTarget","max":1,"on_reapply":"Refresh"},
         "radius": 250,
-        "basic_effects": [
-          {
-            "Damage": {
-              "damage_type": "True",
-              "amount": {
-                "target_max_hp": 0.0125
-              }
-            }
-          }
-        ]
+        "basic_effects": [{"Damage":{"damage_type":"True","amount":{"target_max_hp":0.0125}}}]
       },
       {
         "key": "scorch_slow",
@@ -1280,21 +940,8 @@
         "target": "AreaEnemies",
         "timing": "Duration",
         "duration_ms": 2000,
-        "stacking": {
-          "scope": "SourceTarget",
-          "max": 1,
-          "on_reapply": "Refresh"
-        },
-        "basic_effects": [
-          {
-            "ModifyStat": {
-              "stat": "Slow",
-              "values": [
-                0.3
-              ]
-            }
-          }
-        ]
+        "stacking": {"scope":"SourceTarget","max":1,"on_reapply":"Refresh"},
+        "basic_effects": [{"ModifyStat":{"stat":"Slow","values":[0.3]}}]
       }
     ]
   },
@@ -1352,13 +999,8 @@
     "name": "Tiamat",
     "cost": 1200,
     "sell": 840,
-    "recipe": [
-      1036,
-      1036
-    ],
-    "stats": {
-      "ad": 25
-    },
+    "recipe": [1036,1036],
+    "stats": {"ad":25},
     "group": "hydra",
     "source": {
       "url": "https://wiki.leagueoflegends.com/en-us/Tiamat",
@@ -1375,21 +1017,8 @@
         "target": "AreaEnemies",
         "timing": "Once",
         "radius": 350,
-        "basic_effects": [
-          {
-            "Damage": {
-              "damage_type": "Physical",
-              "amount": {
-                "ad": 0.4
-              }
-            }
-          },
-          {
-            "RangedScale": {
-              "ratio": 0.5
-            }
-          }
-        ]
+        "basic_effects": [{"Damage":{"damage_type":"Physical","amount":{"ad":0.4}}}],
+        "adjustment": {"Ranged":{"ratio":0.5}}
       },
       {
         "key": "crescent",
@@ -1398,16 +1027,7 @@
         "timing": "Once",
         "cooldown_ms": 10000,
         "radius": 450,
-        "basic_effects": [
-          {
-            "Damage": {
-              "damage_type": "Physical",
-              "amount": {
-                "ad": 0.75
-              }
-            }
-          }
-        ]
+        "basic_effects": [{"Damage":{"damage_type":"Physical","amount":{"ad":0.75}}}]
       }
     ]
   },
@@ -1471,14 +1091,8 @@
     "name": "Bami's Cinder",
     "cost": 900,
     "sell": 630,
-    "recipe": [
-      1028,
-      2022
-    ],
-    "stats": {
-      "hp": 150,
-      "haste": 5
-    },
+    "recipe": [1028,2022],
+    "stats": {"hp":150,"haste":5},
     "group": "immolate",
     "source": {
       "url": "https://wiki.leagueoflegends.com/en-us/Bami%27s_Cinder",
@@ -1497,31 +1111,14 @@
         "duration_ms": 3000,
         "interval_ms": 1000,
         "first_pulse_ms": 1000,
-        "stacking": {
-          "scope": "Target",
-          "max": 1,
-          "on_reapply": "Refresh"
-        },
+        "stacking": {"scope":"Target","max":1,"on_reapply":"Refresh"},
         "radius": 325,
         "basic_effects": [
           {
-            "Damage": {
-              "damage_type": "Magic",
-              "amount": {
-                "by_rank": [
-                  15
-                ],
-                "bonus_hp": 0,
-                "monster_multiplier": 2
-              }
-            }
-          },
-          {
-            "MinionScale": {
-              "ratio": 1.5
-            }
+            "Damage": {"damage_type":"Magic","amount":{"by_rank":[15],"bonus_hp":0,"monster_multiplier":2}}
           }
-        ]
+        ],
+        "adjustment": {"Minion":{"ratio":1.5}}
       }
     ]
   },
@@ -1530,15 +1127,8 @@
     "name": "Seeker's Armguard",
     "cost": 1600,
     "sell": 640,
-    "recipe": [
-      1052,
-      1029,
-      1052
-    ],
-    "stats": {
-      "ap": 40,
-      "armor": 25
-    },
+    "recipe": [1052,1029,1052],
+    "stats": {"ap":40,"armor":25},
     "group": "stasis",
     "source": {
       "url": "https://wiki.leagueoflegends.com/en-us/Seeker%27s_Armguard",
@@ -1555,23 +1145,9 @@
         "target": "Owner",
         "timing": "Duration",
         "duration_ms": 2500,
-        "stacking": {
-          "scope": "Target",
-          "max": 1,
-          "on_reapply": "Refresh"
-        },
-        "basic_effects": [
-          {
-            "Control": {
-              "kind": "Stasis"
-            }
-          },
-          {
-            "UseLimit": {
-              "once": true
-            }
-          }
-        ]
+        "stacking": {"scope":"Target","max":1,"on_reapply":"Refresh"},
+        "basic_effects": [{"Control":{"kind":"Stasis"}}],
+        "adjustment": {"Consumption":{"once":true}}
       }
     ]
   },
@@ -1706,15 +1282,8 @@
     "name": "Lord Dominik's Regards",
     "cost": 3300,
     "sell": 2310,
-    "recipe": [
-      3035,
-      6670
-    ],
-    "stats": {
-      "ad": 35,
-      "armor_pen": 0.35,
-      "crit": 0.25
-    },
+    "recipe": [3035,6670],
+    "stats": {"ad":35,"armor_pen":0.35,"crit":0.25},
     "group": "fatality",
     "source": {
       "url": "https://wiki.leagueoflegends.com/en-us/Lord_Dominik%27s_Regards",
@@ -1730,14 +1299,7 @@
         "triggers": ["OnDamage"],
         "target": "EnemyHero",
         "timing": "Once",
-        "basic_effects": [
-          {
-            "BonusHealthAmp": {
-              "per_hp": 0.0001,
-              "cap": 0.15
-            }
-          }
-        ]
+        "basic_effects": [{"ModifyStat":{"stat":"DamagePerBonusHealth","values":[0.0001,0.15]}}]
       }
     ]
   },
@@ -1746,16 +1308,8 @@
     "name": "Youmuu's Ghostblade",
     "cost": 2800,
     "sell": 1960,
-    "recipe": [
-      3134,
-      6690,
-      1036
-    ],
-    "stats": {
-      "ad": 55,
-      "lethality": 18,
-      "ms_percent": 0.04
-    },
+    "recipe": [3134,6690,1036],
+    "stats": {"ad":55,"lethality":18,"ms_percent":0.04},
     "group": "Youmuu's Ghostblade",
     "source": {
       "url": "https://wiki.leagueoflegends.com/en-us/Youmuu%27s_Ghostblade",
@@ -1771,22 +1325,8 @@
         "triggers": ["OutOfCombat"],
         "target": "Owner",
         "timing": "Once",
-        "basic_effects": [
-          {
-            "ModifyStat": {
-              "stat": "FlatMoveSpeed",
-              "values": [
-                20,
-                10
-              ]
-            }
-          },
-          {
-            "CombatGrace": {
-              "ms": 2000
-            }
-          }
-        ]
+        "basic_effects": [{"ModifyStat":{"stat":"FlatMoveSpeed","values":[20,10]}}],
+        "adjustment": {"CombatGrace":{"ms":2000}}
       },
       {
         "key": "wraith_step",
@@ -1794,33 +1334,10 @@
         "target": "Owner",
         "timing": "Duration",
         "duration_ms": 6000,
-        "stacking": {
-          "scope": "Target",
-          "max": 1,
-          "on_reapply": "Refresh"
-        },
+        "stacking": {"scope":"Target","max":1,"on_reapply":"Refresh"},
         "cooldown_ms": 45000,
-        "basic_effects": [
-          {
-            "ModifyStat": {
-              "stat": "MoveSpeed",
-              "values": [
-                0.2,
-                0.15
-              ]
-            }
-          },
-          {
-            "Control": {
-              "kind": "Ghost"
-            }
-          },
-          {
-            "RangedDuration": {
-              "ms": 4000
-            }
-          }
-        ]
+        "basic_effects": [{"ModifyStat":{"stat":"MoveSpeed","values":[0.2,0.15]}},{"Control":{"kind":"Ghost"}}],
+        "adjustment": {"DurationRanged":{"ms":4000}}
       }
     ]
   },
@@ -1829,15 +1346,8 @@
     "name": "Sterak's Gage",
     "cost": 3200,
     "sell": 2240,
-    "recipe": [
-      1037,
-      2021,
-      1028
-    ],
-    "stats": {
-      "hp": 400,
-      "tenacity": 0.2
-    },
+    "recipe": [1037,2021,1028],
+    "stats": {"hp":400,"tenacity":0.2},
     "group": "lifeline",
     "source": {
       "url": "https://wiki.leagueoflegends.com/en-us/Sterak%27s_Gage",
@@ -1853,16 +1363,7 @@
         "triggers": ["OnStats"],
         "target": "Owner",
         "timing": "Once",
-        "basic_effects": [
-          {
-            "ModifyStat": {
-              "stat": "BaseAttackDamageRatio",
-              "values": [
-                0.5
-              ]
-            }
-          }
-        ]
+        "basic_effects": [{"ModifyStat":{"stat":"BaseAttackDamageRatio","values":[0.5]}}]
       },
       {
         "key": "lifeline",
@@ -1870,27 +1371,10 @@
         "target": "Owner",
         "timing": "Duration",
         "duration_ms": 4500,
-        "stacking": {
-          "scope": "Target",
-          "max": 1,
-          "on_reapply": "Refresh"
-        },
+        "stacking": {"scope":"Target","max":1,"on_reapply":"Refresh"},
         "cooldown_ms": 90000,
-        "basic_effects": [
-          {
-            "Shield": {
-              "kind": "All",
-              "amount": {
-                "bonus_hp": 0.6
-              }
-            }
-          },
-          {
-            "HealthThreshold": {
-              "fraction": 0.3
-            }
-          }
-        ]
+        "basic_effects": [{"Shield":{"kind":"All","amount":{"bonus_hp":0.6}}}],
+        "adjustment": {"CrossesHealth":{"fraction":0.3}}
       }
     ]
   },
@@ -1900,14 +1384,8 @@
     "name": "Liandry's Torment",
     "cost": 3000,
     "sell": 2100,
-    "recipe": [
-      3147,
-      2508
-    ],
-    "stats": {
-      "ap": 60,
-      "hp": 300
-    },
+    "recipe": [3147,2508],
+    "stats": {"ap":60,"hp":300},
     "group": "Liandry's Torment",
     "source": {
       "url": "https://wiki.leagueoflegends.com/en-us/Liandry%27s_Torment",
@@ -1926,22 +1404,8 @@
         "duration_ms": 3000,
         "interval_ms": 500,
         "first_pulse_ms": 500,
-        "stacking": {
-          "scope": "SourceTarget",
-          "max": 1,
-          "on_reapply": "Refresh"
-        },
-        "basic_effects": [
-          {
-            "Damage": {
-              "damage_type": "Magic",
-              "amount": {
-                "target_max_hp": 0.01,
-                "monster_cap": 20
-              }
-            }
-          }
-        ]
+        "stacking": {"scope":"SourceTarget","max":1,"on_reapply":"Refresh"},
+        "basic_effects": [{"Damage":{"damage_type":"Magic","amount":{"target_max_hp":0.01,"monster_cap":20}}}]
       },
       {
         "key": "suffering",
@@ -1950,11 +1414,7 @@
         "timing": "Once",
         "basic_effects": [
           {
-            "DamageRamp": {
-              "power": 0.02,
-              "interval_ms": 1000,
-              "max_stacks": 3
-            }
+            "ModifyStat": {"stat":"DamageMultiplier","values":[0.02],"scaling":{"interval_ms":1000,"stack_limit":3}}
           }
         ]
       }
@@ -1965,16 +1425,8 @@
     "name": "Force of Nature",
     "cost": 2800,
     "sell": 1960,
-    "recipe": [
-      1057,
-      1028,
-      3066
-    ],
-    "stats": {
-      "hp": 400,
-      "mr": 55,
-      "ms_percent": 0.04
-    },
+    "recipe": [1057,1028,3066],
+    "stats": {"hp":400,"mr":55,"ms_percent":0.04},
     "group": "Force of Nature",
     "source": {
       "url": "https://wiki.leagueoflegends.com/en-us/Force_of_Nature",
@@ -1991,19 +1443,9 @@
         "target": "Owner",
         "timing": "Duration",
         "duration_ms": 7000,
-        "stacking": {
-          "scope": "Target",
-          "max": 8,
-          "on_reapply": "AddStackAndRefresh"
-        },
+        "stacking": {"scope":"Target","max":8,"on_reapply":"AddStackAndRefresh"},
         "basic_effects": [
-          {
-            "ChargeOnContact": {
-              "magic": 1,
-              "control": 2,
-              "magic_lockout_ms": 1000
-            }
-          }
+          {"UpdateCounter":{"name":"absorb","contact":{"magic":1,"control":2,"magic_lockout_ms":1000}}}
         ]
       },
       {
@@ -2012,22 +1454,8 @@
         "target": "Owner",
         "timing": "Once",
         "basic_effects": [
-          {
-            "ModifyStat": {
-              "stat": "MagicResist",
-              "values": [
-                70
-              ]
-            }
-          },
-          {
-            "ModifyStat": {
-              "stat": "MoveSpeed",
-              "values": [
-                0.06
-              ]
-            }
-          }
+          {"ModifyStat":{"stat":"MagicResist","values":[70]}},
+          {"ModifyStat":{"stat":"MoveSpeed","values":[0.06]}}
         ]
       }
     ]
@@ -2041,14 +1469,8 @@
     "name": "Haunting Guise",
     "cost": 1300,
     "sell": 910,
-    "recipe": [
-      1052,
-      1028
-    ],
-    "stats": {
-      "ap": 30,
-      "hp": 200
-    },
+    "recipe": [1052,1028],
+    "stats": {"ap":30,"hp":200},
     "group": "",
     "source": {
       "url": "https://wiki.leagueoflegends.com/en-us/Haunting_Guise",
@@ -2066,11 +1488,7 @@
         "timing": "Once",
         "basic_effects": [
           {
-            "DamageRamp": {
-              "power": 0.02,
-              "interval_ms": 1000,
-              "max_stacks": 3
-            }
+            "ModifyStat": {"stat":"DamageMultiplier","values":[0.02],"scaling":{"interval_ms":1000,"stack_limit":3}}
           }
         ]
       }

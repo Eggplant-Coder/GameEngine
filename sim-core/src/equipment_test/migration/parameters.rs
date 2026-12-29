@@ -196,7 +196,7 @@ fn rebalanced_low_health_shield_uses_both_threshold_and_normalized_duration() {
     let mut w = fixture();
     bind_gear(&mut w, 3053, 5, "OnLowHealth", "Owner", |e| {
         e["basic_effects"][0]["Shield"]["amount"]["bonus_hp"] = 0.70.into();
-        e["basic_effects"][1]["HealthThreshold"]["fraction"] = 0.5.into();
+        e["adjustment"]["CrossesHealth"]["fraction"] = 0.5.into();
         e["duration_ms"] = 660.into();
         e["cooldown_ms"] = 3300.into();
     });
@@ -213,8 +213,8 @@ fn rebalanced_low_health_shield_uses_both_threshold_and_normalized_duration() {
 fn mana_regen_and_immolate_keep_the_absolute_match_clock() {
     let mut w = fixture();
     bind_gear(&mut w, 1056, 3, "OnRegenPulse", "Owner", |e| {
-        e["basic_effects"][0]["ResourceRegen"]["mana"] = 7.into();
-        e["basic_effects"][0]["ResourceRegen"]["interval_ms"] = 198.into();
+        e["basic_effects"][0]["ResourceRegen"]["Mana"]["mana"] = 7.into();
+        e["basic_effects"][0]["ResourceRegen"]["Mana"]["interval_ms"] = 198.into();
     });
     w.s.heroes[3].mana = 5.;
     for tick in 1..=13 {
@@ -250,8 +250,8 @@ fn mana_regen_and_immolate_keep_the_absolute_match_clock() {
 fn changed_echo_has_only_one_secondary_target_and_a_configured_delay() {
     let mut w = fixture();
     bind_gear(&mut w, 6655, 1, "OnAbilityDamage", "AreaEnemies", |e| {
-        e["basic_effects"][1]["TargetCap"]["max"] = 1.into();
-        e["basic_effects"][2]["Bounce"]["delay_ms"] = 330.into();
+        e["target_cap"] = 1.into();
+        e["basic_effects"][1]["Bounce"]["delay_ms"] = 330.into();
         e["basic_effects"][0]["Damage"]["amount"] = serde_json::json!({"by_rank":[62.]});
     });
     let (a, b, c, d) = (w.actor(1), w.actor(5), w.actor(6), w.actor(7));
@@ -276,8 +276,8 @@ fn spirit_stack_threshold_and_max_stat_are_independent() {
     patch(&mut w, 4401, |r| {
         let s = binding(r, "OnDamageReceived", "Owner");
         s["stacking"]["max"] = 4.into();
-        s["basic_effects"][0]["ChargeOnContact"]["magic"] = 2.into();
-        s["basic_effects"][0]["ChargeOnContact"]["magic_lockout_ms"] = 99.into();
+        s["basic_effects"][0]["UpdateCounter"]["contact"]["magic"] = 2.into();
+        s["basic_effects"][0]["UpdateCounter"]["contact"]["magic_lockout_ms"] = 99.into();
         binding(r, "OnMaxStacks", "Owner")["basic_effects"][0]["ModifyStat"]["values"][0] =
             45.into();
     });
@@ -363,8 +363,10 @@ fn no_legacy_effect_values_wrong_targets_or_unusable_clocks() {
             5 => c.items[burn].effects[0].interval_ms = 10,
             6 => c.jungle.companion_effects.clear(),
             7 => {
-                if let BasicEffect::LevelDamage { from_level, .. } =
+                if let BasicEffect::Damage { amount, .. } =
                     &mut c.items[kraken].effects[1].basic_effects[0]
+                    && let Some(crate::policies::Curve::Level { from_level, .. }) =
+                        &mut amount.curve
                 {
                     *from_level = 18;
                 }

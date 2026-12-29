@@ -46,10 +46,8 @@ fn required_source(t: Trigger) -> bool {
             | OnImpact
             | OnAreaPulse
             | WhileInsideArea
-            | OnChannelComplete
             | OnEffectEnd
             | OnEffectPulse
-            | WhileToggled
             | OnMarkPulse
             | OnDodge
             | OnEmpoweredAttack
@@ -62,19 +60,18 @@ fn emits(op: &BasicEffect, t: Trigger) -> bool {
     use BasicEffect::*;
     use Trigger::*;
     match op {
+        SendProjectile(p) if p.return_path.is_some() => t == OnReturnHit,
         SendProjectile(p) => match t {
             OnProjectileEnd => true,
             OnProjectileArrival => p.mode == FlightMode::Ground,
             OnProjectileHit | OnSpellHit | OnMark | OnLastChampionHit | OnMinorHit | OnTrail => {
                 !matches!(p.mode, FlightMode::Ground | FlightMode::ReturnShield)
             }
-            OnHit => p.on_hit,
+            OnHit => p.on_hit && !matches!(p.mode, FlightMode::Ground | FlightMode::ReturnShield),
             OnShieldPass => p.mode == FlightMode::ReturnShield,
             OnReturnHit => p.mode == FlightMode::Return,
             _ => false,
         },
-        ReturnEffect { .. } => t == OnReturnHit,
-        Channel {} => t == OnChannelComplete,
         UpdateCounter(change) => {
             t == OnMarkPulse
                 || (t == OnCounterConsume && change.consume_on_next_hit_at_stacks.is_some())
@@ -84,9 +81,6 @@ fn emits(op: &BasicEffect, t: Trigger) -> bool {
             ..
         } => t == OnEffectEnd,
         Dodge { .. } => matches!(t, OnDodge | OnEffectEnd),
-        QuerySequence { .. } => t == OnAreaHit,
-        Toggle { .. } => t == WhileToggled,
-        Aura { .. } => t == OnAreaPulse,
         Mark { .. } => t == OnSpellDetonate,
         ModifyStat { .. } => matches!(t, OnEffectEnd | OnEffectPulse),
         CreateArea(a) => match t {
@@ -94,8 +88,9 @@ fn emits(op: &BasicEffect, t: Trigger) -> bool {
             OnAreaPulse => a.interval_ms > 0,
             _ => false,
         },
-        Dash { .. } | Blink {} => matches!(t, OnArrival | OnDashHit | OnPathHit),
-        QueryArea { .. } | Ray {} => matches!(
+        Blink {} => t == OnArrival,
+        Dash { .. } => matches!(t, OnArrival | OnDashHit | OnPathHit),
+        QueryArea { .. } => matches!(
             t,
             OnAreaHit | OnCenterHit | OnImpact | OnSpellHit | OnChampionHit | OnAreaResolved
         ),
@@ -108,16 +103,127 @@ fn emits(op: &BasicEffect, t: Trigger) -> bool {
             NativeHandler::Crystal => matches!(t, OnAreaHit | OnProjectileHit | OnImpact),
             NativeHandler::Spin => matches!(t, OnAreaHit | OnOuterHit),
             NativeHandler::GuardBurst => matches!(t, OnAreaHit),
-            NativeHandler::ChargedDash | NativeHandler::TargetDash => {
-                matches!(t, OnArrival | OnDashHit | OnPathHit)
-            }
+            NativeHandler::ChargedDash => t == OnDashHit,
+            NativeHandler::TargetDash => matches!(t, OnArrival | OnDashHit | OnPathHit),
         },
         _ => false,
     }
 }
 
 impl EventIndex {
+    /// Standalone graphs do not have the spell's targeting context.
+    #[cfg(test)]
     pub fn compile(defs: &[EffectDefinition]) -> Result<Self, String> {
+        Self::compile_edges(defs, true)
+    }
+
+    pub fn compile_spell(spell: &crate::catalog::Ability) -> Result<Self, String> {
+        spell.validate_phases()?;
+        let mut ir = Self::compile_edges(
+            &spell.effects,
+            spell.target_type == crate::catalog::TargetType::Unit,
+        )?;
+        for (i, d) in spell.effects.iter().enumerate() {
+            let owns = |key: &str, tag: Trigger| {
+                spell.effects.iter().enumerate().any(|(n, e)| {
+                    e.key == key && e.triggers == [tag] && ir.rules[n].from == Some(i as RuleId)
+                })
+            };
+            if d.enables
+                .as_deref()
+                .is_some_and(|k| !owns(k, Trigger::OnEffectPulse))
+            {
+                return Err(format!(
+                    "{}: enables must reference a pulse of this effect",
+                    d.key
+                ));
+            }
+            for op in &d.basic_effects {
+                if let BasicEffect::SendProjectile(p) = op
+                    && let Some(path) = &p.return_path
+                    && (!path.once_per_cast
+                        || !path.interceptable
+                        || p.trajectory != Trajectory::Homing
+                        || !owns(&path.effect, Trigger::OnReturnHit))
+                {
+                    return Err(format!(
+                        "{}: invalid return_path or unrelated OnReturnHit",
+                        d.key
+                    ));
+                }
+                if matches!(op, BasicEffect::IssueAttackOrder {}) {
+                    let target_dash = ir.rules[i].from.is_some_and(|parent| {
+                        matches!(
+                            spell.effects[parent as usize].basic_effects[0],
+                            BasicEffect::Dash {
+                                destination: Destination::HitTarget,
+                                ..
+                            }
+                        )
+                    });
+                    if !target_dash
+                        || spell.target_type != crate::catalog::TargetType::Unit
+                        || d.triggers != [Trigger::OnArrival]
+                        || d.basic_effects.len() != 1
+                        || d.target != Recipient::HitTarget
+                        || d.timing != Timing::Once
+                        || !d
+                            .conditions
+                            .iter()
+                            .all(|c| matches!(c, Condition::Enemy | Condition::Hero))
+                    {
+                        return Err(format!(
+                            "{}: IssueAttackOrder needs a targeted dash arrival",
+                            d.key
+                        ));
+                    }
+                }
+            }
+        }
+        if let Some(r) = &spell.ramp {
+            if r.ramp_ms == 0 || r.max < r.min || r.min <= 0. || r.affects.is_empty() {
+                return Err("invalid ramp".into());
+            }
+            for key in &r.affects {
+                let i = spell
+                    .effects
+                    .iter()
+                    .position(|e| &e.key == key)
+                    .ok_or_else(|| format!("unknown ramp target {key}"))?;
+                let e = &spell.effects[i];
+                let id = ir.rules[i].from.ok_or("missing area for ramp")?;
+                if !e.listens(Trigger::OnAreaEnd)
+                    || !matches!(
+                        e.basic_effects.first(),
+                        Some(BasicEffect::Damage { .. } | BasicEffect::ModifyStat { .. })
+                    )
+                    || ir.rules[i].ramp_from.replace(id).is_some()
+                {
+                    return Err(format!("invalid ramp target {key}"));
+                }
+            }
+        }
+        if let Some(h) = &spell.lethal_indicator
+            && (!h.indicator_only
+                || !h.ignores_shields_and_invulnerability
+                || !spell.effects.iter().any(|e| {
+                    e.key == h.damage_ref
+                        && matches!(e.basic_effects.first(), Some(BasicEffect::Damage { .. }))
+                }))
+        {
+            return Err("lethal_indicator.damage_ref must refer to damage".into());
+        }
+        if let Some(s) = &spell.cooldown_scale
+            && (s.stack_step == 0
+                || !(0.0..=1.0).contains(&s.multiplier_per_step)
+                || s.multiplier_per_step == 0.)
+        {
+            return Err("invalid cooldown scale".into());
+        }
+        Ok(ir)
+    }
+
+    fn compile_edges(defs: &[EffectDefinition], unit_cast: bool) -> Result<Self, String> {
         if defs.len() > 31 {
             return Err("effects: more than 31 local rules".into());
         }
@@ -130,26 +236,10 @@ impl EventIndex {
         };
         let mut edges = vec![0u32; defs.len()];
         for (i, d) in defs.iter().enumerate() {
-            index.incomplete |= d.basic_effects.iter().any(|op| match op {
-                BasicEffect::SendProjectile(p) => {
-                    p.selection == Selection::CastTarget && p.speed.is_none()
-                }
-                BasicEffect::Dash {
-                    destination: Destination::HitTarget,
-                    speed: None,
-                    ..
-                } if d.listens(Trigger::OnRelease) => true,
-                BasicEffect::Displace(d) => {
-                    d.speed.is_none()
-                        || (d.kind == crate::parameters::Movement::KnockBack
-                            && d.distance.is_none()
-                            && d.distance_by_rank.is_empty())
-                }
-                BasicEffect::Vision { radius: None, .. }
-                | BasicEffect::Toggle { .. }
-                | BasicEffect::Aura { .. } => true,
-                _ => false,
-            });
+            index.incomplete |= d
+                .basic_effects
+                .iter()
+                .any(|op| crate::bindings::missing_input(d, op).is_some());
             let err = |msg: &str| format!("effects[{i}] {}: {msg}", d.key);
             if d.key.is_empty() || defs[..i].iter().any(|x| x.key == d.key) {
                 return Err(err("key: empty or duplicate"));
@@ -176,21 +266,22 @@ impl EventIndex {
                 }
                 index.actions |= bit;
             }
-            if let Some(producer) = from {
-                let Some(op) = defs[producer as usize].basic_effects.first() else {
-                    return Err(err("from: empty action"));
+            let source = from.map(|id| &defs[id as usize]);
+            for (j, event) in d.events().enumerate() {
+                let issue = |msg: &str| {
+                    err(&format!(
+                        "triggers[{j}] {event:?} ({:?}): {msg}",
+                        event.owner()
+                    ))
                 };
-                for t in d.events() {
-                    if !emits(op, t) {
-                        return Err(err(&format!(
-                            "from: {} cannot emit {t:?}",
-                            defs[producer as usize].key
-                        )));
+                if let Some(src) = source {
+                    let Some(op) = src.basic_effects.first() else {
+                        return Err(issue("from: empty action"));
+                    };
+                    if !emits(op, event) {
+                        return Err(issue(&format!("from: {} cannot emit {event:?}", src.key)));
                     }
-                }
-                edges[producer as usize] |= bit;
-            } else if d.events().any(|event| {
-                required_source(event)
+                } else if required_source(event)
                     || matches!(event, Trigger::OnSpellHit | Trigger::OnMark)
                         // Mark holders and explicit cross-slot subscriptions
                         // receive owner events, not a local producer's hits.
@@ -202,8 +293,14 @@ impl EventIndex {
                                 .first()
                                 .is_some_and(|op| emits(op, event))
                         })
-            }) {
-                return Err(err("from: required for derived event"));
+                {
+                    return Err(issue("from: required for derived event"));
+                }
+                crate::bindings::check_inputs(d, event, source, unit_cast)
+                    .map_err(|msg| issue(&msg))?;
+            }
+            if let Some(producer) = from {
+                edges[producer as usize] |= bit;
             }
             let target_ref = match (&d.target, d.basic_effects.first()) {
                 (Recipient::Ref(key), Some(BasicEffect::EndArea { .. })) => {
@@ -213,7 +310,9 @@ impl EventIndex {
                         producer.basic_effects.first(),
                         Some(BasicEffect::CreateArea(_))
                     ) {
-                        return Err(err("target.ref: expected CreateArea"));
+                        return Err(err(&format!(
+                            "target.ref: {key} does not produce CreateArea"
+                        )));
                     }
                     if producer.events().count() != 1
                         || !matches!(
@@ -221,7 +320,7 @@ impl EventIndex {
                             Trigger::OnProjectileArrival | Trigger::OnRelease
                         )
                     {
-                        return Err(err("target.ref: ambiguous area instance"));
+                        return Err(err(&format!("target.ref: ambiguous area instance {key}")));
                     }
                     Some(id)
                 }
@@ -240,7 +339,9 @@ impl EventIndex {
                         || effect.triggers.as_slice() != [Trigger::OnRelease]
                         || *enable_after_ms >= effect.duration_ms
                     {
-                        return Err(err("target.ref: expected one active, re-castable evasion"));
+                        return Err(err(&format!(
+                            "target.ref: {key} must supply one active, re-castable evasion"
+                        )));
                     }
                     Some(id)
                 }
@@ -251,13 +352,19 @@ impl EventIndex {
                 _ => None,
             };
             let mut base_hit = None;
-            if let Some(BasicEffect::LethalIndicator { damage_ref, .. }) = d.basic_effects.first() {
-                let id = resolve(damage_ref, "damage_ref")?;
-                if !matches!(
-                    defs[id as usize].basic_effects.first(),
-                    Some(BasicEffect::Damage { .. })
-                ) {
-                    return Err(err("damage_ref: expected a damage operation"));
+            if let Some(BasicEffect::Damage { amount, .. }) = d.basic_effects.first()
+                && let Some(name) = &amount.reference
+            {
+                let id = resolve(name, "amount.reference")?;
+                let src = &defs[id as usize];
+                if !d.listens(Trigger::OnReturnHit)
+                    || !src.listens(Trigger::OnProjectileHit)
+                    || d.from != src.from
+                    || !matches!(src.basic_effects.first(), Some(BasicEffect::Damage { .. }))
+                {
+                    return Err(err(
+                        "amount.reference: expected outgoing damage of same projectile",
+                    ));
                 }
                 base_hit = Some(id)
             }
@@ -288,28 +395,6 @@ impl EventIndex {
                 index.by_event[t as usize] |= bit;
             }
         }
-        for (i, d) in defs.iter().enumerate() {
-            if let Some(BasicEffect::RampMultiplier { affects, .. }) = d.basic_effects.first() {
-                for key in affects {
-                    let Some(id) = defs.iter().position(|e| e.key == *key) else {
-                        return Err(format!("{} unknown ramp target {key}", d.key));
-                    };
-                    if !defs[id].listens(Trigger::OnAreaEnd)
-                        || index.rules[id].from != index.rules[i].from
-                        || !matches!(
-                            defs[id].basic_effects.first(),
-                            Some(BasicEffect::Damage { .. } | BasicEffect::ModifyStat { .. })
-                        )
-                        || index.rules[id].ramp_from.replace(i as RuleId).is_some()
-                    {
-                        return Err(format!(
-                            "{} incompatible or duplicate ramp target {key}",
-                            d.key
-                        ));
-                    }
-                }
-            }
-        }
         for (i, rule) in index.rules.iter().enumerate() {
             if let Some(field) = rule.target_ref {
                 // Ending a referenced instance implicitly invokes its end listeners.
@@ -336,8 +421,8 @@ impl EventIndex {
             + std::mem::size_of_val(&*self.rules)
             + std::mem::size_of_val(&*self.by_source)
     }
-    pub fn build(defs: &[EffectDefinition]) -> Self {
-        Self::compile(defs).expect("validated rules")
+    pub fn build(spell: &crate::catalog::Ability) -> Self {
+        Self::compile_spell(spell).expect("validated rules")
     }
     pub fn tags(&self, tags: &[Trigger]) -> u32 {
         tags.iter().fold(0, |m, t| m | self.by_event[*t as usize])
@@ -396,8 +481,6 @@ pub enum System {
     Stat,
     #[serde(rename = "VisionSystem")]
     Vision,
-    #[serde(rename = "CooldownSystem")]
-    Cooldown,
     #[serde(rename = "DamageSystem")]
     Damage,
     #[serde(rename = "ItemSystem")]
@@ -416,7 +499,7 @@ impl Trigger {
             OnDodge => System::Damage,
             OnCounterConsume => System::Effect,
             OnStats => System::Stat,
-            OnCooldownReady => System::Cooldown,
+            OnCooldownReady | OnToggleOn | OnToggleOff => System::Spell,
             OnEffectEnd | OnEffectPulse | OnMarkPulse => System::Effect,
             OnIncomingMagicDamage | BeforeDamage => System::Damage,
             OnLowHealth
@@ -453,45 +536,28 @@ impl BasicEffect {
     pub fn system(&self) -> System {
         use BasicEffect::*;
         match self {
-            SendProjectile(_) | Bounce { .. } | ReturnEffect { .. } => System::Projectile,
-            CreateArea(_)
-            | EndArea { .. }
-            | QueryArea { .. }
-            | QuerySequence { .. }
-            | Ray {}
-            | Aura { .. } => System::Area,
+            SendProjectile(_) | Bounce { .. } => System::Projectile,
+            CreateArea(_) | EndArea { .. } | QueryArea { .. } => System::Area,
             Dash { .. } | Blink {} | Displace(_) => System::Movement,
             NativeAction { handler } => match handler {
                 NativeHandler::Hawk | NativeHandler::Crystal => System::Projectile,
                 NativeHandler::GuardBurst | NativeHandler::Spin => System::Area,
                 NativeHandler::ChargedDash | NativeHandler::TargetDash => System::Movement,
             },
-            Damage { .. }
-            | ConvertDamage { .. }
-            | BonusHealthAmp { .. }
-            | DamageRamp { .. }
-            | CurrentHealthDamage { .. }
-            | LevelDamage { .. } => System::Damage,
+            Damage { .. } => System::Damage,
             Vision { .. } | PlaceWard(_) => System::Vision,
             GrantRecast { .. }
             | CooldownRefund { .. }
-            | ScaleCooldown { .. }
-            | Recharge { .. }
-            | ExtendDuration { scope: Some(_), .. } => System::Cooldown,
-            EmpowerAttack { .. } | RefundManaFraction { .. } => System::Spell,
-            GainResists { .. } => System::Stat,
-            Channel {}
-            | Toggle { .. }
-            | SpendHealth { .. }
-            | UseAttackWindup { .. }
-            | ActionLock { .. }
-            | StackScaledManaCost { .. }
-            | RestoreMissingMana { .. } => System::Spell,
-            RestartCooldown { .. } | ModifyCooldown { .. } => System::Cooldown,
+            | RestartCooldown { .. }
+            | ExtendDuration {
+                scope: Some(DurationScope::RecastWindow),
+                ..
+            } => System::Spell,
+            UpdateCounter(c) if c.pulse.is_some() || c.contact.is_some() => System::Item,
+            EmpowerAttack { .. } => System::Spell,
+            RestoreMana(_) => System::Spell,
             ReduceDamage { .. } | PreventDamage { .. } | Dodge { .. } => System::Damage,
-            RefundOtherCooldowns { .. } => System::Cooldown,
-            RestoreManaByLevel { .. } | IssueAttackOrder {} => System::Spell,
-            LethalIndicator { .. } => System::Stat,
+            IssueAttackOrder {} => System::Spell,
             _ => System::Effect,
         }
     }

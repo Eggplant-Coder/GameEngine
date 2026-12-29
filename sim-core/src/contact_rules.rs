@@ -57,7 +57,7 @@ impl World {
                             kind: MarkKind::Attached {
                                 key,
                                 cast,
-                                caster_life: owner.life,
+                                caster_life: h.cast_life.unwrap_or(owner.life),
                             },
                         },
                         index,
@@ -87,15 +87,21 @@ impl World {
             return;
         }
         let spell = self.rules.spell(key.champion, key.slot).unwrap();
-        let Some(BasicEffect::DetonateMark {
+        let Some(policies::Bomb {
             at_stacks,
             delay_for_spell,
             ..
         }) = spell
             .effects
             .iter()
-            .flat_map(|r| &r.basic_effects)
-            .find(|op| matches!(op, BasicEffect::DetonateMark { .. }))
+            .flat_map(|e| &e.basic_effects)
+            .find_map(|op| {
+                if let BasicEffect::Mark { end, .. } = op {
+                    end.as_ref()
+                } else {
+                    None
+                }
+            })
         else {
             return;
         };
@@ -263,7 +269,7 @@ impl World {
                         d.basic_effects[0],
                         BasicEffect::CooldownRefund { fraction: 1., .. }
                     ) {
-                        hero.ready[slot.index()] = self.s.tick
+                        hero.reset_spell(slot, self.s.tick)
                     }
                 }
             }
@@ -278,6 +284,7 @@ impl World {
                 impact.tag = AttackTag::Proc;
                 impact.area = true;
                 impact.cast = Some(cast);
+                impact.cast_life = Some(caster_life);
                 impact.skill = Some(key);
                 hits.push(impact)
             }

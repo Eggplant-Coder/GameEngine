@@ -1,7 +1,7 @@
 """Offline integrity check of normalized stats, references and source assets."""
 from pathlib import Path
 import struct,hashlib,json,re,base64,gzip
-from package import project_abilities,validate_graphs
+from package import RULES_PACK_VERSION,project_abilities,validate_graphs
 ENGINE=Path(__file__).resolve().parents[1]
 ROOT=ENGINE
 PLAY=ENGINE/'play'
@@ -50,7 +50,7 @@ def verify():
         assert sha(unpacked)==stamp['sha256']==sha(src.read_bytes()),key
     ldb=(PLAY/'rules.ldb').read_bytes()
     magic,ver,tick_ms,n,digest=struct.unpack_from('<4sIII32s',ldb)
-    assert (magic,ver,tick_ms,n)==(b'LDB\0',13,v['tick_ms'],len(ldb)-48)
+    assert (magic,ver,tick_ms,n)==(b'LDB\0',RULES_PACK_VERSION,v['tick_ms'],len(ldb)-48)
     assert hashlib.sha256(ldb[48:]).digest()==digest and sha(ldb)==v['ldb']
     wiki=v['wiki']
     for url,meta in wiki.items():

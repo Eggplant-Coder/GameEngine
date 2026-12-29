@@ -4,6 +4,7 @@ use crate::{combat::Impact, spellbook::*, *};
 use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub(crate) struct Dash {
+    pub order_stamp: (u32, u64),
     pub source: Invocation,
     pub end: Point,
     pub speed: f64,
@@ -26,6 +27,7 @@ impl World {
         u.ghost = self.s.tick + at(u.pos.distance(end) / speed) + 1;
         let h = &mut self.s.heroes[seat as usize];
         h.runtime.dash = Some(Dash {
+            order_stamp: (self.s.epoch[seat as usize], h.runtime.order_revision),
             source: inv,
             end,
             speed,
@@ -171,7 +173,10 @@ impl World {
                 else {
                     continue;
                 };
-                if v.pos.distance(spell.pos) > spell.stat(&self.rules, "follow_limit_estimate") {
+                if def
+                    .value("follow_limit_estimate", spell.key.rank)
+                    .is_some_and(|limit| v.pos.distance(spell.pos) > limit)
+                {
                     continue;
                 }
                 dash.end = v.pos;
@@ -208,12 +213,12 @@ impl World {
                             ..
                         } = rule.basic_effects[0]
                         {
-                            let deadline = &mut self.s.heroes[i].ready[spell.key.slot.index()];
-                            *deadline = deadline
-                                .saturating_sub(
-                                    (def.cooldown(spell.key.rank) as f64 * fraction) as u32,
-                                )
-                                .max(t)
+                            let ticks = cooldown::fraction(
+                                def.cooldown(spell.key.rank),
+                                fraction,
+                                cooldown::Rounding::Truncate,
+                            );
+                            self.s.heroes[i].refund_spell(spell.key.slot, ticks, t);
                         }
                     }
                     continue;
@@ -225,8 +230,15 @@ impl World {
             let landed = u.pos == dash.end;
 
             if landed {
-                if let (Some(target), Some(_)) = (dash.target, dash.follow_life) {
-                    u.order = Order::Attack(target);
+                let by_rule = def
+                    .listeners(spell.producer, &[Trigger::OnArrival])
+                    .any(|r| matches!(r.basic_effects[0], BasicEffect::IssueAttackOrder {}));
+                if by_rule {
+                    self.arrival_order(spell, dash.order_stamp);
+                } else if let (Some(target), Some(_)) = (dash.target, dash.follow_life)
+                    && dash.order_stamp == self.order_stamp(i)
+                {
+                    self.s.units[id].order = Order::Attack(target);
                 }
                 self.movement_arrived(Invocation {
                     pos: self.s.units[id].pos,
@@ -249,14 +261,7 @@ impl World {
             return;
         };
         if let Some(recast) = a.recast {
-            let r = &mut self.s.heroes[i].runtime;
-            if r.recast_until <= t {
-                r.recasts = recast.initial_recasts;
-                r.recast_until = t + ms(recast.window_ms);
-            } else {
-                r.recasts = r.recasts.saturating_sub(1)
-            }
-            r.recast_ready = t + ms(recast.period_ms);
+            self.s.heroes[i].runtime.advance_recast(t, recast);
         }
         let velocity = speed.base
             + if speed.add.is_some() {
@@ -407,6 +412,7 @@ impl World {
                 && until <= t
             {
                 h.runtime.empowered = None;
+                h.finish_empower_cooldown(until);
             }
             let mut update = false;
             if h.champion == Champion::Ezreal && h.runtime.expires == t && h.runtime.stacks > 0 {
@@ -458,13 +464,10 @@ impl World {
                 for op in &rule.basic_effects {
                     match op {
                         BasicEffect::ExtendDuration { ms: duration, .. } => {
-                            r.recast_until = r.recast_until.max(t + ms(*duration))
+                            r.extend_recast(t, ms(*duration))
                         }
                         BasicEffect::GrantRecast { amount } => {
-                            r.recasts = r
-                                .recasts
-                                .saturating_add(*amount)
-                                .min(a.recast.unwrap().max_recasts)
+                            r.grant_recast(t, *amount, a.recast.unwrap().max_recasts)
                         }
                         _ => unreachable!("validated recast operation"),
                     }
@@ -498,6 +501,7 @@ impl World {
             return;
         };
         if self.s.tick >= until {
+            self.s.heroes[i as usize].finish_empower_cooldown(until);
             return;
         }
         let def = inv.read(&self.rules);
@@ -519,7 +523,46 @@ impl World {
                 }
             }
         }
-        let hero = &self.s.heroes[i as usize];
+        let hero = &mut self.s.heroes[i as usize];
+        if let Some(p) = permissions
+            && let Some(limit) = p.charges
+            && let Some(source) = inv.producer
+        {
+            hero.runtime.empowered_used = hero.runtime.empowered_used.saturating_add(1);
+            h.attack_number = hero.runtime.empowered_used;
+            if h.attack_number < limit {
+                let end = if p.refresh_on_attack == Some(true) {
+                    self.s.tick + def.effects[source as usize].duration_at(inv.key.rank)
+                } else {
+                    until
+                };
+                hero.runtime.empowered = Some((inv, end));
+            }
+            for r in def.listeners(inv.producer, &[Trigger::OnEmpoweredAttack]) {
+                if let BasicEffect::CooldownRefund {
+                    flat_ms,
+                    exclude_spell: Some(ref skip),
+                    ..
+                } = r.basic_effects[0]
+                {
+                    for slot in Slot::ALL {
+                        if hero.ready[slot.index()] > self.s.tick
+                            && self
+                                .rules
+                                .spell(hero.champion, slot)
+                                .is_some_and(|a| a.name != *skip)
+                        {
+                            hero.refund_spell(slot, ms(flat_ms), self.s.tick)
+                        }
+                    }
+                }
+            }
+        }
+        // Single-use and multiple-use empowers share the same final consumption.
+        // A conditional on-hit consumer can re-arm itself until control succeeds.
+        if hero.runtime.empowered.is_none() {
+            hero.finish_empower_cooldown(self.s.tick);
+        }
         let mut empowered = if let Some(rule) = def
             .listeners(inv.producer, &[Trigger::OnEmpoweredHit])
             .find(|e| matches!(e.basic_effects[0], BasicEffect::Damage { .. }))
@@ -530,11 +573,7 @@ impl World {
                 monster: victim.kind == Kind::Monster,
                 ..inv.inputs()
             });
-            let mut hit = Impact::spell(h.owner, h.target, amount, rule.damage_school().into());
-            hit.skill = Some(inv.key);
-            hit.cast = Some(inv.cast);
-            hit.producer = inv.producer;
-            hit
+            inv.impact(h.target, amount, rule.damage_school().into())
         } else {
             inv.hit(&self.rules, h.target)
         };
@@ -549,6 +588,7 @@ impl World {
         {
             h.contact_event = Some(Trigger::OnEmpoweredHit);
             empowered.contact_event = h.contact_event;
+            empowered.attack_number = h.attack_number;
         }
         if inv.key.champion == Champion::Leona || empowered.damage_type != h.damage_type {
             hits.push(empowered)

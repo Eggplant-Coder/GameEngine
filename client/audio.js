@@ -137,7 +137,7 @@ const LocalSound=(()=>{
       if(!u)continue;
       const d=Math.hypot(u.pos.x-focus.x,u.pos.y-focus.y);
       if(d>2050)continue;
-      const name=u.champion?.toLowerCase(),slot=e.kind?.Release;
+      const name=u.champion?.toLowerCase(),slot=e.kind?.Release??e.kind?.Channel;
       let family='';
       if(e.kind===(u.champion?'BasicRelease':'Basic'))family=name==='ahri'?'ahri-attack':u.monster==='Baron'?'baron-basic':name+'-aa';
       if(slot)family=name==='ahri'?'ahri-'+ahri[slot]:name==='lux'&&slot==='Q'?'lux-binding':name==='ashe'&&slot==='E'?'hawkshot-cast':name+'-'+slot.toLowerCase();

@@ -2,6 +2,8 @@
 #[allow(dead_code)]
 #[path = "src/actions.rs"]
 mod actions;
+#[path = "src/bindings.rs"]
+mod bindings;
 #[path = "src/catalog.rs"]
 mod catalog;
 #[allow(dead_code)]
@@ -19,6 +21,12 @@ mod item_contracts;
 #[allow(dead_code)]
 #[path = "src/parameters.rs"]
 mod parameters;
+#[allow(dead_code)]
+#[path = "src/phases.rs"]
+mod phases;
+#[allow(dead_code)]
+#[path = "src/policies.rs"]
+mod policies;
 #[path = "src/reserve.rs"]
 mod reserve;
 #[allow(dead_code)]
@@ -41,7 +49,7 @@ fn skill_graphs(kits: &[catalog::Kit], hash: &str) -> serde_json::Value {
     let mut spells = Vec::new();
     for kit in kits {
         for (slot, spell) in kit.spells.iter().enumerate() {
-            let idx = graph::EventIndex::build(&spell.effects);
+            let idx = graph::EventIndex::build(spell);
             let rules: Vec<_> = spell
                 .effects
                 .iter()
@@ -96,28 +104,12 @@ fn main() {
     };
     for kit in &tables.kits {
         for (i, spell) in kit.spells.iter().enumerate() {
-            graph::EventIndex::compile(&spell.effects).unwrap_or_else(|e| {
-                panic!(
-                    "content/abilities.json {}.{}: {e}",
-                    kit.key,
-                    ["P", "Q", "W", "E", "R"][i]
-                )
-            });
+            spell
+                .validate(&kit.key, i)
+                .unwrap_or_else(|e| panic!("content/abilities.json {e}"));
         }
     }
     if !tables.valid() {
-        for kit in &tables.kits {
-            for (slot, spell) in kit.spells.iter().enumerate() {
-                assert!(
-                    spell.valid(&kit.key, slot),
-                    "invalid content/abilities.json rule for {} {} ({}) with effects {:?}",
-                    kit.key,
-                    ["P", "Q", "W", "E", "R"][slot],
-                    spell.name,
-                    spell.effects.iter().map(|e| &e.key).collect::<Vec<_>>()
-                );
-            }
-        }
         for item in &tables.items {
             assert!(
                 item_contracts::valid_item(item),

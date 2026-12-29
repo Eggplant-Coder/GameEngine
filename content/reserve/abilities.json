@@ -23,14 +23,14 @@
             "triggers": ["OnSpellHit"],
             "target": "Owner",
             "timing": "Once",
-            "basic_effects": [{"GainStacks":{"amount":1}}]
+            "basic_effects": [{"UpdateCounter":{"name":"PhenomenalEvil","permanent":true,"add":1}}]
           },
           {
             "key": "takedown_stacks",
             "triggers": ["OnTakedown"],
             "target": "Owner",
             "timing": "Once",
-            "basic_effects": [{"GainStacks":{"amount":5}}]
+            "basic_effects": [{"UpdateCounter":{"name":"PhenomenalEvil","permanent":true,"add":5}}]
           },
           {
             "key": "ability_power",
@@ -69,7 +69,11 @@
             "triggers": ["OnKill"],
             "target": "Owner",
             "timing": "Once",
-            "basic_effects": [{"GainStacks":{"amount":1,"large_amount":3}}]
+            "basic_effects": [
+              {
+                "UpdateCounter": {"name":"PhenomenalEvil","permanent":true,"add":1,"hero_large_minion_or_large_monster_add":3}
+              }
+            ]
           },
           {
             "key": "launch",
@@ -88,13 +92,6 @@
         "cd": [8],
         "stats": {"range":[950],"radius":[240]},
         "effects": [
-          {
-            "key": "cooldown_scaling",
-            "triggers": ["OnStats"],
-            "target": "Owner",
-            "timing": "Once",
-            "basic_effects": [{"ScaleCooldown":{"stack_step":50,"multiplier_per_step":0.9}}]
-          },
           {
             "key": "damage",
             "from": "impact_point",
@@ -126,7 +123,8 @@
             "stacking": {"scope":"SourceTarget","max":1,"on_reapply":"Refresh"},
             "basic_effects": [{"Vision":{}}]
           }
-        ]
+        ],
+        "cooldown_scale": {"stack_step":50,"multiplier_per_step":0.9}
       },
       {
         "name": "Event Horizon",
@@ -309,7 +307,11 @@
             "stacking": {"scope":"Target","max":1,"on_reapply":"Refresh"},
             "basic_effects": [
               {
-                "StealMovementSpeed": {"source_effect":"slow","use_raw_speed_lost":true,"snapshot_on_hit":true}
+                "ModifyStat": {
+                  "stat": "MoveSpeed",
+                  "scaling": {"transfer":{"source_effect":"slow","use_raw_speed_lost":true,"snapshot_on_hit":true}},
+                  "values": []
+                }
               }
             ]
           }
@@ -373,7 +375,7 @@
             "timing": "Duration",
             "duration_ms": 5000,
             "stacking": {"scope":"Target","max":1,"on_reapply":"Refresh"},
-            "basic_effects": [{"EnableEffect":{"effect":"cone_damage"}}]
+            "basic_effects": [{"Mark":{"name":"cone_window","enables":"cone_damage"}}]
           },
           {
             "key": "cone",
@@ -523,7 +525,7 @@
             "timing": "Duration",
             "duration_ms": 3000,
             "stacking": {"scope":"SourceTarget","max":1,"on_reapply":"Refresh"},
-            "basic_effects": [{"MaintainMark":{"name":"CursedTouch","apply_if_missing":true}}]
+            "basic_effects": [{"Mark":{"name":"CursedTouch","mode":"Upsert"}}]
           },
           {
             "key": "refresh_curse",
@@ -531,7 +533,7 @@
             "conditions": [{"HasMark":"CursedTouch"},{"FromSpell":"Despair"}],
             "target": "HitTarget",
             "timing": "Once",
-            "basic_effects": [{"MaintainMark":{"name":"CursedTouch"}}]
+            "basic_effects": [{"Mark":{"name":"CursedTouch","mode":"Refresh"}}]
           },
           {
             "key": "bonus_true_damage",
@@ -606,24 +608,34 @@
         "name": "Despair",
         "target_type": "Self",
         "cast": 0,
-        "cost": [0],
+        "cost": {"mana":[0],"per_second":8,"stop_when_unaffordable":true},
         "cd": [1],
-        "stats": {"radius":[350],"mana_per_second":[8],"static_cd":[1]},
+        "stats": {"static_cd":[1]},
         "effects": [
           {
-            "key": "toggle",
-            "triggers": ["OnRelease"],
+            "key": "field",
+            "triggers": ["OnToggleOn"],
             "target": "Owner",
             "timing": "Once",
-            "basic_effects": [{"Toggle":{"mana_per_second":8,"stop_when_unaffordable":true}}]
+            "basic_effects": [
+              {
+                "CreateArea": {
+                  "anchor": "FollowOwner",
+                  "lifetime": "WhileSourceActive",
+                  "radius": 350,
+                  "shape": "Circle",
+                  "overlap": "Independent",
+                  "interval_ms": 500
+                }
+              }
+            ]
           },
           {
             "key": "despair_damage",
-            "from": "toggle",
-            "triggers": ["WhileToggled"],
+            "from": "field",
+            "triggers": ["OnAreaPulse"],
             "target": "AreaEnemies",
-            "timing": "Periodic",
-            "interval_ms": 500,
+            "timing": "Once",
             "basic_effects": [
               {
                 "Damage": {
@@ -637,7 +649,8 @@
               }
             ]
           }
-        ]
+        ],
+        "toggle": true
       },
       {
         "name": "Tantrum",
@@ -773,12 +786,7 @@
               {
                 "QueryArea": {
                   "shape": "Circle",
-                  "travel": {
-                    "distance_points": [50,800],
-                    "delay_ms": [250,1000],
-                    "interpolation": "Linear",
-                    "clamp": true
-                  }
+                  "travel": {"distance_points":[50,800],"delay_ms":[250,1000],"interpolation":"Linear","clamp":true}
                 }
               },
               {"Vision":{"lifetime":"Impact"}}
@@ -808,7 +816,14 @@
             "triggers": ["OnChampionHit"],
             "target": "Owner",
             "timing": "Once",
-            "basic_effects": [{"ReturnEffect":{"effect":"rejuvenation","once_per_cast":true,"interceptable":true}}]
+            "basic_effects": [
+              {
+                "SendProjectile": {
+                  "trajectory": "Homing",
+                  "return_path": {"effect":"rejuvenation","once_per_cast":true,"interceptable":true}
+                }
+              }
+            ]
           },
           {
             "key": "rejuvenation",
@@ -825,9 +840,9 @@
                   "values": [0.2,0.225,0.25,0.275,0.3],
                   "scaling": {"decays_over_duration":true}
                 }
-              },
-              {"EnableEffect":{"effect":"rejuvenation_heal"}}
-            ]
+              }
+            ],
+            "enables": "rejuvenation_heal"
           },
           {
             "key": "rejuvenation_heal",
@@ -860,27 +875,19 @@
         "target_type": "Unit",
         "target_filter": {"team":"Ally","kinds":["Hero"]},
         "cast": 0.25,
-        "cost": [40,45,50,55,60],
+        "cost": {
+          "mana": [40,45,50,55,60],
+          "health": {
+            "max_hp": 0.1,
+            "reduction_if_effect": "rejuvenation",
+            "reduction_by_rank": [0.8,0.85,0.9,0.95,1],
+            "minimum_cast_health_fraction": 0.05,
+            "minimum_remaining_health": 1
+          }
+        },
         "cd": [6,5,4,3,2],
-        "stats": {"range":[550],"health_cost_pct":[0.1],"min_cast_health_pct":[0.05],"forgiveness_radius":[175]},
+        "stats": {"range":[550],"forgiveness_radius":[175]},
         "effects": [
-          {
-            "key": "health_cost",
-            "triggers": ["OnCast"],
-            "target": "Owner",
-            "timing": "Once",
-            "basic_effects": [
-              {
-                "SpendHealth": {
-                  "max_hp": 0.1,
-                  "reduction_if_effect": "rejuvenation",
-                  "reduction_by_rank": [0.8,0.85,0.9,0.95,1],
-                  "minimum_cast_health_fraction": 0.05,
-                  "minimum_remaining_health": 1
-                }
-              }
-            ]
-          },
           {
             "key": "heal",
             "triggers": ["OnCast"],
@@ -1102,7 +1109,7 @@
             "timing": "Once",
             "basic_effects": [
               {
-                "RestoreMissingMana": {"missing_mana_by_rank":[0.04,0.045,0.05,0.055,0.06],"vs_champion_multiplier":5}
+                "RestoreMana": {"Missing":{"missing_mana_by_rank":[0.04,0.045,0.05,0.055,0.06],"vs_champion_multiplier":5}}
               }
             ]
           }
@@ -1165,21 +1172,13 @@
         "name": "Riftwalk",
         "target_type": "Ground",
         "cast": 0.25,
-        "cost": [40],
+        "cost": {
+          "mana": [40],
+          "by_stack": {"counter":"Riftwalk","cost_by_stack":[40,80,160,320,640],"replaces_base_cost":true}
+        },
         "cd": [5,3.5,2],
-        "stats": {"range":[500],"radius":[270],"cost_by_stack":[40,80,160,320,640]},
+        "stats": {"range":[500],"radius":[270]},
         "effects": [
-          {
-            "key": "stack_mana_cost",
-            "triggers": ["OnCast"],
-            "target": "Owner",
-            "timing": "Once",
-            "basic_effects": [
-              {
-                "StackScaledManaCost": {"counter":"Riftwalk","cost_by_stack":[40,80,160,320,640],"replaces_base_cost":true}
-              }
-            ]
-          },
           {
             "key": "blink",
             "triggers": ["OnRelease"],
@@ -1376,7 +1375,6 @@
                   "duration_ms": 5000,
                   "interval_ms": 1000,
                   "overlap": "Independent",
-                  "first_pulse_ms": 1000,
                   "shape": "Circle",
                   "delay_ms": 264
                 }
@@ -1404,14 +1402,6 @@
             "key": "burn",
             "from": "field",
             "triggers": ["OnAreaPulse"],
-            "target": "AreaEnemies",
-            "timing": "Once",
-            "basic_effects": [{"Damage":{"damage_type":"Magic","amount":{"by_rank":[10,16,22,28,34],"ap":0.12}}}]
-          },
-          {
-            "key": "burn_final",
-            "from": "field",
-            "triggers": ["OnAreaEnd"],
             "target": "AreaEnemies",
             "timing": "Once",
             "basic_effects": [{"Damage":{"damage_type":"Magic","amount":{"by_rank":[10,16,22,28,34],"ap":0.12}}}]
@@ -1451,7 +1441,15 @@
             "timing": "Once",
             "basic_effects": [
               {
-                "Aura": {"radius":400,"radius_per_bonus_size_percent":0.8,"interval_ms":500,"duration_ms":15000}
+                "CreateArea": {
+                  "radius": 400,
+                  "radius_per_bonus_size_percent": 0.8,
+                  "interval_ms": 500,
+                  "anchor": "FollowOwner",
+                  "lifetime": "Duration",
+                  "shape": "Circle",
+                  "overlap": "Independent"
+                }
               }
             ]
           },
@@ -1460,16 +1458,15 @@
             "triggers": ["OnRelease"],
             "target": "Owner",
             "timing": "Duration",
-            "duration_ms": 15000,
             "stacking": {"scope":"Target","max":1,"on_reapply":"Refresh"},
             "basic_effects": [
               {"ModifyStat":{"stat":"BonusHealth","values":[300,450,600]}},
               {"ModifyStat":{"stat":"FlatArmor","values":[40,55,70]}},
               {"ModifyStat":{"stat":"FlatMagicResistance","values":[40,55,70]}},
               {"ModifyStat":{"stat":"Size","values":[0.3,0.35,0.4]}},
-              {"ModifyStat":{"stat":"AttackRange","values":[50]}},
-              {"ModifyCooldown":{"spell":"Siphoning Strike","multiplier":0.5}}
-            ]
+              {"ModifyStat":{"stat":"AttackRange","values":[50]}}
+            ],
+            "inherit_duration": true
           },
           {
             "key": "aura_damage",
@@ -1487,7 +1484,9 @@
               }
             ]
           }
-        ]
+        ],
+        "duration_ms": 15000,
+        "cooldown_modifier": {"spell":"Siphoning Strike","multiplier":0.5,"apply_to_running":false}
       }
     ]
   },
@@ -1544,7 +1543,11 @@
             "triggers": ["OnRelease"],
             "target": "Owner",
             "timing": "Once",
-            "basic_effects": [{"SendProjectile":{"trajectory":"Linear","once_per_cast":true}}]
+            "basic_effects": [
+              {
+                "SendProjectile": {"trajectory":"Linear","once_per_cast":true,"owner_lockout":{"actions":["Move","Attack"]}}
+              }
+            ]
           },
           {
             "key": "damage",
@@ -1585,11 +1588,14 @@
             ]
           },
           {
-            "key": "cast_lock",
-            "triggers": ["OnRelease"],
+            "key": "post_hit_lock",
+            "from": "launch",
+            "triggers": ["OnProjectileHit"],
             "target": "Owner",
-            "timing": "Once",
-            "basic_effects": [{"ActionLock":{"actions":["Move","Attack"],"until":"ProjectileEnds","post_hit_ms":250}}]
+            "timing": "Duration",
+            "duration_ms": 250,
+            "stacking": {"scope":"Independent","max":1,"on_reapply":"NewInstance"},
+            "basic_effects": [{"Lockout":{"actions":["Move","Attack"]}}]
           }
         ]
       },
@@ -1818,18 +1824,6 @@
             "basic_effects": [{"CreateArea":{"shape":"Circle","radius":250,"duration_ms":4000,"overlap":"Independent"}}]
           },
           {
-            "key": "ferment",
-            "from": "field",
-            "triggers": ["OnAreaStart"],
-            "target": "Ground",
-            "timing": "Once",
-            "basic_effects": [
-              {
-                "RampMultiplier": {"ramp_ms":2000,"min":1,"max":1.5,"affects":["detonation_damage","detonation_slow"]}
-              }
-            ]
-          },
-          {
             "key": "vision",
             "from": "field",
             "triggers": ["OnAreaStart"],
@@ -1869,7 +1863,8 @@
             "stacking": {"scope":"SourceTarget","max":1,"on_reapply":"Refresh"},
             "basic_effects": [{"ModifyStat":{"stat":"Slow","values":[0.4,0.45,0.5,0.55,0.6]}}]
           }
-        ]
+        ],
+        "ramp": {"ramp_ms":2000,"min":1,"max":1.5,"affects":["detonation_damage","detonation_slow"]}
       },
       {
         "name": "Drunken Rage",
@@ -1880,34 +1875,20 @@
         "stats": {"radius":[250],"range_bonus":[50],"cd_starts_post_effect":[1]},
         "effects": [
           {
-            "key": "channel",
-            "triggers": ["OnRelease"],
-            "target": "Owner",
-            "timing": "Duration",
-            "duration_ms": 750,
-            "stacking": {"scope":"Target","max":1,"on_reapply":"Refresh"},
-            "basic_effects": [{"Channel":{}}]
-          },
-          {
             "key": "damage_reduction",
-            "triggers": ["OnRelease"],
+            "triggers": ["OnChannel"],
             "target": "Owner",
             "timing": "Duration",
             "duration_ms": 2500,
             "stacking": {"scope":"Target","max":1,"on_reapply":"Refresh"},
             "basic_effects": [
               {
-                "ModifyStat": {
-                  "stat": "DamageReduction",
-                  "values": [0.1,0.14,0.18,0.22,0.26],
-                  "scaling": {"ap_ratio":0.0004}
-                }
+                "ModifyStat": {"stat":"DamageReduction","values":[0.1,0.14,0.18,0.22,0.26],"scaling":{"ap_ratio":0.0004}}
               }
             ]
           },
           {
             "key": "empower_attack",
-            "from": "channel",
             "triggers": ["OnChannelComplete"],
             "target": "Owner",
             "timing": "Duration",
@@ -1935,7 +1916,8 @@
               }
             ]
           }
-        ]
+        ],
+        "channel": {"duration_ms":750,"lockout":{"actions":["Attack","Cast"]}}
       },
       {
         "name": "Body Slam",
@@ -2190,13 +2172,6 @@
             "basic_effects": [{"Damage":{"damage_type":"Magic","amount":{"by_rank":[45,60,75,90,105],"ap":0.25}}}]
           },
           {
-            "key": "cast_windup",
-            "triggers": ["OnCast"],
-            "target": "Owner",
-            "timing": "Once",
-            "basic_effects": [{"UseAttackWindup":{"multiplier":1}}]
-          },
-          {
             "key": "bomb",
             "from": "launch",
             "triggers": ["OnProjectileHit"],
@@ -2205,14 +2180,16 @@
             "duration_ms": 4000,
             "stacking": {"scope":"SourceTarget","max":1,"on_reapply":"Refresh"},
             "basic_effects": [
-              {"Mark":{"name":"ExplosiveCharge"}},
               {
-                "DetonateMark": {
-                  "at_expiration": true,
-                  "at_stacks": 4,
-                  "delay_for_spell": "Buster Shot",
-                  "delay_until": "KnockbackEnds",
-                  "expiration_still_detonates": true
+                "Mark": {
+                  "name": "ExplosiveCharge",
+                  "end": {
+                    "at_expiration": true,
+                    "at_stacks": 4,
+                    "delay_for_spell": "Buster Shot",
+                    "delay_until": "KnockbackEnds",
+                    "expiration_still_detonates": true
+                  }
                 }
               }
             ]
@@ -2255,7 +2232,8 @@
               }
             ]
           }
-        ]
+        ],
+        "windup_multiplier": 1
       },
       {
         "name": "Buster Shot",
@@ -2341,8 +2319,10 @@
             "basic_effects": [
               {"Heal":{"amount":{"by_level":[18,20,22,24,26,28,30,32,34,36,38,40,42,44,46,48,50,52]}}},
               {
-                "RestoreManaByLevel": {
-                  "by_level": [4.72,5,5.28,5.56,5.84,6.12,6.4,6.68,6.96,7.24,7.52,7.8,8.08,8.36,8.64,8.92,9.2,9.48]
+                "RestoreMana": {
+                  "Level": {
+                    "by_level": [4.72,5,5.28,5.56,5.84,6.12,6.4,6.68,6.96,7.24,7.52,7.8,8.08,8.36,8.64,8.92,9.2,9.48]
+                  }
                 }
               }
             ]
@@ -2566,9 +2546,7 @@
             "target": "EnemyHero",
             "timing": "Once",
             "basic_effects": [
-              {
-                "Damage": {"damage_type":"True","amount":{"by_rank":[300,475,650],"ap":0.5,"bonus_hp":0.1}}
-              }
+              {"Damage":{"damage_type":"True","amount":{"by_rank":[300,475,650],"ap":0.5,"bonus_hp":0.1}}}
             ]
           },
           {
@@ -2604,9 +2582,7 @@
             "target": "Owner",
             "timing": "Once",
             "basic_effects": [
-              {
-                "ModifyStat": {"stat":"BonusHealth","values":[80,120,160],"scaling":{"per_stack":"Feast"}}
-              },
+              {"ModifyStat":{"stat":"BonusHealth","values":[80,120,160],"scaling":{"per_stack":"Feast"}}},
               {
                 "ModifyStat": {"stat":"AttackRange","values":[4.7,6.2,7.7],"scaling":{"per_stack":"Feast","max":75}}
               },
@@ -2614,31 +2590,17 @@
                 "ModifyStat": {"stat":"Size","values":[0.06,0.08,0.1],"scaling":{"per_stack":"Feast","max":1}}
               },
               {
-                "ModifyStat": {
-                  "stat": "CastRange",
-                  "values": [2.5],
-                  "scaling": {"spell":"Feast","per_stack":"Feast","max":25}
-                }
-              }
-            ]
-          },
-          {
-            "key": "lethal_indicator",
-            "triggers": ["OnStats"],
-            "target": "EnemyHero",
-            "timing": "Once",
-            "basic_effects": [
-              {
-                "LethalIndicator": {
-                  "damage_ref": "champion_damage",
-                  "compares": "CurrentHealth",
-                  "ignores_shields_and_invulnerability": true,
-                  "indicator_only": true
-                }
+                "ModifyStat": {"stat":"CastRange","values":[2.5],"scaling":{"spell":"Feast","per_stack":"Feast","max":25}}
               }
             ]
           }
-        ]
+        ],
+        "lethal_indicator": {
+          "damage_ref": "champion_damage",
+          "compares": "CurrentHealth",
+          "ignores_shields_and_invulnerability": true,
+          "indicator_only": true
+        }
       }
     ]
   },
@@ -2756,12 +2718,7 @@
               {
                 "EmpowerAttack": {
                   "reset_attack": true,
-                  "permissions": {
-                    "charges": 3,
-                    "refresh_on_attack": true,
-                    "uncancellable_windup": true,
-                    "activation": "OnAttack"
-                  }
+                  "permissions": {"charges":3,"refresh_on_attack":true,"uncancellable_windup":true,"activation":"OnAttack"}
                 }
               }
             ]
@@ -2788,7 +2745,7 @@
             "triggers": ["OnEmpoweredAttack"],
             "target": "Owner",
             "timing": "Once",
-            "basic_effects": [{"RefundOtherCooldowns":{"flat_ms":1000,"exclude_spell":"Three Talon Strike"}}]
+            "basic_effects": [{"CooldownRefund":{"flat_ms":1000,"exclude_spell":"Three Talon Strike"}}]
           },
           {
             "key": "third_hit_knockup",
@@ -2818,15 +2775,20 @@
             "timing": "Once",
             "basic_effects": [
               {
-                "QuerySequence": {
-                  "count": 4,
-                  "first_pulse_ms": 0,
-                  "interval_ms": 50,
-                  "window_ms": 150,
-                  "cone_radius": 275,
-                  "cone_angle": 160,
-                  "close_radius": 125,
-                  "direction": "OriginalCastDirection"
+                "QueryArea": {
+                  "shape": {
+                    "ConeUnion": {
+                      "count": 4,
+                      "first_pulse_ms": 0,
+                      "interval_ms": 50,
+                      "window_ms": 150,
+                      "cone_radius": 275,
+                      "cone_angle": 160,
+                      "close_radius": 125,
+                      "direction": "OriginalCastDirection"
+                    }
+                  },
+                  "delay_from": "CastStart"
                 }
               }
             ]
@@ -2843,7 +2805,26 @@
                   "damage_type": "Physical",
                   "amount": {"by_rank":[7.5,10,12.5,15,17.5],"ad":0.075},
                   "policy": {
-                    "minion_multiplier_by_level": [0.5,0.5333333333333333,0.5666666666666667,0.6,0.6333333333333333,0.6666666666666666,0.7,0.7333333333333334,0.7666666666666666,0.8,0.8333333333333333,0.8666666666666667,0.9,0.9333333333333333,0.9666666666666667,1,1,1],
+                    "minion_multiplier_by_level": [
+                      0.5,
+                      0.5333333333333333,
+                      0.5666666666666667,
+                      0.6,
+                      0.6333333333333333,
+                      0.6666666666666666,
+                      0.7,
+                      0.7333333333333334,
+                      0.7666666666666666,
+                      0.8,
+                      0.8333333333333333,
+                      0.8666666666666667,
+                      0.9,
+                      0.9333333333333333,
+                      0.9666666666666667,
+                      1,
+                      1,
+                      1
+                    ],
                     "life_steal_effectiveness": 0.333,
                     "separate_damage_per_slash": true
                   }
@@ -2880,7 +2861,26 @@
                   "amount": {"by_rank":[50,85,120,155,190],"ad":0.9,"ap":0.65},
                   "policy": {
                     "crit_chance_multiplier_ratio": 0.333,
-                    "minion_multiplier_by_level": [0.5,0.5333333333333333,0.5666666666666667,0.6,0.6333333333333333,0.6666666666666666,0.7,0.7333333333333334,0.7666666666666666,0.8,0.8333333333333333,0.8666666666666667,0.9,0.9333333333333333,0.9666666666666667,1,1,1],
+                    "minion_multiplier_by_level": [
+                      0.5,
+                      0.5333333333333333,
+                      0.5666666666666667,
+                      0.6,
+                      0.6333333333333333,
+                      0.6666666666666666,
+                      0.7,
+                      0.7333333333333334,
+                      0.7666666666666666,
+                      0.8,
+                      0.8333333333333333,
+                      0.8666666666666667,
+                      0.9,
+                      0.9333333333333333,
+                      0.9666666666666667,
+                      1,
+                      1,
+                      1
+                    ],
                     "life_steal_effectiveness": 0.333
                   }
                 }
@@ -2906,12 +2906,7 @@
             "timing": "Duration",
             "duration_ms": 3000,
             "stacking": {"scope":"SourceTarget","max":1,"on_reapply":"Refresh"},
-            "basic_effects": [
-              {
-                "SetExclusiveMark": {"name":"Challenged","max_targets_per_caster":1,"replace_previous":true}
-              },
-              {"Control":{"kind":"Reveal"}}
-            ]
+            "basic_effects": [{"Mark":{"name":"Challenged","mode":"Exclusive"}},{"Control":{"kind":"Reveal"}}]
           },
           {
             "key": "extend_existing_buffs",
@@ -2920,8 +2915,8 @@
             "timing": "Once",
             "basic_effects": [
               {
-                "ExtendByCastTime": {
-                  "effects": [{"slot":"Q","key":"three_attacks"},{"slot":"E","key":"charge_attack_speed"}]
+                "ExtendDuration": {
+                  "by_cast_time": [{"slot":"Q","key":"three_attacks"},{"slot":"E","key":"charge_attack_speed"}]
                 }
               }
             ]
@@ -3019,11 +3014,7 @@
             "timing": "Duration",
             "duration_ms": 3000,
             "stacking": {"scope":"SourceTarget","max":1,"on_reapply":"Refresh"},
-            "basic_effects": [
-              {
-                "SetExclusiveMark": {"name":"Challenged","max_targets_per_caster":1,"replace_previous":true}
-              }
-            ]
+            "basic_effects": [{"Mark":{"name":"Challenged","mode":"Exclusive"}}]
           },
           {
             "key": "charge_challenge",
@@ -3037,11 +3028,7 @@
             "timing": "Duration",
             "duration_ms": 3000,
             "stacking": {"scope":"SourceTarget","max":1,"on_reapply":"Refresh"},
-            "basic_effects": [
-              {
-                "SetExclusiveMark": {"name":"Challenged","max_targets_per_caster":1,"replace_previous":true}
-              }
-            ]
+            "basic_effects": [{"Mark":{"name":"Challenged","mode":"Exclusive"}}]
           },
           {
             "key": "search",

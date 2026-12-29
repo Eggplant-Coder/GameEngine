@@ -54,11 +54,11 @@ const RiftHUD=(()=>{
    const effect=trigger=>item.effects?.find(e=>e.triggers.includes(trigger));
    const use=effect('OnUse');
    if(use?.basic_effects[0].Control?.kind==='Stasis'){
-     const once=use.basic_effects.find(op=>op.UseLimit).UseLimit.once;
+     const once=use.adjustment.Consumption.once;
      details[item.id]=(once?'限用一次，':'使用後')+'進入 '+use.duration_ms/1000+' 秒停滯狀態。';
    }
    if(item.id===1043)details[item.id]='普攻命中附加 '+effect('OnHit').basic_effects[0].Damage.amount.by_rank[0]+' 點物理傷害。';
-   if(item.id===1054)details[item.id]='每 5 秒回復 '+effect('OnRegenPulse').basic_effects[0].HealthRegen.hp5+' 生命。受傷後增加回復量。';
+   if(item.id===1054)details[item.id]='每 5 秒回復 '+effect('OnRegenPulse').basic_effects[0].ResourceRegen.Health.hp5+' 生命。受傷後增加回復量。';
    if(item.id===6672)details[item.id]='每 '+effect('OnHit').stacking.max+' 次命中造成額外傷害。';
  }
  const failed={InvalidTarget:'無法指定這個目標',OutOfRange:'距離過遠',Unlearned:'請先升級技能',Cooldown:'尚在冷卻',NoResource:'魔力、充能或層數不足',Disabled:'目前無法行動',Unavailable:'目前無法使用',Full:'背包已滿',NoSkillPoint:'沒有可分配的技能點',Dead:'等待復活',InsufficientGold:'金錢不足',InvalidPoint:'請選擇有效落點',UnknownItem:'這個欄位沒有道具'};

@@ -10,24 +10,7 @@ impl World {
     pub(crate) fn vi_spell(&mut self, i: usize, c: CastState, inv: Invocation) {
         let t = self.s.tick;
         match c.slot {
-            Slot::Q => {
-                self.s.heroes[i].runtime.charge = Some((inv, t));
-                let u = &mut self.s.units[inv.owner];
-                u.swing = None;
-                self.s.effects.slow(
-                    inv.owner,
-                    u,
-                    inv.owner,
-                    t,
-                    inv.read(&self.rules)
-                        .effect(Trigger::OnChannel)
-                        .stat(c.rank),
-                    inv.read(&self.rules)
-                        .effect(Trigger::OnChannel)
-                        .duration_at(c.rank),
-                    SlowCurve::Constant,
-                );
-            }
+            Slot::Q => unreachable!("charge begins in SpellSystem"),
             Slot::R => {
                 let target = c.target.unwrap();
                 let Some(enemy) = self.s.units.get(target).filter(|e| e.alive()) else {
@@ -53,26 +36,31 @@ impl World {
     pub(crate) fn release_charge(&mut self, i: usize, point: Point) -> Result<(), Reject> {
         let h = &mut self.s.heroes[i];
         let t = self.s.tick;
-        let Some((mut inv, start)) = h.runtime.charge else {
+        let Some(phase) = h.runtime.phase else {
             return Err(Reject::Unavailable);
         };
-        let u = &mut self.s.units[h.id];
-        let v = |k| inv.stat(&self.rules, k);
-        if u.root > t || u.stunned > t {
+        let u = &self.s.units[h.id];
+        if u.root > t || phase.cut(&self.rules, u, t) {
             return Err(Reject::Disabled);
         }
         if u.pos.distance(point) < 1e-6 {
             return Err(Reject::InvalidPoint);
         }
-        if t - start
-            >= inv
-                .read(&self.rules)
-                .effect(Trigger::OnChannel)
-                .duration_at(inv.key.rank)
-        {
+        if t >= phase.until {
             return Err(Reject::Cooldown);
         }
-        let fraction = (seconds(t - start) / v("charge")).min(1.);
+        self.launch_charge(i, point);
+        Ok(())
+    }
+    fn launch_charge(&mut self, i: usize, point: Point) {
+        let t = self.s.tick;
+        let h = &mut self.s.heroes[i];
+        let phase = h.runtime.phase.expect("charge");
+        let (mut inv, start) = (phase.inv, phase.start);
+        let charge = inv.read(&self.rules).charge.as_ref().unwrap();
+        let u = &mut self.s.units[h.id];
+        let v = |k| inv.stat(&self.rules, k);
+        let fraction = (f64::from(elapsed_ms(t - start)) / f64::from(charge.full_ms)).min(1.);
         let range = v("minimum") + (v("range") - v("minimum")) * fraction;
         let speed = v("speed") + fraction * v("speed_up");
         let gain = 1. + fraction * v("mult");
@@ -81,41 +69,53 @@ impl World {
         inv.point = point;
         inv.pos = u.pos;
         inv.dir = (point - u.pos).unit();
-        h.runtime.charge = None;
-        h.ready[0] = t + h.ready[0].saturating_sub(start);
+        h.runtime.phase = None;
+        #[cfg(test)]
+        self.dispatch.entries.push(Trigger::OnRelease);
+        h.restart_spell(Slot::Q, t, cooldown::remaining(h.ready[0], start));
         self.dash_to(inv, end, speed);
         self.s.heroes[i].runtime.dash.as_mut().unwrap().gain = gain;
         self.emit(EventKind::Release(Slot::Q), inv.owner, None, gain);
-        Ok(())
     }
     pub(crate) fn vi_clock(&mut self, i: usize, hits: &mut Vec<Impact>) {
         let t = self.s.tick;
         let h = &mut self.s.heroes[i];
         let u = &mut self.s.units[h.id];
-        if let Some((inv, start)) = h.runtime.charge {
-            let cut = u.stunned > t || u.silence > t;
-            let v = |n| inv.stat(&self.rules, n);
-            if cut
-                || t - start
-                    >= inv
-                        .read(&self.rules)
-                        .effect(Trigger::OnChannel)
-                        .duration_at(inv.key.rank)
-            {
-                h.mana = (h.mana
-                    + inv
-                        .read(&self.rules)
-                        .mana_refund(inv.read(&self.rules).mana(inv.key.rank)))
-                .min(h.max_mana);
-                h.ready[0] = t + if cut {
-                    at(v("interrupt"))
+        if let Some(phase) = h.runtime.phase {
+            let (inv, start) = (phase.inv, phase.start);
+            let d = inv.read(&self.rules);
+            let charge = d.charge.as_ref().expect("validated charge");
+            let cut = phase.cut(&self.rules, u, t);
+            if let Some((_, outcome)) = charge.decide(cut, t >= phase.until, false) {
+                if cut {
+                    #[cfg(test)]
+                    self.dispatch.entries.push(Trigger::OnInterrupted);
+                    self.emit(EventKind::Interrupted, inv.owner, None, 0.);
+                }
+                if outcome == phases::Outcome::Release {
+                    self.launch_charge(i, inv.point);
                 } else {
-                    h.ready[0].saturating_sub(start)
-                };
-                self.s.effects.clear(h.id, u, Status::Slow, Some(h.id), t);
-                h.runtime.charge = None;
+                    let h = &mut self.s.heroes[i];
+                    h.mana =
+                        (h.mana + inv.read(&self.rules).mana_refund(phase.paid)).min(h.max_mana);
+                    let ticks = if cut {
+                        at(inv.stat(&self.rules, "interrupt"))
+                    } else {
+                        cooldown::remaining(h.ready[0], start)
+                    };
+                    h.restart_spell(Slot::Q, t, ticks);
+                    self.s.effects.clear(
+                        h.id,
+                        &mut self.s.units[h.id],
+                        Status::Slow,
+                        Some(h.id),
+                        t,
+                    );
+                    h.runtime.phase = None;
+                }
             }
         }
+        let h = &mut self.s.heroes[i];
         if h.e_next_ms != 0 && h.e_next_ms <= elapsed_ms(t) {
             let d = self.rules.spell(h.champion, Slot::E).unwrap();
             h.e_charges += 1;
@@ -281,6 +281,7 @@ impl World {
         let range = inv.stat(&self.rules, "radius");
         let angle = inv.stat(&self.rules, "angle_estimate");
         h.skill = Some(inv.key);
+        h.cast_life = Some(inv.owner_life);
         h.damage = inv.power(&self.rules);
         for (id, u) in self.s.units.iter() {
             if id == h.target || !self.spell_candidate(u, inv.team, Applies::Enemies) {
@@ -301,7 +302,7 @@ impl World {
         let p = self.rules.passive(Champion::Vi);
         let a = &mut self.s.heroes[i];
         if slot.is_some() && a.passive_until <= t {
-            a.passive_until = t + p.cooldown(a.level);
+            a.restart_passive(t, p.cooldown(a.level));
             let u = &mut self.s.units[a.id];
             if u.alive() {
                 self.s.effects.apply(
@@ -347,9 +348,7 @@ impl World {
                 w.modifier(StatChange::ArmorReduction, k),
             );
             let a = &mut self.s.heroes[i];
-            a.passive_until = a
-                .passive_until
-                .saturating_sub(p.effect(Trigger::OnMaxStacks).refund_ticks());
+            a.refund_passive(p.effect(Trigger::OnMaxStacks).refund_ticks());
             a.runtime.expires = t + w.stat_rule(StatChange::AttackSpeed).duration_at(k);
             let n = w.base_damage(Inputs {
                 rank: k,

@@ -20,12 +20,24 @@ impl World {
         if matches!(slot, Slot::E | Slot::R) && u.swing.is_some_and(|s| s.garen_q_rank.is_some()) {
             return Err(Reject::Disabled);
         }
+        if let Some(p) = h.runtime.phase
+            && p.inv.key.slot == slot
+            && let Some(plan) = p.channel_recast(&self.rules)
+        {
+            return self.recast_channel(i, point, plan);
+        }
+        if self.blocked(i, parameters::Action::Cast, true) {
+            return Err(Reject::Disabled);
+        }
+        if !self.dash_allows(i, slot) {
+            return Err(Reject::Disabled);
+        }
         if champion == Champion::Vi {
-            if slot == Slot::Q && h.runtime.charge.is_some() {
+            if slot == Slot::Q && h.runtime.phase.is_some() {
                 return self.release_charge(i, point);
             }
             if matches!(slot, Slot::R | Slot::Q)
-                && (h.runtime.charge.is_some() || u.root > t || h.runtime.lock > t)
+                && (h.runtime.phase.is_some() || u.root > t || h.runtime.lock > t)
             {
                 return Err(Reject::Disabled);
             }
@@ -77,11 +89,33 @@ impl World {
             .rules
             .spell(champion, slot)
             .ok_or(Reject::Unavailable)?;
+        if let Some(d) = h.runtime.defense.filter(|d| d.inv.key.slot == slot)
+            && let Some((enabled, cost)) = d.manual(&self.rules, t)
+        {
+            if !enabled {
+                return Err(Reject::Cooldown);
+            }
+            if h.mana < cost {
+                return Err(Reject::NoResource);
+            }
+            self.s.heroes[i].mana -= cost;
+            self.end_defense(i, definitions::EndReason::Recast);
+            self.accepted_cast_effects(i, slot, target);
+            #[cfg(test)]
+            self.dispatch.entries.push(Trigger::OnRecast);
+            return Ok(());
+        }
+        if def.toggle && h.runtime.toggle.is_some_and(|inv| inv.key.slot == slot) {
+            if t < h.ready[k] {
+                return Err(Reject::Cooldown);
+            }
+            self.close_toggle(i, fields::ToggleEnd::Manual);
+            return Ok(());
+        }
         let recast = (def.recast.is_some() || champion == Champion::Darius)
             && slot == Slot::R
-            && h.runtime.recast_until > t
-            && h.runtime.recasts > 0;
-        if recast && t < h.runtime.recast_ready {
+            && h.runtime.has_recast(t);
+        if recast && !cooldown::ready(h.runtime.recast_ready, t) {
             return Err(Reject::Cooldown);
         }
         if matches!(
@@ -92,13 +126,18 @@ impl World {
         {
             return Err(Reject::Disabled);
         }
-        if !recast && t < h.ready[k] {
+        if h.runtime.delayed_cooldown.is_some_and(|(s, _)| s == slot)
+            || !recast && !cooldown::ready(h.ready[k], t)
+        {
             return Err(Reject::Cooldown);
         }
         // A source gap is never an instantaneous missile, zero-sized sight
         // or an arbitrary pulse phase. Reject before spending or starting CD.
         if def.index.as_ref().is_none_or(|index| index.incomplete) {
             return Err(Reject::InvalidConfig);
+        }
+        if def.cost.health.is_some() && target == Some(id) {
+            return Err(Reject::InvalidTarget);
         }
         if def.aim() == Aim::Passive {
             return Err(Reject::Unavailable);
@@ -121,21 +160,19 @@ impl World {
             def.active_cost(precast_stacks, rank)
         };
         let mut spend_hp = 0.;
-        for rule in def.listeners(None, &[Trigger::OnCast]) {
-            if let BasicEffect::SpendHealth {
-                max_hp,
-                minimum_cast_health_fraction,
-                minimum_remaining_health,
-                ..
-            } = rule.basic_effects[0]
-            {
-                if u.hp < u.max_hp * minimum_cast_health_fraction {
-                    return Err(Reject::NoResource);
-                }
-                spend_hp = (u.max_hp * max_hp).min((u.hp - minimum_remaining_health).max(0.));
+        if let Some(p) = &def.cost.health {
+            if u.hp < u.max_hp * p.minimum_cast_health_fraction {
+                return Err(Reject::NoResource);
             }
+            let rate = if h.runtime.rejuvenation.is_some_and(|b| b.until > t) {
+                p.reduction_by_rank[rank as usize - 1]
+            } else {
+                0.
+            };
+            spend_hp =
+                (u.max_hp * p.max_hp * (1. - rate)).min((u.hp - p.minimum_remaining_health).max(0.))
         }
-        if h.mana < mana {
+        if h.mana < mana + def.cost.per_second * DT {
             return Err(Reject::NoResource);
         }
         let dist = point.distance(u.pos);
@@ -152,7 +189,19 @@ impl World {
                 {
                     return Err(Reject::InvalidTarget);
                 }
-                if u.pos.distance(victim.pos) > def.stat("range", rank) + victim.radius + u.radius {
+                let range = match def.action(Trigger::OnRelease) {
+                    Some(BasicEffect::Dash {
+                        permissions: Some(p),
+                        ..
+                    }) => p
+                        .range_override
+                        .as_ref()
+                        .filter(|r| self.has_exclusive_mark(i, b, &r.required_mark))
+                        .map(|r| r.range),
+                    _ => None,
+                }
+                .unwrap_or_else(|| def.stat("range", rank));
+                if u.pos.distance(victim.pos) > range + victim.radius + u.radius {
                     return Err(Reject::OutOfRange);
                 }
             }
@@ -173,13 +222,7 @@ impl World {
             point,
             target,
             rank,
-            finish: t + at(def
-                .listeners(None, &[Trigger::OnCast])
-                .find_map(|d| match d.basic_effects[0] {
-                    BasicEffect::UseAttackWindup { multiplier } => Some(u.windup * multiplier),
-                    _ => None,
-                })
-                .unwrap_or(def.cast)),
+            finish: t + at(def.windup_multiplier.map_or(def.cast, |n| u.windup * n)),
             cast: self.s.cast_id + 1,
         };
         if slot == Slot::R
@@ -225,14 +268,15 @@ impl World {
             h.buffs.wind = t + at(self.rules.objectives.souls.cloud_duration);
             h.buffs.soul_ready = t + at(self.rules.objectives.souls.cloud_cd);
         }
-        if h.gear.blade > 0.
+        if !def.toggle
+            && h.gear.blade > 0.
             && h.gear.blade_ready <= t
             && let Some(id) = item_runtime::spellblade(&h.items)
         {
             h.gear.charged = t + self.rules.items[&id].effect(Trigger::OnCast).duration()
         }
         if champion == Champion::Darius && slot == Slot::R && recast {
-            h.runtime.recasts = 0;
+            h.runtime.spend_recast();
         }
         let mut haste = h
             .items
@@ -246,28 +290,55 @@ impl World {
             haste += 5. * b.jungle.drakes[u.team.side()][4] as f64
         }
         if !recast {
-            let cooldown = def.cooldown_at(rank, haste, h.permanent_stacks);
-            h.ready[k] = if let Some(ammo) = &def.ammo {
-                let seconds = ammo.recharge[usize::from(rank - 1).min(ammo.recharge.len() - 1)];
-                let duration = millis(seconds * 100. / (100. + haste)).max(TICK_MS);
-                let lockout = if ammo.static_cd {
-                    def.cooldown(rank)
-                } else {
-                    cooldown
-                };
-                h.stock[k].consume(t, ammo.max, duration, lockout)
-            } else {
-                t + cooldown
-            };
-            if champion == Champion::Morgana && slot == Slot::W {
-                h.runtime.puddle_cooldown = cooldown;
-            }
+            h.start_cast_cooldown(slot, def, t, haste);
         }
         h.recall_until = 0;
         if def.cast > 0. && u.swing.take().is_some() {
             u.attacks_at = t;
         }
         self.s.cast_id = c.cast;
+        if c.finish > t {
+            for rule in def.listeners(None, &[Trigger::OnCast]) {
+                if let BasicEffect::ExtendDuration { by_cast_time, .. } = &rule.basic_effects[0] {
+                    for binding in by_cast_time {
+                        let slot = match binding.slot.as_str() {
+                            "Q" => Slot::Q,
+                            "W" => Slot::W,
+                            "E" => Slot::E,
+                            "R" => Slot::R,
+                            _ => continue,
+                        };
+                        let Some(source) = self.rules.spell(champion, slot) else {
+                            continue;
+                        };
+                        let delta = c.finish - t;
+                        if let Some((inv, until)) = &mut h.runtime.empowered
+                            && *until > t
+                            && inv.owner_life == u.life
+                            && inv.key.slot == slot
+                            && inv
+                                .producer
+                                .is_some_and(|n| source.effects[n as usize].key == binding.key)
+                        {
+                            *until += delta;
+                        }
+                        if let Some((s, n, until)) = &mut h.runtime.attack_speed_source
+                            && *s == slot
+                            && *until > t
+                            && source
+                                .effects
+                                .get(*n as usize)
+                                .is_some_and(|e| e.key == binding.key)
+                        {
+                            *until += delta;
+                            self.s
+                                .effects
+                                .extend_self(id, u, *until, &[Status::AttackSpeed], t);
+                        }
+                    }
+                }
+            }
+        }
         if matches!(champion, Champion::Ashe | Champion::Vi) && slot == Slot::E {
             h.e_charges -= 1;
             if h.e_next_ms == 0 {
@@ -281,13 +352,44 @@ impl World {
                 self.end_spin(i)
             }
         }
-        if self.s.heroes[i].runtime.meditation.is_some() {
-            self.end_meditation(i);
+        self.cancel_for(i, parameters::Action::Cast);
+        if !self.rules.spell(champion, slot).unwrap().toggle {
+            self.accepted_cast_effects(i, slot, target);
         }
-        self.accepted_cast_effects(i, slot, target);
         // Register start-anchored ground impacts on acceptance. Death or a
         // cancelled windup must not add another release delay or erase them.
         if let Some(BasicEffect::QueryArea {
+            shape:
+                Shape::ConeUnion {
+                    window_ms,
+                    first_pulse_ms,
+                    interval_ms,
+                    ..
+                },
+            ..
+        }) = self
+            .rules
+            .spell(champion, slot)
+            .unwrap()
+            .action(Trigger::OnCast)
+        {
+            let mut inv = self.invocation(i, c);
+            inv.producer = inv.read(&self.rules).producer(Trigger::OnCast);
+            let pulses = PulseSchedule::from_ms(
+                t,
+                first_pulse_ms.unwrap_or(*interval_ms),
+                *interval_ms,
+                *window_ms,
+            );
+            self.s.magic.areas.push(spellbook::Area {
+                manual: false,
+                spell: inv,
+                point: inv.pos,
+                start: t,
+                pulses: Some(pulses),
+                until: pulses.end(),
+            });
+        } else if let Some(BasicEffect::QueryArea {
             delay_from: DelayFrom::CastStart,
             delay_ms,
             ..
@@ -353,7 +455,7 @@ impl World {
             let hero = &mut self.s.heroes[i];
             let def = self.rules.spell(hero.champion, c.slot).unwrap();
             hero.mana = (hero.mana + def.mana(c.rank)).min(hero.max_mana);
-            hero.ready[c.slot.index()] = t;
+            hero.reset_spell(c.slot, t);
             self.emit(EventKind::Interrupted, id, None, 0.);
             return;
         }
@@ -368,6 +470,16 @@ impl World {
         let kind = hero.champion;
         let r = c.rank;
         let def = self.rules.spell(kind, c.slot).expect("published kit");
+        if def.toggle || def.area().is_some_and(|a| a.follows()) {
+            let inv = self.invocation(i, c);
+            self.start_follow_field(i, inv);
+            return;
+        }
+        if def.channel.is_some() || def.charge.is_some() {
+            let inv = self.invocation(i, c);
+            self.begin_phase(i, inv, def.active_cost(c.precast_stacks, r), hits);
+            return;
+        }
         let v = |k: &str| def.stat(k, r);
         match (kind, c.slot) {
             (Champion::Ashe, Slot::Q) => {
@@ -461,7 +573,7 @@ impl World {
                 );
             }
             (Champion::Garen, Slot::E) => {
-                let cooldown = hero.ready[Slot::E.index()].saturating_sub(t);
+                let cooldown = cooldown::remaining(hero.ready[Slot::E.index()], t);
                 let extra = self.rules.general.growth(hero.level)
                     * self.rules.champions[kind as usize].as_up
                     + hero.item_as;
@@ -499,7 +611,7 @@ impl World {
     fn end_spin(&mut self, i: usize) {
         let h = &mut self.s.heroes[i];
         if let Some(spin) = h.spin.take() {
-            h.ready[2] = self.s.tick + spin.cooldown;
+            h.restart_spell(Slot::E, self.s.tick, spin.cooldown);
             self.s.units[h.id].order = Order::Idle;
         }
     }

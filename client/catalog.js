@@ -54,14 +54,20 @@
      if(e.duration_by_rank_ms)add('持續秒數',e.duration_by_rank_ms.map(n=>n/1000));
      if(e.interval_ms){
        add('間隔秒數',e.interval_ms/1000);
-       add('首次秒數',e.first_pulse_ms/1000);
+       add('首次秒數',(e.first_pulse_ms??e.interval_ms)/1000);
      }
      if(e.stacking?.max>1)add('最多層數',e.stacking.max);
      for(const op of e.basic_effects){
        const [kind,body]=Object.entries(op)[0];
        if(kind==='CreateArea'){
-         rows.radius=[body.radius];rows.duration=[body.duration_ms/1000];
-         if(body.interval_ms){rows.period=[body.interval_ms/1000];rows['首跳秒數']=[body.first_pulse_ms/1000]}
+         rows.radius=[body.radius];
+         const duration=body.duration_ms??def.duration_ms;
+         if(duration!=null)rows.duration=[duration/1000];
+         if(body.interval_ms){
+           rows.period=[body.interval_ms/1000];
+           rows['首跳秒數']=[(body.first_pulse_ms??body.interval_ms)/1000];
+           if(body.max_pulses)rows['最多跳數']=[body.max_pulses];
+         }
          continue;
        }
        if(!def.id)add('動作',kind);
@@ -131,7 +137,7 @@
    const buttons=kit.spells.map((s,i)=>`<button data-j="${i}" class="${i===ability?'active':''}"><b>${'PQWER'[i]}</b>${s.name}</button>`).join('');
    const pending=preview.pending.map(k=>preview.labels[k]).join('、');
    const rows=Object.entries(spell.stats).map(([k,v])=>[k,v.join(' / ')]);
-   const details=stats([['cast',spell.cast],['cost',spell.cost.join(' / ')],['cd',spell.cd.join(' / ')],...rows]);
+   const details=stats([['cast',spell.cast],['cost',(spell.cost.mana??spell.cost).join(' / ')],['cd',spell.cd.join(' / ')],...rows]);
    $('data').innerHTML=`<div class="description"><span class="tag">未開放選角</span> 已核對定義與流程圖，實戰行為需逐項驗證。</div>
      <small>第一波候選已取得 ${preview.kits.length} / ${Object.keys(preview.labels).length} 份技能稿。${pending?'待補稿的英雄有'+pending+'。':''}</small>
      <div id="slots">${buttons}</div><h3>${spell.name}</h3>

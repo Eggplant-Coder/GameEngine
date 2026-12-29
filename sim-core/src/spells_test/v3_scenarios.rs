@@ -8,7 +8,7 @@ pub(super) fn submitted(champ: Champion) -> Kit {
     kits.into_iter().find(|k| k.key == champ.key()).unwrap()
 }
 
-fn scene(champ: Champion) -> World {
+pub(super) fn scene(champ: Champion) -> World {
     let mut rules = Rules::from_validated(read_catalog(PACK).unwrap(), [45; 32]);
     let k = submitted(champ);
     let row = rules.champions.iter().position(|s| s.key == k.key).unwrap();
@@ -24,7 +24,7 @@ fn scene(champ: Champion) -> World {
             });
         }
         def.effects.retain(|d| !d.basic_effects.is_empty());
-        def.index = Some(Box::new(crate::graph::EventIndex::build(&def.effects)));
+        def.index = Some(Box::new(crate::graph::EventIndex::build(&def)));
         rules.isolated[i] = Some(def)
     }
     let mut cfg = Config::fixture(41);
@@ -95,11 +95,27 @@ fn zone_first_hit_then_five_pulses_final_once_and_lingering_shred() {
         let tick = w.tick();
         go(&mut w, 1);
         for hit in w.trace().iter().filter(|h| h.target == id) {
+            let expected = if hits.is_empty() {
+                Trigger::OnAreaStart
+            } else {
+                Trigger::OnAreaPulse
+            };
+            assert_eq!(
+                w.dispatch
+                    .delivered
+                    .iter()
+                    .filter(|m| m.trigger == expected)
+                    .count(),
+                1,
+                "wrong damage event on tick {tick}"
+            );
             hits.push((tick, hit.loss));
         }
     }
     assert_eq!(hits.len(), 6);
     assert_eq!(hits[0].1, 50.);
+    let def = w.rules.spell(Champion::Nasus, Slot::E).unwrap();
+    assert!(def.effects.iter().all(|d| !d.listens(Trigger::OnAreaEnd)));
     for j in 1..=5 {
         assert_eq!(hits[j as usize], (hits[0].0 + ms(j * 1000), 10.));
     }
@@ -334,6 +350,29 @@ fn physical_reduction_and_incoming_basic_refund_have_independent_eligibility() {
 }
 
 #[test]
+fn c05_shield_only_damage_does_not_restart_passive_or_replace_a_partial_shield() {
+    let mut w = scene(Champion::Malphite);
+    let id = w.actor(0);
+    let enemy = w.actor(5);
+    go(&mut w, 1);
+    let shield = w.s.units[id].shield;
+    let deadline = w.s.heroes[0].passive_until;
+    assert!(shield > 10.);
+    w.settle(vec![Impact::spell(enemy, id, 10., DamageType::True)])
+        .unwrap();
+    go(&mut w, 2);
+    assert_eq!(w.s.heroes[0].passive_until, deadline);
+    assert_eq!(w.s.units[id].shield, shield - 10.);
+    w.settle(vec![Impact::spell(enemy, id, shield, DamageType::True)])
+        .unwrap();
+    assert!(w.s.heroes[0].passive_until > w.tick());
+    w.s.units[id].hp = 0.;
+    w.s.heroes[0].passive_until = w.tick();
+    w.ready_shields();
+    assert_eq!(w.s.units[id].shield, 0.);
+}
+
+#[test]
 fn personal_shield_not_ally_shield_controls_armor() {
     let mut w = scene(Champion::Malphite);
     let id = w.actor(0);
@@ -426,13 +465,35 @@ fn move_towards_low_ally_only_and_cancel_when_direction_reverses() {
 }
 
 #[test]
-fn unavailable_pulse_phase_keeps_the_ability_out_of_live_play() {
+fn authored_follow_areas_cast_with_one_period_delay_and_ranked_damage() {
     for (champ, index) in [(Champion::Amumu, 2), (Champion::Nasus, 4)] {
         let mut w = scene(champ);
         let slot = Slot::ALL[index - 1];
-        let pre = w.hash();
-        assert_eq!(point(&mut w, 0, slot, 0., 0.), Err(Reject::InvalidConfig));
-        assert_eq!(w.hash(), pre);
+        let target = at_pos(&mut w, 5, 100., 0.);
+        w.s.heroes[0].ap = 100.;
+        w.s.units[target].mr = 0.;
+        w.s.units[target].max_hp = 2000.;
+        w.s.units[target].hp = 2000.;
+        let first = if index == 2 {
+            ms(500)
+        } else {
+            ms(200) + ms(500)
+        };
+        aim(&mut w, 0, slot, 0., 0.);
+        for t in 0..=first {
+            go(&mut w, 1);
+            let log: Vec<_> = w
+                .trace()
+                .iter()
+                .filter(|e| e.target == target)
+                .map(|e| e.loss)
+                .collect();
+            if t < first {
+                assert!(log.is_empty(), "early hit at {t}");
+            } else {
+                assert_eq!(log, if index == 2 { vec![20.] } else { vec![40.] });
+            }
+        }
         let a = w.rules.spell(champ, slot).unwrap();
         let d = a
             .effects
@@ -454,7 +515,7 @@ fn inconsistent_initialization_cannot_advance_half_a_tick() {
     let mut w = scene(Champion::Gragas);
     aim(&mut w, 0, Slot::W, 0., 0.);
     let mut r = w.clone();
-    r.s.effects.continuations[0].inv.producer = Some(127);
+    r.s.heroes[0].runtime.phase.as_mut().unwrap().inv.producer = Some(127);
     assert!(matches!(
         World::restore_using(r.route(), &r.snapshot().unwrap(), r.rules.clone()),
         Err(Reject::InvalidSnapshot)
@@ -638,11 +699,19 @@ fn pulling_projectile_locks_until_end_and_pulls_only_first_body() {
     let saved = w.s.units[other].hp;
     aim(&mut w, 0, Slot::Q, 1100., 0.);
     go(&mut w, 10);
-    assert!(w.s.heroes[0].runtime.lock > w.tick());
+    assert!(
+        w.s.heroes[0]
+            .runtime
+            .locked(parameters::Action::Move, w.tick())
+    );
     go(&mut w, 31);
     assert!(w.s.units[v].pos.x <= 120.);
     assert_eq!(w.s.units[other].hp, saved);
-    assert!(w.s.heroes[0].runtime.lock <= w.tick());
+    assert!(
+        !w.s.heroes[0]
+            .runtime
+            .locked(parameters::Action::Move, w.tick())
+    );
     assert!(w.s.magic.flights.is_empty());
 }
 

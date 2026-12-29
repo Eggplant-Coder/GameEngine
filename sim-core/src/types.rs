@@ -324,6 +324,8 @@ pub enum EventKind {
     BasicRelease,
     /// Lane CS confirmation. The value mirrors the Gold event, not extra income.
     LastHit,
+    Channel(Slot),
+    ChannelComplete(Slot),
 }
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Event {

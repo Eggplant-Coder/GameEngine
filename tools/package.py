@@ -8,6 +8,7 @@ ROOT=Path(__file__).resolve().parents[1]
 ENG=ROOT; PLAY=ENG/'play'; MODELS=PLAY/'models'
 CLIENT=ENG/'client'
 SOURCE=CLIENT/'assets'
+RULES_PACK_VERSION=15
 def load(path):return json.loads(path.read_bytes())
 def compact(x):return json.dumps(x,ensure_ascii=False,separators=(',',':'))
 def encode(data):return base64.b64encode(data).decode()
@@ -80,6 +81,12 @@ def project_abilities(kits):
     return public
 
 
+GRAPH_SYSTEMS = frozenset({
+    'SpellSystem', 'ProjectileSystem', 'MovementSystem', 'AreaSystem',
+    'EffectSystem', 'StatSystem', 'VisionSystem', 'DamageSystem', 'ItemSystem',
+})
+
+
 def validate_graphs(kits, graph, digest):
     """Match exactly one graph per source slot. No missing rows, stale or duplicate IDs."""
     if graph.get('schema_version') != 3 or graph.get('rules_hash') != digest:
@@ -105,9 +112,10 @@ def validate_graphs(kits, graph, digest):
                 if (node['id'] != i or node['key'] != e['key']
                     or node['triggers'] != e['triggers']
                     or len(node['listeners']) != len(e['triggers'])
+                    or not all(owner in GRAPH_SYSTEMS for owner in node['listeners'])
                     or node['from'] != ids.get(e.get('from'))
                     or node['target_ref'] != ids.get(ref)
-                    or not all(op.get('system', '').endswith('System') for op in node['operations'])
+                    or not all(op.get('system') in GRAPH_SYSTEMS for op in node['operations'])
                     or [op['kind'] for op in node['operations']] != [next(iter(op)) for op in e['basic_effects']]):
                     raise ValueError(f"graph mismatch {key} {e['key']}")
     if rows:
@@ -192,7 +200,7 @@ def main():
     # Same build output as the unit groups and native rules pack.
     with groups.with_name('rules.ldb').open('rb') as src:
         header=src.read(12)
-    if header[:4]!=b'LDB\0' or int.from_bytes(header[4:8],'little')!=13:raise ValueError('Invalid rules pack')
+    if header[:4]!=b'LDB\0' or int.from_bytes(header[4:8],'little')!=RULES_PACK_VERSION:raise ValueError('Invalid rules pack')
     tables['tick_ms']=int.from_bytes(header[8:12],'little')
     tables['models']=records
     tables['champion_display']=load(SOURCE/'models/champion-display.json')

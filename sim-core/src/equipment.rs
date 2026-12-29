@@ -109,6 +109,12 @@ impl Gear {
     pub fn active_until(&self, item: u16) -> u32 {
         self.ready.get(&item).copied().unwrap_or(0)
     }
+    fn item_ready(&self, item: u16, now: u32) -> bool {
+        cooldown::ready(self.active_until(item), now)
+    }
+    fn start_item_cooldown(&mut self, item: u16, now: u32, ticks: u32) {
+        self.ready.insert(item, cooldown::start(now, ticks));
+    }
 }
 impl World {
     pub(crate) fn use_item(&mut self, i: usize, slot: u8, point: Point) -> Result<(), Reject> {
@@ -131,10 +137,10 @@ impl World {
             .iter()
             .find(|e| e.listens(OnUse))
             .ok_or(Reject::Unavailable)?;
-        if h.gear.active_until(number) > t {
+        if !h.gear.item_ready(number, t) {
             return Err(Reject::Cooldown);
         }
-        let until = t + rule.cooldown();
+        let cooldown_ticks = rule.cooldown();
         match rule.basic_effects[0] {
             BasicEffect::Heal { .. } => {
                 self.s.effects.use_regeneration(i, t, rule);
@@ -185,7 +191,8 @@ impl World {
             } => {
                 let u = &mut self.s.units[id];
                 let ranged = u.missile > 0.;
-                let BasicEffect::RangedDuration { ms: duration } = rule.basic_effects[2] else {
+                let Some(policies::Adjustment::DurationRanged { ms: duration }) = rule.adjustment
+                else {
                     unreachable!()
                 };
                 let end = t + if ranged {
@@ -208,7 +215,7 @@ impl World {
                 policy: None,
                 kind: ControlKind::Stasis,
             } => {
-                let BasicEffect::UseLimit { once } = rule.basic_effects[1] else {
+                let Some(policies::Adjustment::Consumption { once }) = rule.adjustment else {
                     unreachable!()
                 };
                 let a = &mut self.s.heroes[i];
@@ -227,7 +234,7 @@ impl World {
                 u.order = Order::Idle;
                 u.swing = None;
             }
-            BasicEffect::LevelShield { .. } => {
+            BasicEffect::Shield { .. } => {
                 for h in &self.s.heroes {
                     let ally = &mut self.s.units[h.id];
                     if ally.team == team && ally.alive() && ally.pos.distance(pos) <= rule.radius {
@@ -309,8 +316,8 @@ impl World {
             _ => return Err(Reject::Unavailable),
         }
         let a = &mut self.s.heroes[i];
-        if until > t {
-            a.gear.ready.insert(number, until);
+        if cooldown_ticks > 0 {
+            a.gear.start_item_cooldown(number, t, cooldown_ticks);
         }
         a.recall_until = 0;
         self.emit(EventKind::Item, id, None, number as f64);
@@ -346,11 +353,11 @@ impl World {
         }
         if hero.items.contains(&3153) {
             let rule = self.rules.items[&3153].effect_for(OnHit, Recipient::HitTarget);
-            let BasicEffect::CurrentHealthDamage {
+            let Some(policies::Curve::CurrentHealth {
                 melee,
                 ranged,
                 non_hero_cap,
-            } = rule.basic_effects[0]
+            }) = rule.amount().curve
             else {
                 unreachable!()
             };
@@ -408,7 +415,7 @@ impl World {
             && let Some(id) = items::spellblade(&hero.items)
         {
             g.charged = 0;
-            g.blade_ready = t + self.rules.items[&id].effect(OnCast).cooldown()
+            g.blade_ready = cooldown::start(t, self.rules.items[&id].effect(OnCast).cooldown())
         }
         if e.loss > 0. {
             g.aura_contact = Some(t);
@@ -432,14 +439,14 @@ impl World {
             if g.kraken.saturating_add(1) >= counter.limit() {
                 g.kraken = 0;
                 let rule = item.effect(OnMaxStacks);
-                let BasicEffect::LevelDamage {
-                    damage_type,
-                    kraken_low,
-                    kraken_high,
+                let damage_type = rule.damage_school();
+                let Some(policies::Curve::Level {
+                    low: kraken_low,
+                    high: kraken_high,
                     from_level,
                     to_level,
                     missing_hp_multiplier,
-                } = rule.basic_effects[0]
+                }) = rule.amount().curve
                 else {
                     unreachable!()
                 };
@@ -531,18 +538,18 @@ impl World {
         if g.jungle != 0 && u.kind == Kind::Monster {
             if g.monster_next_ms <= elapsed_ms(t) {
                 g.monster_next_ms =
-                    elapsed_ms(t) + self.rules.jungle.companion(OnMonsterHit).first_pulse_ms
+                    elapsed_ms(t) + self.rules.jungle.companion(OnMonsterHit).first_pulse_ms()
             }
             g.pet_until = t + self.rules.jungle.companion(OnMonsterHit).duration() + 1;
         }
-        if enemy && hero.items.contains(&3145) && g.active_until(3145) <= t {
+        if enemy && hero.items.contains(&3145) && g.item_ready(3145, t) {
             let rule = self.rules.items[&3145].effect(OnDamage);
             bonus.push(Self::proc(
                 h,
                 rule.damage(Inputs::default()),
                 rule.damage_school().into(),
             ));
-            g.ready.insert(3145, t + rule.cooldown());
+            g.start_item_cooldown(3145, t, rule.cooldown());
         }
         if basic && let Some(id) = [6631, 3077].into_iter().find(|n| hero.items.contains(n)) {
             let rule = self.rules.items[&id].effect(OnHit);
@@ -566,7 +573,7 @@ impl World {
                 bonus.push(extra);
             }
         }
-        let slow = if basic && enemy && hero.items.contains(&3153) && g.active_until(3153) <= t {
+        let slow = if basic && enemy && hero.items.contains(&3153) && g.item_ready(3153, t) {
             let item = &self.rules.items[&3153];
             if stack_hit(
                 &mut g.mist,
@@ -575,7 +582,7 @@ impl World {
                 item.effect_for(OnHit, Recipient::EnemyHero),
             ) {
                 let rule = item.effect(OnMaxStacks);
-                g.ready.insert(3153, t + rule.cooldown());
+                g.start_item_cooldown(3153, t, rule.cooldown());
                 Some((rule.stat(1), rule.duration()))
             } else {
                 None
@@ -583,7 +590,7 @@ impl World {
         } else {
             None
         };
-        if enemy && hero.items.contains(&6692) && g.active_until(6692) <= t {
+        if enemy && hero.items.contains(&6692) && g.item_ready(6692, t) {
             let item = &self.rules.items[&6692];
             if stack_hit(&mut g.moon, h.target, t, item.effect(OnDamage)) {
                 let ranged = a.missile > 0.;
@@ -593,7 +600,7 @@ impl World {
                 let rate = damage.amount().target_max_hp * damage.ranged_scale(ranged);
                 let n = u.max_hp * rate;
                 bonus.push(Self::proc(h, n, damage.damage_school().into()));
-                g.ready.insert(6692, t + damage.cooldown());
+                g.start_item_cooldown(6692, t, damage.cooldown());
                 let rule = item.effect(OnProc);
                 let amount = rule.amount().eval(Inputs {
                     bonus_ad: hero.bonus_ad,
@@ -632,7 +639,7 @@ impl World {
             }
         }
         let held = hero.items;
-        if ability && hero.items.contains(&6655) && g.active_until(6655) <= t {
+        if ability && hero.items.contains(&6655) && g.item_ready(6655, t) {
             let rule = self.rules.items[&6655].effect(OnAbilityDamage);
             let amount = rule.damage(Inputs {
                 ap: hero.ap,
@@ -644,11 +651,11 @@ impl World {
             let BasicEffect::Bounce {
                 unused_bonus,
                 delay_ms,
-            } = rule.basic_effects[2]
+            } = rule.basic_effects[1]
             else {
                 unreachable!()
             };
-            g.ready.insert(6655, t + rule.cooldown());
+            g.start_item_cooldown(6655, t, rule.cooldown());
             let mut orbs = self
                 .s
                 .units
@@ -754,7 +761,7 @@ impl World {
         let avg = self.average_level();
         let progression = *self.rules.jungle.progress_rule();
         let hunting = self.rules.jungle.companion(OnMonsterHit);
-        let BasicEffect::CompanionStrike(strike) = hunting.basic_effects[1] else {
+        let BasicEffect::CompanionStrike(strike) = hunting.basic_effects[0] else {
             unreachable!()
         };
         let (attack_interval, attack_range) = (hunting.interval_ms, hunting.radius);
@@ -785,7 +792,7 @@ impl World {
             u.flat_until = g.movement;
             if h.items.contains(&3142) {
                 let rule = self.rules.items[&3142].effect(OutOfCombat);
-                let BasicEffect::CombatGrace { ms: grace } = rule.basic_effects[1] else {
+                let Some(policies::Adjustment::CombatGrace { ms: grace }) = rule.adjustment else {
                     unreachable!()
                 };
                 if h.buffs.combat_until.saturating_sub(ms(grace)) <= t {
@@ -832,10 +839,10 @@ impl World {
                     }
                     1103 => {
                         let rule = item.effect(OutOfCombat);
-                        let BasicEffect::CombatDelay {
+                        let Some(policies::Adjustment::Rearm {
                             ms: delay,
                             initial_ms,
-                        } = rule.basic_effects[1]
+                        }) = rule.adjustment
                         else {
                             unreachable!()
                         };
@@ -854,12 +861,12 @@ impl World {
             }
             if t > 0 && h.items.contains(&1056) {
                 let rule = self.rules.items[&1056].effect(OnRegenPulse);
-                let BasicEffect::ResourceRegen {
+                let BasicEffect::ResourceRegen(policies::Regeneration::Mana {
                     mana,
                     in_combat,
                     no_mana_ratio,
                     interval_ms,
-                } = rule.basic_effects[0]
+                }) = rule.basic_effects[0]
                 else {
                     unreachable!()
                 };
@@ -874,12 +881,12 @@ impl World {
             }
             if t > 0 && h.items.contains(&1054) {
                 let rule = self.rules.items[&1054].effect(OnRegenPulse);
-                let BasicEffect::HealthRegen {
+                let BasicEffect::ResourceRegen(policies::Regeneration::Health {
                     hp5,
                     melee,
                     ranged,
                     interval_ms,
-                } = rule.basic_effects[0]
+                }) = rule.basic_effects[0]
                 else {
                     unreachable!()
                 };
@@ -954,7 +961,7 @@ impl World {
                 if let Some(rule) = aura
                     && distance <= rule.radius + v.radius
                 {
-                    let BasicEffect::MinionScale { ratio } = rule.basic_effects[1] else {
+                    let Some(policies::Adjustment::Minion { ratio }) = rule.adjustment else {
                         unreachable!()
                     };
                     let power = rule.damage(Inputs {
@@ -1053,11 +1060,14 @@ impl World {
             let g = &mut hero.gear;
             let old = g.spirits;
             let rule = self.rules.items[&4401].effect(OnDamageReceived);
-            let BasicEffect::ChargeOnContact {
+            let BasicEffect::UpdateCounter(counter) = &rule.basic_effects[0] else {
+                unreachable!()
+            };
+            let Some(policies::ContactCharge {
                 magic,
                 control,
                 magic_lockout_ms,
-            } = rule.basic_effects[0]
+            }) = counter.contact
             else {
                 unreachable!()
             };

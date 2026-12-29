@@ -80,7 +80,7 @@ impl Rules {
             .sort_unstable_by(|a, b| id(&a.key).cmp(&id(&b.key)).then_with(|| a.key.cmp(&b.key)));
         kits.sort_unstable_by_key(|kit| id(&kit.key));
         for spell in kits.iter_mut().flat_map(|k| &mut k.spells) {
-            spell.index = Some(Box::new(crate::actions::EventIndex::build(&spell.effects)));
+            spell.index = Some(Box::new(crate::actions::EventIndex::build(spell)));
         }
         Self {
             #[cfg(test)]
@@ -185,7 +185,7 @@ impl Ability {
     pub(crate) fn counter(&self) -> &EffectDefinition {
         self.effects
             .iter()
-            .find(|e| matches!(e.basic_effects.first(), Some(BasicEffect::Counter {})))
+            .find(|e| matches!(e.basic_effects.first(), Some(BasicEffect::UpdateCounter(_))))
             .expect("validated counter")
     }
     pub(crate) fn mana_refund(&self, cost: f64) -> f64 {
@@ -193,11 +193,13 @@ impl Ability {
             .iter()
             .flat_map(|e| &e.basic_effects)
             .find_map(|op| match op {
-                BasicEffect::RestoreMana {
+                BasicEffect::RestoreMana(policies::Mana::Flat {
                     amount,
                     refund_cost,
-                } => Some(amount + if *refund_cost { cost } else { 0. }),
-                BasicEffect::RefundManaFraction { fraction } => Some(cost * fraction),
+                }) => Some(amount + if *refund_cost { cost } else { 0. }),
+                BasicEffect::RestoreMana(policies::Mana::PaidFraction { fraction }) => {
+                    Some(cost * fraction)
+                }
                 _ => None,
             })
             .expect("validated mana refund")
@@ -226,18 +228,12 @@ impl Ability {
     }
     pub(crate) fn cooldown_at(&self, rank: u8, haste: f64, stacks: u32) -> u32 {
         let mut seconds = ranked(&self.cd, rank);
-        if stacks != 0 {
-            for rule in self.matching(&[Trigger::OnStats]) {
-                if let BasicEffect::ScaleCooldown {
-                    stack_step,
-                    multiplier_per_step,
-                } = rule.basic_effects[0]
-                {
-                    seconds *= multiplier_per_step.powf((stacks / u32::from(stack_step)) as f64);
-                }
-            }
+        if let Some(scale) = &self.cooldown_scale {
+            seconds *= scale
+                .multiplier_per_step
+                .powf((stacks / u32::from(scale.stack_step)) as f64);
         }
-        at(seconds * 100. / (100. + haste))
+        cooldown::duration(seconds, haste)
     }
 }
 pub fn resisted(raw: f64, armor: f64) -> f64 {

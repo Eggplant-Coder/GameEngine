@@ -253,7 +253,7 @@ fn yi_echo_channel_wuju_and_highlander_read_their_definitions() {
     change(&mut w, 2, 2, |s| {
         set_amount(s, 80.);
         s.effects[0].interval_ms = 198;
-        s.effects[0].first_pulse_ms = 198;
+        s.effects[0].first_pulse_ms = Some(198);
     });
     w.s.units[a].hp = 2500.;
     aim(&mut w, 2, Slot::W, 0., 0.);
@@ -269,7 +269,7 @@ fn ahri_and_morgana_heal_from_different_inputs() {
     let (mut w, a, _) = duel(3, 350.);
     change(&mut w, 3, 0, |s| {
         set_amount(s, 79.);
-        s.effects[0].basic_effects[1] = BasicEffect::Threshold { hits: 1 };
+        s.effects[0].threshold = Some(1);
     });
     w.s.units[a].hp = 2400.;
     let m = creep(&mut w, Team::Red, 330., -100.);
@@ -354,7 +354,7 @@ fn channel_healing_reads_missing_health_multiplier() {
             panic!()
         };
         amount.missing_hp_multiplier = 0.4;
-        s.effects[0].first_pulse_ms = 198;
+        s.effects[0].first_pulse_ms = Some(198);
     });
     w.s.units[a].hp = 2500.;
     aim(&mut w, 2, Slot::W, 0., 0.);
@@ -541,7 +541,11 @@ fn critical_frost_decays_from_configured_multiplier_and_preserves_the_deadline()
     w.s.units[b].ms = 400.;
     change(&mut w, 0, 0, |s| {
         s.effects[1].duration_ms = 660;
-        s.effects[1].basic_effects[0] = BasicEffect::AmplifySlow { multiplier: 1.5 };
+        s.effects[1].basic_effects[0] = BasicEffect::ModifyStat {
+            stat: StatChange::CriticalSlowMultiplier,
+            values: vec![1.5],
+            scaling: None,
+        };
     });
     strike(&mut w);
     close(w.s.units[b].moving_speed(0), 280.);
@@ -640,8 +644,8 @@ fn attack_buff_ranked_haste_and_silence_have_separate_clocks() {
 fn snapshots_reject_prior_layout_and_invalid_slow_cache() {
     let (mut w, _, b) = duel(0, 220.);
     let mut previous = w.snapshot().unwrap();
-    assert_eq!(&previous[..4], b"LSS8");
-    previous[..4].copy_from_slice(b"LSS7");
+    assert_eq!(&previous[..4], b"LS10");
+    previous[..4].copy_from_slice(b"LSS9");
     assert!(matches!(
         World::restore(w.route(), &previous),
         Err(Reject::InvalidSnapshot)

@@ -213,21 +213,41 @@ impl World {
             .filter(|u| u.life == f.spell.owner_life)
             .and_then(|u| u.seat)
         {
-            let state = &mut self.s.heroes[seat as usize].runtime;
-            if state.lock_cast == Some(f.spell.cast) {
-                state.lock_cast = None;
-                let spell = f.spell.read(&self.rules);
-                let extension = spell
-                    .listeners(None, &[Trigger::OnRelease])
-                    .find_map(|r| match r.basic_effects[0] {
-                        BasicEffect::ActionLock { post_hit_ms, .. } if reason == End::Hit => {
-                            Some(ms(post_hit_ms))
-                        }
-                        _ => None,
-                    })
-                    .unwrap_or_default();
-                state.lock = self.s.tick + extension;
+            if matches!(reason, End::Hit | End::Expired)
+                && let Some((id, life)) = f.last
+                && self
+                    .s
+                    .units
+                    .get(id)
+                    .is_some_and(|u| u.alive() && u.life == life)
+            {
+                self.end_contact_mark(seat as usize, f.spell, id);
             }
+            let state = &mut self.s.heroes[seat as usize].runtime;
+            state.locks.retain(|l| {
+                l.flight != id || l.life != f.spell.owner_life || l.cast != f.spell.cast
+            });
+            if reason == End::Hit && self.s.units[f.spell.owner].alive() {
+                let def = f.spell.read(&self.rules);
+                for d in def.listeners(f.spell.producer, &[Trigger::OnProjectileHit]) {
+                    if let BasicEffect::Lockout(policy) = &d.basic_effects[0] {
+                        state.locks.push(phase_runtime::ActionLease {
+                            flight: id,
+                            life: f.spell.owner_life,
+                            cast: f.spell.cast,
+                            until: Some(self.s.tick + d.duration_at(f.spell.key.rank)),
+                            mask: phase_runtime::ActionLease::mask(&policy.actions),
+                        });
+                    }
+                }
+            }
+        }
+        if f.spell
+            .read(&self.rules)
+            .projectile()
+            .is_some_and(|p| p.return_path.is_some())
+        {
+            self.finish_return(f.spell, reason != End::Arrived)
         }
         let interceptor = if let End::Intercepted(winner) = reason {
             let (_, guard) = self

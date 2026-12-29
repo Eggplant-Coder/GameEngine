@@ -17,23 +17,13 @@ impl Ability {
     }
     pub(crate) fn active_cost(&self, stacks: u8, rank: u8) -> f64 {
         let mut cost = self.mana(rank);
-        for op in self
-            .listeners(None, &[Trigger::OnCast])
-            .flat_map(|e| &e.basic_effects)
-        {
-            if let BasicEffect::StackScaledManaCost {
-                cost_by_stack,
-                replaces_base_cost,
-                ..
-            } = op
-            {
-                let value = cost_by_stack[(stacks as usize).min(cost_by_stack.len() - 1)];
-                cost = if *replaces_base_cost {
-                    value
-                } else {
-                    cost + value
-                };
-            }
+        if let Some(p) = &self.cost.by_stack {
+            let amount = p.cost_by_stack[(stacks as usize).min(p.cost_by_stack.len() - 1)];
+            cost = if p.replaces_base_cost {
+                amount
+            } else {
+                cost + amount
+            };
         }
         cost
     }
@@ -135,7 +125,7 @@ impl World {
                 )
             })
         {
-            hero.passive_until = self.s.tick + p.cooldown(p.tier(hero.level))
+            hero.restart_passive(self.s.tick, p.cooldown(p.tier(hero.level)))
         }
         if !matches!(h.tag, AttackTag::Basic | AttackTag::Echo) {
             return;
@@ -150,42 +140,8 @@ impl World {
             };
             for rule in a.listeners(None, &[Trigger::OnHitReceived]) {
                 if let BasicEffect::CooldownRefund { flat_ms, .. } = rule.basic_effects[0] {
-                    hero.ready[k] = hero.ready[k].saturating_sub(ms(flat_ms)).max(self.s.tick);
+                    hero.refund_spell(slot, ms(flat_ms), self.s.tick);
                 }
-            }
-        }
-    }
-
-    pub(crate) fn ready_shields(&mut self) {
-        let t = self.tick();
-        for i in 0..SEATS {
-            let h = &self.s.heroes[i];
-            let u = &mut self.s.units[h.id];
-            if !u.alive() || h.passive_until > t {
-                continue;
-            }
-            let Some(p) = self.rules.try_passive(h.champion) else {
-                continue;
-            };
-            let Some(d) = p.listeners(None, &[Trigger::OnCooldownReady]).next() else {
-                continue;
-            };
-            if self.s.effects.personal_shield(h.id, u, t) {
-                continue;
-            }
-            if let BasicEffect::Shield {
-                kind: ShieldKind::All,
-                amount,
-            } = &d.basic_effects[0]
-            {
-                let value = amount.eval(Inputs {
-                    owner_max_hp: u.max_hp,
-                    ..Default::default()
-                });
-                self.s
-                    .effects
-                    .apply(h.id, u, h.id, t, Status::Shield, u32::MAX, value);
-                self.refresh_stats(i);
             }
         }
     }
@@ -201,11 +157,7 @@ impl World {
         let Some(cast) = self.rules.spell(source.champion, slot) else {
             return;
         };
-        if cast
-            .effects
-            .iter()
-            .any(|e| matches!(e.basic_effects[0], BasicEffect::Toggle { .. }))
-        {
+        if cast.toggle {
             return;
         }
         for (seat, h) in self.s.heroes.iter_mut().enumerate() {
@@ -233,7 +185,7 @@ impl World {
                         && position.distance(u.pos) <= *radius
                         && let BasicEffect::CooldownRefund { flat_ms, .. } = r.basic_effects[0]
                     {
-                        h.ready[index] = h.ready[index].saturating_sub(ms(flat_ms)).max(t)
+                        h.refund_spell(slot, ms(flat_ms), t)
                     }
                 }
             }
@@ -241,6 +193,7 @@ impl World {
     }
     pub(crate) fn accepted_cast_effects(&mut self, i: usize, slot: Slot, target: Option<EntityId>) {
         self.nearby_cast(i, slot);
+        self.transfer_effect(i, slot, target);
         let t = self.tick();
         let hero = &self.s.heroes[i];
         let champ = hero.champion;
@@ -263,7 +216,8 @@ impl World {
         {
             let u = &mut self.s.units[owner];
             u.hp = (u.hp + u.healing(t) * amount.eval(inputs)).min(u.max_hp);
-            self.s.heroes[i].passive_until = t + p.cooldown(p.tier(self.s.heroes[i].level));
+            let h = &mut self.s.heroes[i];
+            h.restart_passive(t, p.cooldown(p.tier(h.level)));
         }
         let a = self.rules.spell(champ, slot).unwrap();
         for rule in a.listeners(None, &[Trigger::OnCast]) {

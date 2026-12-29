@@ -152,7 +152,8 @@ impl World {
                 let h = &self.s.heroes[i as usize];
                 if h.items.contains(&3053) && h.gear.active_until(3053) <= self.s.tick {
                     let d = self.rules.items[&3053].effect(Trigger::OnLowHealth);
-                    let BasicEffect::HealthThreshold { fraction } = d.basic_effects[1] else {
+                    let Some(policies::Adjustment::CrossesHealth { fraction }) = d.adjustment
+                    else {
                         unreachable!()
                     };
                     Some((
@@ -192,7 +193,7 @@ impl World {
             target_kind: target.kind,
             source_position: source.map(|u| u.pos),
             target_position: target.pos,
-            source_life: source.map(|u| u.life),
+            source_life: h.cast_life.or_else(|| source.map(|u| u.life)),
             target_life: target.life,
             raw_damage: h.damage,
             pre_mitigation: pre,
@@ -387,9 +388,10 @@ impl World {
         {
             let bonus = self.s.heroes[i as usize].bonus_hp;
             let rule = self.rules.items[&3036].effect(Trigger::OnDamage);
-            let BasicEffect::BonusHealthAmp { per_hp, cap } = rule.basic_effects[0] else {
+            let BasicEffect::ModifyStat { values, .. } = &rule.basic_effects[0] else {
                 unreachable!()
             };
+            let (per_hp, cap) = (values[0], values[1]);
             let amp = 1. + (bonus * per_hp).min(cap);
             raw *= amp;
             pre *= amp;
@@ -426,7 +428,7 @@ impl World {
         if let Some(i) = u.seat
             && kind != DamageType::True
         {
-            raw = self.incoming_modifiers(i as usize, kind, raw);
+            raw = self.incoming_modifiers(i as usize, kind, raw) * self.area_factor(h);
         }
         let mut n = match kind {
             DamageType::Physical => resisted(raw, armor),
@@ -543,6 +545,7 @@ impl World {
                     h.shield_ticks,
                     (
                         h.cast,
+                        h.cast_life,
                         h.producer,
                         h.projectile,
                         h.area,
@@ -582,6 +585,7 @@ impl World {
         let mut batch = Vec::with_capacity(hits.len());
         for (i, h) in hits.iter().enumerate() {
             if h.tag != AttackTag::Shield
+                && !self.avoid_contact(h)
                 && let Some(p) = self.incoming(h, i as u64)
             {
                 for id in [p.source, p.target] {
@@ -690,7 +694,7 @@ impl World {
                 let passive = self.rules.passive(hero.champion);
                 let rule = passive.effect(Trigger::BeforeDamage);
                 let t = self.s.tick;
-                hero.passive_until = t + passive.cooldown(1);
+                hero.restart_passive(t, passive.cooldown(1));
                 if ordinary > remaining {
                     self.s.effects.apply(
                         *id,
@@ -896,7 +900,35 @@ impl World {
             && (self.s.units[e.target].kind.minion()
                 || self.s.units[e.target].kind == Kind::Monster)
         {
-            self.essence(i as usize, false)
+            self.essence(i as usize, false);
+        }
+        if e.lethal
+            && let Some(i) = credit
+            && let Some(p) = self.rules.try_passive(self.s.heroes[i as usize].champion)
+        {
+            let h = &mut self.s.heroes[i as usize];
+            let v = &self.s.units[e.target];
+            if v.team != Team::of(i)
+                && !matches!(v.kind, Kind::Ward | Kind::Inhibitor | Kind::Nexus)
+            {
+                for d in p.listeners(None, &[Trigger::OnKill]) {
+                    if let [
+                        BasicEffect::Heal { .. },
+                        BasicEffect::RestoreMana(policies::Mana::Level { by_level }),
+                    ] = d.basic_effects.as_slice()
+                    {
+                        let u = &mut self.s.units[h.id];
+                        if u.alive() {
+                            let amount = d.damage(Inputs {
+                                level: h.level,
+                                ..Default::default()
+                            });
+                            u.hp = (u.hp + amount * u.healing(t)).min(u.max_hp);
+                            h.mana = (h.mana + by_level[usize::from(h.level - 1)]).min(h.max_mana);
+                        }
+                    }
+                }
+            }
         }
         if e.lethal && self.s.units[e.target].kind == Kind::Hero {
             self.on_execution(e.target)
@@ -917,6 +949,19 @@ impl World {
             })
         });
         self.lane_event(e, credit, help);
+        if e.lethal
+            && let Some(seat) = self.s.units[e.target].seat
+        {
+            let i = seat as usize;
+            self.close_toggle(i, fields::ToggleEnd::SourceLost);
+            if let Some(b) = self.s.heroes[i].runtime.form {
+                self.s.magic.areas.retain(|a| {
+                    a.spell.owner != e.target
+                        || a.spell.cast != b.cast
+                        || a.spell.owner_life != b.life
+                });
+            }
+        }
         let u = &mut self.s.units[e.target];
         if let Some(v) = u.seat {
             let h = &mut self.s.heroes[v as usize];
@@ -929,13 +974,18 @@ impl World {
             }
             h.recall_until = 0;
             if h.champion == Champion::Garen && interrupts {
-                h.passive_until = t + self.rules.passive(h.champion).cooldown(1)
+                h.restart_passive(t, self.rules.passive(h.champion).cooldown(1))
             }
             if e.lethal {
                 h.deaths += 1;
                 h.respawn_tick = t + crate::economy::respawn(&self.rules.general, h.level, t);
                 h.cast = None;
-                h.runtime = Default::default();
+                h.finish_empower_cooldown(t);
+                let last_toggle_end = h.runtime.last_toggle_end;
+                h.runtime = spell_effects::Runtime {
+                    last_toggle_end,
+                    ..Default::default()
+                };
                 h.spin = None;
                 h.q_until = 0;
                 h.focus = 0;

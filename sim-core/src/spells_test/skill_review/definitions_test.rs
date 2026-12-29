@@ -28,7 +28,7 @@ fn invalid_bindings_fail_before_world_creation() {
                 spell(&mut c, "morgana", 2)
                     .area_mut()
                     .unwrap()
-                    .first_pulse_ms = 5000
+                    .first_pulse_ms = Some(5001)
             }
             2 => spell(&mut c, "morgana", 2).effects[0].triggers[0] = Trigger::OnUse,
             3 => {
@@ -67,7 +67,7 @@ fn potion_amount_period_and_lifetime_come_from_content() {
     let e = &mut c.items.iter_mut().find(|it| it.id == 2003).unwrap().effects[0];
     e.duration_ms = 396;
     e.interval_ms = 132;
-    e.first_pulse_ms = 132;
+    e.first_pulse_ms = Some(132);
     e.basic_effects[0] = BasicEffect::Heal {
         policy: None,
         amount: Formula::fixed(7.),
@@ -97,7 +97,8 @@ fn pulse_and_formula_follow_modified_area_without_doubling() {
     area.radius = 120.;
     area.duration_ms = 1000;
     area.interval_ms = 250;
-    area.first_pulse_ms = 0;
+    area.first_pulse_ms = Some(0);
+    area.max_pulses = Some(4);
     let BasicEffect::Damage { amount, .. } = &mut w_spell.effects[0].basic_effects[0] else {
         panic!()
     };

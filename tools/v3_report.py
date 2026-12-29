@@ -62,7 +62,7 @@ def markdown(report):
                   '', '| 診斷 | 欄位數 | 如何解讀 |', '|---|---:|---|'])
     reasons = {
         'incomplete': '原圖標記參數或時序未齊，施法入口會拒絕。先查資料缺口。',
-        'plan': 'valid_plan 未通過。檢查位移、發射、強化或重施參數的支援組合。',
+        'plan': 'validate_plan 未通過。檢查位移、發射、強化或重施參數的支援組合。',
         'selector': 'valid_selector 未通過。檢查多事件、條件、目標查詢的組合。',
         'header': '事件選擇通過，valid_header 未通過。核對持續時間、週期與疊層。',
         'contract': '其他正式驗證未通過。逐欄列出人工核對的路由或效果綁定差異，不假定只有單一原因。',
@@ -75,7 +75,8 @@ def markdown(report):
     lines.extend(['', '已通過單欄正式驗證的候選項目為 ' + ('、'.join(accepted) or '零') + '。',
                   f'另有 {len(features)} 欄具備局部單局正例，但仍未通過正式驗證。'
                   '可從[正式路由與綁定](../sim-core/src/spell_contracts.rs)、'
-                  '[動作與條件驗證](../sim-core/src/actions.rs)及[原圖完整性](../sim-core/src/graph.rs)追查。'])
+                  '[動作驗證](../sim-core/src/actions.rs)、[事件輸入](../sim-core/src/bindings.rs)及[原圖完整性](../sim-core/src/graph.rs)追查。',
+                  '', '離線報告與命令列會顯示 Rust 正式驗證的第一個拒絕原因（binding_error）。修正這一項後，仍須重驗其他條件及操作。'])
     lines.extend(['', '## 逐欄診斷', '',
                   '單局欄顯示有正例關聯的規則數／總規則數。右欄只列對應缺口或缺正例的規則。'
                   '其餘參數待核事項見[原稿備註](../content/reserve/manifest.json)。'])

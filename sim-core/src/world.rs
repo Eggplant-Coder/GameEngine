@@ -4,7 +4,7 @@ use sha2::{Digest, Sha256};
 use std::sync::Arc;
 pub const MAX_FUTURE: u32 = 3600;
 const SNAP_LIMIT: u64 = 32 * 1024 * 1024;
-const MAGIC: &[u8] = b"LSS8";
+const MAGIC: &[u8] = b"LS10";
 
 #[derive(Clone)]
 pub struct World {
@@ -389,7 +389,10 @@ impl World {
             },
             recast_until: runtime.recast_until,
             recast_ready: runtime.recast_ready,
-            charge_start: runtime.charge.map(|a| a.1),
+            charge_start: runtime
+                .phase
+                .filter(|p| p.inv.read(&self.rules).charge.is_some())
+                .map(|p| p.start),
             stance: hero.q_until.max(runtime.ultimate).max(runtime.guard),
             stacks: runtime.stacks,
             ward_next: ms(hero.buffs.ward_next_ms),
@@ -678,6 +681,9 @@ impl World {
         self.s.zones.retain(|z| z.until > tick);
         let map_changed = self.map_upkeep();
         let moved = self.upkeep() || map_changed;
+        self.reaction_clocks();
+        self.expire_forms();
+        self.advance_phases();
         self.ready_shields();
         self.continue_actions();
         if moved {

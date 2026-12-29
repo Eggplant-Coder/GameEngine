@@ -169,7 +169,7 @@ impl EffectSystem {
         } else {
             self.potions[seat] = Some(PulseSchedule::from_ms(
                 t,
-                def.first_pulse_ms,
+                def.first_pulse_ms(),
                 def.interval_ms,
                 def.duration_ms,
             ));

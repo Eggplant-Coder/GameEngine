@@ -100,7 +100,8 @@ impl World {
         h.gear.thorns = gear.thorns;
         u.item_tenacity = stat(r, h, "tenacity");
         u.pass_through = stat(r, h, "ghost") > 0.;
-        h.bonus_hp = stat(r, h, "hp");
+        let form = h.runtime.form.unwrap_or_default();
+        h.bonus_hp = stat(r, h, "hp") + form.hp;
         h.item_as = stat(r, h, "attack_speed");
         h.on_hit = gear.on_hit;
         h.lifesteal = stat(r, h, "lifesteal");
@@ -130,13 +131,13 @@ impl World {
                 * r.spell(h.champion, Slot::W)
                     .unwrap()
                     .effect(Trigger::OnKill)
-                    .gained_resists()
-                    .1
+                    .modifier(StatChange::FlatArmor, 1)
         } else {
             0.
         };
         u.armor = def.armor + def.armor_up * growth + armor_from_items + passive;
-        u.range = def.range;
+        u.range = def.range + form.range;
+        u.armor += form.armor;
         if let Some(p) = r.try_passive(h.champion) {
             for rule in p.listeners(None, &[OnStats]) {
                 for op in &rule.basic_effects {
@@ -195,7 +196,16 @@ impl World {
                 }
             }
         }
-        u.mr = def.mr + def.mr_up * growth + stat(r, h, "mr") + passive;
+        let passive_mr = if h.champion == Champion::Garen {
+            f64::from(h.courage)
+                * r.spell(h.champion, Slot::W)
+                    .unwrap()
+                    .effect(Trigger::OnKill)
+                    .modifier(StatChange::FlatMagicResistance, 1)
+        } else {
+            passive
+        };
+        u.mr = def.mr + def.mr_up * growth + stat(r, h, "mr") + passive_mr + form.mr;
         if h.items.contains(&4401)
             && h.gear.spirits >= r.items[&4401].effect(OnDamageReceived).limit()
         {

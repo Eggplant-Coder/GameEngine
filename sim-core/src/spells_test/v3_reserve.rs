@@ -142,17 +142,17 @@ fn reserve_nonplayer_slots_and_extra_formulas() {
         350.
     );
     let q = &find("amumu")[1];
-    assert!(q.valid("amumu", 1));
+    q.validate("amumu", 1).unwrap();
     assert!(q.follow_contact());
     assert_eq!(q.ammo.as_ref().unwrap().max, 2);
     let fire = &find("nasus")[3];
     let area = fire.area().unwrap();
     assert_eq!(
         (area.duration_ms, area.interval_ms, area.first_pulse_ms),
-        (5000, 1000, 1000)
+        (5000, 1000, None)
     );
     assert_eq!(fire.effect(Trigger::OnAreaPulse).timing, Timing::Once);
-    assert_eq!(fire.effect(Trigger::OnAreaEnd).timing, Timing::Once);
+    assert!(fire.matching(&[Trigger::OnAreaEnd]).next().is_none());
     let barrel = &find("gragas")[1];
     assert!(barrel.recastable());
     assert_eq!(
@@ -214,15 +214,7 @@ fn missing_or_unsourced_behavior_cannot_be_published_as_a_live_binding() {
     assert!(!original.valid("lux", 3));
     let mut stale = drafts();
     let area = &mut stale.iter_mut().find(|k| k.key == "gragas").unwrap().spells[1];
-    if let BasicEffect::RampMultiplier { affects, .. } = &mut area
-        .effects
-        .iter_mut()
-        .find(|e| e.key == "ferment")
-        .unwrap()
-        .basic_effects[0]
-    {
-        affects.push("field".into());
-    }
+    area.ramp.as_mut().unwrap().affects.push("field".into());
     assert!(
         crate::reserve::validate(&stale, &v).is_err(),
         "a scaling coefficient cannot affect its own producer"
@@ -324,7 +316,8 @@ fn submitted_branches_keep_units_counters_and_cross_slot_links() {
         |k: &str, i: usize, name: &str| spell(k, i).effects.iter().find(|r| r.key == name).unwrap();
 
     let passive = find("chogath", 0, "kill_sustain");
-    let BasicEffect::RestoreManaByLevel { by_level } = &passive.basic_effects[1] else {
+    let BasicEffect::RestoreMana(policies::Mana::Level { by_level }) = &passive.basic_effects[1]
+    else {
         panic!()
     };
     assert_eq!(
@@ -508,11 +501,15 @@ fn xin_zhao_w_slashes_start_on_cast_and_finish_before_thrust() {
         .find(|e| e.key == "slash_sequence")
         .unwrap();
     assert_eq!(slash.triggers, [Trigger::OnCast]);
-    let BasicEffect::QuerySequence {
-        count,
-        first_pulse_ms,
-        interval_ms,
-        window_ms,
+    let BasicEffect::QueryArea {
+        shape:
+            Shape::ConeUnion {
+                count,
+                first_pulse_ms,
+                interval_ms,
+                window_ms,
+                ..
+            },
         ..
     } = slash.basic_effects[0]
     else {
@@ -520,15 +517,19 @@ fn xin_zhao_w_slashes_start_on_cast_and_finish_before_thrust() {
     };
     assert_eq!(
         (count, first_pulse_ms, interval_ms, window_ms),
-        (4, 0, 50, 150)
+        (4, Some(0), 50, 150)
     );
     let thrust = w.effects.iter().find(|e| e.key == "thrust").unwrap();
     assert_eq!(thrust.triggers, [Trigger::OnRelease]);
     let release = crate::clock::at(w.cast);
     assert_eq!(release, 16);
     for start in [0, 101] {
-        let mut sequence =
-            crate::clock::PulseSchedule::from_ms(start, first_pulse_ms, interval_ms, window_ms);
+        let mut sequence = crate::clock::PulseSchedule::from_ms(
+            start,
+            first_pulse_ms.unwrap_or(interval_ms),
+            interval_ms,
+            window_ms,
+        );
         let mut hits = Vec::new();
         for tick in start..=start + release {
             if let Some(due) = sequence.pop(tick) {
@@ -551,35 +552,35 @@ fn reserve_rejects_bad_counter_names_cross_skill_links_and_timelines() {
             "xinzhao",
             2,
             "slash_sequence",
-            "/basic_effects/0/QuerySequence/interval_ms",
+            "/basic_effects/0/QueryArea/shape/ConeUnion/interval_ms",
             serde_json::json!(0),
         ),
         (
             "xinzhao",
             2,
             "slash_sequence",
-            "/basic_effects/0/QuerySequence/first_pulse_ms",
+            "/basic_effects/0/QueryArea/shape/ConeUnion/first_pulse_ms",
             serde_json::json!(50),
         ),
         (
             "xinzhao",
             2,
             "slash_sequence",
-            "/basic_effects/0/QuerySequence/window_ms",
+            "/basic_effects/0/QueryArea/shape/ConeUnion/window_ms",
             serde_json::json!(149),
         ),
         (
             "xinzhao",
             2,
             "slash_sequence",
-            "/basic_effects/0/QuerySequence/count",
+            "/basic_effects/0/QueryArea/shape/ConeUnion/count",
             serde_json::json!(3),
         ),
         (
             "xinzhao",
             2,
             "slash_sequence",
-            "/basic_effects/0/QuerySequence/interval_ms",
+            "/basic_effects/0/QueryArea/shape/ConeUnion/interval_ms",
             serde_json::json!(u32::MAX),
         ),
         ("chogath", 1, "slow", "/from", serde_json::json!("damage")),
@@ -622,7 +623,7 @@ fn reserve_rejects_bad_counter_names_cross_skill_links_and_timelines() {
             "chogath",
             4,
             "lethal_indicator",
-            "/basic_effects/0/LethalIndicator/damage_ref",
+            "/lethal_indicator/damage_ref",
             serde_json::json!("feast_stats"),
         ),
         (
@@ -636,7 +637,7 @@ fn reserve_rejects_bad_counter_names_cross_skill_links_and_timelines() {
             "xinzhao",
             2,
             "extend_existing_buffs",
-            "/basic_effects/0/ExtendByCastTime/effects/0/slot",
+            "/basic_effects/0/ExtendDuration/by_cast_time/0/slot",
             serde_json::json!("P"),
         ),
         (
@@ -682,12 +683,16 @@ fn reserve_rejects_bad_counter_names_cross_skill_links_and_timelines() {
             .iter_mut()
             .find(|r| r["key"] == k)
             .unwrap();
-        let e = hero["spells"][n]["effects"]
-            .as_array_mut()
-            .unwrap()
-            .iter_mut()
-            .find(|r| r["key"] == key)
-            .unwrap();
+        let e = if key == "lethal_indicator" {
+            &mut hero["spells"][n]
+        } else {
+            hero["spells"][n]["effects"]
+                .as_array_mut()
+                .unwrap()
+                .iter_mut()
+                .find(|r| r["key"] == key)
+                .unwrap()
+        };
         *e.pointer_mut(pointer).unwrap() = value;
         let table: Vec<Kit> = serde_json::from_value(v).unwrap();
         assert!(

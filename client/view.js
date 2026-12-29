@@ -264,18 +264,18 @@ const RiftView=(()=>{
         const attack=this.triggers.get(id);
         if(attack?.anim==='attack')attack.released=true
       }
-      if(e.kind?.Release){
+      if(e.kind?.Release || e.kind?.Channel){
         const actor=f.units.find(u=>key(u.id)===id);
         if(!actor?.champion)continue;
-        const slot=e.kind.Release,def=skill(actor,slot);
+        const slot=e.kind.Release??e.kind.Channel,def=skill(actor,slot);
         // Only a visible, successful release can start the sustained pose.
         if(actor.champion==='Morgana'&&slot==='R'){
           this.wingUntil.set(id,e.tick+ticksFor(def.effects.find(e=>e.triggers.includes('OnRelease')).duration_ms))
         }
         if(def?.cast>0||actor.cast_pose?.slot===slot)continue;
-        // Vi emits Q both on arming (zero) and on the actual dash (positive).
-        if(actor.champion==='Vi'&&slot==='Q'&&!e.value){
-          this.triggers.set(id,{anim:'charge',until:Infinity,end:e.tick+ticksFor(def.effects.find(e=>e.triggers.includes('OnChannel')).duration_ms)});
+        // Charging starts separately from the dash release.
+        if(def?.charge && e.kind.Channel){
+          this.triggers.set(id,{anim:'charge',until:Infinity,end:e.tick+ticksFor(def.charge.max_hold_ms)});
           const model=this.actors.get(id);
           if(model)model.lock=0;
           continue
@@ -286,7 +286,7 @@ const RiftView=(()=>{
           const model=this.actors.get(id);
           if(model)model.lock=0;
         }else if(!(actor.champion==='Garen'&&slot==='W')){
-          this.triggers.set(id,{anim:e.kind.Release,until:now+630,ms:585,target:key(e.target)});
+          this.triggers.set(id,{anim:slot,until:now+630,ms:585,target:key(e.target)});
         }
       }
       if(e.kind==='Hit'&&e.value>=1){

@@ -34,7 +34,7 @@
             "timing": "Duration",
             "duration_ms": 1000,
             "stacking": {"scope":"SourceTarget","max":1,"on_reapply":"Refresh"},
-            "basic_effects": [{"AmplifySlow":{"multiplier":2}}]
+            "basic_effects": [{"ModifyStat":{"stat":"CriticalSlowMultiplier","values":[2]}}]
           }
         ]
       },
@@ -53,7 +53,7 @@
             "timing": "Duration",
             "duration_ms": 4000,
             "stacking": {"scope":"Target","max":4,"on_reapply":"AddStackAndRefresh"},
-            "basic_effects": [{"Counter":{}}]
+            "basic_effects": [{"UpdateCounter":{"name":"stacks","add":1}}]
           },
           {
             "key": "focus",
@@ -171,7 +171,7 @@
             "timing": "Duration",
             "duration_ms": 3500,
             "stacking": {"scope":"Independent","max":1,"on_reapply":"NewInstance"},
-            "basic_effects": [{"DistanceStun":{"min_ms":1000,"ms_per_unit":1.25}}]
+            "basic_effects": [{"Control":{"kind":"Stun","policy":{"distance":{"min_ms":1000,"ms_per_unit":1.25}}}}]
           },
           {
             "key": "sight",
@@ -279,7 +279,13 @@
             "triggers": ["OnKill"],
             "target": "Owner",
             "timing": "Once",
-            "basic_effects": [{"GainResists":{"limit":150,"per_stack":0.2}}]
+            "basic_effects": [
+              {"UpdateCounter":{"name":"courage","permanent":true,"max":150,"add":1}},
+              {"ModifyStat":{"stat":"FlatArmor","values":[0.2],"scaling":{"per_stack":"courage"}}},
+              {
+                "ModifyStat": {"stat":"FlatMagicResistance","values":[0.2],"scaling":{"per_stack":"courage"}}
+              }
+            ]
           },
           {
             "key": "guard",
@@ -409,7 +415,7 @@
             "timing": "Duration",
             "duration_ms": 4000,
             "stacking": {"scope":"Target","max":3,"on_reapply":"AddStackAndRefresh"},
-            "basic_effects": [{"Counter":{}}]
+            "basic_effects": [{"UpdateCounter":{"name":"stacks","add":1}}]
           },
           {
             "key": "second_strike",
@@ -494,7 +500,8 @@
               {"ModifyStat":{"stat":"TurretScale","values":[0.5]}}
             ]
           }
-        ]
+        ],
+        "channel": {"duration_ms":4000,"cancel_on":["Move","Attack","Cast"]}
       },
       {
         "name": "Wuju Style",
@@ -575,13 +582,32 @@
               {
                 "Heal": {
                   "amount": {
-                    "by_level": [35,38.53,42.06,45.59,49.12,52.65,56.18,59.71,63.24,66.76,70.29,73.82,77.35,80.88,84.41,87.94,91.47,95],
+                    "by_level": [
+                      35,
+                      38.53,
+                      42.06,
+                      45.59,
+                      49.12,
+                      52.65,
+                      56.18,
+                      59.71,
+                      63.24,
+                      66.76,
+                      70.29,
+                      73.82,
+                      77.35,
+                      80.88,
+                      84.41,
+                      87.94,
+                      91.47,
+                      95
+                    ],
                     "ap": 0.2
                   }
                 }
-              },
-              {"Threshold":{"hits":9}}
-            ]
+              }
+            ],
+            "threshold": 9
           },
           {
             "key": "champion_essence",
@@ -592,7 +618,26 @@
               {
                 "Heal": {
                   "amount": {
-                    "by_level": [75,80.29,85.59,90.88,96.18,101.47,106.76,112.06,117.35,122.65,127.94,133.24,138.53,143.82,149.12,154.41,159.71,165],
+                    "by_level": [
+                      75,
+                      80.29,
+                      85.59,
+                      90.88,
+                      96.18,
+                      101.47,
+                      106.76,
+                      112.06,
+                      117.35,
+                      122.65,
+                      127.94,
+                      133.24,
+                      138.53,
+                      143.82,
+                      149.12,
+                      154.41,
+                      159.71,
+                      165
+                    ],
                     "ap": 0.3
                   }
                 }
@@ -630,7 +675,7 @@
             "triggers": ["OnReturnHit"],
             "target": "HitTarget",
             "timing": "Once",
-            "basic_effects": [{"ConvertDamage":{"damage_type":"True"}}]
+            "basic_effects": [{"Damage":{"damage_type":"True","amount":{"reference":"damage"}}}]
           },
           {
             "key": "launch",
@@ -933,7 +978,14 @@
         "cast": 0.25,
         "cost": [40,45,50,55,60],
         "cd": [12,10.5,9,7.5,6],
-        "stats": {"range":[900],"radius":[70],"speed":[2000],"offset":[225],"dash_estimate":[2000],"follow_limit":[3000]},
+        "stats": {
+          "range": [900],
+          "radius": [70],
+          "speed": [2000],
+          "offset": [225],
+          "dash_estimate": [2000],
+          "follow_limit": [3000]
+        },
         "effects": [
           {
             "key": "damage",
@@ -958,7 +1010,7 @@
             "triggers": ["OnRelease"],
             "target": "Owner",
             "timing": "Once",
-            "basic_effects": [{"SendProjectile":{"trajectory":"Linear"}}]
+            "basic_effects": [{"SendProjectile":{"trajectory":"Linear","owner_lockout":{"actions":["Move","Attack"]}}}]
           },
           {
             "key": "follow",
@@ -1120,7 +1172,7 @@
             "triggers": ["OnSpellDetonate"],
             "target": "Owner",
             "timing": "Once",
-            "basic_effects": [{"RestoreMana":{"amount":60,"refund_cost":true}}]
+            "basic_effects": [{"RestoreMana":{"Flat":{"amount":60,"refund_cost":true}}}]
           },
           {
             "key": "launch",
@@ -1289,9 +1341,9 @@
                   "stat": "AttackDamageBonus",
                   "values": [30,35,40,45,50,55,60,65,70,75,85,95,105,130,155,180,205,230]
                 }
-              },
-              {"ApplyMaxStacks":{"effect_ref":"bleed"}}
-            ]
+              }
+            ],
+            "apply_max_to": "bleed"
           }
         ]
       },
@@ -1325,7 +1377,8 @@
             "triggers": ["OnOuterHit"],
             "target": "Owner",
             "timing": "Once",
-            "basic_effects": [{"Heal":{"amount":{"missing_hp_by_rank":[0.17]}}},{"TargetCap":{"max":3}}]
+            "basic_effects": [{"Heal":{"amount":{"missing_hp_by_rank":[0.17]}}}],
+            "target_cap": 3
           },
           {
             "key": "ghost",
@@ -1377,7 +1430,10 @@
             "triggers": ["OnKill"],
             "target": "Owner",
             "timing": "Once",
-            "basic_effects": [{"CooldownRefund":{"fraction":0.5}},{"RestoreMana":{"amount":0,"refund_cost":true}}]
+            "basic_effects": [
+              {"CooldownRefund":{"fraction":0.5}},
+              {"RestoreMana":{"Flat":{"amount":0,"refund_cost":true}}}
+            ]
           },
           {
             "key": "arm",
@@ -1518,7 +1574,6 @@
           "radius": [55],
           "speed": [1450],
           "speed_up": [90],
-          "charge": [1.25],
           "interrupt": [3],
           "mult": [1.5],
           "offset_estimate": [200]
@@ -1531,9 +1586,7 @@
             "target": "HitTarget",
             "timing": "Once",
             "basic_effects": [
-              {
-                "Damage": {"damage_type":"Physical","amount":{"by_rank":[40,60,80,100,120],"bonus_ad":0.6}}
-              }
+              {"Damage":{"damage_type":"Physical","amount":{"by_rank":[40,60,80,100,120],"bonus_ad":0.6}}}
             ]
           },
           {
@@ -1560,7 +1613,7 @@
             "triggers": ["OnInterrupted"],
             "target": "Owner",
             "timing": "Once",
-            "basic_effects": [{"RefundManaFraction":{"fraction":0.5}}]
+            "basic_effects": [{"RestoreMana":{"PaidFraction":{"fraction":0.5}}}]
           },
           {
             "key": "native",
@@ -1569,7 +1622,8 @@
             "timing": "Once",
             "basic_effects": [{"NativeAction":{"handler":"ChargedDash"}}]
           }
-        ]
+        ],
+        "charge": {"full_ms":1250,"max_hold_ms":4000,"lockout":{"actions":["Attack"]}}
       },
       {
         "name": "Denting Blows",
@@ -1586,7 +1640,7 @@
             "timing": "Duration",
             "duration_ms": 4000,
             "stacking": {"scope":"SourceTarget","max":3,"on_reapply":"AddStackAndRefresh"},
-            "basic_effects": [{"Counter":{}}]
+            "basic_effects": [{"UpdateCounter":{"name":"dent","add":1}}]
           },
           {
             "key": "damage",
@@ -1597,11 +1651,7 @@
               {
                 "Damage": {
                   "damage_type": "Physical",
-                  "amount": {
-                    "max_hp_by_rank": [0.04,0.05,0.06,0.07,0.08],
-                    "hp_per_bonus_ad": 0.00035,
-                    "non_hero_cap": 300
-                  }
+                  "amount": {"max_hp_by_rank":[0.04,0.05,0.06,0.07,0.08],"hp_per_bonus_ad":0.00035,"non_hero_cap":300}
                 }
               }
             ]
@@ -1749,10 +1799,7 @@
               {
                 "Damage": {
                   "damage_type": "Magic",
-                  "amount": {
-                    "ap": 0.35,
-                    "by_level": [30,40,50,60,70,80,90,100,110,120,130,140,150,160,170,180,190,200]
-                  }
+                  "amount": {"ap":0.35,"by_level":[30,40,50,60,70,80,90,100,110,120,130,140,150,160,170,180,190,200]}
                 }
               }
             ]
@@ -1764,7 +1811,7 @@
             "timing": "Duration",
             "duration_ms": 1250,
             "stacking": {"scope":"SourceTarget","max":1,"on_reapply":"Refresh"},
-            "basic_effects": [{"RefreshMark":{"radius":5000}}]
+            "basic_effects": [{"Mark":{"name":"mark","mode":"Preserve","radius":5000}}]
           }
         ]
       },
@@ -1926,7 +1973,7 @@
             "triggers": ["OnRelease"],
             "target": "Owner",
             "timing": "Once",
-            "basic_effects": [{"Ray":{}}]
+            "basic_effects": [{"QueryArea":{"shape":"Line"}}]
           }
         ]
       }
@@ -2043,7 +2090,8 @@
                   "duration_ms": 5000,
                   "overlap": "OldestPerCaster",
                   "interval_ms": 500,
-                  "first_pulse_ms": 0
+                  "first_pulse_ms": 0,
+                  "max_pulses": 10
                 }
               }
             ]

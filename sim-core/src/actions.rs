@@ -17,14 +17,8 @@ impl BasicEffect {
                 | EndArea { .. }
                 | EndEffect { .. }
                 | Dodge { .. }
-                | QuerySequence { .. }
                 | NativeAction { .. }
-                | Aura { .. }
-                | Channel {}
-                | Toggle { .. }
-                | ReturnEffect { .. }
                 | QueryArea { .. }
-                | Ray {}
                 | Dash { .. }
                 | Blink {}
                 | EmpowerAttack { .. }
@@ -232,12 +226,9 @@ impl Ability {
         matches!(self.action(Trigger::OnRelease),Some(BasicEffect::SendProjectile(p)) if p.acquire.is_some())
     }
     pub(crate) fn collects_fragments(&self) -> bool {
-        self.effects.iter().any(|e| {
-            e.listens(Trigger::OnMinionOrMonsterKill)
-                && e.basic_effects
-                    .iter()
-                    .any(|op| matches!(op, BasicEffect::Threshold { .. }))
-        })
+        self.effects
+            .iter()
+            .any(|e| e.listens(Trigger::OnMinionOrMonsterKill) && e.threshold.is_some())
     }
     pub(crate) fn recastable(&self) -> bool {
         matches!(
@@ -322,8 +313,11 @@ impl Ability {
         }
     }
 
-    pub(crate) fn valid_plan(&self) -> bool {
+    pub(crate) fn validate_plan(&self) -> Result<(), String> {
         let positive = |n: f64| n.is_finite() && n > 0.;
+        if self.effects.iter().any(|d| d.inherit_duration) && self.duration_ms == 0 {
+            return Err("missing duration".into());
+        }
         if let Some(r) = self.recast
             && (r.initial_recasts == 0
                 || r.max_recasts < r.initial_recasts
@@ -331,19 +325,23 @@ impl Ability {
                 || r.window_ms > MAX_MS
                 || r.period_ms >= r.window_ms)
         {
-            return false;
+            return Err("recast: invalid limits or schedule".into());
         }
         let mut grant = false;
-        let mut counted = false;
-        for e in &self.effects {
-            for op in &e.basic_effects {
+        let mut counted =
+            self.channel.is_some() && self.recast.is_some() && self.validate_phases().is_ok();
+        for (i, e) in self.effects.iter().enumerate() {
+            for (j, op) in e.basic_effects.iter().enumerate() {
+                let error = |msg: &str| format!("effects[{i}] {}: basic_effects[{j}].{msg}", e.key);
                 match op {
                     BasicEffect::GrantRecast { amount } => {
                         if !e.listens(Trigger::OnTakedown)
                             || e.conditions.len() != 3
                             || *amount == 0
                         {
-                            return false;
+                            return Err(error(
+                                "GrantRecast: requires a positive amount and takedown conditions",
+                            ));
                         }
                         grant = true;
                     }
@@ -358,67 +356,99 @@ impl Ability {
                             || !e.listens(Trigger::OnRecast)
                             || !e.listens(Trigger::OnRelease)
                         {
-                            return false;
+                            return Err(error(
+                                "Dash: expected range, speed, OnRelease and OnRecast",
+                            ));
                         }
                         counted = true;
                     }
                     BasicEffect::Dash { range, speed, .. }
                         if range.is_some() || speed.is_some() =>
                     {
-                        return false;
+                        return Err(error(
+                            "Dash: unsupported range or speed for this destination",
+                        ));
                     }
                     BasicEffect::Dash {
-                        permissions: Some(perms),
-                        destination,
+                        destination: Destination::HitTarget,
+                        permissions: Some(p),
                         ..
-                    } if *destination != Destination::HitTarget
-                        || perms.range_override.is_some()
-                        || perms.allowed_spells.is_empty()
-                        || perms.allowed_spells.iter().any(|s| s.trim().is_empty())
-                        || perms.allow_spell_casts
-                        || perms.displacement_immune
-                        || perms.stop_on_enemy_collision
-                        || perms.distance_dependent =>
-                    {
-                        return false;
+                    } if e.triggers == [Trigger::OnProjectileHit]
+                        && !p.allowed_spells.is_empty()
+                        && p.allowed_spells
+                            .iter()
+                            .enumerate()
+                            .all(|(n, s)| !s.is_empty() && !p.allowed_spells[..n].contains(s))
+                        && !p.allow_spell_casts
+                        && !p.distance_dependent
+                        && !p.displacement_immune
+                        && !p.stop_on_enemy_collision
+                        && p.range_override.is_none() => {}
+                    BasicEffect::Dash {
+                        permissions: Some(_),
+                        ..
+                    } => {
+                        return Err(error(
+                            "Dash.permissions: unsupported allowed_spells combination or dash policy",
+                        ));
                     }
                     BasicEffect::QueryArea {
                         travel: Some(_), ..
-                    }
-                    | BasicEffect::EmpowerAttack {
+                    } => return Err(error("QueryArea.travel: unsupported travel policy")),
+                    BasicEffect::EmpowerAttack {
                         permissions: Some(_),
                         ..
+                    } => {
+                        return Err(error(
+                            "EmpowerAttack.permissions: unsupported attack policy",
+                        ));
                     }
-                    | BasicEffect::CreateArea(AreaDefinition { delay_ms: 1.., .. }) => {
-                        return false;
+                    BasicEffect::CreateArea(AreaDefinition { delay_ms: 1.., .. }) => {
+                        return Err(error("CreateArea.delay_ms: delayed creation unsupported"));
                     }
                     BasicEffect::SendProjectile(p) => {
                         if matches!(p.mode, FlightMode::Piercing(_)) {
-                            return false;
+                            return Err(error("SendProjectile.mode: unsupported Piercing plan"));
                         }
                         if let Selection::Priority(plan) = &p.selection {
                             if !p.valid_priority(plan) {
-                                return false;
+                                return Err(error(
+                                    "SendProjectile.selection: invalid priority plan",
+                                ));
                             }
                         } else {
-                            if p.origin.is_some()
-                                || p.acquire.is_some()
-                                || p.count.is_some()
-                                || p.max_per_target.is_some()
-                                || p.repeat_multiplier.is_some()
-                                || p.minion_below_hp.is_some()
-                            {
-                                return false;
+                            for (name, present) in [
+                                ("origin", p.origin.is_some()),
+                                ("acquire", p.acquire.is_some()),
+                                ("count", p.count.is_some()),
+                                ("max_per_target", p.max_per_target.is_some()),
+                                ("repeat_multiplier", p.repeat_multiplier.is_some()),
+                                ("minion_below_hp", p.minion_below_hp.is_some()),
+                            ] {
+                                if present {
+                                    return Err(error(&format!(
+                                        "SendProjectile.{name}: requires priority selection"
+                                    )));
+                                }
+                            }
+                            if p.return_path.is_some() {
+                                return Err(error(
+                                    "SendProjectile.return_path: requires a verified speed",
+                                ));
                             }
                             if p.mode == FlightMode::Ground {
                                 if !p.range.is_some_and(positive)
                                     || p.speed.is_some() == p.travel_ms.is_some()
                                     || p.speed.is_some_and(|n| !positive(n))
                                 {
-                                    return false;
+                                    return Err(error(
+                                        "SendProjectile: ground shot requires range and exactly one of speed or travel_ms",
+                                    ));
                                 }
                             } else if p.speed.is_some() || p.range.is_some() {
-                                return false;
+                                return Err(error(
+                                    "SendProjectile: unsupported inline speed or range",
+                                ));
                             }
                         }
                     }
@@ -426,7 +456,10 @@ impl Ability {
                 }
             }
         }
-        counted == self.recast.is_some() && (!grant || counted)
+        if counted != self.recast.is_some() || (grant && !counted) {
+            return Err("recast: missing window or repeatable action".into());
+        }
+        Ok(())
     }
     pub(crate) fn mode(&self, mode: FlightMode) -> bool {
         self.projectile().is_some_and(|p| p.mode == mode)
@@ -458,7 +491,10 @@ impl Ability {
     pub(crate) fn cast_query(&self) -> bool {
         matches!(
             self.action(Trigger::OnCast),
-            Some(BasicEffect::QueryArea { .. })
+            Some(BasicEffect::QueryArea {
+                shape: Shape::Circle,
+                ..
+            })
         )
     }
     // Classify the validated action set only for the data compiler. Worlds dispatch by event.
@@ -474,7 +510,9 @@ impl Ability {
                 _ => Route::Projectile,
             },
             Some(BasicEffect::Blink {}) => Route::Blink,
-            Some(BasicEffect::Ray {}) => Route::Ray,
+            Some(BasicEffect::QueryArea {
+                shape: Shape::Line, ..
+            }) => Route::Ray,
             Some(BasicEffect::CreateArea(_)) => Route::Instant,
             Some(BasicEffect::QueryArea { .. }) => Route::Circle,
             Some(BasicEffect::EmpowerAttack { .. }) => Route::Empower,

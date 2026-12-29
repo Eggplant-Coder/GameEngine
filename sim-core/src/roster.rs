@@ -26,6 +26,9 @@ macro_rules! champions {
             #[cfg(test)] Blitzcrank,
             #[cfg(test)] Gragas,
             #[cfg(test)] Tristana,
+            #[cfg(test)] XinZhao,
+            #[cfg(test)] Jax,
+            #[cfg(test)] ChoGath,
         }
 
         impl Champion {
@@ -41,6 +44,9 @@ macro_rules! champions {
                     #[cfg(test)] Self::Blitzcrank=>"blitzcrank",
                     #[cfg(test)] Self::Gragas=>"gragas",
                     #[cfg(test)] Self::Tristana=>"tristana",
+                    #[cfg(test)] Self::XinZhao=>"xinzhao",
+                    #[cfg(test)] Self::Jax=>"jax",
+                    #[cfg(test)] Self::ChoGath=>"chogath",
                 }
             }
 

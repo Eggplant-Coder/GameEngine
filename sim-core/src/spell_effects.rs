@@ -8,12 +8,18 @@ use crate::{
 use serde::{Deserialize, Serialize};
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub(crate) struct Runtime {
+    // Changes only for accepted orders, never for queued or rejected input.
+    pub order_revision: u64,
     /// Last completed basic attack, bound to the original target's life.
     pub recent_basic: Option<(EntityId, u32, u32)>,
     pub puddle_cooldown: u32,
     pub empowered: Option<(Invocation, u32)>,
+    pub empowered_used: u8,
+    pub delayed_cooldown: Option<(Slot, u32)>,
+    pub attack_speed_source: Option<(Slot, u8, u32)>,
+    pub challenge: Option<crate::reactions::Challenge>,
     pub lock: u32,
-    pub lock_cast: Option<u64>,
+    pub locks: Vec<crate::phase_runtime::ActionLease>,
     pub stacks: u8,
     pub dash: Option<crate::mobility::Dash>,
     pub recasts: u8,
@@ -22,14 +28,21 @@ pub(crate) struct Runtime {
     pub pending: Option<(Invocation, u32)>,
     pub guard: u32,
     pub expires: u32,
-    pub charge: Option<(Invocation, u32)>,
+    pub phase: Option<crate::phase_runtime::ActivePhase>,
+    pub rejuvenation: Option<crate::fields::Rejuvenation>,
+    pub defense: Option<crate::reactions::Defense>,
+    pub returning: Option<Invocation>,
+    pub return_until: u32,
+    pub toggle: Option<Invocation>,
+    pub toggle_paid_at: Option<u32>,
+    pub last_toggle_end: Option<(u64, crate::fields::ToggleEnd)>,
+    pub form: Option<crate::fields::Form>,
     pub grab: Option<(Invocation, EntityId, u32, u32)>,
     pub execution: Option<(EntityId, u32)>,
     pub alpha: Option<crate::yi::Alpha>,
     pub echo: Option<(EntityId, u32, u32)>,
     pub wuju: u32,
     pub ultimate: u32,
-    pub meditation: Option<(Invocation, u32)>,
 }
 impl World {
     pub(crate) fn custom_spell(
@@ -147,7 +160,38 @@ impl World {
             });
         }
         if let Some(seat) = self.s.units[inv.owner].seat {
+            let mut dirty = false;
             for rule in def.listeners(inv.producer, &[Trigger::OnArrival]) {
+                if let Some(BasicEffect::ModifyStat {
+                    stat: StatChange::AttackSpeed,
+                    scaling,
+                    ..
+                }) = rule.basic_effects.first()
+                    && rule.target == definitions::Recipient::Owner
+                    && rule.conditions.is_empty()
+                {
+                    let h = &mut self.s.heroes[seat as usize];
+                    let t = self.s.tick;
+                    let until = t + rule.duration_at(inv.key.rank);
+                    let base = &self.rules.champions[h.champion as usize];
+                    let bonus = base.as_up * self.rules.general.growth(h.level) + h.item_as;
+                    let amount = rule.stat(inv.key.rank)
+                        + scaling.as_ref().map_or(0., |s| {
+                            inv.ap * s.ap_ratio.unwrap_or(0.)
+                                + bonus * s.non_buff_bonus_attack_speed_ratio.unwrap_or(0.)
+                        });
+                    self.s.effects.apply(
+                        inv.owner,
+                        &mut self.s.units[inv.owner],
+                        inv.owner,
+                        t,
+                        Status::AttackSpeed,
+                        until,
+                        amount,
+                    );
+                    h.runtime.attack_speed_source = Some((inv.key.slot, def.rule_id(rule), until));
+                    dirty = true;
+                }
                 if let Some(BasicEffect::UpdateCounter(counter)) = rule.basic_effects.first()
                     && let Some(amount) = counter.add
                     && let Some(stacking) = rule.stacking
@@ -159,6 +203,9 @@ impl World {
                         .min(stacking.max);
                     r.expires = self.s.tick + rule.duration_at(inv.key.rank);
                 }
+            }
+            if dirty {
+                self.refresh_stats(seat as usize);
             }
         }
     }
@@ -300,13 +347,13 @@ impl World {
         };
         let mut bonus = 0;
         for e in def.matching(&[event]) {
-            if let BasicEffect::GainStacks {
-                amount,
-                large_amount,
-            } = e.basic_effects[0]
+            if let BasicEffect::UpdateCounter(c) = &e.basic_effects[0]
+                && c.permanent == Some(true)
+                && c.max.is_none()
+                && let Some(amount) = c.add
             {
                 bonus += u32::from(if large {
-                    large_amount.unwrap_or(amount)
+                    c.hero_large_minion_or_large_monster_add.unwrap_or(amount)
                 } else {
                     amount
                 });
@@ -351,7 +398,7 @@ impl World {
             else {
                 continue;
             };
-            let Some(BasicEffect::Mark { name }) = passive
+            let Some(BasicEffect::Mark { name, .. }) = passive
                 .effects
                 .get(key as usize)
                 .and_then(|d| d.basic_effects.first())
@@ -395,19 +442,18 @@ impl World {
         else {
             return;
         };
-        let BasicEffect::Mark { name } = &def.basic_effects[0] else {
+        let BasicEffect::Mark { name, .. } = &def.basic_effects[0] else {
             return;
         };
         let kind = MarkKind::Passive(passive.rule_id(def));
         let apply = passive.listeners(None, &[event]).any(|rule| {
             let supported = match &rule.basic_effects[0] {
-                BasicEffect::Mark { name: key } => key == name,
-                BasicEffect::MaintainMark {
-                    name: key,
-                    apply_if_missing,
+                BasicEffect::Mark {
+                    name: key, mode, ..
                 } => {
                     key == name
-                        && (*apply_if_missing || self.mark_index(h.owner, h.target, kind).is_some())
+                        && (*mode != policies::MarkMode::Refresh
+                            || self.mark_index(h.owner, h.target, kind).is_some())
                 }
                 _ => false,
             };
@@ -442,6 +488,11 @@ impl World {
         };
         let t = self.s.tick;
         let team = Team::of(i as u8);
+        // Keep damage and target control from an already launched spell. Its
+        // owner-side refunds must not modify a later life in the same slot.
+        let same_life = h
+            .cast_life
+            .is_none_or(|life| life == self.s.units[h.owner].life);
         let target = h.target;
         let v = &self.s.units[target];
         if v.kind == Kind::Ward || v.team == team {
@@ -487,6 +538,9 @@ impl World {
             }
         }
         self.refresh_passive_marks(self.s.heroes[i].champion, h);
+        if same_life && h.tag == AttackTag::Basic && self.s.units[target].kind == Kind::Hero {
+            self.contact_mark(i, target, None);
+        }
         let v = &self.s.units[target];
         let hero = &self.s.heroes[i];
         let champ = hero.champion;
@@ -526,6 +580,7 @@ impl World {
             for rule in d.listeners(producer, events) {
                 if !rule.conditions.iter().all(|c| match c {
                     Condition::HealthLost => e.loss > 0.,
+                    Condition::AttackNumber(n) => h.attack_number == *n,
                     Condition::Exclude(exclude) => exclude.iter().all(|v| match v {
                         parameters::Exclusion::Structure => !vkind.structure(),
                         parameters::Exclusion::Ward => vkind != Kind::Ward,
@@ -540,10 +595,10 @@ impl World {
                     continue;
                 }
                 if rule.target == definitions::Recipient::Owner
-                    && let BasicEffect::RestoreMissingMana {
+                    && let BasicEffect::RestoreMana(policies::Mana::Missing {
                         missing_mana_by_rank,
                         vs_champion_multiplier,
-                    } = &rule.basic_effects[0]
+                    }) = &rule.basic_effects[0]
                 {
                     let hero = &mut self.s.heroes[i];
                     let fraction = missing_mana_by_rank[key.rank as usize - 1]
@@ -560,8 +615,10 @@ impl World {
                     && rule.listens(Trigger::OnSpellHit)
                     && let BasicEffect::CooldownRefund { flat_ms, .. } = rule.basic_effects[0]
                 {
-                    for ready in &mut self.s.heroes[i].ready {
-                        *ready = ready.saturating_sub(ms(flat_ms)).max(t)
+                    if same_life {
+                        for slot in Slot::ALL {
+                            self.s.heroes[i].refund_spell(slot, ms(flat_ms), t);
+                        }
                     }
                     continue;
                 }
@@ -610,6 +667,7 @@ impl World {
                                     .is_some_and(|(inv, _)| Some(inv.cast) == h.cast)
                             {
                                 self.s.heroes[i].runtime.empowered = None;
+                                self.s.heroes[i].finish_empower_cooldown(t);
                             }
                             if matches!(status, Status::Stun | Status::Charm) {
                                 u.interrupt_basic();
@@ -636,8 +694,16 @@ impl World {
                         }
                         BasicEffect::ModifyStat {
                             stat: StatChange::Slow,
+                            ref scaling,
                             ..
                         } if can_control && h.contact_event.is_none() => {
+                            let duration = duration
+                                + ms((ap
+                                    * scaling
+                                        .as_ref()
+                                        .and_then(|s| s.duration_ms_per_ap)
+                                        .unwrap_or(0.))
+                                .ceil() as u32);
                             self.s.effects.slow(
                                 target,
                                 u,
@@ -658,11 +724,13 @@ impl World {
                 let mut pull = None;
                 for rule in d.listeners(producer, &[Trigger::OnProjectileHit]) {
                     match &rule.basic_effects[0] {
-                        BasicEffect::StealMovementSpeed {
-                            snapshot_on_hit: true,
-                            use_raw_speed_lost: true,
-                            ..
-                        } if lost > 0. => {
+                        BasicEffect::ModifyStat {
+                            scaling: Some(s), ..
+                        } if lost > 0.
+                            && s.transfer
+                                .as_ref()
+                                .is_some_and(|v| v.use_raw_speed_lost && v.snapshot_on_hit) =>
+                        {
                             self.s.effects.apply(
                                 h.owner,
                                 &mut self.s.units[h.owner],
@@ -850,11 +918,14 @@ impl World {
                     .min(u.max_hp)
                 }
                 let a = &mut self.s.heroes[i];
-                if a.ready[1] > t && a.rank[1] > 0 {
+                if same_life && a.ready[1] > t && a.rank[1] > 0 {
                     let w = self.rules.spell(champ, Slot::W).unwrap();
-                    let refund = a.runtime.puddle_cooldown as f64
-                        * w.effect(Trigger::OnSiphon).refund_fraction();
-                    a.ready[1] = a.ready[1].saturating_sub(refund.round() as u32).max(t);
+                    let refund = cooldown::fraction(
+                        a.runtime.puddle_cooldown,
+                        w.effect(Trigger::OnSiphon).refund_fraction(),
+                        cooldown::Rounding::Nearest,
+                    );
+                    a.refund_spell(Slot::W, refund, t);
                 }
             }
             _ => {}

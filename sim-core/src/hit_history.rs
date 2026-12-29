@@ -47,6 +47,10 @@ pub(crate) enum Window {
         id: u64,
         due: u32,
     },
+    AreaPulse {
+        cast: u64,
+        due: u32,
+    },
 }
 impl Window {
     pub fn cast(id: u64) -> Self {

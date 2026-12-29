@@ -189,10 +189,11 @@ fn support_inventory() {
             assert_eq!(registered, domain == "live");
             for (i, s) in kit.spells.iter().enumerate() {
                 let name = format!("{}.{}", kit.key, ["P", "Q", "W", "E", "R"][i]);
-                let ir = EventIndex::compile(&s.effects).expect("invalid spell graph");
+                let ir = EventIndex::compile_spell(s).expect("invalid spell graph");
                 // Check the *original* slot, even for candidates. This does
                 // not register it or bypass any kit-level or roster checks.
-                let contract = s.valid(&kit.key, i);
+                let binding_error = s.validate(&kit.key, i).err();
+                let contract = binding_error.is_none();
                 if registered {
                     assert!(contract && !ir.incomplete, "{name}");
                 }
@@ -213,7 +214,8 @@ fn support_inventory() {
                 }
                 let info = json!({
                     "domain": domain, "contract": contract, "incomplete": ir.incomplete,
-                    "route": s.route(), "plan": s.valid_plan(), "blockers": blockers,
+                    "route": s.route(), "plan": s.validate_plan().is_ok(), "blockers": blockers,
+                    "binding_error": binding_error,
                     "registered": registered, "rules": bindings(&s.effects, Some(&ir)),
                 });
                 assert!(entries.insert(name, info).is_none());

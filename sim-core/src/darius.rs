@@ -175,10 +175,12 @@ impl World {
             let actor = &mut self.s.heroes[i];
             let d = self.rules.spell(actor.champion, Slot::W).unwrap();
             actor.mana = (actor.mana + d.mana_refund(d.mana(actor.rank[1]))).min(actor.max_mana);
-            actor.ready[1] = actor.ready[1].saturating_sub(
-                (d.cooldown(actor.rank[1]) as f64 * d.effect(Trigger::OnKill).refund_fraction())
-                    .round() as u32,
+            let refund = cooldown::fraction(
+                d.cooldown(actor.rank[1]),
+                d.effect(Trigger::OnKill).refund_fraction(),
+                cooldown::Rounding::Nearest,
             );
+            actor.refund_spell(Slot::W, refund, 0);
         }
         if !self.s.units[target].alive()
             || h.tag == AttackTag::Handle
@@ -231,7 +233,7 @@ impl World {
         let mut pulses = idx
             .and_then(|j| self.s.effects.marks_on(target)[j].pulses)
             .unwrap_or_else(|| {
-                PulseSchedule::from_ms(t, def.first_pulse_ms, def.interval_ms, def.duration_ms)
+                PulseSchedule::from_ms(t, def.first_pulse_ms(), def.interval_ms, def.duration_ms)
             });
         pulses.refresh_ms(t, def.duration_ms);
         let mark = Mark {
@@ -292,11 +294,9 @@ impl World {
                 let r = self.rules.spell(a.champion, Slot::R).unwrap();
                 let rank = a.rank[3];
                 if rank == 3 {
-                    a.ready[3] = t
+                    a.reset_spell(Slot::R, t)
                 } else {
-                    a.runtime.recast_ready = t;
-                    a.runtime.recasts = 1;
-                    a.runtime.recast_until = t + at(r.stat("window", rank))
+                    a.runtime.open_recast(t, at(r.stat("window", rank)), 1)
                 }
                 let center = self.s.units[victim].pos;
                 let team = Team::of(i as u8);

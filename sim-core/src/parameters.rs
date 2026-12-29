@@ -23,6 +23,7 @@ pub enum Center {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Action {
     Move,
+    Cast,
     Attack,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -194,18 +195,22 @@ pub struct HealPolicy {
     pub global: Option<bool>,
     pub includes_untargetable: Option<bool>,
 }
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ControlPolicy {
+    pub distance: Option<crate::policies::Distance>,
     pub requires_displacement: Option<bool>,
     pub dispellable: Option<bool>,
     pub spell_shield_blocks: Option<bool>,
     pub ends_when_forced_movement_stops: Option<bool>,
     pub until: Option<End>,
 }
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Scaling {
+    pub interval_ms: Option<u32>,
+    pub stack_limit: Option<u8>,
+    pub transfer: Option<crate::policies::SpeedTransfer>,
     pub spell_shield_blocks: Option<bool>,
     pub spell: Option<String>,
     pub per_stack: Option<String>,
@@ -257,9 +262,11 @@ pub struct Displacement {
     pub caster_position_at: Option<Anchor>,
     pub max_airborne_ms: Option<u32>,
 }
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CounterChange {
+    pub contact: Option<crate::policies::ContactCharge>,
+    pub pulse: Option<crate::policies::CounterPulse>,
     pub max: Option<u16>,
     pub limited_source_cap: Option<u16>,
     #[serde(default)]

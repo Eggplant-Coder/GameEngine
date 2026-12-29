@@ -158,9 +158,9 @@ fn groups_expand_to_exact_kinds_and_keep_the_ldb4_layout() {
 #[test]
 fn lane_catalog_rejects_legacy_or_invalid_curve_parameters() {
     assert_eq!(&PACK[..4], b"LDB\0");
-    assert_eq!(PACK[4..8], 13u32.to_le_bytes());
+    assert_eq!(PACK[4..8], 15u32.to_le_bytes());
     let mut previous = PACK.to_vec();
-    previous[4..8].copy_from_slice(&12_u32.to_le_bytes());
+    previous[4..8].copy_from_slice(&14_u32.to_le_bytes());
     assert!(matches!(read_catalog(&previous), Err(Reject::WrongVersion)));
     let mut old = PACK.to_vec();
     old[0..4].copy_from_slice(b"LDB3");

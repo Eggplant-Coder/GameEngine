@@ -123,6 +123,8 @@ fn restricted_hit_policy_does_not_silently_clamp_other_skill_types() {
             rule.target = definitions::Recipient::Owner;
             rule.timing = Timing::Once;
             rule.basic_effects = vec![BasicEffect::SendProjectile(ProjectileSpec {
+                owner_lockout: None,
+                return_path: None,
                 once_per_cast: true,
                 ..Default::default()
             })];
@@ -926,7 +928,10 @@ fn every_rank_checks_input_resource_release_and_replay() {
                 let events = w.observe(seat).unwrap().events;
                 let launches = events
                     .iter()
-                    .filter(|e| e.kind == EventKind::Release(slot) && e.source == Some(caster))
+                    .filter(|e| {
+                        matches!(e.kind,EventKind::Release(s)|EventKind::Channel(s) if s==slot)
+                            && e.source == Some(caster)
+                    })
                     .collect::<Vec<_>>();
                 assert_eq!(launches.len(), 1, "{key} {events:?}");
                 assert_eq!(launches[0].tick, 1 + delay, "{key}");
@@ -1015,6 +1020,12 @@ fn a_composed_projectile_uses_the_existing_command_and_event_schema() {
 mod cadence;
 mod flat;
 mod interaction_audit;
+mod p1_area;
+mod p1_bindings;
+mod p1_composition;
+mod p1_cooldowns;
+mod p1_phases;
+mod p1_reactions;
 mod shared_stacks;
 mod single_match;
 mod skill_review;

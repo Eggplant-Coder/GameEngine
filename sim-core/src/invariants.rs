@@ -118,6 +118,13 @@ impl State {
                 return false;
             }
         }
+        if self.magic.immediate.iter().any(|hit| {
+            hit.cast_life.is_some_and(|life| {
+                life == 0 || self.units.get(hit.owner).is_none_or(|u| life > u.life)
+            })
+        }) {
+            return false;
+        }
         if self.events.iter().any(|e| {
             e.log.len() > 1024
                 || e.next == 0
@@ -210,19 +217,124 @@ impl State {
         if live_flights.len() != self.magic.flights.len() {
             return false;
         }
-        if self.magic.areas.iter().any(|area| {
-            !context_ok(&area.spell)
+        let mut fields = std::collections::BTreeSet::new();
+        for area in &self.magic.areas {
+            let inv = &area.spell;
+            if !context_ok(inv)
                 || !matches!(
-                    producer(&area.spell),
+                    producer(inv),
                     Some(BasicEffect::CreateArea(_) | BasicEffect::QueryArea { .. })
                 )
-                || (area.manual && !area.spell.read(r).recastable())
+                || (area.manual && !inv.read(r).recastable())
                 || !area.point.valid()
                 || area.start > area.until
                 || area.pulses.is_some_and(|clock| !clock.valid())
-        }) || self.heroes.iter().any(|h| {
+            {
+                return false;
+            }
+            let Some(zone) = inv.read(r).area().filter(|a| a.follows()) else {
+                continue;
+            };
+            let u = &self.units[inv.owner];
+            let Some(seat) = u.seat else { return false };
+            let rt = &self.heroes[seat as usize].runtime;
+            let source_ok = match zone.lifetime {
+                definitions::AreaLifetime::WhileSourceActive => rt.toggle.is_some_and(|b| {
+                    b.cast == inv.cast && b.key == inv.key && b.producer == inv.producer
+                }),
+                _ => rt
+                    .form
+                    .is_some_and(|b| b.cast == inv.cast && b.until == area.until),
+            };
+            if inv.owner_life != u.life
+                || !u.alive()
+                || !fields.insert((inv.owner, inv.cast))
+                || area.start.checked_add(ms(zone.life_ms(inv.read(r)))) != Some(area.until)
+                || area.pulses.is_none()
+                || !source_ok
+            {
+                return false;
+            }
+        }
+        for h in &self.heroes {
+            let rt = &h.runtime;
+            let life = self.units[h.id].life;
             let owned = |inv: &crate::spellbook::Invocation| inv.owner == h.id && context_ok(inv);
-            h.runtime.pending.is_some_and(|(inv, _)| {
+            let active = |inv: &crate::spellbook::Invocation| {
+                owned(inv) && inv.owner_life == life && (1..=self.cast_id).contains(&inv.cast)
+            };
+            let return_ok = |inv: &crate::spellbook::Invocation| {
+                context_ok(inv)
+                    && matches!(producer(inv),Some(BasicEffect::SendProjectile(p)) if p.return_path.is_some())
+            };
+            if rt
+                .toggle_paid_at
+                .is_some_and(|t| t > self.tick || rt.toggle.is_none())
+                || rt.last_toggle_end.is_some_and(|(cast, _)| {
+                    cast > self.cast_id || cast == 0 || rt.toggle.is_some()
+                })
+                || rt.toggle.is_some_and(|x| {
+                    !active(&x) || !x.read(r).toggle || !fields.contains(&(h.id, x.cast))
+                })
+                || rt.form.is_some_and(|b| {
+                    b.life != life
+                        || b.until < self.tick
+                        || !fields.contains(&(h.id, b.cast))
+                        || [b.size, b.range, b.armor, b.mr, b.hp, b.factor]
+                            .iter()
+                            .any(|v| !v.is_finite() || *v < 0.)
+                })
+            {
+                return false;
+            }
+            if let Some(d) = rt.defense {
+                if !active(&d.inv)
+                    || d.until < self.tick
+                    || !matches!(
+                        producer(&d.inv),
+                        Some(BasicEffect::Dodge { .. } | BasicEffect::PreventDamage { .. })
+                    )
+                {
+                    return false;
+                }
+                let rule = &d.inv.read(r).effects[d.inv.producer.unwrap() as usize];
+                if d.until - self.tick > rule.duration_at(d.inv.key.rank) {
+                    return false;
+                }
+            }
+            if rt
+                .returning
+                .is_some_and(|x| !active(&x) || !return_ok(&x) || rt.return_until < self.tick)
+                || rt.rejuvenation.is_some_and(|b| {
+                    !return_ok(&b.source)
+                        || b.source.team != self.units[h.id].team
+                        || b.start > self.tick
+                        || b.until < self.tick
+                        || b.start >= b.until
+                })
+            {
+                return false;
+            }
+            if let Some(c) = rt.challenge {
+                let binding = r
+                    .spell(c.key.champion, c.key.slot)
+                    .and_then(|a| a.effects.get(c.rule as usize));
+                if c.life != life
+                    || c.key.champion != h.champion
+                    || binding.is_none_or(|e| {
+                        !matches!(
+                            e.basic_effects[0],
+                            BasicEffect::Mark {
+                                mode: policies::MarkMode::Exclusive,
+                                ..
+                            }
+                        )
+                    })
+                {
+                    return false;
+                }
+            }
+            if rt.pending.is_some_and(|(inv, _)| {
                 !owned(&inv)
                     || !matches!(
                         producer(&inv),
@@ -234,21 +346,50 @@ impl State {
                                 })
                         )
                     )
-            }) || h.runtime.empowered.is_some_and(|(inv, _)| {
+            }) {
+                return false;
+            }
+            if rt.empowered.is_some_and(|(inv, _)| {
                 !owned(&inv) || !matches!(producer(&inv), Some(BasicEffect::EmpowerAttack { .. }))
-            }) || h.runtime.charge.is_some_and(|(inv, _)| !owned(&inv))
-                || h.runtime.grab.is_some_and(|(inv, _, _, _)| !owned(&inv))
-                || h.runtime.dash.as_ref().is_some_and(|d| {
-                    d.source.owner != h.id
-                        || !context_ok(&d.source)
+            }) || rt
+                .delayed_cooldown
+                .is_some_and(|(slot, _)| rt.empowered.is_none_or(|(inv, _)| inv.key.slot != slot))
+                || rt
+                    .phase
+                    .is_some_and(|p| !active(&p.inv) || !p.valid(r, life, self.tick))
+            {
+                return false;
+            }
+            for lock in &rt.locks {
+                if lock.mask == 0
+                    || lock.mask & !7 != 0
+                    || lock.life != life
+                    || lock.cast > self.cast_id
+                {
+                    return false;
+                }
+                if let Some(end) = lock.until {
+                    if end < self.tick || end - self.tick > ms(definitions::MAX_MS) {
+                        return false;
+                    }
+                } else if self.magic.flights.get(lock.flight).is_none_or(|f| {
+                    f.spell.owner != h.id || f.spell.owner_life != life || f.spell.cast != lock.cast
+                }) {
+                    return false;
+                }
+            }
+            if rt.grab.is_some_and(|(inv, _, _, _)| !owned(&inv))
+                || rt.dash.as_ref().is_some_and(|d| {
+                    !owned(&d.source)
                         || !matches!(
                             producer(&d.source),
                             Some(BasicEffect::Dash { .. } | BasicEffect::NativeAction { .. })
                         )
                         || d.follow_life.is_some() && d.target.is_none()
                 })
-        }) {
-            return false;
+            {
+                return false;
+            }
         }
         if self.zones.iter().any(|v| {
             ![v.center.x, v.center.y, v.radius]

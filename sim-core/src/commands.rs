@@ -94,16 +94,25 @@ impl World {
                 return Err(Reject::Disabled);
             }
         }
-        if !matches!(c.kind, CommandKind::Cast { .. })
-            && self.s.heroes[seat].runtime.meditation.is_some()
-        {
-            self.end_meditation(seat)
+        let action = match c.kind {
+            CommandKind::Move(_) | CommandKind::Stop => Some(parameters::Action::Move),
+            CommandKind::Attack(_) | CommandKind::AttackMove(_) => Some(parameters::Action::Attack),
+            _ => None,
+        };
+        if action.is_some_and(|a| {
+            self.blocked(seat, a, true) || self.s.heroes[seat].runtime.dash.is_some()
+        }) {
+            return Err(Reject::Disabled);
         }
         let order = match c.kind {
             CommandKind::Ward(_)
             | CommandKind::Flash(_)
             | CommandKind::Smite(_)
-            | CommandKind::Heal(_) => return self.summoner(seat, c.kind),
+            | CommandKind::Heal(_) => {
+                self.summoner(seat, c.kind)?;
+                self.cancel_for(seat, parameters::Action::Cast);
+                return Ok(());
+            }
             CommandKind::Stop => Order::Idle,
             CommandKind::Move(p) => Order::Move(p),
             CommandKind::AttackMove(p) => Order::AttackMove(p),
@@ -119,6 +128,7 @@ impl World {
         if c.kind == CommandKind::Recall && self.s.heroes[seat].recall_until != 0 {
             return Err(Reject::Unavailable);
         }
+        self.cancel_for(seat, action.unwrap_or(parameters::Action::Cast));
         let actor = &mut self.s.units[id];
         let empowered = self.s.heroes[seat]
             .runtime
@@ -136,6 +146,7 @@ impl World {
         }
         actor.order = order;
         let hero = &mut self.s.heroes[seat];
+        hero.runtime.order_revision = hero.runtime.order_revision.wrapping_add(1);
         if c.kind == CommandKind::Recall {
             hero.recall_until = t + ms(self
                 .rules
@@ -239,5 +250,58 @@ impl World {
         }
         self.travel_upkeep();
         moved
+    }
+}
+
+impl World {
+    pub(crate) fn order_stamp(&self, i: usize) -> (u32, u64) {
+        (self.s.epoch[i], self.s.heroes[i].runtime.order_revision)
+    }
+
+    /// Arrival is an intent, never an immediate hit. Reuse all normal input
+    /// checks without reserving a player sequence or consuming a future order.
+    pub(crate) fn arrival_order(&mut self, inv: spellbook::Invocation, stamp: (u32, u64)) {
+        let Some(seat) = self
+            .s
+            .units
+            .get(inv.owner)
+            .filter(|u| u.life == inv.owner_life && u.alive())
+            .and_then(|u| u.seat)
+        else {
+            return;
+        };
+        if stamp != self.order_stamp(seat as usize) {
+            return;
+        }
+        let Some((target, life)) = inv.selected else {
+            return;
+        };
+        let Some(unit) = self.s.units.get(target).filter(|v| v.life == life) else {
+            return;
+        };
+        let matches = inv
+            .read(&self.rules)
+            .listeners(inv.producer, &[Trigger::OnArrival])
+            .any(|d| {
+                d.target == definitions::Recipient::HitTarget
+                    && matches!(
+                        d.basic_effects.as_slice(),
+                        [BasicEffect::IssueAttackOrder {}]
+                    )
+                    && d.conditions.iter().all(|cond| match cond {
+                        Condition::Hero => unit.kind == Kind::Hero,
+                        Condition::Enemy => unit.team == inv.team.opp(),
+                        _ => false,
+                    })
+            });
+        if matches {
+            let _ = self.apply(Ticket {
+                seat,
+                epoch: stamp.0,
+                tick: self.tick(),
+                seq: 0,
+                kind: CommandKind::Attack(target),
+            });
+        }
     }
 }

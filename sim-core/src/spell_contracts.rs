@@ -14,9 +14,6 @@ enum Op {
     Control(ControlKind),
     Sight,
     Counter,
-    MaxStacks,
-    Threshold,
-    Cap,
     CritSlow,
     DistanceStun,
     Resists,
@@ -29,7 +26,6 @@ enum Op {
     ManaRatio,
     RefreshMark,
     Grant,
-    Scale,
 }
 
 fn positive(v: f64) -> bool {
@@ -42,6 +38,54 @@ fn fraction(v: f64) -> bool {
 fn op_kind(op: &BasicEffect, ranks: usize, def: &EffectDefinition) -> Option<Op> {
     use BasicEffect::*;
     let k = match op {
+        // The same primitive is also used by items and by unregistered kits.
+        // Never certify extra policy fields which this execution path ignores.
+        UpdateCounter(c)
+            if c.name.is_empty()
+                || *c
+                    != (crate::parameters::CounterChange {
+                        name: c.name.clone(),
+                        add: c.add,
+                        permanent: c.permanent,
+                        max: c.max,
+                        hero_large_minion_or_large_monster_add: c
+                            .hero_large_minion_or_large_monster_add,
+                        ..Default::default()
+                    }) =>
+        {
+            return None;
+        }
+        Control {
+            policy: Some(p), ..
+        } if *p
+            != (crate::parameters::ControlPolicy {
+                distance: p.distance,
+                ..Default::default()
+            }) =>
+        {
+            return None;
+        }
+        ModifyStat {
+            scaling: Some(s), ..
+        } if **s
+            != (crate::parameters::Scaling {
+                per_stack: s.per_stack.clone(),
+                ..Default::default()
+            }) =>
+        {
+            return None;
+        }
+
+        Damage {
+            damage_type: School::True,
+            amount,
+            policy: None,
+        } if amount.reference.is_some() => Op::Convert,
+        ModifyStat {
+            stat: StatChange::CriticalSlowMultiplier,
+            values,
+            scaling: None,
+        } if values.len() == 1 && values[0].is_finite() && values[0] >= 1. => Op::CritSlow,
         Damage {
             policy: None,
             damage_type,
@@ -57,7 +101,7 @@ fn op_kind(op: &BasicEffect, ranks: usize, def: &EffectDefinition) -> Option<Op>
             stat,
             values,
         } => {
-            let size = if def.triggers[0] == Trigger::OnHit && *stat == StatChange::Slow {
+            let size = if def.triggers.as_slice() == [Trigger::OnHit] && *stat == StatChange::Slow {
                 2
             } else {
                 ranks
@@ -93,57 +137,95 @@ fn op_kind(op: &BasicEffect, ranks: usize, def: &EffectDefinition) -> Option<Op>
         {
             Op::Sight
         }
-        Counter {} => Op::Counter,
-        GainStacks {
-            amount,
-            large_amount,
-        } if *amount > 0
-            && large_amount.is_none_or(|v| v > 0 && def.triggers[0] == Trigger::OnKill) =>
+        UpdateCounter(c)
+            if c.add == Some(1)
+                && c.name == def.key
+                && c.permanent == Some(true)
+                && c.hero_large_minion_or_large_monster_add.is_none()
+                && c.max.is_some_and(|m| m > 0) =>
+        {
+            Op::Resists
+        }
+        UpdateCounter(c)
+            if c.max.is_none()
+                && c.add.is_some_and(|v| v > 0)
+                && c.permanent == Some(true)
+                && c.hero_large_minion_or_large_monster_add
+                    .is_none_or(|n| n > 0 && def.listens(Trigger::OnKill)) =>
         {
             Op::Grant
         }
-        ScaleCooldown {
-            stack_step,
-            multiplier_per_step,
-        } if *stack_step > 0 && fraction(*multiplier_per_step) => Op::Scale,
-        Threshold { hits } if *hits > 0 => Op::Threshold,
-        TargetCap { max } if *max > 0 => Op::Cap,
-        AmplifySlow { multiplier } if multiplier.is_finite() && *multiplier >= 1. => Op::CritSlow,
-        DistanceStun {
-            min_ms,
-            ms_per_unit,
-        } if *min_ms > 0 && *min_ms <= def.duration_ms && positive(*ms_per_unit) => {
+        UpdateCounter(c)
+            if c.add == Some(1)
+                && c.name == def.key
+                && c.permanent.is_none()
+                && c.max.is_none()
+                && c.hero_large_minion_or_large_monster_add.is_none() =>
+        {
+            Op::Counter
+        }
+        Control {
+            kind: ControlKind::Stun,
+            policy: Some(p),
+        } if p.distance.is_some_and(|d| {
+            d.min_ms > 0 && d.min_ms <= def.duration_ms && positive(d.ms_per_unit)
+        }) =>
+        {
             Op::DistanceStun
         }
-        GainResists { limit, per_stack } if *limit > 0 && positive(*per_stack) => Op::Resists,
+        ModifyStat {
+            scaling: Some(s),
+            stat,
+            values,
+        } if s.per_stack.as_deref() == Some(def.key.as_str())
+            && matches!(
+                stat,
+                StatChange::FlatArmor | StatChange::FlatMagicResistance
+            )
+            && values.len() == 1
+            && positive(values[0]) =>
+        {
+            Op::Stat(*stat)
+        }
         CooldownRefund {
+            exclude_spell: None,
             once_per_cast: false,
             flat_ms: 0,
             fraction: n,
         } if fraction(*n) => Op::RefundPercent,
         CooldownRefund {
+            exclude_spell: None,
             once_per_cast: false,
             flat_ms,
             fraction: 0.0,
         } if *flat_ms > 0 => Op::Refund,
-        ExtendDuration { ms, scope, mode }
-            if (1..=MAX_MS).contains(ms)
-                && scope.is_some() == mode.is_some()
-                && scope.is_some() == def.conditions.contains(&Condition::RecastWindowActive) =>
+        ExtendDuration {
+            ms,
+            scope,
+            mode,
+            by_cast_time,
+        } if by_cast_time.is_empty()
+            && (1..=MAX_MS).contains(ms)
+            && scope.is_some() == mode.is_some()
+            && scope.is_some() == def.conditions.contains(&Condition::RecastWindowActive) =>
         {
             Op::Extension
         }
         GrantRecast { amount } if *amount > 0 => Op::GrantRecast,
-        ConvertDamage {
-            damage_type: School::True,
-        } => Op::Convert,
-        RestoreMana {
+        RestoreMana(crate::policies::Mana::Flat {
             amount,
             refund_cost: true,
-        } if amount.is_finite() && *amount >= 0. => Op::Mana,
-        RefundManaFraction { fraction: n } if fraction(*n) => Op::ManaRatio,
-        RefreshMark { radius } if positive(*radius) => Op::RefreshMark,
-        ApplyMaxStacks { effect_ref } if !effect_ref.is_empty() => Op::MaxStacks,
+        }) if amount.is_finite() && *amount >= 0. => Op::Mana,
+        RestoreMana(crate::policies::Mana::PaidFraction { fraction: n }) if fraction(*n) => {
+            Op::ManaRatio
+        }
+        Mark {
+            mode: crate::policies::MarkMode::Preserve,
+            radius: Some(r),
+            enables: None,
+            end: None,
+            ..
+        } if positive(*r) => Op::RefreshMark,
         _ => return None,
     };
     Some(k)
@@ -202,6 +284,9 @@ fn matches_rule(e: &EffectDefinition, ranks: usize, expected: &[Op], champ: &str
             if kind != *want {
                 return false;
             }
+            if kind == Op::Convert {
+                return true;
+            }
             match op {
                 BasicEffect::Damage { amount, .. }
                 | BasicEffect::Heal {
@@ -209,7 +294,7 @@ fn matches_rule(e: &EffectDefinition, ranks: usize, expected: &[Op], champ: &str
                     amount,
                 }
                 | BasicEffect::Shield { amount, .. } => {
-                    formula_inputs(amount, e.triggers[0], kind, champ)
+                    e.events().all(|t| formula_inputs(amount, t, kind, champ))
                 }
                 _ => true,
             }
@@ -262,7 +347,7 @@ fn valid_route(a: &Ability, champ: &str, slot: usize) -> bool {
             Some(BasicEffect::NativeAction { handler }) => Some(*handler),
             _ => None,
         });
-    if handler != native || !a.valid_plan() {
+    if handler != native {
         return false;
     }
     let required = match (champ, slot) {
@@ -382,7 +467,16 @@ fn valid_route(a: &Ability, champ: &str, slot: usize) -> bool {
                 R::Owner,
             ) => d == Projectile && !field && !flux,
             (B::Blink {}, T::OnRelease, R::Owner) => d == Blink,
-            (B::Ray {}, T::OnRelease, R::Owner) => d == Ray,
+            (
+                B::QueryArea {
+                    shape: Shape::Line,
+                    delay_from: DelayFrom::Release,
+                    delay_ms: 0,
+                    travel: None,
+                },
+                T::OnRelease,
+                R::Owner,
+            ) => d == Ray,
             (B::EmpowerAttack { .. }, T::OnRelease, R::Owner) => d == Empower,
             (
                 B::QueryArea {
@@ -422,7 +516,7 @@ fn valid_route(a: &Ability, champ: &str, slot: usize) -> bool {
 /// Spell geometry and special sequence parameters. Only accept parameters
 /// consumed by the delivery, its modifiers, or an explicit presentation hint.
 /// In particular, a stale stats.base or stats.stun can never shadow effects.
-fn valid_parameters(a: &Ability, champ: &str, slot: usize, ranks: usize) -> bool {
+fn validate_parameters(a: &Ability, champ: &str, slot: usize, ranks: usize) -> Result<(), String> {
     use Route::*;
     let d = a.route();
     let common: &[&str] = match d {
@@ -499,7 +593,6 @@ fn valid_parameters(a: &Ability, champ: &str, slot: usize, ranks: usize) -> bool
                 "radius",
                 "speed",
                 "speed_up",
-                "charge",
                 "interrupt",
                 "mult",
                 "offset_estimate",
@@ -519,14 +612,12 @@ fn valid_parameters(a: &Ability, champ: &str, slot: usize, ranks: usize) -> bool
         },
         _ => &[],
     };
-    if !common
-        .iter()
-        .chain(special)
-        .all(|&k| a.stats.contains_key(k))
-    {
-        return false;
+    for &k in common.iter().chain(special) {
+        if !a.stats.contains_key(k) {
+            return Err(format!("stats.{k}: required by {d:?}"));
+        }
     }
-    a.stats.iter().all(|(name, values)| {
+    for (name, values) in &a.stats {
         let key = name.as_str();
         let optional = match key {
             "contacts" => d == Projectile && a.area().is_none(),
@@ -537,13 +628,13 @@ fn valid_parameters(a: &Ability, champ: &str, slot: usize, ranks: usize) -> bool
             _ => false,
         };
         if !optional && !common.contains(&key) && !special.contains(&key) {
-            return false;
+            return Err(format!("stats.{key}: unused by {d:?}"));
         }
         let ranked = d == Fan || key == "recharge";
         if values.len() != 1 && (!ranked || values.len() != ranks) {
-            return false;
+            return Err(format!("stats.{key}: invalid rank count"));
         }
-        values.iter().all(|&n| {
+        if !values.iter().all(|&n| {
             if !positive(n) {
                 return false;
             }
@@ -555,11 +646,19 @@ fn valid_parameters(a: &Ability, champ: &str, slot: usize, ranks: usize) -> bool
                 "threshold" if champ == "garen" => n.fract() == 0. && (2.0..=255.).contains(&n),
                 _ => true,
             }
-        })
-    })
+        }) {
+            return Err(format!("stats.{key}: invalid value"));
+        }
+    }
+    Ok(())
 }
 
-pub(crate) fn valid_spell(a: &Ability, champ: &str, slot: usize, ranks: usize) -> bool {
+pub(crate) fn validate_spell(
+    a: &Ability,
+    champ: &str,
+    slot: usize,
+    ranks: usize,
+) -> Result<(), String> {
     use ControlKind::*;
     use Op::*;
     use Recipient::*;
@@ -567,9 +666,6 @@ pub(crate) fn valid_spell(a: &Ability, champ: &str, slot: usize, ranks: usize) -
     use StatChange::*;
     use Timing::*;
     use Trigger::*;
-    if crate::graph::EventIndex::compile(&a.effects).is_err() {
-        return false;
-    }
     // Validate parallel direct shots as independent contracts, keeping one
     // cast's geometry. An orphan payload must not fall back to a sibling.
     let launches: Vec<_> = a
@@ -578,7 +674,7 @@ pub(crate) fn valid_spell(a: &Ability, champ: &str, slot: usize, ranks: usize) -
         .filter(|e| e.is_action() && e.listens(OnRelease))
         .collect();
     if launches.len() > 1 {
-        return a.effects.iter().all(|e| {
+        if !a.effects.iter().all(|e| {
             if e.is_action() {
                 matches!(e.basic_effects.first(),Some(BasicEffect::SendProjectile(p))
                     if p.mode==FlightMode::Direct && p.trajectory==Trajectory::Linear &&
@@ -588,89 +684,125 @@ pub(crate) fn valid_spell(a: &Ability, champ: &str, slot: usize, ranks: usize) -
                     && e.events()
                         .all(|event| matches!(event, OnProjectileHit | OnSpellHit))
             }
-        }) && launches.iter().all(|source| {
+        }) {
+            return Err(
+                "effects: parallel releases require independent linear projectile bindings".into(),
+            );
+        }
+        for source in launches {
             let mut single = a.clone();
             single.index = None;
             single
                 .effects
                 .retain(|e| e.key == source.key || e.from.as_ref() == Some(&source.key));
-            valid_spell(&single, champ, slot, ranks)
-        });
-    }
-    if !valid_route(a, champ, slot) {
-        return false;
-    }
-    if !valid_parameters(a, champ, slot, ranks) {
-        return false;
+            single
+                .validate(champ, slot)
+                .map_err(|err| format!("from {}: {err}", source.key))?;
+        }
+        return Ok(());
     }
     let defs = &a.effects;
-    if defs.is_empty()
-        || defs.len() > 31
-        || !defs.iter().enumerate().all(|(i, e)| {
-            if e.cooldown_ms != 0
-                || e.radius != 0.
-                || !e.valid_header(ranks)
-                || (e.triggers.len() > 1 && e.listens(Trigger::OnHit) && !a.on_hit())
-                || (!e.is_action() && e.basic_effects.iter().any(BasicEffect::world_action))
-                || ((!e.conditions.is_empty() || e.triggers.len() > 1)
-                    && !e.listens(OnAreaEnd)
-                    && !e.listens(OnTakedown)
-                    && !e.listens(OnRecast)
-                    && (!matches!(a.route(), Route::Projectile | Route::Return | Route::Blink)
-                        || a.area().is_some()
-                        || a.flux()))
-                || defs[..i].iter().any(|x| x.key == e.key)
-            {
-                return false;
-            }
-            // Passive refreshes and autonomous hawk/arrow payloads have no
-            // rank snapshot. Reject rank durations on those execution paths.
-            if !e.duration_by_rank_ms.is_empty() && (slot == 0 || champ == "ashe" && slot >= 3) {
-                return false;
-            }
-            let Some(s) = e.stacking else {
-                return e.timing == Once;
-            };
-            let stacks = e.triggers[0] == OnBleedHit
-                || e.triggers[0] == OnShieldPass
-                || matches!(e.basic_effects.first(), Some(BasicEffect::Counter {}))
-                || (e.triggers[0] == OnSpellHit
-                    && e.target == Owner
-                    && champ == "ezreal"
-                    && slot == 0);
-            let independent = e.basic_effects.iter().any(|op| {
-                matches!(
-                    op,
-                    BasicEffect::Control {
-                        policy: None,
-                        kind: Root | Stun | Charm | Silence | Ghost | KnockUp
-                    } | BasicEffect::DistanceStun { .. }
-                )
-            });
-            let scope = if independent {
-                Scope::Independent
-            } else if e.target == Owner {
-                Scope::Target
-            } else {
-                Scope::SourceTarget
-            };
-            let mode = if stacks {
-                Reapply::AddStackAndRefresh
-            } else if independent {
-                Reapply::NewInstance
-            } else {
-                Reapply::Refresh
-            };
-            s.scope == scope
-                && s.on_reapply == mode
-                && s.max > 0
-                && (stacks || s.max == 1)
-                && (e.triggers[0] != OnShieldPass || s.max == 2)
-                && ((champ, slot) != ("vi", 2) || e.triggers[0] != OnHit || s.max >= 2)
-        })
-    {
-        return false;
+    let d = a.route();
+    if defs.is_empty() {
+        return Err("effects: empty".into());
     }
+    for (i, e) in defs.iter().enumerate() {
+        let error = |field: &str| format!("effects[{i}] {}: {field}", e.key);
+        if e.threshold
+            .is_some_and(|n| n == 0 || !e.listens(OnMinionOrMonsterKill))
+            || e.target_cap
+                .is_some_and(|n| n == 0 || !e.listens(OnOuterHit))
+            || (e.listens(OnOuterHit) && e.target_cap.is_none())
+            || (e.apply_max_to.is_some() && !e.listens(OnFullBleedOrExecution))
+        {
+            return Err(error("incompatible stack gate, threshold or target cap"));
+        }
+        if !e.valid_selector() {
+            return Err(error(&format!(
+                "no selector for {:?}, conditions {:?} and target {:?}",
+                e.triggers, e.conditions, e.target
+            )));
+        }
+        if e.adjustment.is_some()
+            || e.cooldown_ms != 0
+            || e.radius != 0.
+            || !e.valid_header(ranks)
+            || (e.triggers.len() > 1 && e.listens(Trigger::OnHit) && !a.on_hit())
+            || (!e.is_action() && e.basic_effects.iter().any(BasicEffect::world_action))
+            || ((!e.conditions.is_empty() || e.triggers.len() > 1)
+                && !e.listens(OnAreaEnd)
+                && !e.listens(OnTakedown)
+                && !e.listens(OnRecast)
+                && (!matches!(a.route(), Route::Projectile | Route::Return | Route::Blink)
+                    || a.area().is_some()
+                    || a.flux()))
+        {
+            return Err(error("unsupported timing, selector or operation header"));
+        }
+        // Passive refreshes and autonomous hawk/arrow payloads have no
+        // rank snapshot. Reject rank durations on those execution paths.
+        if !e.duration_by_rank_ms.is_empty() && (slot == 0 || champ == "ashe" && slot >= 3) {
+            return Err(error("duration_by_rank_ms: missing rank snapshot"));
+        }
+        let Some(s) = e.stacking else {
+            if e.timing != Once {
+                return Err(error("stacking: required for a timed effect"));
+            }
+            continue;
+        };
+        let stacks = e.listens(OnBleedHit)
+            || e.listens(OnShieldPass)
+            || matches!(e.basic_effects.first(), Some(BasicEffect::UpdateCounter(c)) if c.permanent.is_none())
+            || (e.listens(OnSpellHit) && e.target == Owner && champ == "ezreal" && slot == 0);
+        let independent = e.basic_effects.iter().any(|op| {
+            matches!(
+                op,
+                BasicEffect::Control {
+                    policy: None,
+                    kind: Root | Stun | Charm | Silence | Ghost | KnockUp
+                } | BasicEffect::Control {
+                    kind: Stun,
+                    policy: Some(_)
+                }
+            )
+        });
+        let scope = if independent {
+            Scope::Independent
+        } else if e.target == Owner {
+            Scope::Target
+        } else {
+            Scope::SourceTarget
+        };
+        let mode = if stacks {
+            Reapply::AddStackAndRefresh
+        } else if independent {
+            Reapply::NewInstance
+        } else {
+            Reapply::Refresh
+        };
+        if !(s.scope == scope
+            && s.on_reapply == mode
+            && s.max > 0
+            && (stacks || s.max == 1)
+            && (!e.listens(OnShieldPass) || s.max == 2)
+            && ((champ, slot) != ("vi", 2) || !e.listens(OnHit) || s.max >= 2))
+        {
+            return Err(error(
+                "stacking: incompatible scope, reapply policy or stack limit",
+            ));
+        }
+    }
+    if !valid_route(a, champ, slot) {
+        let entry = defs.iter().find(|e| e.is_action()).unwrap_or(&defs[0]);
+        return Err(format!(
+            "{}: no {d:?} execution route for {:?} with {:?} targeting {:?}",
+            entry.key,
+            a.aim(),
+            entry.triggers,
+            entry.target
+        ));
+    }
+    validate_parameters(a, champ, slot, ranks)?;
     let mut rules = Bindings {
         champ,
         effects: defs,
@@ -681,12 +813,11 @@ pub(crate) fn valid_spell(a: &Ability, champ: &str, slot: usize, ranks: usize) -
             .fold(0, |m, (i, e)| if e.is_action() { m | (1 << i) } else { m }),
     };
     let mut req = |tr, to, when, ops: &[Op]| rules.check(tr, to, when, ops);
-    let d = a.route();
     if a.area().is_some() && !matches!(d, Route::Instant | Route::Projectile) {
-        return false;
+        return Err(format!("CreateArea: incompatible {d:?}"));
     }
     if a.recastable() && a.area().is_none() {
-        return false;
+        return Err("OnRecast: no area to end".into());
     }
     let ok = match d {
         Route::Fan => {
@@ -696,7 +827,7 @@ pub(crate) fn valid_spell(a: &Ability, champ: &str, slot: usize, ranks: usize) -
         Route::Instant | Route::Projectile if a.area().is_some() => {
             let zone = a.area().unwrap();
             if a.aim() != Aim::Ground || a.applies() != Applies::Enemies || a.once_per_cast() {
-                return false;
+                return Err("area requires a ground cast and enemies".into());
             }
             if let Shape::Ring {
                 inner_radius,
@@ -735,12 +866,12 @@ pub(crate) fn valid_spell(a: &Ability, champ: &str, slot: usize, ranks: usize) -
         }
         Route::Projectile => {
             if a.aim() != Aim::Direction || a.mode(FlightMode::ReturnShield) {
-                return false;
+                return Err("projectile requires direction and damage mode".into());
             }
             if !(req(OnProjectileHit, HitTarget, Once, &[Damage(Physical)])
                 || req(OnProjectileHit, HitTarget, Once, &[Damage(Magic)]))
             {
-                return false;
+                return Err("OnProjectileHit: missing valid damage binding".into());
             }
             if a.follow_contact()
                 && !req(
@@ -750,7 +881,7 @@ pub(crate) fn valid_spell(a: &Ability, champ: &str, slot: usize, ranks: usize) -
                     &[Control(RevealDuringDash)],
                 )
             {
-                return false;
+                return Err("OnProjectileHit: missing RevealDuringDash".into());
             }
             req(OnKill, Owner, Once, &[Grant]);
             // Effects on a direct hit are composable. Each type may appear once.
@@ -789,10 +920,7 @@ pub(crate) fn valid_spell(a: &Ability, champ: &str, slot: usize, ranks: usize) -
             req(OnAreaHit, AreaEnemies, Once, &[Damage(Magic)])
                 && req(OnSpellHit, HitTarget, Duration, &[Control(Reveal)])
         }
-        Route::Circle if a.cast_query() => {
-            req(OnStats, Owner, Once, &[Scale]);
-            req(OnImpact, AreaEnemies, Once, &[Damage(Magic)])
-        }
+        Route::Circle if a.cast_query() => req(OnImpact, AreaEnemies, Once, &[Damage(Magic)]),
         Route::Circle => {
             req(OnAreaHit, AreaEnemies, Once, &[Damage(Magic)])
                 && req(OnSpellHit, HitTarget, Duration, &[Stat(Slow)])
@@ -814,13 +942,27 @@ pub(crate) fn valid_spell(a: &Ability, champ: &str, slot: usize, ranks: usize) -
         },
         Route::Custom => check_custom(a, champ, slot, &mut rules),
     };
-    ok && rules.used.count_ones() as usize == defs.len()
+    if let Some((i, rule)) = defs
+        .iter()
+        .enumerate()
+        .find(|(i, _)| rules.used & (1 << i) == 0)
+    {
+        return Err(format!(
+            "effects[{i}] {}: no matching {d:?} consumer for {:?} targeting {:?} ({:?})",
+            rule.key, rule.triggers, rule.target, rule.timing
+        ));
+    }
+    if !ok {
+        return Err(format!("{d:?}: missing required binding for {:?}", a.aim()));
+    }
+    Ok(())
 }
 
 fn valid_bleed_reference(defs: &[EffectDefinition]) -> bool {
-    let bleed = defs.iter().find(|e| e.triggers[0] == Trigger::OnBleedHit);
-    defs.iter().flat_map(|e|&e.basic_effects).any(|op| {
-        matches!(op,BasicEffect::ApplyMaxStacks{effect_ref} if bleed.is_some_and(|d|d.key==*effect_ref))
+    let bleed = defs.iter().find(|e| e.listens(Trigger::OnBleedHit));
+    defs.iter().any(|e| {
+        e.listens(Trigger::OnFullBleedOrExecution)
+            && bleed.is_some_and(|b| e.apply_max_to.as_ref() == Some(&b.key))
     })
 }
 
@@ -877,14 +1019,17 @@ fn check_custom(a: &Ability, champ: &str, slot: usize, rules: &mut Bindings<'_>)
                 && req(OnEmpoweredHit, HitTarget, Duration, &[Control(Silence)])
         }
         ("garen", 2) => {
-            req(OnKill, Owner, Once, &[Resists])
-                && req(
-                    OnRelease,
-                    Owner,
-                    Duration,
-                    &[Shield(ShieldKind::All), Stat(Tenacity)],
-                )
-                && req(OnRelease, Owner, Duration, &[Stat(DamageReduction)])
+            req(
+                OnKill,
+                Owner,
+                Once,
+                &[Resists, Stat(FlatArmor), Stat(FlatMagicResistance)],
+            ) && req(
+                OnRelease,
+                Owner,
+                Duration,
+                &[Shield(ShieldKind::All), Stat(Tenacity)],
+            ) && req(OnRelease, Owner, Duration, &[Stat(DamageReduction)])
         }
         ("garen", 3) => {
             req(
@@ -929,7 +1074,7 @@ fn check_custom(a: &Ability, champ: &str, slot: usize, rules: &mut Bindings<'_>)
             ) && req(OnTakedown, Owner, Once, &[RefundPercent, Extension])
         }
         (_, 0) if a.collects_fragments() => {
-            req(OnMinionOrMonsterKill, Owner, Once, &[Heal, Threshold])
+            req(OnMinionOrMonsterKill, Owner, Once, &[Heal])
                 && req(OnTakedown, Owner, Once, &[Heal])
         }
         (_, 2) if a.acquires_targets() => {
@@ -962,13 +1107,13 @@ fn check_custom(a: &Ability, champ: &str, slot: usize, rules: &mut Bindings<'_>)
                     OnFullBleedOrExecution,
                     Owner,
                     Duration,
-                    &[Stat(AttackDamageBonus), MaxStacks],
+                    &[Stat(AttackDamageBonus)],
                 )
                 && valid_bleed_reference(defs)
         }
         ("darius", 1) => {
             req(OnAreaHit, AreaEnemies, Once, &[Damage(Physical)])
-                && req(OnOuterHit, Owner, Once, &[Heal, Cap])
+                && req(OnOuterHit, Owner, Once, &[Heal])
                 && req(OnRelease, Owner, Duration, &[Control(Ghost)])
         }
         ("darius", 3) => {
