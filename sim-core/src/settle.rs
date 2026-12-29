@@ -889,6 +889,37 @@ impl World {
                 0.,
             )
         }
+        // Instant interruption is a contact, not a timed silence. This code
+        // runs after the target, immunity and control shield checks.
+        if h.projectile
+            && let Some(k) = h.skill
+            && let Some(seat) = u.seat
+            && self.rules.spell(k.champion, k.slot).is_some_and(|a| {
+                a.listeners(
+                    h.producer.or_else(|| a.producer(Trigger::OnRelease)),
+                    &[Trigger::OnProjectileHit],
+                )
+                .any(|r| {
+                    r.conditions.is_empty()
+                        && r.target == definitions::Recipient::HitTarget
+                        && r.basic_effects.iter().any(|op| {
+                            matches!(
+                                op,
+                                BasicEffect::Control {
+                                    kind: ControlKind::InterruptChannel,
+                                    policy: None
+                                }
+                            )
+                        })
+                })
+            })
+            && matches!(
+                self.phase(seat as usize),
+                Some(crate::phase_runtime::SpellPhase::Channel(_))
+            )
+        {
+            self.finish_channel(seat as usize, false, true);
+        }
     }
     fn damage_event(&mut self, e: &Applied, origin: Option<&Impact>) {
         if self.s.cfg.map == MapKind::Rift {

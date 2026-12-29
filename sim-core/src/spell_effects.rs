@@ -230,9 +230,93 @@ impl World {
             self.launch(inv, Some(id), inv.power(&self.rules))
         }
     }
+    // A new hit extends the existing schedule, never restarting its phase.
+    fn add_charge(&mut self, owner: EntityId, target: EntityId, slot: Slot, period: u32) {
+        let kind = MarkKind::PulseCharges(slot);
+        let t = self.s.tick;
+        let index = self.mark_index(owner, target, kind);
+        if let Some(i) = index {
+            let m = &mut self.s.effects.marks.get_mut(&target).unwrap()[i];
+            if let Some(n) = m.stacks.checked_add(1)
+                && let Some(clock) = &mut m.pulses
+            {
+                m.stacks = n;
+                clock.extend_ms(period);
+                m.until = clock.end();
+            }
+        } else {
+            let clock = clock::PulseSchedule::from_ms(t, period, period, period);
+            self.s.effects.write_mark(
+                Mark {
+                    id: 0,
+                    start: t,
+                    owner,
+                    target,
+                    life: self.s.units[target].life,
+                    kind,
+                    until: clock.end(),
+                    stacks: 1,
+                    amount: 0.,
+                    pulses: Some(clock),
+                },
+                None,
+            );
+        }
+    }
+
+    fn pulse_charges(&mut self, hits: &mut Vec<Impact>) {
+        for m in self.s.effects.marks.values_mut().flatten() {
+            let MarkKind::PulseCharges(slot) = m.kind else {
+                continue;
+            };
+            let Some(tick) = m.pulses.as_mut().and_then(|clock| clock.pop(self.s.tick)) else {
+                continue;
+            };
+            let Some(owner) = self.s.units.get(m.owner).and_then(|u| u.seat) else {
+                continue;
+            };
+            if !self
+                .s
+                .units
+                .get(m.target)
+                .is_some_and(|u| u.life == m.life && u.alive())
+            {
+                continue;
+            }
+            let hero = &self.s.heroes[owner as usize];
+            let rank = hero.rank[slot.index()];
+            let def = self.rules.spell(hero.champion, slot).unwrap();
+            let pulse = def.effect(Trigger::OnMarkPulse);
+            let damage = pulse.damage(Inputs {
+                rank,
+                ap: hero.ap,
+                max_mana: hero.max_mana,
+                ..Default::default()
+            });
+            let mut h = Impact::periodic(
+                m.owner,
+                m.target,
+                damage,
+                pulse.damage_school().into(),
+                m.id,
+                tick,
+            );
+            h.tag = AttackTag::Spell;
+            h.skill = Some(SpellKey {
+                champion: hero.champion,
+                slot,
+                rank,
+            });
+            h.contact_event = Some(Trigger::OnMarkPulse);
+            h.producer = Some(def.rule_id(def.effect(Trigger::OnHit)));
+            hits.push(h);
+            m.stacks -= 1;
+        }
+    }
     pub(crate) fn skill_clocks(&mut self, hits: &mut Vec<Impact>) {
         let t = self.s.tick;
         self.blood_ticks(hits);
+        self.pulse_charges(hits);
         self.expire_attached(hits);
         let units = &mut self.s.units;
         self.s.effects.marks.retain(|&target, list| {
@@ -600,6 +684,43 @@ impl World {
         let vkind = v.kind;
         let monster = v.monster;
         let valid_passive = !vkind.structure() && v.alive();
+        // Settle this only on a landed ordinary attack. An empower may
+        // already have been consumed at release, so consult the hit tag.
+        let mut charge = None;
+        if basic && same_life && valid_passive {
+            for slot in Slot::ALL {
+                let rank = hero.rank[slot.index()];
+                if rank == 0 {
+                    continue;
+                }
+                let Some(d) = self.rules.spell(champ, slot) else {
+                    continue;
+                };
+                use crate::composition::{Plan, reactive::Contract};
+                match d.composition() {
+                    Some(Plan::Reactive(Contract::PulseCharges))
+                        if hero.ready[slot.index()] <= t =>
+                    {
+                        charge = Some((slot, d.effect(Trigger::OnMarkPulse).interval_ms));
+                    }
+                    Some(Plan::Reactive(Contract::EmpoweredMana))
+                        if h.contact_event != Some(Trigger::OnEmpoweredHit) =>
+                    {
+                        let rule = d.effect(Trigger::OnHit);
+                        let amount = rule.damage(Inputs {
+                            rank,
+                            ap,
+                            ..Default::default()
+                        });
+                        bonus.push(Self::proc(h, amount, rule.damage_school().into()));
+                    }
+                    _ => {}
+                }
+            }
+        }
+        if let Some((slot, period)) = charge {
+            self.add_charge(h.owner, target, slot, period)
+        }
         if let Some(key) = h.skill {
             let d = self.rules.spell(key.champion, key.slot).unwrap();
             let u = &mut self.s.units[target];
@@ -676,8 +797,27 @@ impl World {
                         | definitions::Recipient::AreaEnemies
                         | definitions::Recipient::EnemyHero
                 ) || rule.target == definitions::Recipient::EnemyHero && vkind != Kind::Hero
-                    || rule.timing != Timing::Duration
                 {
+                    continue;
+                }
+                if rule.timing != Timing::Duration {
+                    // Resolve only this producer's instant control. KnockDown can
+                    // share a rule with Damage; the timed stun has its own rule.
+                    if can_control
+                        && rule.timing == Timing::Once
+                        && let Some(seat) = u.seat
+                        && rule.basic_effects.iter().any(|op| {
+                            matches!(
+                                op,
+                                BasicEffect::Control {
+                                    kind: ControlKind::KnockDown,
+                                    policy: None
+                                }
+                            )
+                        })
+                    {
+                        self.s.heroes[seat as usize].runtime.dash = None;
+                    }
                     continue;
                 }
                 let duration = rule.duration_at(key.rank);
@@ -833,7 +973,12 @@ impl World {
                     }
                 }
                 if let Some((end, ticks)) = pull {
-                    self.push_unit(h.owner, target, end, ticks);
+                    let reveal=d.listeners(producer,&[Trigger::OnProjectileHit]).any(|rule|rule.basic_effects.iter().any(|op|
+                        matches!(op,BasicEffect::Control{kind:ControlKind::Reveal,policy:Some(p)} if p.until==Some(parameters::End::Pull))));
+                    if self.push_unit(h.owner, target, end, ticks) && reveal {
+                        self.mark(h.owner, target, MarkKind::PullSight, ticks.max(1), 0.);
+                        self.s.index_mark_sight(target);
+                    }
                 }
             }
         }

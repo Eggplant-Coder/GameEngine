@@ -153,6 +153,8 @@ pub(crate) enum MarkKind {
         cast: u64,
         caster_life: u32,
     },
+    PulseCharges(Slot),
+    PullSight,
 }
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 pub(crate) struct Mark {
@@ -245,7 +247,9 @@ impl World {
                 _ => None,
             })
             .unwrap_or_else(|| inv.value(&self.rules, "speed"));
-        let mut left = inv.value(&self.rules, "range");
+        let mut left = a
+            .value("missile_range", inv.key.rank)
+            .unwrap_or_else(|| inv.value(&self.rules, "range"));
         let mut radius = if a.mode(FlightMode::Fan) {
             inv.stat(&self.rules, "width") * 0.5
         } else {
@@ -449,19 +453,8 @@ impl World {
                     .area()
                     .map_or(start + 1, |zone| start + ms(zone.life_ms(a)));
                 let mut sight = |rule: &definitions::EffectDefinition, origin: u32| {
-                    if let Some(BasicEffect::Vision {
-                        radius: Some(radius),
-                        ..
-                    }) = rule.basic_effects.first()
-                    {
-                        self.s.zones.push(Zone {
-                            area_cast: None,
-                            owner: inv.owner,
-                            center: p,
-                            until: origin + rule.duration_at(inv.key.rank),
-                            radius: *radius,
-                            kind: rule.zone_kind(),
-                        })
+                    if let Some(zone) = rule.ground_sight(inv.owner, p, origin, inv.key.rank) {
+                        self.s.zones.push(zone)
                     }
                 };
                 if let Some(crate::composition::Plan::GroundField { vision }) = a.composition() {
@@ -972,20 +965,43 @@ impl World {
                 return Some(End::TargetLost);
             };
             p.dir = (u.pos - p.pos).unit();
-            p.left -= p.speed * DT;
+            // Integrate the interval in two parts if the cap is reached
+            // mid-step. A snapshot already carries the instantaneous speed.
+            let accelerated = matches!(
+                a.composition(),
+                Some(composition::Plan::Reactive(
+                    composition::reactive::Contract::AcceleratingExecute
+                ))
+            );
+            let distance = if accelerated {
+                let accel = v("acceleration");
+                let cap = v("max_speed");
+                let ramp = ((cap - p.speed) / accel).clamp(0., DT);
+                let length = p.speed * ramp + 0.5 * accel * ramp * ramp + cap * (DT - ramp);
+                p.speed = (p.speed + accel * DT).min(cap);
+                length
+            } else {
+                p.speed * DT
+            };
+            p.left -= distance;
             let d = u.pos.distance(p.pos);
-            let end = p.pos.towards(u.pos, p.speed * DT);
+            let end = p.pos.towards(u.pos, distance);
             if let Some(c) = self.barrier_contact(p, id, f, end) {
                 return Some(c.end());
             }
-            if d <= p.speed * DT {
+            if d <= distance {
                 if a.projectile().is_some_and(|p| p.return_path.is_some()) {
                     return Some(End::Arrived);
                 }
                 let mut h = inv.hit(&self.rules, target);
                 h.projectile = true;
                 h.window.get_or_insert(leg);
-                h.damage = if a
+                h.damage = if accelerated {
+                    inv.primary(&self.rules).damage(Inputs {
+                        missing_fraction: 1. - u.hp / u.max_hp,
+                        ..inv.inputs()
+                    })
+                } else if a
                     .listeners(inv.producer, &[Trigger::OnProjectileHit])
                     .any(|e| matches!(e.basic_effects.first(), Some(BasicEffect::Mark { .. })))
                 {
@@ -996,7 +1012,7 @@ impl World {
                 hits.push(h);
                 return Some(End::Hit);
             }
-            p.pos = p.pos + p.dir * (p.speed * DT);
+            p.pos = p.pos + p.dir * distance;
             return (p.left <= 0.).then_some(End::Expired);
         }
         if returning {
@@ -1048,8 +1064,20 @@ impl World {
                 kind: a.effect(Trigger::OnTrail).zone_kind(),
             })
         }
+        let hook = matches!(
+            a.composition(),
+            Some(crate::composition::Plan::Reactive(
+                crate::composition::reactive::Contract::Hook
+            ))
+        );
+        let tip = hook && p.left - dist <= 1e-8;
+        let bound = if tip {
+            inv.pos + p.dir * v("range")
+        } else {
+            end
+        };
         self.grid
-            .query(Bounds::sweep(p.pos, end, p.radius), &mut self.candidates);
+            .query(Bounds::sweep(p.pos, bound, p.radius), &mut self.candidates);
         let fan = a.mode(FlightMode::Fan);
         let mut nearest = None;
         let mut contacts = Vec::new();
@@ -1062,7 +1090,28 @@ impl World {
             {
                 continue;
             }
-            if let Some(at) = contact(p.pos - u.previous, end - u.pos, p.radius + u.radius) {
+            let mut when = contact(p.pos - u.previous, end - u.pos, p.radius + u.radius);
+            if hook {
+                // The tip checks the target centre against a narrow rectangle.
+                // A large body can also reach the shorter edge-range endpoint.
+                let longitudinal = |pos: Point| (pos - inv.pos).dot(p.dir);
+                let length = v("missile_range");
+                when =
+                    when.filter(|&f| longitudinal(u.previous + (u.pos - u.previous) * f) <= length);
+                if when.is_none() && tip {
+                    let along = longitudinal(u.pos);
+                    let side = (u.pos - inv.pos - p.dir * along).len();
+                    let edge = v("edge_range");
+                    if ((length..=v("range")).contains(&along)
+                        && side <= v("end_rectangle_width") * 0.5)
+                        || (u.radius > v("range") - edge
+                            && u.pos.distance(inv.pos + p.dir * edge) <= u.radius)
+                    {
+                        when = Some(1.);
+                    }
+                }
+            }
+            if let Some(at) = when {
                 if barrier.is_some_and(|b| at >= b.fraction) {
                     continue;
                 }

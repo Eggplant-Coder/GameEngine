@@ -366,6 +366,9 @@ impl Hero {
         u.missile = kit.missile.expect("validated playable basic attack");
         u.windup = kit.windup / kit.base_as;
         u.sight = rules.general.champ_sight;
+        u.pass_through = rules
+            .try_passive(champion)
+            .is_some_and(SpellDefinition::permanent_ghost);
         let id = pool.insert(u);
         Self {
             id,

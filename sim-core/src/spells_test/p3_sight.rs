@@ -111,7 +111,7 @@ fn stationary_brush_monster_and_neighbor_have_distinct_visibility() {
     let (inside, outside) = brush_edge();
     let mut cfg = Config::rift(234);
     cfg.roster[0] = Champion::Amumu;
-    let mut w = crate::candidate::full_world(cfg).unwrap();
+    let mut w = super::p3_candidates::scenario(cfg);
     at_pos(&mut w, 0, outside.x, outside.y);
     let mut victim = state::Unit::blank(Kind::Monster, Team::Neutral, inside, 80001);
     victim.hp = 2000.;
@@ -184,7 +184,7 @@ fn walls_block_only_los_and_do_not_combine_with_unrelated_standard_sight() {
     assert!(!w.visible(Team::Blue, &w.s.units[b]));
 }
 
-fn brush_edge() -> (Point, Point) {
+pub(super) fn brush_edge() -> (Point, Point) {
     let nav = rift();
     (0..295 * 296)
         .find_map(|i| {

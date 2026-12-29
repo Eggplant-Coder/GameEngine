@@ -12,7 +12,7 @@
 | 群組 | 項目 | 規則 | 正式驗證 | 有單局正例 | 有拒絕案例 | 已發行 | 證據齊 |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | 正式技能 | 50 | 142 | 50 | 50 | 0 | 50 | 50 |
-| 候選技能 | 60 | 208 | 9 | 53 | 1 | 0 | 0 |
+| 候選技能 | 60 | 208 | 25 | 54 | 2 | 0 | 0 |
 | 具效果的裝備與夥伴規則組 | 36 | 60 | 36 | 36 | 0 | 36 | 36 |
 
 ## 待補單局證據的能力
@@ -22,8 +22,8 @@
 | 類別 | 宣告 | 有正例 | 已引用但未連結正例 | 未使用 |
 |---|---:|---:|---:|---|
 | BasicEffect | 39 | 38 | 1 | — |
-| Condition | 43 | 25 | 16 | HealthLost, Minion |
-| Trigger | 84 | 79 | 4 | OnToggleOff |
+| Condition | 43 | 27 | 14 | HealthLost, Minion |
+| Trigger | 84 | 80 | 3 | OnToggleOff |
 
 | 類別 | 未連結正例 | 引用位置 |
 |---|---|---|
@@ -35,10 +35,8 @@
 | Condition | `CounterTiming` | xinzhao.P |
 | Condition | `InRange` | jax.Q |
 | Condition | `InRiver` | jax.P |
-| Condition | `InactiveEffect` | kassadin.W |
 | Condition | `KillingSpell` | chogath.R |
 | Condition | `MinChampionsHit` | jax.R |
-| Condition | `MinCount` | blitzcrank.R |
 | Condition | `Monster` | chogath.E |
 | Condition | `NearbyEnemyChampion` | xinzhao.W |
 | Condition | `OutOfCombatWithChampions` | jax.P |
@@ -46,7 +44,6 @@
 | Condition | `UnmarkedAtHit` | xinzhao.R |
 | Trigger | `OnAreaResolved` | jax.R |
 | Trigger | `OnCounterConsume` | jax.R |
-| Trigger | `OnMarkPulse` | blitzcrank.R |
 | Trigger | `WhileIdle` | jax.P |
 
 ## 候選欄位的正式驗證
@@ -55,14 +52,14 @@
 
 | 診斷 | 欄位數 | 如何解讀 |
 |---|---:|---|
-| `incomplete` | 8 | 原圖標記參數或時序未齊，施法入口會拒絕。先查資料缺口。 |
-| `plan` | 18 | validate_plan 未通過。檢查位移、發射、強化或重施參數的支援組合。 |
-| `selector` | 27 | valid_selector 未通過。檢查多事件、條件、目標查詢的組合。 |
+| `incomplete` | 6 | 原圖標記參數或時序未齊，施法入口會拒絕。先查資料缺口。 |
+| `plan` | 15 | validate_plan 未通過。檢查位移、發射、強化或重施參數的支援組合。 |
+| `selector` | 20 | valid_selector 未通過。檢查多事件、條件、目標查詢的組合。 |
 | `header` | 0 | 事件選擇通過，valid_header 未通過。核對持續時間、週期與疊層。 |
-| `contract` | 13 | 其他正式驗證未通過。逐欄列出人工核對的路由或效果綁定差異，不假定只有單一原因。 |
+| `contract` | 7 | 其他正式驗證未通過。逐欄列出人工核對的路由或效果綁定差異，不假定只有單一原因。 |
 
-已通過單欄正式驗證的候選項目為 veigar.P、veigar.Q、veigar.E、amumu.Q、nasus.P、nasus.Q、nasus.W、nasus.E、nasus.R。
-另有 44 欄具備局部單局正例，但仍未通過正式驗證。可從[正式路由與綁定](../sim-core/src/spell_contracts.rs)、[動作驗證](../sim-core/src/actions.rs)、[事件輸入](../sim-core/src/bindings.rs)及[原圖完整性](../sim-core/src/graph.rs)追查。
+已通過單欄正式驗證的候選項目為 veigar.P、veigar.Q、veigar.W、veigar.E、veigar.R、amumu.P、amumu.Q、amumu.W、amumu.E、amumu.R、kassadin.P、kassadin.Q、kassadin.W、kassadin.E、kassadin.R、nasus.P、nasus.Q、nasus.W、nasus.E、nasus.R、blitzcrank.P、blitzcrank.Q、blitzcrank.W、blitzcrank.E、blitzcrank.R。
+另有 29 欄具備局部單局正例，但仍未通過正式驗證。可從[正式路由與綁定](../sim-core/src/spell_contracts.rs)、[動作驗證](../sim-core/src/actions.rs)、[事件輸入](../sim-core/src/bindings.rs)及[原圖完整性](../sim-core/src/graph.rs)追查。
 
 離線報告與命令列會顯示 Rust 正式驗證的第一個拒絕原因（binding_error）。修正這一項後，仍須重驗其他條件及操作。
 
@@ -76,39 +73,39 @@
 |---|---|---:|---|
 | veigar.P | 通過 | 3/3 | — |
 | veigar.Q | 通過 | 3/3 | — |
-| veigar.W | incomplete | 2/3 | `telegraph_vision` 預警視野半徑未提供，舊案例只驗證起手至傷害。 |
-| veigar.E | 通過 | 2/3 | `knockdown` |
-| veigar.R | incomplete | 0/2 | `launch` 追蹤彈缺速度，原始技能在消耗前被拒絕。 · `damage` |
+| veigar.W | 通過 | 3/3 | — |
+| veigar.E | 通過 | 3/3 | — |
+| veigar.R | 通過 | 2/2 | — |
 | malphite.P | contract | 2/3 | check_custom 尚無護盾重置與物防成長的被動組合。 · `size` 體型上限、物防來源排除與碰撞尚無對局驗證。 |
 | malphite.Q | plan | 4/4 | 正式指定飛行物規格未接納 CastTarget 與顯式速度的組合。 |
 | malphite.W | plan、selector (cone, cone_damage) | 3/6 | `cone_window` · `cone` 缺少錐形角度及距離，首擊通過不能證明後續錐傷。 · `cone_damage` |
 | malphite.E | contract | 3/3 | Circle 的正式入口要求 Ground 與中心暈眩分支，這招是自身圓形傷害及降攻速。 |
 | malphite.R | plan | 3/3 | 有速度和距離的單次位移與現有可重施位移的條件不同。 |
-| amumu.P | selector (bonus_true_damage, curse, curse_from_ultimate, refresh_curse) | 3/4 | 需區分先上印記、傷害後上印記與刷新印記的時序。 · `refresh_curse` |
+| amumu.P | 通過 | 4/4 | — |
 | amumu.Q | 通過 | 5/5 | — |
-| amumu.W | contract | 2/2 | 引擎預設第一跳為一個間隔。以候選欄位原樣驗證開關、付款和傷害，正式名錄仍未啟用。 |
-| amumu.E | contract | 2/4 | 自身範圍傷害與普攻受擊減傷、退冷卻在同一欄，未符合正式 Circle 綁定。 · `search` · `damage` |
-| amumu.R | contract | 3/3 | 自身圓形查詢附帶擊落與暈眩，未符合正式 Circle 的 Ground 入口。 · `damage` (Control) |
+| amumu.W | 通過 | 2/2 | — |
+| amumu.E | 通過 | 4/4 | — |
+| amumu.R | 通過 | 3/3 | — |
 | soraka.P | selector (salvation_speed) | 1/1 | — |
 | soraka.Q | incomplete、plan | 4/6 | `travel` 缺少視野半徑，場景只保留落點查詢。 · `rejuvenation_return` 回程彈速度未提供，缺少攔截到回復的完整案例。 · `rejuvenation` · `rejuvenation_heal` 獨立回程事件後實測 12 跳。權重沿用原稿近似值。 |
 | soraka.W | contract | 2/2 | 生命扣費、治療與複製在隔離單局驗證。待補正式友方治療契約與完整回程飛行。 |
 | soraka.E | contract | 5/5 | Instant 地面區域未涵蓋沉默區與結束定身的組合。 |
 | soraka.R | contract | 1/1 | Custom 未登錄全圖低血量增幅治療。 |
-| kassadin.P | contract | 1/1 | check_custom 未登錄魔法減傷與幽靈化的被動組合。 · `void_stone` 減傷有案例，仍需幽靈化與碰撞案例。 |
-| kassadin.Q | plan | 1/3 | 指定追蹤彈與施放時自身魔法盾共存，不能以一般直線碰撞彈處理。 · `launch` · `impact` 仍需命中並中斷引導的正例，目標生命輪次失效只驗證取消。 |
-| kassadin.W | plan、selector (empowered_damage, mana_restore, passive_damage) | 3/4 | 強化普攻帶有額外使用限制，尚須處理被動與強化的互斥。 · `passive_damage` 需分開驗證普通附傷和強化時排除被動。 |
-| kassadin.E | selector (nearby_cast_refund) | 4/4 | 附近施法的條件尚未納入正式選擇器，局部測試已驗證範圍與退冷卻。 |
-| kassadin.R | contract | 3/3 | Blink 入口要求抵達後發射追蹤彈，這招是疊層耗魔與落點傷害。 |
+| kassadin.P | 通過 | 1/1 | — |
+| kassadin.Q | 通過 | 3/3 | — |
+| kassadin.W | 通過 | 4/4 | — |
+| kassadin.E | 通過 | 4/4 | — |
+| kassadin.R | 通過 | 3/3 | — |
 | nasus.P | 通過 | 1/1 | — |
 | nasus.Q | 通過 | 3/3 | — |
 | nasus.W | 通過 | 1/1 | — |
 | nasus.E | 通過 | 5/5 | — |
 | nasus.R | 通過 | 3/3 | — |
-| blitzcrank.P | selector (mana_barrier) | 1/1 | 需要一併處理傷害跨越生命門檻與冷卻就緒。 |
-| blitzcrank.Q | selector (pull_reveal) | 4/5 | `launch` 需驗證末端矩形與大目標邊界。 · `damage` · `pull_reveal` (Control) |
-| blitzcrank.W | contract | 3/3 | 攻速實例自然到期才觸發自我緩速，提前解除或死亡不補發。正式技能契約仍未登錄。 |
-| blitzcrank.E | plan、selector (knockup) | 2/3 | 擊飛被免疫時保留強化，成功擊飛後才開始冷卻。正式綁定仍需支援條件式消耗。 · `bonus_damage` |
-| blitzcrank.R | selector (destroy_shields, lightning, lightning_stack) | 4/6 | `lightning_stack` · `lightning` 缺少被動落雷疊層、延時與消耗的完整案例。 |
+| blitzcrank.P | 通過 | 1/1 | — |
+| blitzcrank.Q | 通過 | 5/5 | — |
+| blitzcrank.W | 通過 | 3/3 | — |
+| blitzcrank.E | 通過 | 3/3 | — |
+| blitzcrank.R | 通過 | 6/6 | — |
 | gragas.P | selector (happy_hour_heal) | 1/1 | 需處理技能啟動並且被動冷卻已結束的條件。 |
 | gragas.Q | incomplete | 5/6 | `vision` 落地視野半徑未提供，測試移除此項。 |
 | gragas.W | plan | 2/3 | 引導完成後的強化在消耗或到期才開始冷卻。暫定引導中斷時開始冷卻，尚待實測。 · `bonus_damage` |
@@ -245,11 +242,11 @@
 | `CampReward` | EffectSystem | 0 | 0 | 1 | 1 | 1 | 1 |
 | `CompanionProgress` | EffectSystem | 0 | 0 | 1 | 1 | 1 | 1 |
 | `CompanionStrike` | EffectSystem | 0 | 0 | 1 | 1 | 1 | 1 |
-| `Control` | EffectSystem | 18 | 23 | 3 | 33 | 21 | 21 |
+| `Control` | EffectSystem | 18 | 23 | 3 | 38 | 21 | 21 |
 | `CooldownRefund` | SpellSystem | 6 | 6 | 0 | 11 | 6 | 6 |
 | `CopyEffect` | EffectSystem | 0 | 1 | 0 | 1 | 0 | 0 |
 | `CreateArea` | AreaSystem | 2 | 6 | 0 | 8 | 2 | 2 |
-| `Damage` | DamageSystem | 39 | 54 | 21 | 89 | 60 | 60 |
+| `Damage` | DamageSystem | 39 | 54 | 21 | 96 | 60 | 60 |
 | `Dash` | MovementSystem | 2 | 6 | 0 | 7 | 2 | 2 |
 | `Displace` | MovementSystem | 0 | 5 | 0 | 2 | 0 | 0 |
 | `Dodge` | DamageSystem | 0 | 1 | 0 | 1 | 0 | 0 |
@@ -261,23 +258,23 @@
 | `Heal` | EffectSystem | 5 | 6 | 1 | 11 | 6 | 6 |
 | `IssueAttackOrder` | SpellSystem | 0 | 1 | 0 | 1 | 0 | 0 |
 | `Lockout` | EffectSystem | 0 | 1 | 0 | 1 | 0 | 0 |
-| `Mark` | EffectSystem | 1 | 8 | 0 | 7 | 1 | 1 |
+| `Mark` | EffectSystem | 1 | 8 | 0 | 8 | 1 | 1 |
 | `ModifyStat` | EffectSystem | 27 | 32 | 20 | 70 | 47 | 47 |
 | `NativeAction` | ProjectileSystem, AreaSystem, MovementSystem | 6 | 0 | 0 | 6 | 6 | 6 |
 | `PlaceWard` | VisionSystem | 0 | 0 | 1 | 1 | 1 | 1 |
 | `PreventDamage` | DamageSystem | 0 | 1 | 0 | 1 | 0 | 0 |
-| `QueryArea` | AreaSystem | 2 | 15 | 0 | 11 | 2 | 2 |
+| `QueryArea` | AreaSystem | 2 | 15 | 0 | 12 | 2 | 2 |
 | `RandomCatch` | EffectSystem | 0 | 1 | 0 | 0 | 0 | 0 |
 | `ReduceDamage` | DamageSystem | 0 | 1 | 0 | 1 | 0 | 0 |
 | `RemoveShields` | EffectSystem | 0 | 1 | 0 | 1 | 0 | 0 |
 | `ResourceRegen` | EffectSystem | 0 | 0 | 2 | 2 | 2 | 2 |
 | `RestartCooldown` | SpellSystem | 0 | 1 | 0 | 1 | 0 | 0 |
 | `RestoreMana` | SpellSystem | 3 | 2 | 0 | 5 | 3 | 3 |
-| `SendProjectile` | ProjectileSystem | 14 | 12 | 0 | 22 | 14 | 14 |
+| `SendProjectile` | ProjectileSystem | 14 | 12 | 0 | 24 | 14 | 14 |
 | `Shield` | EffectSystem | 4 | 3 | 5 | 12 | 9 | 9 |
 | `SmiteUpgrade` | EffectSystem | 0 | 0 | 1 | 1 | 1 | 1 |
-| `UpdateCounter` | EffectSystem, ItemSystem | 4 | 16 | 5 | 16 | 9 | 9 |
-| `Vision` | VisionSystem | 11 | 8 | 1 | 15 | 12 | 12 |
+| `UpdateCounter` | EffectSystem, ItemSystem | 4 | 16 | 5 | 18 | 9 | 9 |
+| `Vision` | VisionSystem | 11 | 8 | 1 | 16 | 12 | 12 |
 
 ### Condition（43）
 
@@ -289,9 +286,9 @@
 | `AppliedControl` | 依規則 | 0 | 1 | 0 | 0 | 0 | 0 |
 | `AttackNumber` | 依規則 | 0 | 1 | 0 | 1 | 0 | 0 |
 | `AttackPhase` | 依規則 | 0 | 1 | 0 | 0 | 0 | 0 |
-| `BasicAttack` | 依規則 | 0 | 5 | 0 | 2 | 0 | 0 |
+| `BasicAttack` | 依規則 | 0 | 5 | 0 | 3 | 0 | 0 |
 | `BeforeOnHit` | 依規則 | 0 | 1 | 0 | 1 | 0 | 0 |
-| `CooldownReady` | 依規則 | 0 | 3 | 0 | 2 | 0 | 0 |
+| `CooldownReady` | 依規則 | 0 | 3 | 0 | 3 | 0 | 0 |
 | `Counter` | 依規則 | 0 | 3 | 0 | 0 | 0 | 0 |
 | `CounterReady` | 依規則 | 0 | 1 | 0 | 0 | 0 | 0 |
 | `CounterTiming` | 依規則 | 0 | 1 | 0 | 0 | 0 | 0 |
@@ -301,17 +298,17 @@
 | `Enemy` | 依規則 | 0 | 4 | 0 | 2 | 0 | 0 |
 | `ExactStacks` | 依規則 | 0 | 1 | 0 | 1 | 0 | 0 |
 | `Exclude` | 依規則 | 0 | 8 | 0 | 6 | 0 | 0 |
-| `FromSpell` | 依規則 | 0 | 5 | 0 | 3 | 0 | 0 |
-| `HasMark` | 依規則 | 0 | 3 | 0 | 2 | 0 | 0 |
+| `FromSpell` | 依規則 | 0 | 5 | 0 | 4 | 0 | 0 |
+| `HasMark` | 依規則 | 0 | 3 | 0 | 3 | 0 | 0 |
 | `HealthLost` | 未使用 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `Hero` | 依規則 | 0 | 3 | 0 | 2 | 0 | 0 |
 | `InRange` | 依規則 | 0 | 1 | 0 | 0 | 0 | 0 |
 | `InRiver` | 依規則 | 0 | 1 | 0 | 0 | 0 | 0 |
-| `InactiveEffect` | 依規則 | 0 | 1 | 0 | 0 | 0 | 0 |
+| `InactiveEffect` | 依規則 | 0 | 1 | 0 | 1 | 0 | 0 |
 | `KilledWith` | 依規則 | 0 | 2 | 0 | 1 | 0 | 0 |
 | `KillingSpell` | 依規則 | 0 | 1 | 0 | 0 | 0 | 0 |
 | `MinChampionsHit` | 依規則 | 0 | 1 | 0 | 0 | 0 | 0 |
-| `MinCount` | 依規則 | 0 | 1 | 0 | 0 | 0 | 0 |
+| `MinCount` | 依規則 | 0 | 1 | 0 | 1 | 0 | 0 |
 | `Minion` | 未使用 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `Monster` | 依規則 | 0 | 1 | 0 | 0 | 0 | 0 |
 | `MovingTowardLowAlly` | 依規則 | 0 | 1 | 0 | 1 | 0 | 0 |
@@ -333,9 +330,9 @@
 |---|---|---:|---:|---:|---:|---:|---:|
 | `BeforeDamage` | DamageSystem | 0 | 2 | 0 | 2 | 0 | 0 |
 | `InBrush` | SpellSystem | 0 | 0 | 1 | 1 | 1 | 1 |
-| `OnAbilityDamage` | DamageSystem | 1 | 2 | 3 | 5 | 4 | 4 |
+| `OnAbilityDamage` | DamageSystem | 1 | 2 | 3 | 6 | 4 | 4 |
 | `OnAreaEnd` | AreaSystem | 1 | 4 | 0 | 5 | 1 | 1 |
-| `OnAreaHit` | AreaSystem | 5 | 21 | 0 | 18 | 5 | 5 |
+| `OnAreaHit` | AreaSystem | 5 | 21 | 0 | 20 | 5 | 5 |
 | `OnAreaPulse` | AreaSystem | 1 | 3 | 0 | 4 | 1 | 1 |
 | `OnAreaResolved` | AreaSystem | 0 | 1 | 0 | 0 | 0 | 0 |
 | `OnAreaStart` | AreaSystem | 1 | 3 | 0 | 3 | 1 | 1 |
@@ -344,7 +341,7 @@
 | `OnBeamCast` | SpellSystem | 1 | 0 | 0 | 1 | 1 | 1 |
 | `OnBleedHit` | EffectSystem | 1 | 0 | 0 | 1 | 1 | 1 |
 | `OnCampKill` | SpellSystem | 0 | 0 | 1 | 1 | 1 | 1 |
-| `OnCast` | SpellSystem | 2 | 11 | 2 | 13 | 4 | 4 |
+| `OnCast` | SpellSystem | 2 | 11 | 2 | 14 | 4 | 4 |
 | `OnCenterHit` | AreaSystem | 1 | 0 | 0 | 1 | 1 | 1 |
 | `OnChampionHit` | DamageSystem | 0 | 1 | 1 | 1 | 1 | 1 |
 | `OnChannel` | SpellSystem | 2 | 1 | 0 | 3 | 2 | 2 |
@@ -361,10 +358,10 @@
 | `OnEffectEnd` | EffectSystem | 0 | 3 | 0 | 2 | 0 | 0 |
 | `OnEffectPulse` | EffectSystem | 0 | 1 | 0 | 1 | 0 | 0 |
 | `OnEmpoweredAttack` | SpellSystem | 0 | 2 | 0 | 1 | 0 | 0 |
-| `OnEmpoweredHit` | SpellSystem | 2 | 10 | 0 | 8 | 2 | 2 |
+| `OnEmpoweredHit` | SpellSystem | 2 | 10 | 0 | 9 | 2 | 2 |
 | `OnExecution` | DamageSystem | 1 | 0 | 0 | 1 | 1 | 1 |
 | `OnFullBleedOrExecution` | EffectSystem | 1 | 0 | 0 | 1 | 1 | 1 |
-| `OnHit` | DamageSystem | 4 | 8 | 10 | 17 | 14 | 14 |
+| `OnHit` | DamageSystem | 4 | 8 | 10 | 19 | 14 | 14 |
 | `OnHitReceived` | DamageSystem | 0 | 1 | 3 | 4 | 3 | 3 |
 | `OnImpact` | AreaSystem | 1 | 7 | 0 | 5 | 1 | 1 |
 | `OnIncomingMagicDamage` | DamageSystem | 0 | 1 | 0 | 1 | 0 | 0 |
@@ -375,7 +372,7 @@
 | `OnLowHealth` | DamageSystem | 0 | 0 | 1 | 1 | 1 | 1 |
 | `OnMark` | EffectSystem | 3 | 0 | 0 | 3 | 3 | 3 |
 | `OnMarkDetonate` | EffectSystem | 1 | 0 | 0 | 1 | 1 | 1 |
-| `OnMarkPulse` | EffectSystem | 0 | 1 | 0 | 0 | 0 | 0 |
+| `OnMarkPulse` | EffectSystem | 0 | 1 | 0 | 1 | 0 | 0 |
 | `OnMaxStacks` | EffectSystem | 5 | 2 | 4 | 9 | 9 | 9 |
 | `OnMinionOrMonsterKill` | DamageSystem | 1 | 0 | 0 | 1 | 1 | 1 |
 | `OnMinorHit` | ProjectileSystem | 1 | 0 | 0 | 1 | 1 | 1 |
@@ -387,12 +384,12 @@
 | `OnProc` | SpellSystem | 0 | 0 | 2 | 2 | 2 | 2 |
 | `OnProjectileArrival` | ProjectileSystem | 2 | 1 | 0 | 3 | 2 | 2 |
 | `OnProjectileEnd` | ProjectileSystem | 0 | 1 | 0 | 1 | 0 | 0 |
-| `OnProjectileHit` | ProjectileSystem | 14 | 22 | 0 | 28 | 14 | 14 |
+| `OnProjectileHit` | ProjectileSystem | 14 | 22 | 0 | 31 | 14 | 14 |
 | `OnPull` | MovementSystem | 1 | 0 | 0 | 1 | 1 | 1 |
 | `OnPurchase` | ItemSystem | 0 | 0 | 4 | 4 | 4 | 4 |
 | `OnRecast` | SpellSystem | 2 | 2 | 0 | 4 | 2 | 2 |
 | `OnRegenPulse` | EffectSystem | 1 | 0 | 3 | 4 | 4 | 4 |
-| `OnRelease` | SpellSystem | 40 | 50 | 0 | 78 | 40 | 40 |
+| `OnRelease` | SpellSystem | 40 | 50 | 0 | 81 | 40 | 40 |
 | `OnReturnHit` | ProjectileSystem | 1 | 1 | 0 | 1 | 1 | 1 |
 | `OnShieldPass` | ProjectileSystem | 1 | 0 | 0 | 1 | 1 | 1 |
 | `OnSiphon` | EffectSystem | 1 | 0 | 0 | 1 | 1 | 1 |

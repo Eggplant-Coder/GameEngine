@@ -54,7 +54,10 @@ fn toggle_pays_once_per_owner_follows_teleport_and_closes_before_due_contact() {
         aim(&mut w, 0, Slot::W, 0., 0.);
         let m = w.s.heroes[0].mana;
         go(&mut w, 1);
-        assert!(!w.trace().iter().any(|h| h.source == owner));
+        assert_eq!(
+            w.trace().iter().filter(|h| h.source == owner).count(),
+            count as usize
+        );
         assert!((m - w.s.heroes[0].mana - 8. * DT).abs() < 1e-7);
         assert_eq!(w.s.magic.areas.len(), 1);
         go(&mut w, ms(500));
@@ -337,7 +340,7 @@ fn amumu_w_cannot_pay_on_due_tick_and_never_catches_up_on_reopen() {
         }
     }
     assert!(start > ms(500));
-    assert_eq!(times, [ms(500), ms(1000)]);
+    assert_eq!(times, [0, ms(500), ms(1000)]);
 }
 
 #[test]

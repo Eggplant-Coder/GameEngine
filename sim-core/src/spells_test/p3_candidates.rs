@@ -8,7 +8,19 @@ pub(super) fn full(seats: &[(u8, Champion)]) -> World {
     for &(seat, c) in seats {
         cfg.roster[seat as usize] = c;
     }
-    full_world(cfg).unwrap()
+    scenario(cfg)
+}
+
+/// Identical fixtures can run before and after promotion. A registered
+/// roster must always pass the ordinary pack loader, without injected kits.
+pub(super) fn scenario(cfg: Config) -> World {
+    if cfg.roster.iter().all(|&c| Champion::ALL.contains(&c)) {
+        let world = World::new(Route::new(1, 1), cfg).unwrap();
+        assert!(world.rules.candidates.is_empty());
+        world
+    } else {
+        full_world(cfg).unwrap()
+    }
 }
 
 pub(super) fn order(w: &mut World, seat: u8, kind: CommandKind) {
@@ -208,7 +220,20 @@ fn test_rosters_are_never_live_configurations_or_snapshots() {
 fn original_missing_vision_is_not_a_successful_ground_cast() {
     let mut w = full(&[(0, Champion::Veigar)]);
     let original = super::v3_scenarios::submitted(Champion::Veigar);
-    let def = w.rules.spell(Champion::Veigar, Slot::W).unwrap();
+    // Recreate the incomplete draft without weakening the current authored kit.
+    let def = std::sync::Arc::get_mut(&mut w.rules)
+        .unwrap()
+        .test_spell_mut(Champion::Veigar, Slot::W);
+    let rule = def
+        .effects
+        .iter_mut()
+        .find(|r| r.key == "telegraph_vision")
+        .unwrap();
+    let BasicEffect::Vision { radius, .. } = &mut rule.basic_effects[0] else {
+        panic!()
+    };
+    *radius = None;
+    def.index = Some(Box::new(graph::EventIndex::build(def)));
     assert_eq!(def.effects.len(), original.spells[2].effects.len());
     assert!(def.index.as_ref().unwrap().incomplete);
     order(&mut w, 0, CommandKind::Learn(Slot::W));

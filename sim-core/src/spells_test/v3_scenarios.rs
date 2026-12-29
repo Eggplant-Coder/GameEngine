@@ -437,6 +437,11 @@ fn level_scaled_passives_use_hero_level_not_skill_rank() {
 #[test]
 fn missing_flight_speed_fails_before_spending() {
     let mut w = scene(Champion::Veigar);
+    let def = std::sync::Arc::get_mut(&mut w.rules)
+        .unwrap()
+        .test_spell_mut(Champion::Veigar, Slot::R);
+    def.projectile_mut().unwrap().speed = None;
+    def.index = Some(Box::new(graph::EventIndex::build(def)));
     let target = at_pos(&mut w, 5, 280., 0.);
     let before = w.hash();
     assert_eq!(
@@ -467,7 +472,7 @@ fn move_towards_low_ally_only_and_cancel_when_direction_reverses() {
 }
 
 #[test]
-fn authored_follow_areas_cast_with_one_period_delay_and_ranked_damage() {
+fn authored_follow_areas_use_their_own_first_pulse_and_ranked_damage() {
     for (champ, index) in [(Champion::Amumu, 2), (Champion::Nasus, 4)] {
         let mut w = scene(champ);
         let slot = Slot::ALL[index - 1];
@@ -476,11 +481,7 @@ fn authored_follow_areas_cast_with_one_period_delay_and_ranked_damage() {
         w.s.units[target].mr = 0.;
         w.s.units[target].max_hp = 2000.;
         w.s.units[target].hp = 2000.;
-        let first = if index == 2 {
-            ms(500)
-        } else {
-            ms(200) + ms(500)
-        };
+        let first = if index == 2 { 0 } else { ms(200) + ms(500) };
         aim(&mut w, 0, slot, 0., 0.);
         for t in 0..=first {
             go(&mut w, 1);

@@ -27,14 +27,58 @@ fn compare_live_and_reserve_contracts_against_r002() {
     }
     assert_eq!(
         changes,
-        ["nasus.P", "nasus.Q", "nasus.W", "nasus.E", "nasus.R"]
+        [
+            "veigar.R",
+            "amumu.P",
+            "amumu.W",
+            "amumu.E",
+            "amumu.R",
+            "kassadin.P",
+            "kassadin.Q",
+            "kassadin.W",
+            "kassadin.E",
+            "kassadin.R",
+            "nasus.P",
+            "nasus.Q",
+            "nasus.W",
+            "nasus.E",
+            "nasus.R",
+            "blitzcrank.P",
+            "blitzcrank.Q",
+            "blitzcrank.W",
+            "blitzcrank.E",
+            "blitzcrank.R"
+        ]
     );
     accepted.sort();
     assert_eq!(
         accepted,
         [
-            "amumu.Q", "nasus.E", "nasus.P", "nasus.Q", "nasus.R", "nasus.W", "veigar.E",
-            "veigar.P", "veigar.Q"
+            "amumu.E",
+            "amumu.P",
+            "amumu.Q",
+            "amumu.R",
+            "amumu.W",
+            "blitzcrank.E",
+            "blitzcrank.P",
+            "blitzcrank.Q",
+            "blitzcrank.R",
+            "blitzcrank.W",
+            "kassadin.E",
+            "kassadin.P",
+            "kassadin.Q",
+            "kassadin.R",
+            "kassadin.W",
+            "nasus.E",
+            "nasus.P",
+            "nasus.Q",
+            "nasus.R",
+            "nasus.W",
+            "veigar.E",
+            "veigar.P",
+            "veigar.Q",
+            "veigar.R",
+            "veigar.W"
         ]
     );
 }

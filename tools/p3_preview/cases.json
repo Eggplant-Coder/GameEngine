@@ -1,0 +1,64 @@
+{
+  "veigar": [
+    "spells_test::p33::veigar::authored_vision_contract",
+    "spells_test::p33::veigar::cast_vision_has_one_deadline_on_either_team",
+    "spells_test::p33::veigar::brush_visibility_follows_the_point_not_the_caster",
+    "spells_test::p33::veigar::capped_target_and_rejected_cast_do_not_duplicate",
+    "spells_test::p33::veigar::overlapping_casts_keep_independent_timers",
+    "spells_test::p33::veigar::two_q_kills_scale_ap_and_w_cooldown",
+    "spells_test::p3_candidates::event_horizon_on_formation_only_stuns_the_stationary_edge_target",
+    "spells_test::p33::veigar_edge_knocks_down_an_active_dash_only_at_contact",
+    "spells_test::p33::accelerating_execute_tracks_health_at_impact_and_resumes_in_flight"
+  ],
+  "blitzcrank": [
+    "spells_test::p33::blitzcrank_contract",
+    "spells_test::p33::blitzcrank_hook_distinguishes_body_tip_and_large_targets",
+    "spells_test::p33::blitzcrank_mark_reapply_keeps_phase_and_only_new_stacks_need_ready",
+    "spells_test::p33::blitzcrank_overdrive_barrier_and_power_fist",
+    "spells_test::p33::blitzcrank_corrupt_charge_is_rejected_and_respawn_cannot_inherit_a_hit"
+  ],
+  "amumu": [
+    "spells_test::p33::amumu_loses_tracking_but_finishes_at_the_last_known_endpoint",
+    "spells_test::p33::amumu_activation_contact_and_refresh",
+    "spells_test::p33::amumu_all_slots_have_complete_owners",
+    "spells_test::p33::amumu_retaliation_and_ultimate",
+    "spells_test::p33::amumu_dash_intercept_and_q_hit",
+    "spells_test::p3_sight::bandage_reveals_only_its_nonstealthed_target_and_only_while_following",
+    "spells_test::p3_sight::stationary_brush_monster_and_neighbor_have_distinct_visibility"
+  ],
+  "kassadin": [
+    "spells_test::p33::kassadin_has_minion_collision_immunity_and_blink_obeys_root",
+    "spells_test::p33::kassadin_all_slots_have_complete_owners",
+    "spells_test::p33::kassadin_passive_and_empowered_hits_are_exclusive",
+    "spells_test::p33::kassadin_sphere_only_interrupts_at_eligible_contact",
+    "spells_test::p33::kassadin_stacked_blink_and_nearby_refund"
+  ],
+  "nasus": [
+    "spells_test::p33::nasus_clocks_and_restore_boundaries",
+    "spells_test::p33::nasus_field_and_cleaver_expire_independently",
+    "spells_test::p3_candidates::two_nasus_share_only_the_definition_not_attacks_stacks_or_lives",
+    "spells_test::p3_cooldown::active_q_deadlines_are_never_scaled_twice_or_extended",
+    "spells_test::p3_cooldown::strike_and_form_released_on_the_same_tick_get_one_reduction",
+    "spells_test::p3_e::leaving_reentering_and_two_casters_refresh_only_their_own_shred",
+    "spells_test::p3_e::real_brush_hidden_targets_take_ground_damage_without_granting_target_lock",
+    "spells_test::p3_e::release_sight_precedes_damage_and_expires_independently",
+    "spells_test::p3_p::basic_attack_heals_from_actual_loss_and_survives_reload",
+    "spells_test::p3_p::spawn_level_up_refresh_and_inventory_use_one_contribution",
+    "spells_test::p3_q::attack_moves_into_range_and_uses_both_range_sources_once",
+    "spells_test::p3_q::committed_strike_survives_move_stop_and_stun_but_not_target_loss",
+    "spells_test::p3_q::critical_strike_scales_flat_rank_damage_but_not_stacks_or_items",
+    "spells_test::p3_q::item_secondary_hits_and_unrelated_kills_never_steal_credit",
+    "spells_test::p3_q::normal_commands_last_hit_melee_then_siege_and_keep_stacks_after_death",
+    "spells_test::p3_q::same_tick_credit_follows_the_lethal_entry_and_is_order_independent",
+    "spells_test::p3_q::stack_credit_requires_a_direct_lethal_empowered_contact",
+    "spells_test::p3_r::level_one_form_caps_all_thirty_hits_and_expires_once",
+    "spells_test::p3_r::losing_one_owner_does_not_remove_the_other_form",
+    "spells_test::p3_r::q_multiplier_is_sampled_on_consumption_or_expiry",
+    "spells_test::p3_r::releasing_r_halves_only_the_remaining_cooldown_once",
+    "spells_test::p3_w::one_release_visits_both_operations_exactly_once",
+    "spells_test::p3_w::original_target_must_survive_until_release",
+    "spells_test::p3_w::rank_curves_have_one_start_maximum_and_expiration",
+    "spells_test::p3_w::tenacity_refresh_and_independent_owners_do_not_leak",
+    "spells_test::p3_w::wrong_team_kind_and_range_reject_before_cost_or_cooldown"
+  ]
+}

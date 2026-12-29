@@ -82,9 +82,11 @@ class Support(unittest.TestCase):
 
     def test_full_graph_is_not_full_execution(self):
         rows = self.report['entries']
-        self.assertTrue(rows['veigar.R']['incomplete'])
+        self.assertFalse(rows['veigar.R']['incomplete'])
+        self.assertTrue(rows['veigar.R']['contract'])
         self.assertTrue(rows['veigar.R']['rejections'])
-        self.assertFalse(rows['veigar.R']['world_tests'])
+        self.assertTrue(rows['veigar.R']['world_tests'])
+        self.assertFalse(rows['veigar.W']['incomplete'])
         for name in ('amumu.W', 'nasus.R'):
             self.assertFalse(rows[name]['incomplete'])
             self.assertFalse(rows[name]['released'])
@@ -101,11 +103,11 @@ class Support(unittest.TestCase):
         self.assertIn('xinzhao.W.slash_sequence', sequence['uses'])
 
     def test_partial_case_cannot_certify_omitted_effect(self):
-        w = self.report['entries']['veigar.W']
+        w = self.report['entries']['soraka.Q']
         self.assertTrue(w['incomplete'])
         self.assertTrue(w['world_tests'])
-        self.assertTrue(w['rules']['telegraph_vision']['gaps'])
-        self.assertFalse(w['rules']['telegraph_vision']['world_tests'])
+        self.assertTrue(w['rules']['travel']['gaps'])
+        self.assertNotIn('Vision', w['rules']['travel']['tested_ops'])
         self.assertFalse(w['released'])
         cap = self.report['matrix']['BasicEffect']
         self.assertIn('soraka.Q.travel', cap['QueryArea']['world'])
@@ -153,8 +155,15 @@ class Support(unittest.TestCase):
         self.assertTrue(rows['veigar.Q']['contract'])
         self.assertFalse(rows['veigar.Q']['released'])
         self.assertTrue(rows['kassadin.E']['world_tests'])
-        self.assertIn('nearby_cast_refund', rows['kassadin.E']['blockers'])
-        self.assertFalse(rows['kassadin.E']['contract'])
+        for hero in ('nasus','amumu','kassadin','blitzcrank','veigar'):
+            for slot in 'PQWER':
+                entry = rows[hero+'.'+slot]
+                self.assertTrue(entry['contract'])
+                self.assertFalse(entry['released'])
+                self.assertFalse(entry['blockers'])
+                for rule in entry['rules'].values():
+                    self.assertFalse(rule['gaps'])
+                    self.assertEqual(set(rule['tested_ops']),{op for op,_ in rule['operations']})
 
     def test_binding_diagnostics_follow_the_original_definition(self):
         rows = self.report['entries']

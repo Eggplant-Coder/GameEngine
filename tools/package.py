@@ -65,7 +65,9 @@ def project_abilities(kits):
                         expose('range', dash.get('range'))
                         expose('dash', dash.get('speed', {}).get('base'))
                     if vision := op.get('Vision'):
-                        if vision.get('lifetime') == 'SourceArea' or (field and effect['triggers'] == ['OnRelease']):
+                        if (vision.get('lifetime') == 'SourceArea'
+                                or (field and effect['triggers'] == ['OnRelease'])
+                                or (effect['triggers'] == ['OnCast'] and effect['target'] == 'Ground')):
                             expose('sight', vision.get('radius'))
                     if arm := op.get('EmpowerAttack'):
                         bonus = (arm.get('permissions') or {}).get('bonus_range')

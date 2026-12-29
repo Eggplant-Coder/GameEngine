@@ -1419,9 +1419,10 @@ impl EffectDefinition {
     }
 
     pub(crate) fn valid_header_with_parent(&self, ranks: usize, parent_ms: u32) -> bool {
-        if !self.valid_selector() {
-            return false;
-        }
+        self.valid_selector() && self.valid_timing(ranks, parent_ms)
+    }
+
+    pub(crate) fn valid_timing(&self, ranks: usize, parent_ms: u32) -> bool {
         use Timing::*;
         let ranked = !self.duration_by_rank_ms.is_empty();
         if ranked

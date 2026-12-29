@@ -67,6 +67,7 @@ impl State {
                             m.kind,
                             spellbook::MarkKind::Attached { .. }
                                 | spellbook::MarkKind::Revealing { .. }
+                                | spellbook::MarkKind::PullSight
                         )
                     }))
         })
@@ -90,6 +91,32 @@ impl Detection {
 }
 
 impl EffectDefinition {
+    /// A fixed-duration ground reveal starts on its own event's clock.
+    /// It need not inherit the damage query's delay or radius.
+    pub(crate) fn ground_sight(
+        &self,
+        owner: EntityId,
+        center: Point,
+        start: u32,
+        rank: u8,
+    ) -> Option<Zone> {
+        let BasicEffect::Vision {
+            radius: Some(radius),
+            ..
+        } = self.basic_effects.first()?
+        else {
+            return None;
+        };
+        Some(Zone {
+            area_cast: None,
+            owner,
+            center,
+            until: start + self.duration_at(rank),
+            radius: *radius,
+            kind: self.zone_kind(),
+        })
+    }
+
     pub(crate) fn unit_detection(&self) -> Option<Detection> {
         self.basic_effects.iter().find_map(|op| match op {
             BasicEffect::Vision {
@@ -242,6 +269,19 @@ impl World {
                     continue;
                 }
                 let (key, life) = match m.kind {
+                    spellbook::MarkKind::PullSight => {
+                        if !hidden
+                            && u.pushed.is_some_and(|(_, end)| end == m.until)
+                            && self
+                                .s
+                                .units
+                                .get(m.owner)
+                                .is_some_and(|caster| caster.team == team)
+                        {
+                            until = until.max(m.until);
+                        }
+                        continue;
+                    }
                     spellbook::MarkKind::Attached {
                         key, caster_life, ..
                     }
@@ -522,7 +562,9 @@ impl World {
                 .is_none_or(|(slot, _)| slot.index() != s)
                 && cooldown::ready(h.ready[s], t)
                 && self.rules.spell(h.champion, Slot::ALL[s]).is_some_and(|a| {
-                    if a.index.as_ref().is_none_or(|ir| ir.incomplete) {
+                    if a.index.as_ref().is_none_or(|ir| ir.incomplete)
+                        || (a.blink_blocked_by_root() && u.root > t)
+                    {
                         return false;
                     }
                     if a.toggle && h.runtime.toggle.is_some_and(|x| x.key.slot == Slot::ALL[s]) {

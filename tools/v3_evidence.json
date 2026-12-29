@@ -657,6 +657,11 @@
         "ability_hit_stack",
         "takedown_stacks",
         "ability_power"
+      ],
+      "spells_test::p33::veigar::two_q_kills_scale_ap_and_w_cooldown": [
+        "ability_hit_stack",
+        "takedown_stacks",
+        "ability_power"
       ]
     },
     "checks": [
@@ -670,6 +675,11 @@
         "launch",
         "damage",
         "kill_stacks"
+      ],
+      "spells_test::p33::veigar::two_q_kills_scale_ap_and_w_cooldown": [
+        "launch",
+        "damage",
+        "kill_stacks"
       ]
     },
     "checks": [
@@ -677,19 +687,38 @@
     ]
   },
   "veigar.W": {
-    "signature": "01c92dd06bd5f6f0b827be3ae1bf2af2581fd8c56d23a9aa4c481d16820f0ee9",
+    "signature": "d1c366c702eb17fc98ed5f3779ca1789942822d10e5f32d265a76bde932b8ed6",
     "world": {
       "spells_test::flat::released_at_cast_start_does_not_add_windup_twice": [
         "damage",
         "impact_point"
+      ],
+      "spells_test::p33::veigar::cast_vision_has_one_deadline_on_either_team": [
+        "damage",
+        "impact_point",
+        "telegraph_vision"
+      ],
+      "spells_test::p33::veigar::brush_visibility_follows_the_point_not_the_caster": [
+        "damage",
+        "impact_point",
+        "telegraph_vision"
+      ],
+      "spells_test::p33::veigar::capped_target_and_rejected_cast_do_not_duplicate": [
+        "damage",
+        "impact_point",
+        "telegraph_vision"
+      ],
+      "spells_test::p33::veigar::overlapping_casts_keep_independent_timers": [
+        "telegraph_vision"
       ]
     },
     "checks": [
-      "spells_test::v3_reserve::no_drift_between_original_isolated_inputs_and_reserve"
+      "spells_test::v3_reserve::no_drift_between_original_isolated_inputs_and_reserve",
+      "spells_test::p33::veigar::authored_vision_contract"
     ],
-    "gaps": {
-      "telegraph_vision": "預警視野半徑未提供，舊案例只驗證起手至傷害。"
-    }
+    "rejections": [
+      "spells_test::p3_candidates::original_missing_vision_is_not_a_successful_ground_cast"
+    ]
   },
   "veigar.E": {
     "signature": "27e92672fbaea25f67bb87b8e8e7c3e9a3a50d0e90623c146bd4cb1350f30579",
@@ -705,6 +734,9 @@
       "spells_test::flat::ring_checks_sweep_and_consumes_contact_even_on_immunity": [
         "cage",
         "stun"
+      ],
+      "spells_test::p33::veigar_edge_knocks_down_an_active_dash_only_at_contact": [
+        "knockdown"
       ]
     },
     "checks": [
@@ -712,15 +744,18 @@
     ]
   },
   "veigar.R": {
-    "signature": "bc0318b159ce748168513b8138a4cffc3b6618919c94af64012146a868c22fb8",
+    "signature": "9f59ae01bddecfc7108ca72b7a1d1e757fa8329520606bc86c6e026140df947f",
     "rejections": [
       "spells_test::v3_scenarios::missing_flight_speed_fails_before_spending"
     ],
     "checks": [
       "spells_test::flat::capped_missing_health_and_ranked_ap_without_inventing_r_speed"
     ],
-    "gaps": {
-      "launch": "追蹤彈缺速度，原始技能在消耗前被拒絕。"
+    "world": {
+      "spells_test::p33::accelerating_execute_tracks_health_at_impact_and_resumes_in_flight": [
+        "launch",
+        "damage"
+      ]
     }
   },
   "malphite.P": {
@@ -799,9 +834,16 @@
       "spells_test::v3_scenarios::aura_mark_from_ultimate_does_not_boost_the_applying_hit": [
         "curse_from_ultimate",
         "bonus_true_damage"
+      ],
+      "spells_test::p33::amumu_activation_contact_and_refresh": [
+        "curse",
+        "refresh_curse",
+        "bonus_true_damage"
       ]
     },
-    "note": "需區分先上印記、傷害後上印記與刷新印記的時序。"
+    "checks": [
+      "spells_test::p33::amumu_all_slots_have_complete_owners"
+    ]
   },
   "amumu.Q": {
     "signature": "98125cef19152800b198f9a163c4bd91202dd734c98a36d84e83a73962d72ba5",
@@ -827,19 +869,30 @@
         "reveal",
         "bandage",
         "dash_to_target"
+      ],
+      "spells_test::p33::amumu_dash_intercept_and_q_hit": [
+        "bandage",
+        "hook_hit",
+        "stun",
+        "dash_to_target"
+      ],
+      "spells_test::p33::amumu_loses_tracking_but_finishes_at_the_last_known_endpoint": [
+        "dash_to_target",
+        "reveal"
       ]
     },
     "checks": [
       "spells_test::v3_reserve::no_drift_between_original_isolated_inputs_and_reserve",
       "spells_test::p1_bindings::only_supported_dash_permissions_are_accepted",
       "spells_test::p3_sight::source_dash_requires_one_local_host_and_no_ground_parameters",
-      "spells_test::p3_sight::interrupted_and_intercepted_bandages_never_grant_sight"
+      "spells_test::p3_sight::interrupted_and_intercepted_bandages_never_grant_sight",
+      "spells_test::p33::amumu_all_slots_have_complete_owners"
     ]
   },
   "amumu.W": {
-    "signature": "f93a94109544393fe7ac28db1503acb57640931830ca79aaa45c7472b3c37924",
+    "signature": "a90f4c4adc710176e68b5036a19bd0778e22aa99ae44c83a9855a8d51696043a",
     "world": {
-      "spells_test::v3_scenarios::authored_follow_areas_cast_with_one_period_delay_and_ranked_damage": [
+      "spells_test::v3_scenarios::authored_follow_areas_use_their_own_first_pulse_and_ranked_damage": [
         "field",
         "despair_damage"
       ],
@@ -861,12 +914,16 @@
       ],
       "spells_test::p1_area::upkeep_is_idempotent_and_toggle_is_not_a_spellblade_cast": [
         "field"
+      ],
+      "spells_test::p33::amumu_activation_contact_and_refresh": [
+        "field",
+        "despair_damage"
       ]
     },
     "checks": [
-      "spells_test::p1_area::omitted_first_pulse_waits_one_period_while_explicit_zero_fires_at_start"
-    ],
-    "note": "引擎預設第一跳為一個間隔。以候選欄位原樣驗證開關、付款和傷害，正式名錄仍未啟用。"
+      "spells_test::p1_area::omitted_first_pulse_waits_one_period_while_explicit_zero_fires_at_start",
+      "spells_test::p33::amumu_all_slots_have_complete_owners"
+    ]
   },
   "amumu.E": {
     "signature": "f4d3d515964630c2cbfff3a2e655fdb9fc4cbc877250006489db411496c64ef7",
@@ -874,9 +931,17 @@
       "spells_test::v3_scenarios::physical_reduction_and_incoming_basic_refund_have_independent_eligibility": [
         "physical_reduction",
         "cooldown_refund"
+      ],
+      "spells_test::p33::amumu_retaliation_and_ultimate": [
+        "search",
+        "damage",
+        "physical_reduction",
+        "cooldown_refund"
       ]
     },
-    "note": "自身範圍傷害與普攻受擊減傷、退冷卻在同一欄，未符合正式 Circle 綁定。"
+    "checks": [
+      "spells_test::p33::amumu_all_slots_have_complete_owners"
+    ]
   },
   "amumu.R": {
     "signature": "8a513a7dc586743e921ff8a944ab5d4ccaf0eff7e682114c4d5ca9737d73dde9",
@@ -885,9 +950,19 @@
         "search",
         "damage/Damage",
         "stun"
+      ],
+      "spells_test::p33::amumu_retaliation_and_ultimate": [
+        "search",
+        "damage/Damage",
+        "stun"
+      ],
+      "spells_test::p33::amumu_dash_intercept_and_q_hit": [
+        "damage/Control"
       ]
     },
-    "note": "自身圓形查詢附帶擊落與暈眩，未符合正式 Circle 的 Ground 入口。"
+    "checks": [
+      "spells_test::p33::amumu_all_slots_have_complete_owners"
+    ]
   },
   "soraka.P": {
     "signature": "83710f36ada95c86654668f674cdb2023b1798a7575a9797540728c47941623b",
@@ -957,27 +1032,31 @@
     "world": {
       "spells_test::v3_scenarios::magic_only_shield_does_not_grant_control_immunity": [
         "void_stone/ModifyStat"
+      ],
+      "spells_test::p33::kassadin_has_minion_collision_immunity_and_blink_obeys_root": [
+        "void_stone/Control"
       ]
     },
-    "gaps": {
-      "void_stone": "減傷有案例，仍需幽靈化與碰撞案例。"
-    },
-    "note": "check_custom 未登錄魔法減傷與幽靈化的被動組合。"
+    "checks": [
+      "spells_test::p33::kassadin_all_slots_have_complete_owners"
+    ]
   },
   "kassadin.Q": {
     "signature": "650fb794d00ce9b9dfda8ad1f5a2a789cb847ababc95d26aa66bdb1205796a1b",
     "world": {
       "spells_test::v3_scenarios::magic_only_shield_does_not_grant_control_immunity": [
         "magic_shield"
+      ],
+      "spells_test::p33::kassadin_sphere_only_interrupts_at_eligible_contact": [
+        "launch",
+        "magic_shield",
+        "impact"
       ]
     },
     "checks": [
-      "spells_test::v3_scenarios::targeted_flight_must_not_lock_recycled_target_during_windup"
-    ],
-    "gaps": {
-      "impact": "仍需命中並中斷引導的正例，目標生命輪次失效只驗證取消。"
-    },
-    "note": "指定追蹤彈與施放時自身魔法盾共存，不能以一般直線碰撞彈處理。"
+      "spells_test::v3_scenarios::targeted_flight_must_not_lock_recycled_target_during_windup",
+      "spells_test::p33::kassadin_all_slots_have_complete_owners"
+    ]
   },
   "kassadin.W": {
     "signature": "0f099ad9f31eee6681ff9c40a7648eb295c6d017fbaf59e02cf4e328efff7394",
@@ -992,12 +1071,16 @@
       ],
       "spells_test::p3_cooldown::seven_empowers_commit_on_the_actual_last_attack": [
         "empower_attack"
+      ],
+      "spells_test::p33::kassadin_passive_and_empowered_hits_are_exclusive": [
+        "passive_damage",
+        "empower_attack",
+        "empowered_damage"
       ]
     },
-    "gaps": {
-      "passive_damage": "需分開驗證普通附傷和強化時排除被動。"
-    },
-    "note": "強化普攻帶有額外使用限制，尚須處理被動與強化的互斥。"
+    "checks": [
+      "spells_test::p33::kassadin_all_slots_have_complete_owners"
+    ]
   },
   "kassadin.E": {
     "signature": "5504486a722509e8743058589194e4b7bf610b9dcbd479f8eae30599f307ad80",
@@ -1007,9 +1090,17 @@
         "nearby_cast_refund",
         "damage",
         "slow"
+      ],
+      "spells_test::p33::kassadin_stacked_blink_and_nearby_refund": [
+        "search",
+        "nearby_cast_refund",
+        "damage",
+        "slow"
       ]
     },
-    "note": "附近施法的條件尚未納入正式選擇器，局部測試已驗證範圍與退冷卻。"
+    "checks": [
+      "spells_test::p33::kassadin_all_slots_have_complete_owners"
+    ]
   },
   "kassadin.R": {
     "signature": "d8b6b9f6bcda6abbe364af3190c32541d141e566b55435edfb67f842e35a7608",
@@ -1022,9 +1113,16 @@
         "damage",
         "blink",
         "stack"
+      ],
+      "spells_test::p33::kassadin_stacked_blink_and_nearby_refund": [
+        "blink",
+        "stack",
+        "damage"
       ]
     },
-    "note": "Blink 入口要求抵達後發射追蹤彈，這招是疊層耗魔與落點傷害。"
+    "checks": [
+      "spells_test::p33::kassadin_all_slots_have_complete_owners"
+    ]
   },
   "nasus.P": {
     "signature": "125c5cdb6400be69956b910ce4bcdb93a0775859f8627e5550e06eef85fb04a1",
@@ -1191,7 +1289,7 @@
         "aura",
         "empower"
       ],
-      "spells_test::v3_scenarios::authored_follow_areas_cast_with_one_period_delay_and_ranked_damage": [
+      "spells_test::v3_scenarios::authored_follow_areas_use_their_own_first_pulse_and_ranked_damage": [
         "aura",
         "aura_damage"
       ],
@@ -1225,9 +1323,14 @@
     "world": {
       "spells_test::v3_scenarios::threshold_barrier_absorbs_only_damage_below_threshold": [
         "mana_barrier"
+      ],
+      "spells_test::p33::blitzcrank_overdrive_barrier_and_power_fist": [
+        "mana_barrier"
       ]
     },
-    "note": "需要一併處理傷害跨越生命門檻與冷卻就緒。"
+    "checks": [
+      "spells_test::p33::blitzcrank_contract"
+    ]
   },
   "blitzcrank.Q": {
     "signature": "c11fd9877c669fef92738c32dd05eec5edd2882d392e0e54fb27834e1e4b376e",
@@ -1243,11 +1346,17 @@
       ],
       "spells_test::p1_phases::identical_hook_locks_are_isolated_and_cancellation_never_grants_a_tail": [
         "launch"
+      ],
+      "spells_test::p33::blitzcrank_hook_distinguishes_body_tip_and_large_targets": [
+        "launch",
+        "damage",
+        "pull_reveal",
+        "post_hit_lock"
       ]
     },
-    "gaps": {
-      "launch": "需驗證末端矩形與大目標邊界。"
-    }
+    "checks": [
+      "spells_test::p33::blitzcrank_contract"
+    ]
   },
   "blitzcrank.W": {
     "signature": "2fd49db52f4de80e60ab3f8482407b1d318dd0c426cfb6f2f6140a46ee4a25ac",
@@ -1272,9 +1381,16 @@
         "attack_speed",
         "movement_speed",
         "self_slow"
+      ],
+      "spells_test::p33::blitzcrank_overdrive_barrier_and_power_fist": [
+        "attack_speed",
+        "movement_speed",
+        "self_slow"
       ]
     },
-    "note": "攻速實例自然到期才觸發自我緩速，提前解除或死亡不補發。正式技能契約仍未登錄。"
+    "checks": [
+      "spells_test::p33::blitzcrank_contract"
+    ]
   },
   "blitzcrank.E": {
     "signature": "9d8b6bd41c8a1ecc4b526f683ef380e01fa1d8c57b3cbafc9c0cca4bf4395191",
@@ -1288,9 +1404,16 @@
       ],
       "spells_test::p3_cooldown::seven_empowers_commit_on_the_actual_last_attack": [
         "empower_attack"
+      ],
+      "spells_test::p33::blitzcrank_overdrive_barrier_and_power_fist": [
+        "empower_attack",
+        "bonus_damage",
+        "knockup"
       ]
     },
-    "note": "擊飛被免疫時保留強化，成功擊飛後才開始冷卻。正式綁定仍需支援條件式消耗。"
+    "checks": [
+      "spells_test::p33::blitzcrank_contract"
+    ]
   },
   "blitzcrank.R": {
     "signature": "7204d8f20d73d08efacecb499334938d2306aeb17fa84ae7725b46f0651ad6f3",
@@ -1300,11 +1423,18 @@
         "destroy_shields",
         "active_damage",
         "silence"
+      ],
+      "spells_test::p33::blitzcrank_mark_reapply_keeps_phase_and_only_new_stacks_need_ready": [
+        "search",
+        "lightning_stack",
+        "lightning",
+        "active_damage",
+        "silence"
       ]
     },
-    "gaps": {
-      "lightning": "缺少被動落雷疊層、延時與消耗的完整案例。"
-    }
+    "checks": [
+      "spells_test::p33::blitzcrank_contract"
+    ]
   },
   "gragas.P": {
     "signature": "096ebd51ac05aea43c10b0442f6e83049ab4413d4ceee21861befdf0382e78ac",

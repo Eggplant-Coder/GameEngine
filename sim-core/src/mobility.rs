@@ -156,11 +156,15 @@ impl World {
                 };
                 if def
                     .value("follow_limit_estimate", spell.key.rank)
-                    .is_some_and(|limit| v.pos.distance(spell.pos) > limit)
+                    .is_some_and(|limit| v.pos.distance(spell.pos) >= limit)
                 {
-                    continue;
+                    // Finish travelling to the last tracked point without
+                    // revealing or issuing an order against the escaped unit.
+                    dash.target = None;
+                    dash.follow_life = None;
+                } else {
+                    dash.end = v.pos;
                 }
-                dash.end = v.pos;
             }
             if permissions.is_some_and(|p| p.stop_on_enemy_collision) {
                 let start = u.pos;

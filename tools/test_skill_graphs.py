@@ -5,6 +5,19 @@ from package import ENG, load, project_abilities, validate_graphs
 
 
 class SkillGraphs(unittest.TestCase):
+    def test_cast_vision_uses_the_ground_listener_not_the_damage_radius(self):
+        kit = next(k for k in load(ENG / 'content/reserve/abilities.json') if k['key']=='veigar')
+        spell = kit['spells'][2]
+        sight = next(r for r in spell['effects'] if r['key']=='telegraph_vision')
+        self.assertEqual(sight['triggers'], ['OnCast'])
+        self.assertEqual(sight['duration_ms'], 1221)
+        self.assertEqual(sight['basic_effects'], [
+            {'Vision': {'radius':240, 'detection':'Standard', 'occlusion':'RadiusOnly'}}])
+        self.assertNotIn('sight', spell['stats'])
+        self.assertEqual(project_abilities([kit])[0]['spells'][2]['stats']['sight'], [240])
+        spell['stats']['radius'][0] += 1
+        self.assertEqual(project_abilities([kit])[0]['spells'][2]['stats']['sight'], [240])
+
     def test_projection_derives_independent_attack_ranges_and_release_vision(self):
         kits = load(ENG / 'content/reserve/abilities.json')
         kit = next(row for row in kits if row['key'] == 'nasus')
@@ -153,7 +166,7 @@ class SkillGraphs(unittest.TestCase):
                             if end is not pulse and 'OnAreaEnd' in end['triggers']:
                                 self.assertNotEqual((end['target'], extra), (pulse['target'], amount), label)
         self.assertEqual(periods, {
-            'morgana.W': (0, 500, 10), 'amumu.W': (500, 500, None),
+            'morgana.W': (0, 500, 10), 'amumu.W': (0, 500, None),
             'nasus.E': (1000, 1000, 5), 'nasus.R': (500, 500, 30)
         })
 

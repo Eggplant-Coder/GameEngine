@@ -229,11 +229,20 @@ fn published_conditions_must_have_a_consumer_for_all_tags() {
 fn reserve_diagnostics_locate_the_missing_input_or_operation() {
     let drafts: Vec<crate::catalog::Kit> =
         bincode::deserialize(include_bytes!(concat!(env!("OUT_DIR"), "/reserve.ldb"))).unwrap();
+    let mut old = drafts.iter().find(|k| k.key == "veigar").unwrap().spells[4].clone();
+    old.projectile_mut().unwrap().speed = None;
+    let missing = old.validate("veigar", 4).unwrap_err();
+    assert!(missing.contains("launch") && missing.contains("SendProjectile.speed"));
+    let mut w = drafts.iter().find(|k| k.key == "veigar").unwrap().spells[2].clone();
+    let BasicEffect::Vision { radius, .. } = &mut rule(&mut w, "telegraph_vision").basic_effects[0]
+    else {
+        panic!()
+    };
+    *radius = None;
+    let missing = w.validate("veigar", 2).unwrap_err();
+    assert!(missing.contains("telegraph_vision") && missing.contains("Vision.radius"));
     for (champ, slot, needles) in [
-        ("veigar", 2, ["telegraph_vision", "Vision.radius"]),
-        ("veigar", 4, ["launch", "SendProjectile.speed"]),
         ("soraka", 2, ["soraka.W", "cost.health"]),
-        ("kassadin", 4, ["kassadin.R", "cost.by_stack"]),
         ("jax", 3, ["evasion", "Dodge"]),
         ("jax", 1, ["leap", "Dash.speed"]),
     ] {

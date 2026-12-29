@@ -139,6 +139,11 @@ impl Hero {
     ) {
         let k = slot.index();
         let base = def.base_cooldown_seconds(rank, self.permanent_stacks);
+        let haste = if def.toggle && def.value("static_cd", rank) == Some(1.) {
+            0.
+        } else {
+            haste
+        };
         let ticks = cooldown::duration(base * self.cooldown_factor(slot, now), haste);
         self.ready[k] = if let Some(ammo) = &def.ammo {
             let seconds = ammo.recharge[usize::from(rank - 1).min(ammo.recharge.len() - 1)];

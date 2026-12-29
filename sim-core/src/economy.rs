@@ -99,7 +99,9 @@ impl World {
         h.gear.summoner_haste = stat(r, h, "summoner_haste");
         h.gear.thorns = gear.thorns;
         u.item_tenacity = stat(r, h, "tenacity");
-        u.pass_through = stat(r, h, "ghost") > 0.;
+        u.pass_through = stat(r, h, "ghost") > 0.
+            || r.try_passive(h.champion)
+                .is_some_and(SpellDefinition::permanent_ghost);
         let form = h.runtime.form.unwrap_or_default();
         if h.runtime.form.is_some() {
             u.radius = def.radius * (1. + form.size);
@@ -158,15 +160,6 @@ impl World {
                                 .partition_point(|n| *n <= h.level)
                                 .saturating_sub(1);
                             u.range += values[tier];
-                        }
-                        if matches!(
-                            op,
-                            BasicEffect::Control {
-                                kind: ControlKind::Ghost,
-                                ..
-                            }
-                        ) {
-                            u.pass_through = true
                         }
                     }
                 }

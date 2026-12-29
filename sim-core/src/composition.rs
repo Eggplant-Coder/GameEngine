@@ -7,8 +7,12 @@ use crate::{
     parameters::Scaling,
 };
 
+#[path = "reactive.rs"]
+pub(crate) mod reactive;
+
 #[derive(Debug, Clone)]
 pub(crate) enum Plan {
+    Reactive(reactive::Contract),
     StackingStrike(Strike),
     TimedForm { form: RuleId, reduced: Option<u8> },
     GroundField { vision: RuleId },
@@ -24,6 +28,7 @@ impl Kit {
         &self,
         actors: &[crate::catalog::ChampionDef],
     ) -> Result<(), String> {
+        reactive::check_references(self)?;
         let needs_melee = self
             .spells
             .iter()
@@ -84,6 +89,25 @@ impl Kit {
 }
 
 impl Ability {
+    pub(crate) fn permanent_ghost(&self) -> bool {
+        self.listeners(None, &[Trigger::OnStats]).any(|r| {
+            r.basic_effects.iter().any(|op| {
+                matches!(
+                    op,
+                    BasicEffect::Control {
+                        kind: ControlKind::Ghost,
+                        ..
+                    }
+                )
+            })
+        })
+    }
+    pub(crate) fn blink_blocked_by_root(&self) -> bool {
+        matches!(
+            self.composition(),
+            Some(Plan::Reactive(reactive::Contract::StackedBlink))
+        )
+    }
     pub(crate) fn strike(&self) -> Option<&Strike> {
         match self.composition()? {
             Plan::StackingStrike(p) => Some(p),
@@ -137,6 +161,9 @@ pub(crate) struct Ramp {
 
 impl Plan {
     pub fn compile(a: &Ability, ir: &EventIndex) -> Result<Option<Box<Self>>, String> {
+        if let Some(contract) = reactive::bind(a) {
+            return Ok(Some(Box::new(Self::Reactive(contract))));
+        }
         let mut curves = false;
         let mut life_steal = false;
         for op in a.effects.iter().flat_map(|e| &e.basic_effects) {
@@ -281,6 +308,7 @@ impl Plan {
 
     pub fn validate_slot(&self, slot: usize, ranks: usize) -> Result<(), String> {
         match self {
+            Self::Reactive(c) => return c.validate(slot, ranks),
             Self::StackingStrike(_) if ranks != 5 => {
                 return Err("stacking strike needs five ranks".into());
             }

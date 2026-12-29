@@ -356,10 +356,23 @@ pub(crate) fn check_handlers(
     if spell.cost.health.is_some() {
         return Err("cost.health: no published health cost contract".into());
     }
-    if spell.cost.by_stack.is_some() {
+    if spell.cost.by_stack.is_some()
+        && !matches!(
+            plan,
+            Some(crate::composition::Plan::Reactive(
+                crate::composition::reactive::Contract::StackedBlink
+            ))
+        )
+    {
         return Err("cost.by_stack: no published stacked mana contract".into());
     }
     if spell.toggle
+        && !matches!(
+            plan,
+            Some(crate::composition::Plan::Reactive(
+                crate::composition::reactive::Contract::Aura
+            ))
+        )
         || (spell.duration_ms != 0
             && !matches!(plan, Some(crate::composition::Plan::TimedForm { .. })))
         || spell.windup_multiplier.is_some()

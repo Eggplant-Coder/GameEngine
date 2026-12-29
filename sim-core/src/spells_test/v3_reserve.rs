@@ -83,9 +83,11 @@ fn no_manufactured_speed_or_vision_radius() {
     let kits = drafts();
     let v = kits.iter().find(|k| k.key == "veigar").unwrap();
     let r = &v.spells[4];
-    assert!(r.projectile().unwrap().speed.is_none());
+    assert_eq!(r.projectile().unwrap().speed, Some(500.));
+    assert_eq!(r.stats["acceleration"], [4000.]);
+    assert_eq!(r.stats["max_speed"], [4000.]);
     assert!(!r.stats.contains_key("speed"));
-    assert!(!r.valid("veigar", 4));
+    assert!(r.valid("veigar", 4));
     assert!(r.primary().amount().valid(3));
     assert_eq!(
         r.primary().amount().eval(Inputs {

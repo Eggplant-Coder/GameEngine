@@ -82,6 +82,13 @@ impl PulseSchedule {
     pub fn repeating(self) -> bool {
         self.period_ms != 0
     }
+    pub(crate) fn valid_charges(self, period: u32, stacks: u8, tick: u32, until: u32) -> bool {
+        stacks > 0
+            && self.period_ms == period
+            && self.next() >= tick
+            && self.end() == until
+            && self.end_ms.checked_sub(self.next_ms) == period.checked_mul(u32::from(stacks - 1))
+    }
     /// Consume at most one due pulse, including a deadline exactly at expiry.
     /// Multiple processing phases in one tick cannot consume the same deadline.
     pub fn pop(&mut self, tick: u32) -> Option<u32> {

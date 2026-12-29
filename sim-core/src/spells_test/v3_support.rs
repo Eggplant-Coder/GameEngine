@@ -175,6 +175,7 @@ fn bindings(effects: &[EffectDefinition], ir: Option<&EventIndex>) -> Value {
 fn composed_entry(ir: &EventIndex) -> Option<Value> {
     use crate::composition::Plan;
     Some(match ir.plan.as_deref()? {
+        Plan::Reactive(contract) => json!({"entry":format!("{contract:?}")}),
         Plan::StackingStrike(p) => json!({
             "rule":p.source,"entry":"OnRelease","target":"Owner","time":"AttackWindup","windup":"BasicAttack",
             "damage_rule":p.damage,"kill_rule":p.kill,"operations":["EmpowerAttack","OnEmpoweredHit.Damage","OnKill.UpdateCounter"]
@@ -236,6 +237,16 @@ fn support_inventory() {
                 };
                 let mut blockers: BTreeMap<&str, &str> = BTreeMap::new();
                 for rule in &s.effects {
+                    // Reactive bindings validate their context-specific conditions
+                    // and charge-limited clocks as one complete program.
+                    if contract
+                        && matches!(
+                            ir.plan.as_deref(),
+                            Some(crate::composition::Plan::Reactive(_))
+                        )
+                    {
+                        continue;
+                    }
                     if !rule.valid_selector() {
                         blockers.insert(&rule.key, "selector");
                     } else if !rule.valid_header_with_parent(ranks, s.duration_ms) {

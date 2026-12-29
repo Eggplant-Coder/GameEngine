@@ -4,6 +4,56 @@ use crate::{state::*, *};
 impl State {
     fn valid_attachment(&self, m: &spellbook::Mark, rules: &Rules) -> bool {
         use spellbook::MarkKind;
+        if let MarkKind::PulseCharges(slot) = m.kind {
+            let Some(h) = self
+                .units
+                .get(m.owner)
+                .and_then(|u| u.seat)
+                .and_then(|s| self.heroes.get(s as usize))
+            else {
+                return false;
+            };
+            return h.id == m.owner
+                && h.rank[slot.index()] > 0
+                && self.units.get(m.target).is_some_and(|u| u.life == m.life)
+                && rules.spell(h.champion, slot).is_some_and(|d| {
+                    matches!(
+                        d.composition(),
+                        Some(composition::Plan::Reactive(
+                            composition::reactive::Contract::PulseCharges
+                        ))
+                    ) && m.pulses.is_some_and(|clock| {
+                        clock.valid_charges(
+                            d.effect(Trigger::OnMarkPulse).interval_ms,
+                            m.stacks,
+                            self.tick,
+                            m.until,
+                        )
+                    })
+                });
+        }
+        if m.kind == MarkKind::PullSight {
+            return m.stacks == 1
+                && m.pulses.is_none()
+                && self.indexed_for_sight(m.target, m.life)
+                && self
+                    .units
+                    .get(m.owner)
+                    .and_then(|u| u.seat)
+                    .and_then(|s| self.heroes.get(s as usize))
+                    .is_some_and(|h| {
+                        Slot::ALL.iter().any(|s| {
+                            rules.spell(h.champion, *s).is_some_and(|d| {
+                                matches!(
+                                    d.composition(),
+                                    Some(composition::Plan::Reactive(
+                                        composition::reactive::Contract::Hook
+                                    ))
+                                )
+                            })
+                        })
+                    });
+        }
         let (key, cast, caster_life) = match m.kind {
             MarkKind::Attached {
                 key,

@@ -121,7 +121,7 @@
             "timing": "Duration",
             "duration_ms": 1221,
             "stacking": {"scope":"SourceTarget","max":1,"on_reapply":"Refresh"},
-            "basic_effects": [{"Vision":{}}]
+            "basic_effects": [{"Vision":{"radius":240,"detection":"Standard","occlusion":"RadiusOnly"}}]
           }
         ],
         "cooldown_scale": {"stack_step":50,"multiplier_per_step":0.9}
@@ -180,14 +180,14 @@
         "cast": 0.25,
         "cost": [100],
         "cd": [120,90,60],
-        "stats": {"range":[650]},
+        "stats": {"range":[650],"acceleration":[4000],"max_speed":[4000]},
         "effects": [
           {
             "key": "launch",
             "triggers": ["OnRelease"],
             "target": "Owner",
             "timing": "Once",
-            "basic_effects": [{"SendProjectile":{"trajectory":"Homing","selection":"CastTarget"}}]
+            "basic_effects": [{"SendProjectile":{"trajectory":"Homing","selection":"CastTarget","speed":500}}]
           },
           {
             "key": "damage",
@@ -625,6 +625,7 @@
                   "radius": 350,
                   "shape": "Circle",
                   "overlap": "Independent",
+                  "first_pulse_ms": 0,
                   "interval_ms": 500
                 }
               }

@@ -334,8 +334,8 @@ fn amumu_q_spell_block_and_recycled_lives() {
 }
 
 fn veigar() -> World {
-    // No placeholder projectile for R or vision radius for W. These cases
-    // exercise only the attested mechanics from the reviewed data.
+    // Keep the historical subset as a regression fixture for a ground
+    // query without a vision listener. P3.3 also tests the complete kit.
     let input: serde_json::Value =
         serde_json::from_str(include_str!("veigar_partial.json")).unwrap();
     let mut r = Rules::from_validated(read_catalog(PACK).unwrap(), [38; 32]);

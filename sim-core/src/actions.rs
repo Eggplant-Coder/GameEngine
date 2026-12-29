@@ -345,7 +345,7 @@ impl Ability {
         }
         if key == "sight" {
             return self
-                .matching(&[Trigger::OnAreaStart, Trigger::OnRelease])
+                .matching(&[Trigger::OnAreaStart, Trigger::OnRelease, Trigger::OnCast])
                 .find_map(|d| match d.basic_effects.first() {
                     Some(BasicEffect::Vision { radius, .. }) => *radius,
                     _ => None,
@@ -463,7 +463,17 @@ impl Ability {
                     BasicEffect::EmpowerAttack {
                         permissions: Some(_),
                         ..
-                    } if !matches!(plan, Some(crate::composition::Plan::StackingStrike(_))) => {
+                    } if !matches!(
+                        plan,
+                        Some(
+                            crate::composition::Plan::StackingStrike(_)
+                                | crate::composition::Plan::Reactive(
+                                    crate::composition::reactive::Contract::EmpoweredMana
+                                        | crate::composition::reactive::Contract::Uppercut
+                                )
+                        )
+                    ) =>
+                    {
                         return Err(error(
                             "EmpowerAttack.permissions: unsupported attack policy",
                         ));
@@ -512,7 +522,15 @@ impl Ability {
                                         "SendProjectile: ground shot requires range and exactly one of speed or travel_ms",
                                     ));
                                 }
-                            } else if p.speed.is_some() || p.range.is_some() {
+                            } else if p.range.is_some()
+                                || (p.speed.is_some()
+                                    && !matches!(
+                                        plan,
+                                        Some(crate::composition::Plan::Reactive(
+                                            crate::composition::reactive::Contract::InterruptShot | crate::composition::reactive::Contract::AcceleratingExecute
+                                        ))
+                                    ))
+                            {
                                 return Err(error(
                                     "SendProjectile: unsupported inline speed or range",
                                 ));

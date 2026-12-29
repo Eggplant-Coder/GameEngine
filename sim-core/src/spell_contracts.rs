@@ -764,6 +764,12 @@ pub(crate) fn validate_spell(
     if defs.is_empty() {
         return Err("effects: empty".into());
     }
+    // These programs validate every listener (including its conditions,
+    // timing, origin and target) in the operation-specific binder.
+    if matches!(plan, Some(crate::composition::Plan::Reactive(_))) {
+        valid_route(a, champ, slot, ranks, plan)?;
+        return Ok(());
+    }
     for (i, e) in defs.iter().enumerate() {
         let error = |field: &str| format!("effects[{i}] {}: {field}", e.key);
         if e.threshold
@@ -970,7 +976,13 @@ pub(crate) fn validate_spell(
             req(OnAreaHit, AreaEnemies, Once, &[Damage(Magic)])
                 && req(OnSpellHit, HitTarget, Duration, &[UnitSight])
         }
-        Route::Circle if a.cast_query() => req(OnImpact, AreaEnemies, Once, &[Damage(Magic)]),
+        Route::Circle if a.cast_query() => {
+            // Ground warnings may have one independent cast-time sight
+            // listener. Leave duplicates or unmatched rules unconsumed.
+            let warning = defs.iter().any(|e| !e.is_action() && e.listens(OnCast));
+            req(OnImpact, AreaEnemies, Once, &[Damage(Magic)])
+                && (!warning || req(OnCast, Ground, Duration, &[Sight]))
+        }
         Route::Circle => {
             req(OnAreaHit, AreaEnemies, Once, &[Damage(Magic)])
                 && req(OnSpellHit, HitTarget, Duration, &[Stat(Slow)])

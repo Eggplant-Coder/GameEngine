@@ -122,7 +122,7 @@ impl World {
             (champion, slot),
             (Champion::Leona, Slot::E) | (Champion::Ezreal, Slot::E)
         ) && u.root > t
-            || (def.recast.is_some() && u.root > t)
+            || ((def.recast.is_some() || def.blink_blocked_by_root()) && u.root > t)
         {
             return Err(Reject::Disabled);
         }
@@ -410,9 +410,16 @@ impl World {
         {
             let inv = self.invocation(i, c);
             let start = t + ms(*delay_ms);
+            let center = inv.pos.towards(inv.point, inv.stat(&self.rules, "range"));
+            // Share the clamped aim point, not the future impact tick.
+            for rule in inv.read(&self.rules).listeners(None, &[Trigger::OnCast]) {
+                if let Some(zone) = rule.ground_sight(inv.owner, center, t, inv.key.rank) {
+                    self.s.zones.push(zone);
+                }
+            }
             self.s.magic.areas.push(crate::spellbook::Area {
                 spell: inv,
-                point: inv.pos.towards(inv.point, inv.stat(&self.rules, "range")),
+                point: center,
                 start,
                 until: start + 1,
                 pulses: None,
