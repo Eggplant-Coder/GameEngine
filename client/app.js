@@ -78,12 +78,12 @@
  function frame(f,m){
    if(!playing)return;
    const now=performance.now();paused=m.paused??paused;
-   const first=m.initial||!game||f.route.match_id!==game.route.match_id||f.seat!==game.seat||f.tick<game.tick;
+   const first=m.initial||!game||f.route.match_id!==game.route.match_id||f.route.generation!==game.route.generation||f.seat!==game.seat||f.tick<game.tick;
    if(game&&f.seat!==game.seat)setAim('');
    game=f;
    if(first){
      counter=0;stamp=now;$('perf').textContent='';latest=f.tick;lastSample=now;baseTick=f.tick;view.sceneReset();
-     ui.reset();ui.readOnly=readOnly;
+     ui.reset();ui.readOnly=readOnly;ui.bind(f.seat);LocalSound.reset();
      if(!stats.firstFrame)stats.firstFrame=now-entered
    }
    if(instrumentation){
@@ -91,8 +91,8 @@
      stats.lost+=f.dropped||0;
      stats.ticks.push([now,f.tick,m.sent?performance.timeOrigin+now-m.sent:0,f.units.length,f.projectiles.length])
    }
-   view.frameIn(f,now,first);ui.frame(f,first);
-   if(!first)LocalSound.frame(f,view.focus);
+   view.frameIn(f,now,first);
+   if(m.ended)finished=true;
    $('hud').hidden=false;$('lobby').hidden=true;
    if(first&&f.tick===0&&!readOnly)ui.notify('Ctrl + Q / W / E 升級技能　·　P 商店',3300);
    if(m.paused){$('menu').hidden=false;$('menuTitle').textContent='已暫停'}
@@ -121,7 +121,7 @@
    if(m.type==='end'){
      finished=true;paused=true;$('menu').hidden=false;
      $('continue').hidden=true;
-     $('menuTitle').textContent=m.winner?(m.winner===view.team?'勝利':'敗北'):(m.verified===null?'時間到':'回放結束');
+     $('menuTitle').textContent=m.winner?(m.winner===(game.seat<5?'Blue':'Red')?'勝利':'敗北'):(m.verified===null?'時間到':'回放結束');
      $('result').textContent=RiftHUD.clock(m.tick)+(m.verified===null?'':m.verified?'　回放驗證通過':'　回放狀態不一致');
      stats.final=m;return
    }
@@ -185,7 +185,7 @@
  function returnLobby(){
     if(live)return;
     playing=false;game=null;paused=false;finished=false;
-    tell({op:'stop'});ui.reset();view.sceneReset();$('hud').hidden=true;
+    tell({op:'stop'});LocalSound.reset();ui.reset();view.sceneReset();$('hud').hidden=true;
     $('lobby').hidden=false;$('enter').disabled=false;
     $('loadState').textContent='右鍵移動或攻擊　·　? 操作說明';lobby(nextSeed())
  }
@@ -240,7 +240,7 @@
     view.aim=label?previewAim:null
  }
  function previewAim(v){
-   const m=game?.me;if(!m)return;
+   const m=v.frame?.me;if(!m)return;
    const a=m.pos,b=locationAtPointer(),index='QWER'.indexOf(aim);
    const paint='#63e4f4cc';
    if(index===-1){const ability=ui.summoners[aim==='D'?0:1]?.toLowerCase();const radius=aim==='A'?m.range:aim==='4'?RiftContent.jungle.ward_range:RiftContent.jungle[ability+'_range'];if(radius)v.ring(a,radius,paint,1.4,'#24bac415');return}
@@ -358,7 +358,7 @@ function inputs(){
    };
    $('toggleSpeed').onclick=()=>{
       const speeds=[1,2,4,8,16,.5];const i=speeds.indexOf(parseFloat($('toggleSpeed').textContent));
-      const speed=speeds[(i+1)%speeds.length];view.motion.speed=speed;view.motion.buffer=Math.max(1,speed*1.25);view.motion.reset();$('toggleSpeed').textContent=speed+'×';tell({op:'speed',value:speed})
+      const speed=speeds[(i+1)%speeds.length];view.motion.setSpeed(speed,performance.now(),Math.max(1,speed*1.25));$('toggleSpeed').textContent=speed+'×';tell({op:'speed',value:speed})
    };
    $('restart').onclick=()=>{draft(nextSeed());startMatch()};
    $('shuffle').hidden=fixedTeams;
@@ -388,7 +388,7 @@ function inputs(){
      // button on Space release, even after a click on the level-up plus.
      if(e.code==='Space'&&game&&!paused&&$('help').hidden&&$('shop').hidden){
        e.preventDefault();
-       if(!e.repeat){view.focus={...game.me.pos};view.locked=true}
+       if(!e.repeat){view.locked=true}
        return
      }
      if(e.repeat)return;
@@ -429,7 +429,16 @@ function inputs(){
          view.focus.x=clamp(view.focus.x+dx*dt*1900);view.focus.y=clamp(view.focus.y+dy*dt*1900)
       }
       const canOrder=!!(active()&&game.me.hp>0&&!aim&&!drag&&!miniDrag);
-      view.render(now,paused?0:dt,pointer,canOrder);ui.draw(now);
+      // Inputs use game immediately. The HUD and sound receive only this
+      // paint's state and the events that crossed the presentation clock.
+      const slice=view.render(now,dt,pointer,canOrder,paused,finished);
+      if(slice){
+        const f=slice.frame;
+        if(slice.reset)LocalSound.reset();
+        ui.frame(f,slice.reset);
+        ui.draw(now,finished||slice.reset);
+        LocalSound.frame(f,view.focus,paused,view.motion.speed)
+      }
       if(instrumentation){const r=view.renderer.info.render;stats.frames.push([now,performance.now(),game.tick,r.calls,r.triangles,view.actors.size,view.focus.x,view.focus.y])}
       if(!readOnly&&now-stamp>700){
         fps=Math.round(counter*1000/(now-stamp));counter=0;stamp=now;

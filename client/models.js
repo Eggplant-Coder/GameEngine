@@ -1,9 +1,19 @@
-// The supplied models have one rig per actor and share geometry, materials
-// and atomic clips. Only nearby actors own active mixers.
+// Actors share geometry, textures and clips. Each hero owns a rig, mixer
+// and light uniform. Never tint the shared GLB template on damage.
 const RiftModels=(()=>{
   const T=THREE,library=new Map(),waiting=new Map(),pool=new Map();
   const loader=new ThreeRift.loader.GLTFLoader();
   const maps=RiftContent.models;
+  const seconds=RiftContent.tick_ms/1000;
+  const spinSeconds=RiftContent.abilities.find(a=>a.key==='garen').spells[3].stats.duration[0];
+  // Clip-local seconds, never game timing. Supplied base clips use the local
+  // Practice attack records (frames at 30 fps); painted rigs use hero_art.py.
+  const releaseTime={
+    'ashe-base':9/30,'garen-base':10/30,'masteryi-base':8/30,
+    'ahri-base':9/30,'leona-base':11/30,'lux-base':7.5/30,
+    'vi-base':.45,'darius-base':.45,'ezreal-base':.45,'morgana-base':.45
+  };
+  const empoweredTime={'garen-base':10/30,'leona-base':7.5/30,'darius-base':.30,'vi-base':.55};
   const decode=s=>Uint8Array.fromBase64?Uint8Array.fromBase64(s):Uint8Array.from(atob(s),c=>c.charCodeAt(0));
   function receive(key,s){const f=waiting.get(key);waiting.delete(key);if(f)f(s)}
   async function asset(key){
@@ -44,6 +54,8 @@ const RiftModels=(()=>{
       death:find('death','death_base','death1'),
       recall:find('recall_loop','recall','recall_base','channel','spell2_loop'),
       charge:find('charge'),
+      channel:key==='masteryi-base'?find('spell2_loop'):null,
+      spin:key==='garen-base'?find('spell3_0','spell3'):null,
       Q:find('spell1','spell1_base','spell1_in','spell1_north'),
       W:find('spell2','spell2_in','spell2_base','spell2_loop'),
       E:find('spell3','spell3_0','spell3_north','spell3_south','spell3_base'),
@@ -75,6 +87,19 @@ const RiftModels=(()=>{
     }
     await Promise.all([next(),next(),next()])
   }
+  const strikeBones={'garen-base':'Weapon','leona-base':'weapon','masteryi-base':'Sword',
+    'darius-base':'GripR','vi-base':'GripR'};
+  function litMaterial(shared,light){
+    // Clone once per distinct material, not per mesh or frame. The shader
+    // program and all texture maps remain shared across actors.
+    const mat=shared.clone();
+    mat.onBeforeCompile=shader=>{
+      shader.uniforms.riftHitLight=light;
+      shader.fragmentShader='uniform float riftHitLight;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',
+        'outgoingLight += riftHitLight * (vec3(.20,.155,.09) + .28*outgoingLight);\n#include <opaque_fragment>');
+    };
+    return mat
+  }
   class Actor{
     constructor(key){
       const src=library.get(key);if(!src)throw Error('模型不存在 '+key);
@@ -85,7 +110,19 @@ const RiftModels=(()=>{
       this.mixer=new T.AnimationMixer(this.root);this.clips=src.clips;
       this.grips={L:this.root.getObjectByName('GripL'),R:this.root.getObjectByName('GripR')};
       this.actions=new Map();this.current=null;this.lock=0;this.seen=0;this.first=true;
-      this.root.traverse(o=>{if(o.isMesh){o.frustumCulled=false;o.renderOrder=1}});
+      if(this.display){
+        this.hitLight={value:0};
+        this.materials=new Map();
+        if(strikeBones[key])this.weapon=this.root.getObjectByName(strikeBones[key]);
+      }
+      this.root.traverse(o=>{
+        if(!o.isMesh)return;
+        o.frustumCulled=false;o.renderOrder=1;
+        if(!this.materials)return;
+        const m=o.material;
+        if(!this.materials.has(m))this.materials.set(m,litMaterial(m,this.hitLight));
+        o.material=this.materials.get(m)
+      });
     }
     // Retain the R contact pose on the wing joints while the body is free
     // to walk, attack or cast again. Sample the GLB once, never per frame.
@@ -114,13 +151,28 @@ const RiftModels=(()=>{
       if(action!==this.current||force){
         const prev=this.current;
         const single=label==='death'||label==='attack'||label.length===1;
-        action.reset().setLoop(single?T.LoopOnce:T.LoopRepeat,single?1:Infinity);
+        action.reset().setEffectiveWeight(1).setLoop(single?T.LoopOnce:T.LoopRepeat,single?1:Infinity);
         action.clampWhenFinished=single;action.play();
         if(prev&&prev!==action)action.crossFadeFrom(prev,.085,false);
         this.current=action;
         if(!this.first&&!single&&dx>0)action.time=dx*clip.duration;
       }
       action.setEffectiveTimeScale(scale)
+    }
+    attackTime(trigger,tick,clip){
+      const marker=trigger.clip?empoweredTime[this.key]:releaseTime[this.key];
+      const contact=Math.min(clip.duration,marker??releaseTime[this.key]);
+      const {start,finish,released}=trigger;
+      if(released){
+        const recover=Math.min(clip.duration-contact,trigger.recovery);
+        const since=(tick-finish)*seconds;
+        return contact+Math.max(0,Math.min(since,recover))
+      }
+      // On a mid-windup first sighting, only the deadline is known. Play
+      // the remaining native windup, without inventing an earlier start.
+      if(start==null)return Math.max(0,contact-(finish-tick)*seconds);
+      if(finish==null)return Math.min(contact,Math.max(0,(tick-start)*seconds));
+      return contact*Math.min(1,Math.max(0,(tick-start)/Math.max(1,finish-start)))
     }
     place(x,y,z,heading,anim,dt,now,rate,trigger,modelScale=1,tick=0){
       this.root.visible=true;
@@ -133,27 +185,40 @@ const RiftModels=(()=>{
         yaw+=Math.atan2(Math.sin(a),Math.cos(a))*Math.min(1,dt*20);
       }
       this.root.rotation.y=yaw;
-      const timed=trigger?.cast && this.clips[trigger.anim];
-      if(timed){
-        // Sample the clip on the simulation clock, including pause, replay and
-        // enemies entering vision halfway through the cast. Do not restart at hit.
-        const {start,finish}=trigger.cast;
-        const duration=timed.duration;
-        const contact=Math.min(duration,trigger.contact??duration*.58);
-        const t=tick<=finish ? contact*Math.max(0,tick-start)/(finish-start)
-          : contact+(duration-contact)*Math.min(1,(tick-finish)/trigger.recovery);
-        this.pose(trigger.anim,0,0,trigger!==this.trigger);
-        this.current.time=t;
-        this.trigger=trigger;this.lock=0;
-      }else if(trigger&&trigger!==this.trigger){
-        this.trigger=trigger;
-        const clip=trigger.clip||trigger.anim, speed=trigger.speed||1;
-        if(this.clips[clip]){
-          this.pose(clip,0,speed,true);
-          this.lock=now+Math.min(trigger.ms,this.clips[clip].duration*1000/speed);
+      const label=trigger?.clip||trigger?.anim;
+      const clip=this.clips[label]||(trigger?.swing?this.clips.attack:null);
+      let sampled=false;
+      if(clip&&anim!=='death'&&anim!=='recall'){
+        const duration=clip.duration;
+        let time;
+        if(trigger.cast){
+          const {start,finish}=trigger.cast;
+          const contact=Math.min(duration,trigger.contact??duration*.58);
+          time=tick<=finish ? contact*Math.max(0,tick-start)/Math.max(1,finish-start)
+            : contact+(duration-contact)*Math.min(1,(tick-finish)/trigger.recovery);
+        }else if(trigger.sustained){
+          const phase=Math.max(0,(tick-trigger.start)*seconds);
+          time=label==='spin' ? (phase%spinSeconds)*duration/spinSeconds : phase%duration;
+        }else if(trigger.swing){
+          time=this.attackTime(trigger,tick,clip)
+        }else{
+          const age=Math.max(0,now-trigger.start*RiftContent.tick_ms);
+          if(age<Math.min(trigger.ms,duration*1000))time=age/1000
+        }
+        if(time!=null){
+          this.pose(this.clips[label]?label:'attack',0,0,trigger!==this.trigger);
+          this.current.time=time;
+          this.trigger=trigger;
+          this.lock=trigger.sustained||trigger.cast?0:trigger.until;
+          sampled=true
         }
       }
-      if(!timed&&(now>=this.lock||anim==='death'||anim==='recall'))this.pose(anim,0,rate);
+      if(!sampled){
+        this.trigger=null;this.lock=0;this.trail=null;
+        this.pose(anim,0,rate)
+      }
+      this.strike=this.weapon&&this.trigger?.swing&&this.trigger.released&&
+        (tick-this.trigger.finish)*RiftContent.tick_ms<95?this.trigger:null;
       this.restoreWings();
       this.mixer.update(dt);this.first=false;
     }
@@ -163,11 +228,14 @@ const RiftModels=(()=>{
     scene.add(v.root);return v
   }
   function drop(actor){
-    actor.restoreWings();actor.root.removeFromParent();actor.mixer.stopAllAction();actor.current=null;
+    actor.restoreWings();actor.root.removeFromParent();actor.mixer.stopAllAction();
+    actor.current=null;actor.trigger=null;actor.trail=null;actor.strike=null;actor.lock=0;
+    if(actor.hitLight)actor.hitLight.value=0;
     if(!pool.has(actor.key))pool.set(actor.key,[]);
     const list=pool.get(actor.key);
     if(list.length<32)list.push(actor);
     else{
+      if(actor.materials)for(const mat of actor.materials.values())mat.dispose();
       actor.root.traverse(o=>{if(o.isSkinnedMesh)o.skeleton.dispose()});actor.mixer.uncacheRoot(actor.root)
     }
   }

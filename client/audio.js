@@ -106,7 +106,14 @@ const RiftSounds={
 const LocalSound=(()=>{
   const playing=new Set(),root='./client/assets/audio/';let enabled=false;
   const ahri={Q:'orb',W:'fox-fire',E:'charm',R:'spirit-rush'};
-  let chime=null;
+  const tones=new Set();
+  let chime=null,frozen=false,rate=1;
+  function play(a){
+    a.play().catch(()=>{
+      // A pause can interrupt the initial play() promise before it resolves.
+      if(!a.paused||!frozen)playing.delete(a)
+    })
+  }
   function lastHit(){
     if(!chime||chime.state!=='running')return;
     const t=chime.currentTime,osc=chime.createOscillator(),gain=chime.createGain();
@@ -115,6 +122,7 @@ const LocalSound=(()=>{
     gain.gain.setValueAtTime(0,t);
     gain.gain.linearRampToValueAtTime(.032,t+.005);
     gain.gain.exponentialRampToValueAtTime(.0001,t+.15);
+    tones.add(osc);osc.onended=()=>tones.delete(osc);
     osc.connect(gain);gain.connect(chime.destination);osc.start(t);osc.stop(t+.16)
   }
   function toggle(button){
@@ -125,10 +133,32 @@ const LocalSound=(()=>{
     }else if(chime)chime.suspend().catch(()=>{});
     button.textContent=enabled?'音效開':'音效關';
     button.setAttribute('aria-pressed',enabled);
-    if(!enabled){for(const a of playing)a.pause();playing.clear()}
+    if(!enabled)reset()
   }
-  function frame(f,focus){
+  function reset(){
+    for(const a of playing)a.pause();
+    playing.clear();
+    for(const osc of tones)osc.disconnect();
+    tones.clear();
+    if(frozen&&enabled&&chime)chime.resume().catch(()=>{});
+    frozen=false;rate=1
+  }
+  function frame(f,focus,paused=false,speed=1){
     if(!enabled)return;
+    const nextRate=Math.max(.5,Math.min(4,speed));
+    if(rate!==nextRate){
+      rate=nextRate;
+      for(const a of playing)a.playbackRate=rate
+    }
+    if(frozen!==paused){
+      frozen=paused;
+      if(chime)(paused?chime.suspend():chime.resume()).catch(()=>{});
+      for(const a of playing){
+        if(paused)a.pause();
+        else if(!a.ended)play(a)
+      }
+    }
+    if(paused||!f.events.length)return;
     if(f.events.some(e=>e.kind==='LastHit'&&(f.tick-e.tick)*RiftContent.tick_ms<=167&&
       e.source?.slot===f.me.id.slot&&e.source.generation===f.me.id.generation))lastHit();
     for(const e of f.events){
@@ -143,9 +173,10 @@ const LocalSound=(()=>{
       if(slot)family=name==='ahri'?'ahri-'+ahri[slot]:name==='lux'&&slot==='Q'?'lux-binding':name==='ashe'&&slot==='E'?'hawkshot-cast':name+'-'+slot.toLowerCase();
       const files=RiftSounds[family];if(!files)continue;
       const a=new Audio(root+files[e.id%files.length]);a.volume=.16*(1-d/2050);
+      a.playbackRate=rate;
       playing.add(a);
-      a.onended=a.onerror=()=>playing.delete(a);a.play().catch(()=>playing.delete(a));
+      a.onended=a.onerror=()=>playing.delete(a);play(a)
     }
   }
-  return {toggle,frame}
+  return {toggle,frame,reset}
 })();

@@ -119,7 +119,7 @@ const RiftHUD=(()=>{
      clearTimeout(this.recipeClick);
      this.seat=-1;this.f=null;this.selected=null;this.sale=-1;
      this.scores=[0,0];this.bySeat=Array(10).fill(null);this.prevShop='';
-     this.rows=[];this.lastMini=-Infinity;this.nextHUD=0;this.lastBoard=0;
+     this.feed=[];this.rows=[];this.lastTick=-1;this.lastTarget=null;
      $('notice').textContent='';$('status').textContent='';$('feed').replaceChildren();
      $('announcer').textContent='';$('tip').hidden=true;$('target').hidden=true;
      for(const id of ['shop','help','scoreboard','menu'])$(id).hidden=true
@@ -185,13 +185,16 @@ bind(i){
      txt($('notice'),failed[message]||message);
      this.hideNotice=performance.now()+life
    }
-   announce(message){
-     txt($('announcer'),message);this.hideTitle=performance.now()+2700
+   announce(message,tick){
+     txt($('announcer'),message);this.hideTitle=tick*tickMs+2700
    }
    frame(f,first=false){
      this.f=f;if(f.kills)this.scores=f.kills;
      if(first||this.seat!==f.seat){
-       this.bind(f.seat);this.selected=null;this.bySeat.fill(null);this.nextHUD=0;this.lastMini=-Infinity;
+       if(this.seat!==f.seat)this.bind(f.seat);
+       this.selected=null;this.bySeat.fill(null);this.lastTick=-1;this.lastTarget=null;
+       this.feed.length=0;$('feed').replaceChildren();
+       this.hideTitle=0;$('announcer').textContent=''
      }
      for(const u of f.units)if(u.seat!==null)this.bySeat[u.seat]=u;
      for(const e of f.events){
@@ -201,27 +204,32 @@ bind(i){
            const el=document.createElement('div');
            const killer=e.source?.slot<10?icon(this.lineup[e.source.slot].key):'';
            el.innerHTML=killer+' ⚔ '+icon(this.lineup[e.target.slot].key);
-           $('feed').prepend(el);setTimeout(()=>el.remove(),5100)
+           $('feed').prepend(el);this.feed.push({el,until:e.tick*tickMs+5100})
          }
        }
        if((f.tick-e.tick)*tickMs>417)continue;
        if(e.kind==='Death'&&e.target?.slot>=10&&e.target.slot<40){
          const site=RiftContent.geometry.forts[e.target.slot-10];
-         this.announce((site.team===this.view.team?'我方':'敵方')+(site.role==='inhibitor'?'兵營':'防禦塔')+'已被摧毀')
+         this.announce((site.team===this.view.team?'我方':'敵方')+(site.role==='inhibitor'?'兵營':'防禦塔')+'已被摧毀',e.tick)
        }
-       if(e.kind==='Objective')this.announce((Math.floor(e.value/100)===this.ally?'我方':'敵方')+'擊殺史詩野怪');
+       if(e.kind==='Objective')this.announce((Math.floor(e.value/100)===this.ally?'我方':'敵方')+'擊殺史詩野怪',e.tick);
        if(e.source?.slot===f.seat&&e.kind?.Rejected)this.notify(e.kind.Rejected);
-       if(e.source?.slot===f.seat&&e.kind==='Level')this.announce('升級至 '+e.value+' 級')
+       if(e.source?.slot===f.seat&&e.kind==='Level')this.announce('升級至 '+e.value+' 級',e.tick)
      }
-     if(f.dropped>0&&!first)this.notify('已略過 '+f.dropped+' 筆舊事件')
+     if(f.dropped>0)this.notify('已略過 '+f.dropped+' 筆舊事件')
    }
-   draw(now){
+   draw(now,force=false){
      const f=this.f;if(!f)return;
      if(now>this.hideNotice)txt($('notice'),'');
-     if(now>this.hideTitle)txt($('announcer'),'');
-     if(now-this.lastMini>58){this.drawMap();this.lastMini=now}
-     if(now<this.nextHUD)return;
-     this.nextHUD=now+65;
+     if(f.tick*tickMs>=this.hideTitle)txt($('announcer'),'');
+     while(this.feed.length&&this.feed[0].until<=f.tick*tickMs)this.feed.shift().el.remove();
+     // The map also follows free camera movement. DOM stats are discrete:
+     // never defer a new sample or visibility change to a wall-clock timer.
+     this.drawMap();
+     if(this.selected!=null&&!this.view.shown.has(this.selected))this.selected=null;
+     const tick=Math.floor(f.tick);
+     if(!force&&this.lastTick===tick&&this.lastTarget===this.selected&&!f.events.length)return;
+     this.lastTick=tick;this.lastTarget=this.selected;
      const h=f.me,t=f.tick;
      statbar('hp',h.hp,h.max_hp);statbar('mana',h.mana,h.max_mana);
      txt($('portrait').lastElementChild,h.level);
@@ -260,7 +268,7 @@ bind(i){
      if(self)for(const [id,label] of [['blue','藍'],['red','紅'],['baron','巴龍'],['elder','遠古巨龍']])if(self.effects[id]>t)buffs.push(label+' '+Math.ceil((self.effects[id]-t)*tickMs/1000));
      txt($('status'),buffs.join('　 '));
      $('death').hidden=h.hp>0;
-     if(!h.hp)txt($('death'),'復活倒數　'+Math.max(0,Math.ceil((h.respawn-t)*tickMs/1000)));
+     if(!h.hp)txt($('death'),h.respawn>t?'復活倒數　'+Math.ceil((h.respawn-t)*tickMs/1000):'已陣亡');
      $('lock').classList.toggle('active',this.view.locked);
      for(const a of this.mates){
        const u=this.bySeat[a.seat];if(!u)continue;
@@ -281,7 +289,7 @@ bind(i){
        const stamp=h.items.join(',')+'_'+Math.floor(h.gold)+'_'+h.actions.shop;
        if(stamp!==this.prevShop){this.refreshShop();this.prevShop=stamp}
      }
-     if(!$('scoreboard').hidden&&now-this.lastBoard>=450){this.board();this.lastBoard=now}
+     if(!$('scoreboard').hidden)this.board();
    }
 
 drawMap(){
