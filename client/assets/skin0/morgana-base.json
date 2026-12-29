@@ -1,0 +1,178 @@
+{
+  "hero": "Morgana",
+  "scale": 0.013200000524520875,
+  "sources": {
+    "ASSETS/Characters/Morgana/Skins/Base/Morgana.skl": {
+      "bytes": 23032,
+      "sha256": "e03a377b4c94074a300557661849cead0f5ace3d7b6e33c2624cd3164dad27fb"
+    },
+    "ASSETS/Characters/Morgana/Skins/Base/Morgana.skn": {
+      "bytes": 800932,
+      "sha256": "530b604da2ac7f000d6ee4dc63e2bdd794232cf4c63dec0499347641f0304ccb"
+    },
+    "{e122156aefb93a1f}": {
+      "bytes": 174788,
+      "sha256": "563597604da7a3ef586d1fd4a5f70af774af5b8c9078db5783f4d206489c9230"
+    },
+    "{b539271093269256}": {
+      "bytes": 174788,
+      "sha256": "98b0f275256122db4c8726454c9fdb37adc566c11738aa1e9bf2049ff0f15b46"
+    },
+    "{ebea0f918792cf72}": {
+      "bytes": 10948,
+      "sha256": "f056e8912f78a947ad01e34b1f97baaf5484f8e940d832e26b05373497bfc962"
+    },
+    "{b0ff9f07644675a2}": {
+      "bytes": 122128,
+      "sha256": "df45894df79c28fa43bec2d4a1a3b64a7c5cdd10edac35bb59320d0bfbbb4468"
+    },
+    "{93047c26b7977986}": {
+      "bytes": 84676,
+      "sha256": "45b233c1195c5aeb3b3a79e6f052760da5b4ef78c40e02ac8f8fcbaa66e788a4"
+    },
+    "{d3fc9023876a71da}": {
+      "bytes": 118474,
+      "sha256": "6240477bbb9cfd47e7f3502e9a7c8d624267e9b12684b39fb5336dd9666228e3"
+    },
+    "{5e26d63aed533270}": {
+      "bytes": 121420,
+      "sha256": "f365602cad5c9580c0b6513b983705fed11a8b744eb581c0aa3a4930b257ee30"
+    },
+    "{68850ce1ffb8fab9}": {
+      "bytes": 52424,
+      "sha256": "eecc1cb841b8c5a4aae6ef8960881ecaa962f10b56589ef00ea138248238830f"
+    },
+    "{f2b6b5efccfecace}": {
+      "bytes": 82756,
+      "sha256": "a91e1bc145edcad8ee6789e7f58fd854a84f77e89ed9c3253c6ff3d0b4c0b547"
+    },
+    "{8f26f13cbcfa3915}": {
+      "bytes": 17812,
+      "sha256": "25a859623b7158324561d5932fc315e7e0a59c7f3f7d098d8bafaec7db3055f6"
+    },
+    "{96eda15870ee05c5}": {
+      "bytes": 53958,
+      "sha256": "7e19dd0f1fb4d9b1efa62be015347c59b761f626ee339dfca03478039c9bcfaa"
+    },
+    "{c2627c9fd106cca6}": {
+      "bytes": 115226,
+      "sha256": "2e176d9097ce3917355d2a0bb3197e915f2ba4131c7ca63180cd62c1e803bd47"
+    },
+    "{7ff3f50d4985b4fe}": {
+      "bytes": 349624,
+      "sha256": "3c973dc2a3509a1c98cfce456493e7ab5134265d4e49990104f37a201fddef51"
+    }
+  },
+  "clips": {
+    "idle1": {
+      "source": "{b0ff9f07644675a2}",
+      "key": "Idle1",
+      "duration": 1.8666667640209198,
+      "frames": 57,
+      "animatedJoints": 183,
+      "format": "r3d2anmd5"
+    },
+    "run": {
+      "source": "{93047c26b7977986}",
+      "key": "{03d87d39}",
+      "duration": 1.3333334028720856,
+      "frames": 41,
+      "animatedJoints": 183,
+      "format": "r3d2anmd5"
+    },
+    "attack1": {
+      "source": "{d3fc9023876a71da}",
+      "key": "Attack1",
+      "duration": 2.3333334550261497,
+      "frames": 71,
+      "animatedJoints": 183,
+      "format": "r3d2anmd5"
+    },
+    "attack2": {
+      "source": "{5e26d63aed533270}",
+      "key": "Attack2",
+      "duration": 2.3333334550261497,
+      "frames": 71,
+      "animatedJoints": 183,
+      "format": "r3d2anmd5"
+    },
+    "spell1": {
+      "source": "{68850ce1ffb8fab9}",
+      "key": "Spell1_0",
+      "duration": 0.7666667066514492,
+      "frames": 24,
+      "animatedJoints": 183,
+      "format": "r3d2anmd5"
+    },
+    "spell2": {
+      "source": "{f2b6b5efccfecace}",
+      "key": "Spell2",
+      "duration": 1.5333334133028984,
+      "frames": 47,
+      "animatedJoints": 183,
+      "format": "r3d2anmd5"
+    },
+    "spell3": {
+      "source": "{8f26f13cbcfa3915}",
+      "key": "Spell3",
+      "duration": 0.2666666805744171,
+      "frames": 9,
+      "animatedJoints": 183,
+      "format": "r3d2anmd5"
+    },
+    "spell4": {
+      "source": "{96eda15870ee05c5}",
+      "key": "Spell4",
+      "duration": 1.0666667222976685,
+      "frames": 33,
+      "animatedJoints": 183,
+      "format": "r3d2canm1"
+    },
+    "death": {
+      "source": "{c2627c9fd106cca6}",
+      "key": "Death",
+      "duration": 4.0,
+      "frames": 121,
+      "animatedJoints": 183,
+      "format": "r3d2canm1"
+    },
+    "recall_loop": {
+      "source": "{7ff3f50d4985b4fe}",
+      "key": "Recall",
+      "duration": 9.333333015441895,
+      "frames": 281,
+      "animatedJoints": 183,
+      "format": "r3d2canm1"
+    }
+  },
+  "parts": {
+    "Morgana_Base_Body_Mat": {
+      "texture": "{e122156aefb93a1f}",
+      "hidden": false,
+      "triangles": 6583
+    },
+    "wings_closed": {
+      "texture": "{b539271093269256}",
+      "hidden": false,
+      "triangles": 1870
+    },
+    "wings_mid_open": {
+      "texture": "{b539271093269256}",
+      "hidden": false,
+      "triangles": 1440
+    },
+    "wings_open": {
+      "texture": "{b539271093269256}",
+      "hidden": true,
+      "triangles": 2240
+    },
+    "flower": {
+      "texture": "{ebea0f918792cf72}",
+      "hidden": true,
+      "triangles": 447
+    }
+  },
+  "joints": 183,
+  "bytes": 3290684,
+  "sha256": "5ef675b8c38d832a24163940653db9fdbdcac14c8f7be261443255e7db72386f"
+}

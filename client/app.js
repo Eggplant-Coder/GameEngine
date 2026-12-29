@@ -20,7 +20,104 @@
  const stats={started:start,loaded:0,errors:[],frames:[],ticks:[],receipts:[],applied:[],inputs:[],lost:0,firstFrame:0,gameClock:null};
  const decode=s=>Uint8Array.fromBase64?Uint8Array.fromBase64(s):Uint8Array.from(atob(s),c=>c.charCodeAt(0));
  const clamp=n=>Math.min(7425,Math.max(-7425,n));
- const active=()=>playing&&!paused&&!finished&&!readOnly&&game;
+ const active=()=>playing&&!loading&&!paused&&!finished&&!readOnly&&game;
+ // The battle screen is local to the client, including file:// launches.
+ const loadingScreen=document.createElement('section');
+ loadingScreen.id='matchLoading';loadingScreen.hidden=true;
+ loadingScreen.setAttribute('aria-label','對戰準備');
+ loadingScreen.innerHTML=`
+   <div class="load-compass" aria-hidden="true"></div>
+   <div class="load-content">
+     <div class="load-heading"><span>召喚峽谷</span><i></i><span id="loadMode"></span></div>
+     <div class="load-team blue-side"></div>
+     <div class="load-status" role="status">
+       <div class="load-rule"></div>
+       <div class="load-vs">VS</div>
+       <div class="load-rule"></div>
+     </div>
+     <div class="load-team red-side"></div>
+     <div class="load-progress">
+       <span id="loadMessage" aria-live="polite"></span><b id="loadPercent"></b>
+       <progress id="matchProgress" max="100" value="0" aria-label="載入進度"></progress>
+       <div class="load-options"><button id="loadRetry" class="accent" hidden>重試</button>
+       <button id="loadBack" class="outline" hidden>返回選角</button></div>
+     </div>
+   </div>`;
+ document.body.append(loadingScreen);
+ let loading=false,firstPaint=false,requestStart=null;
+ const paint=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+ function progress(fraction,label){
+   const pct=Math.round(fraction*100);
+   $('matchProgress').value=pct;$('loadPercent').textContent=pct+'%';
+   $('loadMessage').textContent=label
+ }
+ function showLoading(){
+   loading=true;firstPaint=false;entered=performance.now();
+   $('lobby').inert=true;$('hud').inert=true;
+   $('help').hidden=$('tip').hidden=true;
+   $('loadMode').textContent=readOnly?(live?'即時觀戰':'對戰回放'):practice?'練習模式':'5 對 5';
+   $('loadBack').hidden=$('loadRetry').hidden=true;
+   const roles=['下路','上路','打野','中路','輔助'];
+   for(const [team,row] of loadingScreen.querySelectorAll('.load-team').entries()){
+     row.replaceChildren();
+     for(const role of [1,2,3,0,4]){
+       const i=team*5+role,h=ui.lineup[i],card=document.createElement('div');
+       card.dataset.seat=i;
+       if(!readOnly&&i===chosen)card.className='is-me';
+       const portrait=new Image();portrait.src=h.skin;portrait.alt='';
+       const name=document.createElement('b'),lane=document.createElement('small');
+       name.textContent=h.cn;lane.textContent=roles[role];
+       card.append(portrait,name,lane);row.append(card)
+     }
+   }
+   progress(0,'確認雙方陣容');loadingScreen.hidden=false
+ }
+ function hideLoading(){
+   stats.entryMs=performance.now()-entered;
+   stats.controlsAt=performance.now();
+   loading=false;loadingScreen.hidden=true;
+   $('lobby').inert=$('hud').inert=false;
+   $('loadRetry').onclick=$('loadBack').onclick=null;
+   requestStart=null
+ }
+ async function prepareMatch(begin){
+   requestStart=begin;
+   showLoading();
+   try{
+     // Let the browser paint the lineup before decoding the roster. There
+     // is no countdown and no simulation or input during this interval.
+     await paint();await paint();
+     await view.prepareBattle(ui.lineup,progress);
+     await Promise.all(ui.lineup.map(h=>ui.portraits[h.index].decode().catch(()=>{})));
+     stats.warmMs=performance.now()-entered;
+     progress(1,live?'連接對局':'進入峽谷');
+     await paint();
+     playing=true;
+     begin()
+   }catch(e){
+     playing=false;
+     $('loadMessage').textContent='載入失敗 · '+e.message;
+     $('loadRetry').hidden=false;
+     $('loadRetry').onclick=()=>prepareMatch(requestStart);
+     if(!live){
+       $('loadBack').hidden=false;
+       $('loadBack').onclick=()=>{hideLoading();returnLobby()}
+     }
+   }
+ }
+ // The local Worker already supports a paused start. Present Tick 0 behind
+ // the cover before releasing it. Native play/watch are connected only after
+ // preflight and always consume the host's own current state.
+ async function firstFrame(){
+   if(firstPaint||!loading)return;
+   firstPaint=true;
+   if(!live){
+     await paint();await paint();
+     if(!loading||finished)return;
+     tell({op:'pause',value:false})
+   }
+ }
+
  const replayNotice=document.createElement('dialog');
  replayNotice.id='replayNotice';
  replayNotice.className='panel';
@@ -65,6 +162,7 @@
    replayNotice.showModal()
  }
  function error(e){
+   if(loading)hideLoading();
    console.error(e);const text=e.message||String(e);
    stats.errors.push(text);$('error').hidden=false;$('error').querySelector('p').textContent=text
  }
@@ -102,14 +200,18 @@
      $('practiceLevel').firstElementChild.textContent=f.me.level>=18?'已滿級':'升一級';
    }
    if(first&&f.tick===0&&!readOnly)ui.notify(practice?'其他英雄待命　·　Tab 接手英雄　·　練習不錄回放':'Ctrl + Q / W / E 升級技能　·　P 商店',3300);
-   if(m.paused){$('menu').hidden=false;$('menuTitle').textContent='已暫停'}
+   if(loading){
+     if(live||m.ended||firstPaint&&!paused)hideLoading();
+     else if(first)firstFrame()
+   }
+   if(m.paused&&!loading){$('menu').hidden=false;$('menuTitle').textContent='已暫停'}
    else if(!finished)$('menu').hidden=true;
    if(now-lastSample>1300&&!paused){
      tickHz=(f.tick-baseTick)*1000/(now-lastSample);baseTick=f.tick;lastSample=now
    }
  }
  function switchSeat(i){
-   if(!playing||!Number.isInteger(i)||i<0||i>9)return;
+   if(loading||!playing||!Number.isInteger(i)||i<0||i>9)return;
    chosen=i;tell({op:'seat',seat:i,take:!readOnly});
  }
  function event(m){
@@ -167,6 +269,9 @@
      if(!reroll||fixedTeams||ui.lineup.some((h,i)=>h!==previous[i]))break;
      seed=randomSeed();
    }while(true);
+   // Retain a selected preview even if the user inspects every other
+   // member of the same draft. Pinning a key does not load its model.
+   view.pinned=new Set(RiftModels.rosterKeys(ui.lineup));
    const sameHero=ui.lineup.indexOf(hero);
    if(sameHero>=0)chosen=sameHero;
  }
@@ -175,11 +280,12 @@
    ui.lobby(choose);choose(chosen)
  }
  function choose(i){
-   if(playing||i<0||i>=10)return;chosen=i;
-   ui.choose(i);if(viewReady)view.showHero(ui.lineup[i].index)
+   if(loading||playing||i<0||i>=10)return;chosen=i;
+   ui.choose(i);
+   if(viewReady)view.showHero(ui.lineup[i].index).catch(e=>{$('loadState').textContent=e.message})
  }
  function startMatch(tape=null,seed=matchSeed,practiceRequested=false){
-   if(!prepared||live||replayNotice.open)return;
+   if(!prepared||loading||live||replayNotice.open)return;
    if(tape){
      const reason=replayProblem(tape);
      if(reason)return showReplayNotice(tape,reason);
@@ -189,21 +295,24 @@
      if(seat>=0)chosen=seat;
      ui.lineup=roster;
    }else if(seed!==matchSeed)draft(seed);
+   if(playing)tell({op:'stop'});
    practice=canPractice&&!tape&&practiceRequested===true;
    if(practicePanel)practicePanel.hidden=!practice;
    $('saveTape').hidden=practice;
-   ui.reset();view.sceneReset();view.motion.speed=1;view.motion.buffer=1.25;entered=performance.now();
-   game=null;playing=true;finished=false;paused=false;readOnly=!!tape;viCharge=false;held=false;setAim('');lastMove=null;
+   ui.reset();LocalSound.reset();view.motion.speed=1;view.motion.buffer=1.25;
+   game=null;playing=false;finished=false;paused=false;readOnly=!!tape;viCharge=false;held=false;setAim('');lastMove=null;
    stats.frames.length=stats.inputs.length=stats.ticks.length=stats.receipts.length=stats.applied.length=0;stats.lost=0;stats.firstFrame=0;stats.final=null;
    $('result').textContent='';$('continue').hidden=false;
    $('playback').hidden=!tape;$('toggleSpeed').textContent='1×';
    $('menu').hidden=true;
    $('enter').disabled=true;
    $('loadState').textContent='正在建立對局';
-   tell({op:'start',seed,seat:chosen,lineup:ui.lineup.map(h=>h.index),tape,practice,scenario:instrumentation?query.get('scenario'):null});
+   const message={op:'start',seed,seat:chosen,lineup:ui.lineup.map(h=>h.index),tape,paused:true,practice,
+     scenario:instrumentation?query.get('scenario'):null};
+   return prepareMatch(()=>tell(message));
  }
  function returnLobby(){
-    if(live)return;
+    if(live||loading)return;
     playing=false;game=null;paused=false;finished=false;
     practice=false;if(practicePanel)practicePanel.hidden=true;setAim('');
     tell({op:'stop'});LocalSound.reset();ui.reset();view.sceneReset();$('hud').hidden=true;
@@ -211,7 +320,7 @@
     $('loadState').textContent='右鍵移動或攻擊　·　? 操作說明';lobby(nextSeed())
  }
  function pause(value){
-   if(!playing||finished)return;
+   if(loading||!playing||finished)return;
    tell({op:'pause',value});
  }
  function cursor(e){
@@ -415,7 +524,7 @@ function inputs(){
      if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen()
    });
    document.addEventListener('keydown',e=>{
-     if(replayNotice.open)return;
+     if(replayNotice.open||loading)return;
      if(e.key==='Escape'){
        for(const id of ['help','scoreboard','shop'])if(!$(id).hidden){$(id).hidden=true;$('tip').hidden=true;$('search').blur();return}
        if(aim){setAim('');return}
@@ -492,7 +601,7 @@ function inputs(){
         $('perf').textContent=fps+' FPS'+(tickHz>0?'　'+Math.round(tickHz)+' Hz':'');
       }
       counter++
-    }else if(viewReady)view.lobby(now,dt);
+    }else if(viewReady&&!loading)view.lobby(now,dt);
     requestAnimationFrame(animate)
  }
  async function boot(){
@@ -503,25 +612,35 @@ function inputs(){
        $('loadState').textContent=(k<.9?'正在載入地形與模型':'正在準備畫面')+'　'+Math.round(k*100)+'%'
     };
     const kernel=live?Promise.resolve():prepareWorker();
-    await Promise.all([kernel,view.load(show)]);
+    // Prime the HUD's first paint behind the opaque loading screen. Keep
+    // controls inaccessible, and always restore them even if assets fail.
+    const hud=$('hud');
+    try{
+      hud.inert=true;hud.style.zIndex='-1';
+      ui.bind(chosen);hud.hidden=false;
+      await Promise.all([kernel,view.load(show,ui.lineup[chosen].key+'-base')])
+    }finally{
+      hud.hidden=true;hud.inert=false;hud.style.zIndex=''
+    }
     prepared=true;viewReady=true;stats.loaded=performance.now()-start;
     $('openTape').disabled=live;
     if(practicePanel)$('practiceStart').disabled=live||!canPractice;
     $('lobby').classList.add('ready');$('enter').disabled=false;
     $('loadState').textContent='右鍵移動或攻擊　·　? 操作說明';
-    view.showHero(ui.lineup[chosen].index);
+    if(!live)await view.showHero(ui.lineup[chosen].index);
     last=performance.now();requestAnimationFrame(animate);
     if(live){
-       $('lobby').hidden=true;playing=true;entered=performance.now();readOnly=query.get('live')==='watch';ui.readOnly=readOnly;
+       $('lobby').hidden=true;readOnly=query.get('live')==='watch';ui.readOnly=readOnly;
+       if(!readOnly)chosen=Number(query.get('seat'))||0;
        $('roster').hidden=$('restart').hidden=$('saveTape').hidden=true;
        if(typeof globalThis.connectRift!=='function')throw Error('請由本機主機開啟觀戰模式');
        if(readOnly){view.motion.buffer=8;view.motion.speed=Number(query.get('rate'))||1}
-       socket=globalThis.connectRift({event,error,query});
+       await prepareMatch(()=>{socket=globalThis.connectRift({event,error,query})});
     }
  }
  if(instrumentation)globalThis.RiftTest={
     stats,get view(){return view},get ui(){return ui},get ready(){return prepared},get frame(){return game},
-    get paused(){return paused},get playing(){return playing},start:startMatch,choose,switchSeat,returnLobby,action,pause,
+    get loading(){return loading},get paused(){return paused},get playing(){return playing},start:startMatch,choose,switchSeat,returnLobby,action,pause,
     report:()=>view.perf(),hash:()=>tell({op:'hash'}),
     clear(){stats.frames.length=stats.ticks.length=stats.receipts.length=stats.inputs.length=stats.applied.length=0}
  };

@@ -1,0 +1,160 @@
+{
+  "hero": "Ezreal",
+  "scale": 0.01100000023841858,
+  "sources": {
+    "ASSETS/Characters/Ezreal/Skins/Base/Ezreal_Base.skl": {
+      "bytes": 18584,
+      "sha256": "3fc606bc99eac63704b486ae352f64a444548dca2393dbbfa5087610c3967a43"
+    },
+    "ASSETS/Characters/Ezreal/Skins/Base/Ezreal_Base.skn": {
+      "bytes": 326750,
+      "sha256": "fd228b71aff4d9f1f29d9d1589aa47cac8fca4db18616b2531430c1c99c2f789"
+    },
+    "{428de62481fa2491}": {
+      "bytes": 174788,
+      "sha256": "7173a673b2fe3c22451131444c2ef0b2e409ebe611558a2eb0d162accf7d6c6e"
+    },
+    "{8c0aaa80f13d1d9c}": {
+      "bytes": 43546,
+      "sha256": "e548367cd1c5ce7c3da9c801302124d0bad6c29e9c543e52dd8811e97f1ebf5d"
+    },
+    "{5414c1a6a6af7403}": {
+      "bytes": 64730,
+      "sha256": "d409696bc7748246085a07b2814c8b60e5ca931ef1c3bd808d7b836ea11ea119"
+    },
+    "{87a03959df993d59}": {
+      "bytes": 136364,
+      "sha256": "670e766a7b6d71d6080c0493080917febd3642f7600ea90efa50270dec515acd"
+    },
+    "{ffcb0d9cbd8155d6}": {
+      "bytes": 127308,
+      "sha256": "fd621cee2ebb85c3d964e758417fa793666a0cbcb48fdf7e708568a34f5942cb"
+    },
+    "{be17f55ebb99a5a1}": {
+      "bytes": 30782,
+      "sha256": "d97fa18e628a44e6dc2ab1bc935b77411a3dea4d0be2a048b3e242f07415fffe"
+    },
+    "{c3f6a7c1f1c58662}": {
+      "bytes": 27934,
+      "sha256": "5f2d03af554e91a9290eb8a9d2b9f409d0da475b5b295f5d80aab8cb28142c2a"
+    },
+    "{b561162cfabcbb30}": {
+      "bytes": 28918,
+      "sha256": "86f54c0058d0ce086aa9c092a8faf0c7b5070dfdeefe237be08f1961cba7d8bf"
+    },
+    "{88f03ee2418762ce}": {
+      "bytes": 67730,
+      "sha256": "09e7de56d238f1199c5a2a1cab854cdaf61350d71bec6c76848be832c9eb3026"
+    },
+    "{72ce9aeb78e7e18c}": {
+      "bytes": 80806,
+      "sha256": "61d04a11b924c512ef3affc1480703e5329c5159db3ae4060659e1ef8edc0441"
+    },
+    "{52c7c49f7a8cc315}": {
+      "bytes": 240818,
+      "sha256": "ad852a740eedbc02253610ad188bd4c8f96cc8361f7920907ec850e8da887bc5"
+    }
+  },
+  "clips": {
+    "idle1": {
+      "source": "{8c0aaa80f13d1d9c}",
+      "key": "{862df511}",
+      "duration": 2.6666667461395264,
+      "frames": 81,
+      "animatedJoints": 150,
+      "format": "r3d2canm1"
+    },
+    "run": {
+      "source": "{5414c1a6a6af7403}",
+      "key": "{ea90ebd8}",
+      "duration": 1.0000000521540642,
+      "frames": 31,
+      "animatedJoints": 150,
+      "format": "r3d2anmd5"
+    },
+    "attack1": {
+      "source": "{87a03959df993d59}",
+      "key": "{bf12379f}",
+      "duration": 2.7666666507720947,
+      "frames": 84,
+      "animatedJoints": 150,
+      "format": "r3d2canm1"
+    },
+    "attack2": {
+      "source": "{ffcb0d9cbd8155d6}",
+      "key": "{ef193ef4}",
+      "duration": 2.7666666507720947,
+      "frames": 84,
+      "animatedJoints": 150,
+      "format": "r3d2canm1"
+    },
+    "spell1": {
+      "source": "{be17f55ebb99a5a1}",
+      "key": "Spell1",
+      "duration": 0.40000002086162567,
+      "frames": 13,
+      "animatedJoints": 150,
+      "format": "r3d2anmd5"
+    },
+    "spell2": {
+      "source": "{c3f6a7c1f1c58662}",
+      "key": "Spell2",
+      "duration": 0.3333333507180214,
+      "frames": 11,
+      "animatedJoints": 150,
+      "format": "r3d2anmd5"
+    },
+    "spell3": {
+      "source": "{b561162cfabcbb30}",
+      "key": "Spell3_0",
+      "duration": 0.40000002086162567,
+      "frames": 13,
+      "animatedJoints": 150,
+      "format": "r3d2anmd5"
+    },
+    "spell4": {
+      "source": "{88f03ee2418762ce}",
+      "key": "Spell4",
+      "duration": 1.0000000521540642,
+      "frames": 31,
+      "animatedJoints": 150,
+      "format": "r3d2anmd5"
+    },
+    "death": {
+      "source": "{72ce9aeb78e7e18c}",
+      "key": "Death",
+      "duration": 1.3333334028720856,
+      "frames": 41,
+      "animatedJoints": 150,
+      "format": "r3d2anmd5"
+    },
+    "recall_loop": {
+      "source": "{52c7c49f7a8cc315}",
+      "key": "Recall",
+      "duration": 8.166666984558105,
+      "frames": 246,
+      "animatedJoints": 150,
+      "format": "r3d2canm1"
+    }
+  },
+  "parts": {
+    "Ezreal_Base_Mat": {
+      "texture": "{428de62481fa2491}",
+      "hidden": false,
+      "triangles": 3160
+    },
+    "ez_body_exp_Ezreal_Base_Mat": {
+      "texture": "{428de62481fa2491}",
+      "hidden": false,
+      "triangles": 3413
+    },
+    "Ezreal_Base_Gauntlet_Mat": {
+      "texture": "{428de62481fa2491}",
+      "hidden": false,
+      "triangles": 1482
+    }
+  },
+  "joints": 150,
+  "bytes": 2517300,
+  "sha256": "21b5f850fb07b9b727126009f9a2283a10226b9269613fd19d5b869dd6d4cad2"
+}

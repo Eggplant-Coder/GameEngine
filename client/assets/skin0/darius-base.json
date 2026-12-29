@@ -1,0 +1,191 @@
+{
+  "hero": "Darius",
+  "scale": 0.010499999523162842,
+  "sources": {
+    "ASSETS/Characters/Darius/Skins/Base/Darius.skl": {
+      "bytes": 11144,
+      "sha256": "cd294883956a24f520bd0ca4776ab8ea79f08a2a42b2f85e2fc3b8a8ea5beb59"
+    },
+    "ASSETS/Characters/Darius/Skins/Base/Darius.skn": {
+      "bytes": 361062,
+      "sha256": "b9d207d655a64af70f7198e47ae76dfd8ebc1f0c1c7f7bc78559f21965851af9"
+    },
+    "{d37c34591718508a}": {
+      "bytes": 174788,
+      "sha256": "01b26275cd9607f6b1ac61b81a365565d01ed011f0b8c590edfba4af7c7bd3fa"
+    },
+    "{defe6453073c3ac2}": {
+      "bytes": 185856,
+      "sha256": "5111e37b99c6af52dbf128d85941f6219369e8641b71a69f5c41d0140c063ade"
+    },
+    "{ec5b70b7c12cab20}": {
+      "bytes": 121816,
+      "sha256": "bd8ed74935ad6473513a102b67f44e7feb8751ec16ef7232275ad814ccc157ae"
+    },
+    "{e4d474b7edaf6c5e}": {
+      "bytes": 91068,
+      "sha256": "fd96a73a70dff138722a5a57d666c9d6fa2e86705fc0aca79128047bbe36fc62"
+    },
+    "{dbc531c7b24eaa9d}": {
+      "bytes": 103604,
+      "sha256": "14387509853e464d48597d0ccf039adef06b01cc56195b044002d051a968f3da"
+    },
+    "{75f1b5f62bd7f8d9}": {
+      "bytes": 30940,
+      "sha256": "683afccb07743b738509a95fa942eaba8f1d70f22bb9dd12e428d9033c5a71fb"
+    },
+    "{4601bf17e1cbbf5d}": {
+      "bytes": 89988,
+      "sha256": "260dad2f0f7a3573d25f0ecbeefb4f022c3c15d6e45e4720effad3b75c3f5028"
+    },
+    "{dd38de79bd47071c}": {
+      "bytes": 43744,
+      "sha256": "4f71cf7c2116104f79381f997d5bcdf1618b43af3b9bf39f78b273700e5c9e99"
+    },
+    "{f55102c9d8818f9e}": {
+      "bytes": 84800,
+      "sha256": "cb99dc827b30ac2b63a7fe8cb13eae6750c423f4938be2c4e5d8bad3b1d9ac5c"
+    },
+    "{805a2c03be6e7f1a}": {
+      "bytes": 22406,
+      "sha256": "546d71ae921463ed6b6c2bbfe60afab273bb6803ede0d28c40e8a19084cf8350"
+    },
+    "{df836b84ebec9ff1}": {
+      "bytes": 118396,
+      "sha256": "d6729e42b7957e726090f88dc4632c52f9f0fc46901bd3ea2ab0241cb75d53c8"
+    },
+    "{81aece2ffc143ff3}": {
+      "bytes": 186020,
+      "sha256": "63b62d048120c9fc03663c18967cde3a2c730c7e7cbb5b794a34136d888b0dd1"
+    },
+    "{ac16b696f2017045}": {
+      "bytes": 64236,
+      "sha256": "28065159dbda3b62c952349d93aa74fdc0bad8ece01f9a62df9de9790c301895"
+    },
+    "{8e067f800d184ca1}": {
+      "bytes": 403992,
+      "sha256": "25da9e15bce354d451e9d1f463e8cbe83a60d6a362753cec85407cac890e1ac9"
+    }
+  },
+  "clips": {
+    "idle1": {
+      "source": "{defe6453073c3ac2}",
+      "key": "Idle1",
+      "duration": 4.000000208616257,
+      "frames": 121,
+      "animatedJoints": 88,
+      "format": "r3d2anmd4"
+    },
+    "run": {
+      "source": "{ec5b70b7c12cab20}",
+      "key": "Run",
+      "duration": 2.2666667848825455,
+      "frames": 69,
+      "animatedJoints": 88,
+      "format": "r3d2anmd4"
+    },
+    "attack1": {
+      "source": "{e4d474b7edaf6c5e}",
+      "key": "Attack1",
+      "duration": 1.3333334028720856,
+      "frames": 41,
+      "animatedJoints": 88,
+      "format": "r3d2anmd4"
+    },
+    "attack2": {
+      "source": "{dbc531c7b24eaa9d}",
+      "key": "Attack2",
+      "duration": 1.5666667483747005,
+      "frames": 48,
+      "animatedJoints": 88,
+      "format": "r3d2anmd4"
+    },
+    "spell1": {
+      "source": "{75f1b5f62bd7f8d9}",
+      "key": "Spell1",
+      "duration": 0.5161290168762207,
+      "frames": 17,
+      "animatedJoints": 88,
+      "format": "r3d2anmd4"
+    },
+    "spell2": {
+      "source": "{4601bf17e1cbbf5d}",
+      "key": "Spell2",
+      "duration": 1.666666753590107,
+      "frames": 51,
+      "animatedJoints": 88,
+      "format": "r3d2anmd4"
+    },
+    "spell3": {
+      "source": "{dd38de79bd47071c}",
+      "key": "Spell3",
+      "duration": 0.7666667066514492,
+      "frames": 24,
+      "animatedJoints": 88,
+      "format": "r3d2anmd4"
+    },
+    "spell4": {
+      "source": "{f55102c9d8818f9e}",
+      "key": "Spell4",
+      "duration": 1.3333334028720856,
+      "frames": 41,
+      "animatedJoints": 88,
+      "format": "r3d2anmd4"
+    },
+    "spell1_windup": {
+      "source": "{805a2c03be6e7f1a}",
+      "key": "Spell1Windup_Base",
+      "duration": 0.800000011920929,
+      "frames": 25,
+      "animatedJoints": 89,
+      "format": "r3d2canm1"
+    },
+    "spell2_run": {
+      "source": "{df836b84ebec9ff1}",
+      "key": "Spell2_Run",
+      "duration": 2.2666667848825455,
+      "frames": 69,
+      "animatedJoints": 88,
+      "format": "r3d2anmd4"
+    },
+    "spell2_idle": {
+      "source": "{81aece2ffc143ff3}",
+      "key": "Spell2_Idle",
+      "duration": 4.000000208616257,
+      "frames": 121,
+      "animatedJoints": 88,
+      "format": "r3d2anmd4"
+    },
+    "death": {
+      "source": "{ac16b696f2017045}",
+      "key": "Death",
+      "duration": 0.93548384308815,
+      "frames": 30,
+      "animatedJoints": 88,
+      "format": "r3d2anmd4"
+    },
+    "recall_loop": {
+      "source": "{8e067f800d184ca1}",
+      "key": "Recall",
+      "duration": 10.000000521540642,
+      "frames": 301,
+      "animatedJoints": 88,
+      "format": "r3d2anmd4"
+    }
+  },
+  "parts": {
+    "Darius_TX": {
+      "texture": "{d37c34591718508a}",
+      "hidden": false,
+      "triangles": 9311
+    }
+  },
+  "basis": [
+    "-X",
+    "Y",
+    "Z"
+  ],
+  "joints": 89,
+  "bytes": 1700228,
+  "sha256": "768caebff368a71bc24d6d7319c953c758a2bf31080bda53837fa28de1f3d6f4"
+}

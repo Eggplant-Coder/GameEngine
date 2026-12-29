@@ -1,0 +1,54 @@
+@font-face{font-family:Spiegel;src:url(../../assets/fonts/spiegel-regular.otf)}
+@font-face{font-family:Beaufort;src:url(../../assets/fonts/beaufortforlol-bold.otf)}
+*{box-sizing:border-box}
+:root{color-scheme:dark;--gold:#e4c584;--line:#273845;--mint:#77dbd0;--faded:#94abb9}
+body{margin:0;background:#09141e;color:#e9eff3;font:16px/1.5 Spiegel,"Microsoft JhengHei",system-ui,sans-serif}
+a{color:var(--faded);text-decoration:none;font-size:14px}a:hover{color:var(--gold)}
+button{cursor:pointer;font:inherit;color:inherit;border:1px solid #304450;background:#102230;border-radius:5px;transition:background .14s}
+button:hover{background:#1b3445}button:focus-visible,a:focus-visible{outline:2px solid var(--mint);outline-offset:3px}
+header,.heading,.cap,#skills,#transport,.brand,.counter,.speeds,.annotation{display:flex;align-items:center}
+header{height:74px;padding:0 3.4%;border-bottom:1px solid var(--line);gap:32px;background:#0b1824}
+.brand{font-size:21px;letter-spacing:.12em;font-weight:700;color:#f4dfae;gap:16px}
+.glyph{display:inline-block;width:19px;height:19px;transform:rotate(45deg);border:2px solid var(--gold);box-shadow:inset 0 0 0 4px #0b1824;background:var(--mint)}
+.counter{gap:18px;color:var(--faded);font-size:14px}.game{margin-left:auto}
+main{width:min(94%,1850px);margin:28px auto 44px;display:grid;grid-template-columns:196px 1fr;gap:36px}
+#roster{display:flex;flex-direction:column;gap:4px;border-right:1px solid var(--line);padding-right:18px}
+#roster button{display:flex;align-items:center;gap:13px;text-align:left;border:0;border-left:2px solid transparent;border-radius:0;padding:10px 10px;background:transparent;font-weight:600}
+#roster img{width:43px;height:43px;border:1px solid #47606f;border-radius:50%}
+#roster button[aria-pressed=true]{color:var(--gold);background:linear-gradient(90deg,#42372782,transparent);border-color:var(--gold)}
+#roster button:hover{background:#102533}#roster button[aria-pressed=true] img{border-color:var(--gold)}
+#review{min-width:0}.heading{justify-content:space-between;gap:20px;flex-wrap:wrap;margin:8px 0 27px}
+.kicker{color:var(--gold);font-size:14px;font-weight:600;letter-spacing:.13em}
+h1{font-size:clamp(23px,2.1vw,38px);margin:4px 0 0;line-height:1.3}
+h1 small{font:500 .6em Beaufort,serif;color:#a6bdcb;margin-left:14px}
+#skills{gap:13px}#skills button{position:relative;padding:2px;line-height:0;border:1px solid #3c525e;border-radius:4px}
+#skills img{width:51px;height:51px;border-radius:2px;filter:saturate(.75)}
+#skills button[aria-pressed=true]{border-color:var(--gold);box-shadow:0 0 0 2px #c59e4b77}
+#skills button[aria-pressed=true] img{filter:none}
+#skills span{position:absolute;bottom:-7px;right:-5px;background:#0b1824;border:1px solid #48606d;font:bold 14px/20px Beaufort,serif;min-width:20px;border-radius:3px;color:#e7d19d}
+.panes{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+article{border:1px solid var(--line);background:#0e202e;border-radius:7px;overflow:hidden}.cap{height:50px;justify-content:space-between;padding:0 18px}
+.dot{display:inline-block;width:7px;height:7px;background:var(--gold);margin-right:10px;transform:rotate(45deg)}.mint{background:var(--mint)}
+.screen{position:relative;background:#040b10;aspect-ratio:16/9;display:grid;place-items:center}
+video{display:block;width:100%;height:100%;position:absolute;inset:0;object-fit:contain}
+#network{position:absolute;inset:0;background:radial-gradient(ellipse at 48% 43%,#152d3d 0%,#08111a 77%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:11px}
+#network[hidden]{display:none}
+#enable{padding:10px 20px;border-color:#9e875a;color:#f3d696}
+#netHint,.timing,footer{font-size:14px;color:var(--faded)}
+#transport{gap:10px;margin-top:20px;flex-wrap:wrap}#transport button{padding:8px 15px;min-width:52px}
+#play{color:#061b20;background:#7dd8cb;font-weight:700}.speeds{gap:4px;margin-left:12px}
+.speeds button[aria-pressed=true]{border-color:#66b0b2;color:#89e3dc}.spacer{flex:1}
+.timing{margin:12px 0 22px}
+.annotation{border-top:1px solid var(--line);padding:20px 0;align-items:flex-start;flex-direction:column}
+.annotation p{font-size:17px;margin:7px 0 8px}
+#evidence{font-size:14px;color:var(--faded)}#evidence a{color:var(--mint);margin-left:14px}
+footer{border-top:1px solid var(--line);padding-top:14px}
+@media(max-width:1100px){
+main{display:block;margin:12px auto}#roster{overflow:auto;flex-direction:row;border:0;padding:0 0 10px;white-space:nowrap}
+#roster button{padding:5px 8px;flex-direction:column;gap:4px;font-size:13px;min-width:74px}
+#roster img{width:37px;height:37px}.heading{margin:8px 0 20px}#skills img{width:43px;height:43px}
+}
+@media(max-width:760px){header{height:56px}.counter{display:none}.panes{grid-template-columns:1fr}
+.cap{height:40px}#transport button{padding:6px 10px;font-size:14px}.speeds{margin:0}#skills img{width:38px;height:38px}
+#transport{margin-top:9px}.game{font-size:13px}.brand{font-size:17px}h1 small{display:block;margin:2px 0}
+}

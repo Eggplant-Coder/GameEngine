@@ -8,6 +8,8 @@
 | `assets/maps/` | 地圖布局、16 個營地資料、`rift-nav.bin/json` 導航與高度網格，以及 `rift-minimap.webp` 小地圖。地圖資料版本 16.18.8175716 |
 | [champion-display.json](assets/models/champion-display.json) | 每位英雄的 `model_scale` 控制對戰與選角模型大小。選角另乘 `preview_scale`，`preview_height` 設定預覽鏡頭瞄準高度。三者均不調整遊戲、選取或尋路半徑 |
 | `assets/models/` | 打包器使用的 37 個 GLB 及可用的同名動畫資訊 |
+| [assets/skin0/](assets/skin0/) | 達瑞斯、伊澤瑞爾、魔甘娜、菲艾的原皮 GLB 和來源紀錄。`models/` 內是同一份模型的離線壓縮包。`icons/` 補足 4 個頭像和 25 個技能圖示 |
+| [assets/effects/](assets/effects/) | 按英雄載入的原皮粒子圖集、發射器曲線、網格與特效骨架。阿璃 Q、E 和拉克絲 Q、W、E 沿用各自的獨立包 |
 | `assets/cursors/command.png` | 使用者指定的 [THTH 游標](https://www.rw-designer.com/cursor-detail/205494)，作者頁標示 Release to Public Domain。[原始 PNG](https://www.rw-designer.com/cursor-image/205494-48x48.png) 保留 95 × 95 透明畫布。以 80% 顯示為 76 × 76 CSS 像素，箭尖熱點由 (47, 47) 縮放至 (38, 38) |
 | `assets/cursors/command.svg`、`attack.svg` | 本專案繪製的備用移動箭頭與攻擊劍，熱點均為 (2, 2) |
 | `assets/icons/`、`assets/fonts/`、`assets/audio/` | 圖示、樣式表使用的字型及音效清單引用的 WAV |
@@ -16,9 +18,9 @@
 | `vendor/typescript-release.json`、`vendor/three-release.json` | 打包 Three.js 附加模組的版本與完整性檢查值 |
 | `vendor/three.cjs` | Three.js 核心及[授權](vendor/LICENSE.three.txt)，附加載入器版本由 `three-release.json` 固定 |
 
-頭像為 128 × 128 PNG，技能和裝備為 64 × 64 PNG。英雄、被動與 QWER 圖示對應在 [hud.js](hud.js)，裝備檔名沿用物品編號。達瑞斯、菲艾、伊澤瑞爾與魔甘娜的頭像和技能，以及部分裝備、被動和飾品圖示以 ImageGen 繪製，使用專案內的模型作造型參考。
+頭像為 128 × 128 PNG，技能和裝備為 64 × 64 PNG。英雄、被動與 QWER 圖示對應在 [hud.js](hud.js)，裝備檔名沿用物品編號。十位英雄與 50 招的圖示已與本機安裝檔核對。31 張既有圖的像素相同，其餘 29 張直接讀取原皮 PNG。所有對應路徑與來源雜湊記在 [圖示索引](assets/skin0/icons.json)。裝備和飾品未更動。
 
-達瑞斯、菲艾、伊澤瑞爾和魔甘娜使用本機改製的頂點上色模型。各自的 `*-base.json` 保存原始骨架、配色與動畫長度。需要調整造型或關鍵影格時，編輯 [hero_art.py](../tools/hero_art.py)，在倉庫根目錄執行 `python tools/hero_art.py`（需要 NumPy），再執行 `.\run.ps1 package`。一般建置會直接使用現成 GLB。
+達瑞斯、菲艾、伊澤瑞爾和魔甘娜原先的頂點上色模型仍留在打包器使用的目錄。對戰與預覽由 [models.js](models.js) 選用 `assets/skin0/models/`。其餘六位沿用既有原皮 GLB。更新這四份原皮與粒子包時，請依 [十位英雄的原皮技能對照](tests/ROSTER_REVIEW.md) 的重建步驟操作。變更視窗解析度不需要重建角色或材質。
 
 原始參考專案為 [Sir-Teo/web-lol](https://github.com/Sir-Teo/web-lol)，地圖版本為 `16.18.8175716`。檔案來自使用者提供的工作區。遊戲素材及原始碼的權利歸各自權利人所有。若要公開發佈，請先確認各項授權。
 

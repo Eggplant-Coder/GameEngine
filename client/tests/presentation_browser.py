@@ -9,8 +9,8 @@ sys.path.insert(0, str(ENGINE / "tools"))
 from browser import launch, sync_playwright
 
 
-def load(browser, width=1920, height=1080, scenario="Teamfight"):
-    page = browser.new_page(viewport={"width": width, "height": height}, device_scale_factor=1)
+def load(browser, width=1920, height=1080, scenario="Teamfight", scale=1):
+    page = browser.new_page(viewport={"width": width, "height": height}, device_scale_factor=scale)
     errors = []
     page.on("pageerror", lambda err: errors.append(str(err)[:350]))
     page.on("console", lambda msg: errors.append(msg.text[:250]) if msg.type == "error" else None)
@@ -22,8 +22,50 @@ def load(browser, width=1920, height=1080, scenario="Teamfight"):
     return page, errors
 
 
-def benchmark(browser):
-    page, errors = load(browser)
+def opening_check(browser, scale=1):
+    """Report cold frame gaps separately from the warmed-up 60 s benchmark."""
+    page = browser.new_page(viewport={"width":1920, "height":1080}, device_scale_factor=scale)
+    errors=[]
+    page.on("pageerror",lambda e: errors.append(str(e)))
+    page.add_init_script("""(() => {
+      const probe=window.bootCheck={prepared:false,interactive:false};
+      const observe=new MutationObserver(()=>{
+        const hud=document.querySelector('#hud');
+        if(!hud || hud.hidden || window.RiftTest?.ready)return;
+        const skills=hud.querySelectorAll('#skills .ability');
+        if(!skills.length)return;
+        probe.prepared=true;
+        const rect=skills[0].getBoundingClientRect();
+        const top=document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2);
+        if(!hud.inert||hud.contains(top)||parseInt(getComputedStyle(hud).zIndex)>=0)probe.interactive=true;
+      });
+      observe.observe(document,{subtree:true,childList:true,attributes:true,attributeFilter:['hidden','inert']});
+      window.doneBoot=()=>{observe.disconnect();return probe};
+    })()""")
+    page.goto((ENGINE / "峽谷對戰.html").as_uri()+"?measure=1&seed=7001&scenario=Teamfight&teams=fixed")
+    page.wait_for_function("window.RiftTest?.ready || !document.querySelector('#error').hidden",timeout=60000)
+    boot=page.evaluate("""()=>{
+      const h=document.querySelector('#hud');
+      return {...doneBoot(),hidden:h.hidden,restored:!h.inert&&!h.style.zIndex,ready:RiftTest.ready};
+    }""")
+    assert boot==dict(prepared=True,interactive=False,hidden=True,restored=True,ready=True),boot
+    page.locator('#enter').click()
+    page.wait_for_function("RiftTest.view.frame?.tick>=186")
+    result=page.evaluate("""()=>{
+      const s=RiftTest.stats, rows=s.frames.filter(row=>row[0]>=(s.controlsAt||0));
+      const gaps=rows.slice(1).map((r,i)=>r[0]-rows[i][0]).sort((a,b)=>a-b);
+      const hud=document.querySelector('#hud');
+      return {readyMs:s.loaded,preflight:s.warmMs,entryMs:s.entryMs,frames:rows.length,over33:gaps.filter(t=>t>33).length,
+        max:gaps.at(-1),p99:gaps[Math.ceil(.99*gaps.length)-1],lost:s.lost,
+        restored:!hud.hidden&&!hud.inert&&!hud.style.zIndex};
+    }""")
+    print("Opening",result,flush=True)
+    assert not errors and not result["lost"] and result["restored"], (errors,result)
+    page.close()
+
+
+def benchmark(browser, scale=1):
+    page, errors = load(browser, scale=scale)
     page.locator("#enter").click()
     page.wait_for_function("RiftTest.frame?.tick * RiftContent.tick_ms >= 10000")
     page.evaluate("""() => {
@@ -37,7 +79,12 @@ def benchmark(browser):
         if(m.done)return slice;
         const tick=RiftTest.frame.tick;
         m.frames.push([args[0],end,end-begin,this.renderer.info.render.calls,
-          this.frame.units.some(u=>u.spin),this.motion.samples.length,this.garenSpin?.count??0]);
+          this.frame.units.some(u=>u.spin),this.motion.samples.length,this.garenSpin?.count??0,this.fx?.sprites?.geometry.instanceCount??0,
+          this.fx?.arrows?.count??0,this.fx?.drawn.size??0,
+          this.fx?.native?.get('Ahri')?.batch.n??0,this.fx?.native?.get('Lux')?.batch.n??0,
+          [...(this.fx?.native?.packs.values()??[])].reduce((n,p)=>n+p.batch.dropped,0)+
+            [...(this.fx?.roster?.packs.values()??[])].reduce((n,p)=>n+p.b.dropped,0),
+          [...(this.fx?.roster?.packs.values()??[])].reduce((n,p)=>n+p.b.n,0)]);
         if((tick-start)*RiftContent.tick_ms>=60000) {
           m.done=true;m.end=tick;this.render=original;
         }
@@ -61,12 +108,20 @@ def benchmark(browser):
         medianRender:percentile(r.map(x=>x[2]),.5),drawCalls:mean(r.map(x=>x[3])),
         peakCalls:Math.max(...r.map(x=>x[3])),spinFrames:spin.length,
         spinCalls:mean(spin.map(x=>x[3])),spinMedianRender:percentile(spin.map(x=>x[2]),.5),
+        vfx:!!RiftTest.view.fx?.ready,peakSprites:Math.max(...r.map(x=>x[7])),
+        skinFrames:r.filter(x=>x[10]+x[11]+x[13]>0).length,
+        peakSkinVertices:Math.max(...r.map(x=>x[10]+x[11]+x[13])),
+        skinDrops:r.reduce((n,x)=>n+x[12],0),
+        peakArrows:Math.max(...r.map(x=>x[8])),peakShots:Math.max(...r.map(x=>x[9])),
         peakSamples:Math.max(...r.map(x=>x[5])),particleAddon:!!RiftTest.view.garenSpin,
         peakParticles:Math.max(...r.map(x=>x[6])),
         lost:RiftTest.stats.lost,errors:RiftTest.stats.errors}
     }""")
     print(json.dumps(info, ensure_ascii=False), flush=True)
     assert not errors and not info['errors'] and not info['lost'], errors
+    assert not info['skinDrops'], info
+    if scale==2:
+        assert (info['width'],info['height'])==(2560,1440),info
     assert info['spinFrames'] and (not info['particleAddon'] or info['peakParticles'])
     page.close()
 
@@ -316,10 +371,11 @@ def embedded_check(browser):
     page.close()
 
 
-def scenes(browser, width, height):
+def scenes(browser, width, height, script="presentation_scenes.js"):
     page,errors=load(browser,width,height)
+    page.evaluate("RiftTest.view.prepareBattle(RiftTest.ui.lineup)")
     page.add_script_tag(path=str(ENGINE / "client/core.js"))
-    result=page.evaluate(Path(__file__).with_name("presentation_scenes.js").read_text("utf8"))
+    result=page.evaluate(Path(__file__).with_name(script).read_text("utf8"))
     print(width, height, result, flush=True)
     assert not errors, errors
     page.close()
@@ -327,19 +383,24 @@ def scenes(browser, width, height):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
+    parser.add_argument("--opening", action="store_true")
+    parser.add_argument("--hidpi", action="store_true", help="Opening and benchmark at 1920x1080 CSS, 2x display scale")
     parser.add_argument("--bench", action="store_true")
     parser.add_argument("--watch", action="store_true")
     parser.add_argument("--play", action="store_true")
     parser.add_argument("--native", action="store_true")
     parser.add_argument("--embedded", action="store_true")
     parser.add_argument("--scenes", action="store_true")
+    parser.add_argument("--p3", action="store_true", help="Check the five base rigs against the local WASM")
     parser.add_argument("--high-res", action="store_true")
     args = parser.parse_args()
     with sync_playwright() as pw:
         chrome = launch(pw)
         try:
+            if args.opening:
+                opening_check(chrome,scale=2 if args.hidpi else 1)
             if args.bench:
-                benchmark(chrome)
+                benchmark(chrome,scale=2 if args.hidpi else 1)
             if args.watch:
                 watch_check(chrome)
             if args.play:
@@ -348,10 +409,13 @@ if __name__ == "__main__":
                 native_check(chrome)
             if args.embedded:
                 embedded_check(chrome)
-            if args.scenes:
-                scenes(chrome,1920,1080)
+            sizes = [(1920, 1080)]
             if args.high_res:
-                scenes(chrome,2560,1440)
-                scenes(chrome,3840,2160)
+                sizes.extend([(2560, 1440), (3840, 2160)])
+            for width, height in sizes:
+                if args.scenes or (args.high_res and not args.p3 and width != 1920):
+                    scenes(chrome, width, height)
+                if args.p3:
+                    scenes(chrome, width, height, "p3_scenes.js")
         finally:
             chrome.close()

@@ -1,0 +1,302 @@
+{
+ "ashe": {
+  "file": "icons/ashe.png",
+  "source": "v1/champion-icons/22.png",
+  "sha256": "61053efeb4624757e9f4c71d20b83f9f37241541c0c12419bee79acb1ea0f511"
+ },
+ "AshePassive": {
+  "file": "skin0/icons/AshePassive.png",
+  "source": "ASSETS/Characters/Ashe/HUD/Icons2D/Ashe_P.png",
+  "sha256": "a7f3fb4c9750c5ea46330d16394a2001290e56b6d709f8bd033d4e8b59713bb3"
+ },
+ "AsheQ": {
+  "file": "icons/AsheQ.png",
+  "source": "ASSETS/Characters/Ashe/HUD/Icons2D/Ashe_Q.png",
+  "sha256": "ceb72f8ca8ef01c5ea8249599f956c5f5fa7eb5a41e69b9bfb3b994ba1abd6b4"
+ },
+ "Volley": {
+  "file": "icons/Volley.png",
+  "source": "ASSETS/Characters/Ashe/HUD/Icons2D/Ashe_W.png",
+  "sha256": "30e0daa99574f031aec984ac0bf27c0283e24b59d923276af8e9cb0e30c59a95"
+ },
+ "AsheSpiritOfTheHawk": {
+  "file": "icons/AsheSpiritOfTheHawk.png",
+  "source": "ASSETS/Characters/Ashe/HUD/Icons2D/Ashe_E.png",
+  "sha256": "94e8e9dd059f9d8615d02da2d6d3430fa20afc938a4baba66a6cfc91d9646506"
+ },
+ "EnchantedCrystalArrow": {
+  "file": "icons/EnchantedCrystalArrow.png",
+  "source": "ASSETS/Characters/Ashe/HUD/Icons2D/Ashe_R.png",
+  "sha256": "c26d0583a45c36b3a18b118d92ae1ae3534dae529a052d7c1fa41a9ea613f038"
+ },
+ "garen": {
+  "file": "icons/garen.png",
+  "source": "v1/champion-icons/86.png",
+  "sha256": "d948df069f23eb9c8b3c085c304d27706fbaaf9bbfedd02a6c75b0bf7399503b"
+ },
+ "GarenPassive": {
+  "file": "skin0/icons/GarenPassive.png",
+  "source": "ASSETS/Characters/Garen/HUD/Icons2D/Garen_Passive.png",
+  "sha256": "17eba35927ea5085b35fa3b359eb36b85aeb71db59d4d0bc96333f697a5b6d7e"
+ },
+ "GarenQ": {
+  "file": "icons/GarenQ.png",
+  "source": "ASSETS/Characters/Garen/HUD/Icons2D/Garen_Q.png",
+  "sha256": "5ba32b3c14ed850b447a6cb54cf243144823e1ac61cf071ed9920cd26700ff8d"
+ },
+ "GarenW": {
+  "file": "icons/GarenW.png",
+  "source": "ASSETS/Characters/Garen/HUD/Icons2D/Garen_W.png",
+  "sha256": "4b653d35ceedddc2fc715e934307114c567c92aebd5b34708bdc5c077ce410eb"
+ },
+ "GarenE": {
+  "file": "icons/GarenE.png",
+  "source": "ASSETS/Characters/Garen/HUD/Icons2D/Garen_E1.png",
+  "sha256": "87526f9005c608b7b776128fc4526b28f615b782c3429c3d6bc200209c25f2da"
+ },
+ "GarenR": {
+  "file": "icons/GarenR.png",
+  "source": "ASSETS/Characters/Garen/HUD/Icons2D/Garen_R.png",
+  "sha256": "82031c7b445c6bced255fcc91b9a8570a8215f96092c766cb1a0e519cac5e949"
+ },
+ "masteryi": {
+  "file": "icons/masteryi.png",
+  "source": "v1/champion-icons/11.png",
+  "sha256": "dd4282f459e06e698afb49ef5dab6e8c2f5e22c668fc5037eef841752e35468e"
+ },
+ "MasterYi_Passive1": {
+  "file": "icons/MasterYi_Passive1.png",
+  "source": "ASSETS/Characters/MasterYi/HUD/Icons2D/MasterYi_Passive1.png",
+  "sha256": "e2fec7b43f9e2bc724baa0cee0b036c5ba684443513616b7373ff303b425d611"
+ },
+ "AlphaStrike": {
+  "file": "icons/AlphaStrike.png",
+  "source": "ASSETS/Characters/MasterYi/HUD/Icons2D/MasterYi_Q.png",
+  "sha256": "dd7d81c33bd1d35781a1f28813f649fa94b9d99fe099f512bf156c40dc22e7cf"
+ },
+ "Meditate": {
+  "file": "icons/Meditate.png",
+  "source": "ASSETS/Characters/MasterYi/HUD/Icons2D/MasterYi_W.png",
+  "sha256": "b7464d80adfefdbf9002ee0d97c4210299f97757e8df1910aa394f0b5ee39056"
+ },
+ "WujuStyle": {
+  "file": "icons/WujuStyle.png",
+  "source": "ASSETS/Characters/MasterYi/HUD/Icons2D/MasterYi_E1.png",
+  "sha256": "927c1152295f5e7731a89eef0784f20633dd35523d07c0592e122c265aac39c7"
+ },
+ "Highlander": {
+  "file": "icons/Highlander.png",
+  "source": "ASSETS/Characters/MasterYi/HUD/Icons2D/MasterYi_R.png",
+  "sha256": "0e56c7df1cc9ad719c4c1004ce7307567d428b7746bbb5b6c79076fc49696a88"
+ },
+ "ahri": {
+  "file": "icons/ahri.png",
+  "source": "v1/champion-icons/103.png",
+  "sha256": "784071013dc6ee5ed7752c6106a9af27f88a78c7a849ce6af9dcc9602378b80b"
+ },
+ "AhriPassive": {
+  "file": "skin0/icons/AhriPassive.png",
+  "source": "ASSETS/Characters/Ahri/HUD/Icons2D/Icons_Ahri_Passive.png",
+  "sha256": "799573d6b146007218a2ebf6c2d8584307fc7a7cd7f13724dcfacab232030d75"
+ },
+ "AhriQ": {
+  "file": "icons/AhriQ.png",
+  "source": "ASSETS/Characters/Ahri/HUD/Icons2D/Icons_Ahri_Q.png",
+  "sha256": "d4007421a453486e00709d533c7777d7ea68a31f6c32cfe0a9704be4009fea40"
+ },
+ "AhriW": {
+  "file": "icons/AhriW.png",
+  "source": "ASSETS/Characters/Ahri/HUD/Icons2D/Icons_Ahri_W.png",
+  "sha256": "fb77f1efec029da75c3718399558cd8432507a08d5e264ea63827c8186139abf"
+ },
+ "AhriE": {
+  "file": "icons/AhriE.png",
+  "source": "ASSETS/Characters/Ahri/HUD/Icons2D/Icons_Ahri_E.png",
+  "sha256": "f17a5c92b47e07664b9248428e4ff577b4ece3ebc24cd166b0710457497788f5"
+ },
+ "AhriR": {
+  "file": "icons/AhriR.png",
+  "source": "ASSETS/Characters/Ahri/HUD/Icons2D/Icons_Ahri_R.png",
+  "sha256": "5c1095c39353b5f7af61b8c66d818b82bcdfcfbbddd3cadedc526e47fa8b42fe"
+ },
+ "leona": {
+  "file": "icons/leona.png",
+  "source": "v1/champion-icons/89.png",
+  "sha256": "0441a32cdd545023ffe31b6ea8eebb65d7310c04df71379da3a921976e4c45c4"
+ },
+ "LeonaPassive": {
+  "file": "skin0/icons/LeonaPassive.png",
+  "source": "ASSETS/Characters/Leona/HUD/Icons2D/LeonaP.png",
+  "sha256": "2cbf4696f251d9969bb419c1182bc5a5570e6eefad48d248adfde18a65cbbb01"
+ },
+ "LeonaShieldOfDaybreak": {
+  "file": "icons/LeonaShieldOfDaybreak.png",
+  "source": "ASSETS/Characters/Leona/HUD/Icons2D/LeonaQ.png",
+  "sha256": "dc39d88ef6a0c80c06f8e727e1f87aee7e94b13f750561e99d99c3dfce9299a9"
+ },
+ "LeonaSolarBarrier": {
+  "file": "icons/LeonaSolarBarrier.png",
+  "source": "ASSETS/Characters/Leona/HUD/Icons2D/LeonaW.png",
+  "sha256": "342088c1c6037c7d11c92c551df577b0d738cd7f2de26c4ee6fb8d42ea58a108"
+ },
+ "LeonaZenithBlade": {
+  "file": "icons/LeonaZenithBlade.png",
+  "source": "ASSETS/Characters/Leona/HUD/Icons2D/LeonaE.png",
+  "sha256": "bea4553abbd6bfaa065881c96294cc5519420e0531027e989e5a7309596bbaca"
+ },
+ "LeonaSolarFlare": {
+  "file": "icons/LeonaSolarFlare.png",
+  "source": "ASSETS/Characters/Leona/HUD/Icons2D/LeonaR.png",
+  "sha256": "4e59954a37f3c33deeee1eba614f8bdab05c86812cfbab7c7913db11a6da2306"
+ },
+ "ezreal": {
+  "file": "skin0/icons/ezreal.png",
+  "source": "v1/champion-icons/81.png",
+  "sha256": "aebe1d9e5326073f3d54afbd8c04de4d8f6c4efd23fb2c3a4bc8f4f90bc5c02a"
+ },
+ "EzrealPassive": {
+  "file": "skin0/icons/EzrealPassive.png",
+  "source": "ASSETS/Characters/Ezreal/HUD/Icons2D/Ezreal_Passive.png",
+  "sha256": "b69a51ac0f132b84b0401ef62e4b4f6274827a3ed8d286e5fceaa0d10f2dcd4d"
+ },
+ "EzrealQ": {
+  "file": "skin0/icons/EzrealQ.png",
+  "source": "ASSETS/Characters/Ezreal/HUD/Icons2D/Ezreal_Q.png",
+  "sha256": "4b0d2182e9c55013bf4009d1a783f91be1fae8f8d829e78bd8c3e904df793845"
+ },
+ "EzrealW": {
+  "file": "skin0/icons/EzrealW.png",
+  "source": "ASSETS/Characters/Ezreal/HUD/Icons2D/Ezreal_W.png",
+  "sha256": "aa62b7de10212caa196ab8c7176f3e023b6a9be8be8b0649d69f0662d1f76875"
+ },
+ "EzrealE": {
+  "file": "skin0/icons/EzrealE.png",
+  "source": "ASSETS/Characters/Ezreal/HUD/Icons2D/Ezreal_E.png",
+  "sha256": "92ffec3b78b4b17ba242d8e37794c380ed88f915c436efea7006ccecada1a282"
+ },
+ "EzrealR": {
+  "file": "skin0/icons/EzrealR.png",
+  "source": "ASSETS/Characters/Ezreal/HUD/Icons2D/Ezreal_R.png",
+  "sha256": "0f146ada0ddc769cea8950bfd2a2b180e20c525f8405067b01e7a3b2a129eb0c"
+ },
+ "darius": {
+  "file": "skin0/icons/darius.png",
+  "source": "v1/champion-icons/122.png",
+  "sha256": "ce245dbc99aa7abdf43b798a63f6380249bdcace66a190579bb14741516c4b5a"
+ },
+ "DariusPassive": {
+  "file": "skin0/icons/DariusPassive.png",
+  "source": "ASSETS/Characters/Darius/HUD/Icons2D/Darius_Icon_Hemorrhage.png",
+  "sha256": "f46b5b48b1862578cb54e567a14058bba6b6450db9a4d793482812414d851f2e"
+ },
+ "DariusQ": {
+  "file": "skin0/icons/DariusQ.png",
+  "source": "ASSETS/Characters/Darius/HUD/Icons2D/Darius_Icon_Decimate.png",
+  "sha256": "d11224d32fa1576cc9421a55f8c0eea0a854115f4ffd48a624204992143fe5eb"
+ },
+ "DariusW": {
+  "file": "skin0/icons/DariusW.png",
+  "source": "ASSETS/Characters/Darius/HUD/Icons2D/Darius_Icon_Hamstring.png",
+  "sha256": "028f0297bbb731f8c33fee8b5c3717dbbc16a4f9a6d1a677d14fca9de8d76462"
+ },
+ "DariusE": {
+  "file": "skin0/icons/DariusE.png",
+  "source": "ASSETS/Characters/Darius/HUD/Icons2D/Darius_Icon_Axe_Grab.png",
+  "sha256": "75bfd7146784dd3747d599c77cc8207180aa14668c0bd54d83cfddfdedcb4b34"
+ },
+ "DariusR": {
+  "file": "skin0/icons/DariusR.png",
+  "source": "ASSETS/Characters/Darius/HUD/Icons2D/Darius_Icon_Sudden_Death.png",
+  "sha256": "a21325711c3dcdd2ffc5551ddc6cfc80737abfcf0f9b1e6b0895b3aa483e0342"
+ },
+ "vi": {
+  "file": "skin0/icons/vi.png",
+  "source": "v1/champion-icons/254.png",
+  "sha256": "30e1560fb43da4ac00104f871cf402c52c345ce17a871c1ad91b07b675cb8160"
+ },
+ "ViPassive": {
+  "file": "skin0/icons/ViPassive.png",
+  "source": "ASSETS/Characters/Vi/HUD/Icons2D/ViPassive.png",
+  "sha256": "cd201e56e3e8b422fa762e944af5b7906dcd84621e094e5c26aa000eb72629de"
+ },
+ "ViQ": {
+  "file": "skin0/icons/ViQ.png",
+  "source": "ASSETS/Characters/Vi/HUD/Icons2D/ViQ.png",
+  "sha256": "cff57e479191ccc93d651f698a162cf9c187b4995347a8ef5adeb187d12c4002"
+ },
+ "ViW": {
+  "file": "skin0/icons/ViW.png",
+  "source": "ASSETS/Characters/Vi/HUD/Icons2D/ViW.png",
+  "sha256": "a5669a5ae22569d8914e72f8692fc1df6bd57b8f8d37f792f443987e18f4eaec"
+ },
+ "ViE": {
+  "file": "skin0/icons/ViE.png",
+  "source": "ASSETS/Characters/Vi/HUD/Icons2D/ViE.png",
+  "sha256": "f9fecfa10f2b86206d5e23fade630bdc4c16d88bd7201b30c3bc66ece1b46fcd"
+ },
+ "ViR": {
+  "file": "skin0/icons/ViR.png",
+  "source": "ASSETS/Characters/Vi/HUD/Icons2D/ViR.png",
+  "sha256": "9a4da14ff7cd96cbeca236d5f273fd61f7424af5679a1b85e2b10d3f7945fde2"
+ },
+ "lux": {
+  "file": "icons/lux.png",
+  "source": "v1/champion-icons/99.png",
+  "sha256": "8d74ac7ae76f09ca1687eb1d2d7789af47c60f38fbe4921e8b2aa1b6d9b4af36"
+ },
+ "LuxPassive": {
+  "file": "skin0/icons/LuxPassive.png",
+  "source": "ASSETS/Characters/Lux/HUD/Icons2D/LuxIlluminatingFraulein.png",
+  "sha256": "2b4f421b424450afeca3757d86fbceed1c15a67960c5ccdddbf3341d71042b68"
+ },
+ "LuxLightBinding": {
+  "file": "icons/LuxLightBinding.png",
+  "source": "ASSETS/Characters/Lux/HUD/Icons2D/LuxCrashingBlitz2.png",
+  "sha256": "06abdcb3edede637b6fd076e69381f2ff538a30c788c3ec857d4834742c2b424"
+ },
+ "LuxPrismaticWave": {
+  "file": "icons/LuxPrismaticWave.png",
+  "source": "ASSETS/Characters/Lux/HUD/Icons2D/LuxPrismaWrap.png",
+  "sha256": "9eec398494b60cb908ca2a5635463ad3ee63bce31521a7a3ce657dbc2c6627e2"
+ },
+ "LuxLightStrikeKugel": {
+  "file": "icons/LuxLightStrikeKugel.png",
+  "source": "ASSETS/Characters/Lux/HUD/Icons2D/LuxLightStrikeKugel.png",
+  "sha256": "c5900b892f0065d9b19ce4d584b7633c23235dbfd0bf55cb7444fe0162fa0138"
+ },
+ "LuxR": {
+  "file": "icons/LuxR.png",
+  "source": "ASSETS/Characters/Lux/HUD/Icons2D/LuxFinaleFunkeln.png",
+  "sha256": "392a1ed2da41f165ae79c2c3e00b8796ff017f6ce9d55e37d401d63606cb2a86"
+ },
+ "morgana": {
+  "file": "skin0/icons/morgana.png",
+  "source": "v1/champion-icons/25.png",
+  "sha256": "1d670753755d2a26ecfbb6f9bbace21003ea63b86be5f8ffd8f699adfbc6f74a"
+ },
+ "MorganaPassive": {
+  "file": "skin0/icons/MorganaPassive.png",
+  "source": "ASSETS/Characters/Morgana/HUD/Icons2D/FallenAngel_Empathize.png",
+  "sha256": "e18290599d085b3fb3ab0620bdb230501725acb249cfe9f69472de167ecee5f7"
+ },
+ "MorganaQ": {
+  "file": "skin0/icons/MorganaQ.png",
+  "source": "ASSETS/Characters/Morgana/HUD/Icons2D/FallenAngel_DarkBinding.png",
+  "sha256": "69160b268d435c77c5999a58c7b062c702019635e544288c7fa229d698d37061"
+ },
+ "MorganaW": {
+  "file": "skin0/icons/MorganaW.png",
+  "source": "ASSETS/Characters/Morgana/HUD/Icons2D/FallenAngel_TormentedSoil.png",
+  "sha256": "59696d65b82ccde47c250360e202c5a7a569681b876e3be032a38a6d5056abe3"
+ },
+ "MorganaE": {
+  "file": "skin0/icons/MorganaE.png",
+  "source": "ASSETS/Characters/Morgana/HUD/Icons2D/FallenAngel_BlackShield.png",
+  "sha256": "92e80ca3f16d0bc85948167f41528f4bb2fba47bb79131fddd0b873237161bbc"
+ },
+ "MorganaR": {
+  "file": "skin0/icons/MorganaR.png",
+  "source": "ASSETS/Characters/Morgana/HUD/Icons2D/FallenAngel_Purgatory.png",
+  "sha256": "1d5c0ae0dbc60fa3dd958c8d7c3f596ffeb68494e6f60acfd2ce94e865755eea"
+ }
+}

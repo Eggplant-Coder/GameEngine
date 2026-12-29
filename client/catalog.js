@@ -104,7 +104,7 @@
  }
  const field=(k,equip=false)=>(equip&&baseLabels[k])||labels[k]||k.replaceAll('_',' ');
  const num=n=>typeof n==='number'?String(+n.toFixed(4)):n;
- const icon=(k,alt='')=>available.has(String(k))?`<img src="./client/assets/icons/${k}.png" alt="">`:`<span class="number">${alt}</span>`;
+ const icon=(k,alt='')=>available.has(String(k))?`<img src="${RiftHUD.iconUrl(k)}" alt="">`:`<span class="number">${alt}</span>`;
  const cards=items=>'<dl class="stats">'+items.map(([k,v])=>`<div><dt>${k}</dt><dd>${num(v)}</dd></div>`).join('')+'</dl>';
  const stats=(rows,equip=false)=>'<div class="scroll"><table><thead><tr><th>欄位</th><th>資料值</th></tr></thead><tbody>'+rows.map(([k,v])=>`<tr><td>${field(k,equip)}<code>${k}</code></td><td>${num(v)}</td></tr>`).join('')+'</tbody></table></div>';
  const heroes=RiftHUD.champions;

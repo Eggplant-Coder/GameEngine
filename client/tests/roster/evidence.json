@@ -1,0 +1,3496 @@
+[
+ {
+  "label": "Ashe.P",
+  "systems": [
+   "ba_mis",
+   "freeze",
+   "ba_tar"
+  ],
+  "clips": [
+   "attack1",
+   "idle1"
+  ],
+  "orders": [],
+  "marks": [],
+  "hit": 1,
+  "peak": 204,
+  "shields": 0,
+  "focus": 0,
+  "stacks": 0,
+  "healed": 0,
+  "returning": false,
+  "ground": 0,
+  "slots": 1,
+  "events": [
+   [
+    1,
+    "Applied",
+    null
+   ],
+   [
+    1,
+    "Basic",
+    7
+   ],
+   [
+    11,
+    "BasicRelease",
+    7
+   ],
+   [
+    17,
+    "Hit",
+    7
+   ],
+   [
+    19,
+    "Applied",
+    null
+   ]
+  ],
+  "dash": false,
+  "movingFrost": true,
+  "frames": [
+   15,
+   22,
+   39
+  ]
+ },
+ {
+  "label": "Ashe.Q",
+  "systems": [
+   "ba_mis",
+   "freeze",
+   "ba_tar",
+   "q_ready",
+   "q_buf",
+   "q_buf_attack",
+   "q_mis"
+  ],
+  "clips": [
+   "attack1",
+   "idle1",
+   "spell1"
+  ],
+  "orders": [
+   "Q"
+  ],
+  "marks": [],
+  "hit": 9,
+  "peak": 202,
+  "shields": 0,
+  "focus": 4,
+  "stacks": 0,
+  "healed": 0,
+  "returning": false,
+  "ground": 0,
+  "slots": 3,
+  "events": [
+   [
+    1,
+    "Applied",
+    null
+   ],
+   [
+    1,
+    "Basic",
+    7
+   ],
+   [
+    11,
+    "BasicRelease",
+    7
+   ],
+   [
+    17,
+    "Hit",
+    7
+   ],
+   [
+    43,
+    "Basic",
+    7
+   ],
+   [
+    53,
+    "BasicRelease",
+    7
+   ],
+   [
+    59,
+    "Hit",
+    7
+   ],
+   [
+    85,
+    "Basic",
+    7
+   ],
+   [
+    95,
+    "BasicRelease",
+    7
+   ],
+   [
+    101,
+    "Hit",
+    7
+   ],
+   [
+    127,
+    "Basic",
+    7
+   ],
+   [
+    137,
+    "BasicRelease",
+    7
+   ],
+   [
+    143,
+    "Hit",
+    7
+   ],
+   [
+    144,
+    {
+     "Release": "Q"
+    },
+    null
+   ],
+   [
+    144,
+    "Applied",
+    null
+   ],
+   [
+    144,
+    "Basic",
+    7
+   ],
+   [
+    152,
+    "BasicRelease",
+    7
+   ],
+   [
+    158,
+    "Hit",
+    7
+   ],
+   [
+    161,
+    "Hit",
+    7
+   ],
+   [
+    163,
+    "Hit",
+    7
+   ],
+   [
+    165,
+    "Hit",
+    7
+   ],
+   [
+    167,
+    "Hit",
+    7
+   ]
+  ],
+  "dash": false,
+  "frames": [
+   146,
+   157,
+   162
+  ]
+ },
+ {
+  "label": "Ashe.W",
+  "systems": [
+   "w_mis",
+   "freeze",
+   "w_tar"
+  ],
+  "clips": [
+   "spell2"
+  ],
+  "orders": [
+   "W"
+  ],
+  "marks": [],
+  "hit": 1,
+  "peak": 176,
+  "shields": 0,
+  "focus": 0,
+  "stacks": 0,
+  "healed": 0,
+  "returning": false,
+  "ground": 0,
+  "slots": 7,
+  "events": [
+   [
+    1,
+    "Applied",
+    null
+   ],
+   [
+    9,
+    {
+     "Release": "W"
+    },
+    null
+   ],
+   [
+    18,
+    "Hit",
+    7
+   ]
+  ],
+  "dash": false,
+  "frames": [
+   5,
+   15,
+   23
+  ]
+ },
+ {
+  "label": "Ashe.E",
+  "systems": [
+   "e_mis",
+   "e_tar_linger",
+   "e_tar_explode"
+  ],
+  "clips": [
+   "spell3",
+   "idle1"
+  ],
+  "orders": [
+   "E"
+  ],
+  "marks": [],
+  "hit": 0,
+  "peak": 652,
+  "shields": 0,
+  "focus": 0,
+  "stacks": 0,
+  "healed": 0,
+  "returning": false,
+  "ground": 0,
+  "slots": 1,
+  "events": [
+   [
+    1,
+    "Applied",
+    null
+   ],
+   [
+    9,
+    {
+     "Release": "E"
+    },
+    null
+   ]
+  ],
+  "dash": false,
+  "frames": [
+   8,
+   20,
+   33
+  ]
+ },
+ {
+  "label": "Ashe.R",
+  "systems": [
+   "r_mis",
+   "freeze",
+   "r_tar"
+  ],
+  "clips": [
+   "spell4"
+  ],
+  "orders": [
+   "R"
+  ],
+  "marks": [],
+  "hit": 1,
+  "peak": 456,
+  "shields": 0,
+  "focus": 0,
+  "stacks": 0,
+  "healed": 0,
+  "returning": false,
+  "ground": 0,
+  "slots": 1,
+  "events": [
+   [
+    1,
+    "Applied",
+    null
+   ],
+   [
+    9,
+    {
+     "Release": "R"
+    },
+    null
+   ],
+   [
+    22,
+    "Hit",
+    7
+   ]
+  ],
+  "dash": false,
+  "frames": [
+   6,
+   18,
+   28
+  ]
+ },
+ {
+  "label": "Garen.P",
+  "systems": [
+   "p_heal",
+   "p_boost"
+  ],
+  "clips": [
+   "idle1_base",
+   "run_base"
+  ],
+  "orders": [],
+  "marks": [],
+  "hit": 0,
+  "peak": 28,
+  "shields": 0,
+  "focus": 0,
+  "stacks": 0,
+  "healed": 3.690249999999878,
+  "returning": false,
+  "ground": 0,
+  "slots": 0,
+  "events": [
+   [
+    31,
+    "Applied",
+    null
+   ]
+  ],
+  "dash": false,
+  "regenStart": 257,
+  "frames": [
+   248,
+   273,
+   295
+  ]
+ },
+ {
+  "label": "Garen.Q",
+  "systems": [
+   "q_cas_sword",
+   "q_cas",
+   "q_sword_trail",
+   "q_sword_swipe_blur",
+   "q_tar",
+   "q_land",
+   "q_silence"
+  ],
+  "clips": [
+   "idle1_base",
+   "spell1"
+  ],
+  "orders": [
+   "Q"
+  ],
+  "marks": [],
+  "hit": 1,
+  "peak": 462,
+  "shields": 0,
+  "focus": 0,
+  "stacks": 0,
+  "healed": 0,
+  "returning": false,
+  "ground": 0,
+  "slots": 0,
+  "events": [
+   [
+    1,
+    {
+     "Release": "Q"
+    },
+    null
+   ],
+   [
+    1,
+    "Applied",
+    null
+   ],
+   [
+    4,
+    "Applied",
+    null
+   ],
+   [
+    4,
+    "Basic",
+    7
+   ],
+   [
+    14,
+    "BasicRelease",
+    7
+   ],
+   [
+    14,
+    "Hit",
+    7
+   ]
+  ],
+  "dash": false,
+  "frames": [
+   4,
+   15,
+   23
+  ]
+ },
+ {
+  "label": "Garen.W",
+  "systems": [
+   "w_cas",
+   "w_buff",
+   "w_shoulder_l",
+   "w_shoulder_r"
+  ],
+  "clips": [
+   "idle1_base"
+  ],
+  "orders": [
+   "W"
+  ],
+  "marks": [],
+  "hit": 0,
+  "peak": 816,
+  "shields": 65,
+  "focus": 0,
+  "stacks": 0,
+  "healed": 0,
+  "returning": false,
+  "ground": 0,
+  "slots": 0,
+  "events": [
+   [
+    1,
+    {
+     "Release": "W"
+    },
+    null
+   ],
+   [
+    1,
+    "Applied",
+    null
+   ]
+  ],
+  "dash": false,
+  "frames": [
+   2,
+   9,
+   22
+  ]
+ },
+ {
+  "label": "Garen.E",
+  "systems": [
+   "e_spin",
+   "e_tar"
+  ],
+  "clips": [
+   "spell3_0"
+  ],
+  "orders": [
+   "E"
+  ],
+  "marks": [],
+  "hit": 6,
+  "peak": 12,
+  "shields": 0,
+  "focus": 0,
+  "stacks": 0,
+  "healed": 0,
+  "returning": false,
+  "ground": 0,
+  "slots": 0,
+  "events": [
+   [
+    1,
+    {
+     "Release": "E"
+    },
+    null
+   ],
+   [
+    1,
+    "Applied",
+    null
+   ],
+   [
+    14,
+    "Hit",
+    7
+   ],
+   [
+    27,
+    "Hit",
+    7
+   ],
+   [
+    40,
+    "Hit",
+    7
+   ],
+   [
+    53,
+    "Hit",
+    7
+   ],
+   [
+    66,
+    "Hit",
+    7
+   ],
+   [
+    79,
+    "Hit",
+    7
+   ]
+  ],
+  "dash": false,
+  "frames": [
+   5,
+   28,
+   67
+  ]
+ },
+ {
+  "label": "Garen.R",
+  "systems": [
+   "r_cas",
+   "r_sword_tar",
+   "r_tar_impact"
+  ],
+  "clips": [
+   "spell4_base",
+   "idle1_base"
+  ],
+  "orders": [
+   "R"
+  ],
+  "marks": [],
+  "hit": 1,
+  "peak": 475,
+  "shields": 0,
+  "focus": 0,
+  "stacks": 0,
+  "healed": 0,
+  "returning": false,
+  "ground": 0,
+  "slots": 0,
+  "events": [
+   [
+    1,
+    "Applied",
+    null
+   ],
+   [
+    15,
+    {
+     "Release": "R"
+    },
+    7
+   ],
+   [
+    15,
+    "Hit",
+    7
+   ]
+  ],
+  "dash": false,
+  "frames": [
+   9,
+   18,
+   23
+  ]
+ },
+ {
+  "label": "MasterYi.P",
+  "systems": [
+   "p_tar",
+   "p_trail_1"
+  ],
+  "clips": [
+   "entry_ab887b52",
+   "entry_56f6d84b"
+  ],
+  "orders": [],
+  "marks": [],
+  "hit": 5,
+  "peak": 322,
+  "shields": 0,
+  "focus": 0,
+  "stacks": 3,
+  "healed": 0,
+  "returning": false,
+  "ground": 0,
+  "slots": 0,
+  "events": [
+   [
+    1,
+    "Applied",
+    null
+   ],
+   [
+    1,
+    "Basic",
+    7
+   ],
+   [
+    11,
+    "BasicRelease",
+    7
+   ],
+   [
+    11,
+    "Hit",
+    7
+   ],
+   [
+    42,
+    "Basic",
+    7
+   ],
+   [
+    52,
+    "BasicRelease",
+    7
+   ],
+   [
+    52,
+    "Hit",
+    7
+   ],
+   [
+    83,
+    "Basic",
+    7
+   ],
+   [
+    93,
+    "BasicRelease",
+    7
+   ],
+   [
+    93,
+    "Hit",
+    7
+   ],
+   [
+    124,
+    "Basic",
+    7
+   ],
+   [
+    134,
+    "BasicRelease",
+    7
+   ],
+   [
+    134,
+    "Hit",
+    7
+   ],
+   [
+    139,
+    "Hit",
+    7
+   ]
+  ],
+  "dash": false,
+  "frames": [
+   97,
+   135,
+   142
+  ]
+ },
+ {
+  "label": "MasterYi.Q",
+  "systems": [
+   "q_cas",
+   "q_mis",
+   "q_tar"
+  ],
+  "clips": [
+   "entry_56f6d84b"
+  ],
+  "orders": [
+   "Q"
+  ],
+  "marks": [],
+  "hit": 4,
+  "peak": 1670,
+  "shields": 0,
+  "focus": 0,
+  "stacks": 0,
+  "healed": 0,
+  "returning": false,
+  "ground": 0,
+  "slots": 0,
+  "events": [
+   [
+    1,
+    {
+     "Release": "Q"
+    },
+    7
+   ],
+   [
+    1,
+    "Applied",
+    null
+   ],
+   [
+    15,
+    "Hit",
+    7
+   ],
+   [
+    22,
+    "Hit",
+    7
+   ],
+   [
+    29,
+    "Hit",
+    7
+   ],
+   [
+    29,
+    "Hit",
+    7
+   ]
+  ],
+  "dash": false,
+  "frames": [
+   4,
+   17,
+   30
+  ]
+ },
+ {
+  "label": "MasterYi.W",
+  "systems": [
+   "w_buf",
+   "w_cas"
+  ],
+  "clips": [
+   "spell2_in",
+   "spell2_loop"
+  ],
+  "orders": [
+   "W"
+  ],
+  "marks": [],
+  "hit": 0,
+  "peak": 794,
+  "shields": 0,
+  "focus": 0,
+  "stacks": 1,
+  "healed": 0,
+  "returning": false,
+  "ground": 0,
+  "slots": 0,
+  "events": [
+   [
+    1,
+    {
+     "Channel": "W"
+    },
+    null
+   ],
+   [
+    1,
+    "Applied",
+    null
+   ]
+  ],
+  "dash": false,
+  "frames": [
+   3,
+   15,
+   45
+  ]
+ },
+ {
+  "label": "MasterYi.E",
+  "systems": [
+   "e_buff",
+   "e_sword1_buf",
+   "e_sword4_buf"
+  ],
+  "clips": [
+   "spell3",
+   "entry_ab887b52",
+   "entry_56f6d84b"
+  ],
+  "orders": [
+   "E"
+  ],
+  "marks": [],
+  "hit": 2,
+  "peak": 26,
+  "shields": 0,
+  "focus": 0,
+  "stacks": 1,
+  "healed": 0,
+  "returning": false,
+  "ground": 0,
+  "slots": 0,
+  "events": [
+   [
+    1,
+    {
+     "Release": "E"
+    },
+    null
+   ],
+   [
+    1,
+    "Applied",
+    null
+   ],
+   [
+    4,
+    "Applied",
+    null
+   ],
+   [
+    4,
+    "Basic",
+    7
+   ],
+   [
+    14,
+    "BasicRelease",
+    7
+   ],
+   [
+    14,
+    "Hit",
+    7
+   ],
+   [
+    14,
+    "Hit",
+    7
+   ]
+  ],
+  "dash": false,
+  "frames": [
+   4,
+   13,
+   26
+  ]
+ },
+ {
+  "label": "MasterYi.R",
+  "systems": [
+   "r_buf",
+   "r_cas"
+  ],
+  "clips": [
+   "entry_56f6d84b",
+   "run_haste"
+  ],
+  "orders": [
+   "R"
+  ],
+  "marks": [],
+  "hit": 0,
+  "peak": 3089,
+  "shields": 0,
+  "focus": 0,
+  "stacks": 0,
+  "healed": 0,
+  "returning": false,
+  "ground": 0,
+  "slots": 0,
+  "events": [
+   [
+    1,
+    {
+     "Release": "R"
+    },
+    null
+   ],
+   [
+    1,
+    "Applied",
+    null
+   ],
+   [
+    4,
+    "Applied",
+    null
+   ]
+  ],
+  "dash": false,
+  "frames": [
+   3,
+   16,
+   32
+  ]
+ },
+ {
+  "label": "Ahri.P",
+  "systems": [
+   "orb",
+   "p_heal_champion",
+   "p_orb_champion"
+  ],
+  "clips": [
+   "attack1",
+   "entry_1efabc75"
+  ],
+  "orders": [],
+  "marks": [],
+  "hit": 9,
+  "peak": 316,
+  "shields": 0,
+  "focus": 0,
+  "stacks": 0,
+  "healed": 165,
+  "returning": false,
+  "ground": 0,
+  "slots": 1,
+  "events": [
+   [
+    1,
+    "Applied",
+    null
+   ],
+   [
+    1,
+    "Basic",
+    7
+   ],
+   [
+    8,
+    "BasicRelease",
+    7
+   ],
+   [
+    12,
+    "Hit",
+    7
+   ],
+   [
+    35,
+    "Basic",
+    7
+   ],
+   [
+    42,
+    "BasicRelease",
+    7
+   ],
+   [
+    46,
+    "Hit",
+    7
+   ],
+   [
+    69,
+    "Basic",
+    7
+   ],
+   [
+    76,
+    "BasicRelease",
+    7
+   ],
+   [
+    80,
+    "Hit",
+    7
+   ],
+   [
+    103,
+    "Basic",
+    7
+   ],
+   [
+    110,
+    "BasicRelease",
+    7
+   ],
+   [
+    114,
+    "Hit",
+    7
+   ],
+   [
+    137,
+    "Basic",
+    7
+   ],
+   [
+    144,
+    "BasicRelease",
+    7
+   ],
+   [
+    148,
+    "Hit",
+    7
+   ],
+   [
+    171,
+    "Basic",
+    7
+   ],
+   [
+    178,
+    "BasicRelease",
+    7
+   ],
+   [
+    182,
+    "Hit",
+    7
+   ],
+   [
+    205,
+    "Basic",
+    7
+   ],
+   [
+    212,
+    "BasicRelease",
+    7
+   ],
+   [
+    216,
+    "Hit",
+    7
+   ],
+   [
+    239,
+    "Basic",
+    7
+   ],
+   [
+    246,
+    "BasicRelease",
+    7
+   ],
+   [
+    250,
+    "Hit",
+    7
+   ],
+   [
+    273,
+    "Basic",
+    7
+   ],
+   [
+    280,
+    "BasicRelease",
+    7
+   ],
+   [
+    284,
+    "Hit",
+    7
+   ],
+   [
+    284,
+    "Death",
+    7
+   ],
+   [
+    284,
+    "Gold",
+    null
+   ]
+  ],
+  "dash": false,
+  "frames": [
+   277,
+   289,
+   298
+  ]
+ },
+ {
+  "label": "Ahri.Q",
+  "systems": [
+   "P4-Ahri"
+  ],
+  "clips": [
+   "spell1",
+   "spell1_toidle",
+   "run_in",
+   "entry_1efabc75"
+  ],
+  "orders": [
+   "Q"
+  ],
+  "marks": [],
+  "hit": 2,
+  "peak": 1858,
+  "shields": 0,
+  "focus": 0,
+  "stacks": 0,
+  "healed": 0,
+  "returning": true,
+  "ground": 0,
+  "slots": 1,
+  "events": [
+   [
+    1,
+    "Applied",
+    null
+   ],
+   [
+    9,
+    {
+     "Release": "Q"
+    },
+    null
+   ],
+   [
+    20,
+    "Hit",
+    7
+   ],
+   [
+    22,
+    "Applied",
+    null
+   ],
+   [
+    32,
+    "Hit",
+    7
+   ]
+  ],
+  "dash": false,
+  "frames": [
+   16,
+   25,
+   43
+  ]
+ },
+ {
+  "label": "Ahri.W",
+  "systems": [
+   "orb",
+   "w_cas",
+   "w_mis",
+   "w_mis_02",
+   "w_tar"
+  ],
+  "clips": [
+   "spell2"
+  ],
+  "orders": [
+   "W"
+  ],
+  "marks": [],
+  "hit": 3,
+  "peak": 1111,
+  "shields": 0,
+  "focus": 0,
+  "stacks": 0,
+  "healed": 0,
+  "returning": false,
+  "ground": 0,
+  "slots": 3,
+  "events": [
+   [
+    1,
+    {
+     "Release": "W"
+    },
+    null
+   ],
+   [
+    1,
+    "Applied",
+    null
+   ],
+   [
+    19,
+    "Hit",
+    7
+   ],
+   [
+    19,
+    "Hit",
+    7
+   ],
+   [
+    19,
+    "Hit",
+    7
+   ]
+  ],
+  "dash": false,
+  "frames": [
+   6,
+   14,
+   22
+  ]
+ },
+ {
+  "label": "Ahri.E",
+  "systems": [
+   "orb",
+   "P4-Ahri"
+  ],
+  "clips": [
+   "spell3_north"
+  ],
+  "orders": [
+   "E"
+  ],
+  "marks": [],
+  "hit": 1,
+  "peak": 1889,
+  "shields": 0,
+  "focus": 0,
+  "stacks": 0,
+  "healed": 0,
+  "returning": false,
+  "ground": 0,
+  "slots": 1,
+  "events": [
+   [
+    1,
+    "Applied",
+    null
+   ],
+   [
+    9,
+    {
+     "Release": "E"
+    },
+    null
+   ],
+   [
+    22,
+    "Hit",
+    7
+   ]
+  ],
+  "dash": false,
+  "frames": [
+   8,
+   20,
+   24
+  ]
+ },
+ {
+  "label": "Ahri.R",
+  "systems": [
+   "orb",
+   "r_indicator_2",
+   "r_ready_aura",
+   "r_cas",
+   "r_mis_02",
+   "r_mis",
+   "r_tar",
+   "r_indicator_1"
+  ],
+  "clips": [
+   "spell4",
+   "run_in",
+   "entry_1efabc75"
+  ],
+  "orders": [
+   "R",
+   "R",
+   "R"
+  ],
+  "marks": [],
+  "hit": 3,
+  "peak": 625,
+  "shields": 0,
+  "focus": 0,
+  "stacks": 0,
+  "healed": 0,
+  "returning": false,
+  "ground": 0,
+  "slots": 1,
+  "events": [
+   [
+    1,
+    {
+     "Release": "R"
+    },
+    null
+   ],
+   [
+    1,
+    "Applied",
+    null
+   ],
+   [
+    13,
+    "Hit",
+    7
+   ],
+   [
+    39,
+    {
+     "Release": "R"
+    },
+    null
+   ],
+   [
+    39,
+    "Applied",
+    null
+   ],
+   [
+    50,
+    "Hit",
+    7
+   ],
+   [
+    78,
+    {
+     "Release": "R"
+    },
+    null
+   ],
+   [
+    78,
+    "Applied",
+    null
+   ],
+   [
+    99,
+    "Hit",
+    7
+   ]
+  ],
+  "dash": true,
+  "frames": [
+   7,
+   45,
+   91
+  ]
+ },
+ {
+  "label": "Leona.P",
+  "systems": [
+   "w_buf_1",
+   "w_buf_2",
+   "w_cas_hit",
+   "p_tar_buf_champ",
+   "w_tar",
+   "p_tar_hit"
+  ],
+  "clips": [
+   "spell2",
+   "spell2_idle",
+   "idle1"
+  ],
+  "orders": [
+   "W"
+  ],
+  "marks": [
+   1
+  ],
+  "hit": 1,
+  "peak": 225,
+  "shields": 0,
+  "focus": 0,
+  "stacks": 0,
+  "healed": 0,
+  "returning": false,
+  "ground": 0,
+  "slots": 1,
+  "events": [
+   [
+    1,
+    {
+     "Release": "W"
+    },
+    null
+   ],
+   [
+    1,
+    "Applied",
+    null
+   ],
+   [
+    92,
+    "Hit",
+    7
+   ]
+  ],
+  "dash": false,
+  "frames": [
+   87,
+   99,
+   121
+  ]
+ },
+ {
+  "label": "Leona.Q",
+  "systems": [
+   "q_cas",
+   "p_tar_buf_champ",
+   "q_tar"
+  ],
+  "clips": [
+   "idle1",
+   "spell1"
+  ],
+  "orders": [
+   "Q"
+  ],
+  "marks": [
+   1
+  ],
+  "hit": 2,
+  "peak": 24,
+  "shields": 0,
+  "focus": 0,
+  "stacks": 0,
+  "healed": 0,
+  "returning": false,
+  "ground": 0,
+  "slots": 0,
+  "events": [
+   [
+    1,
+    {
+     "Release": "Q"
+    },
+    null
+   ],
+   [
+    1,
+    "Applied",
+    null
+   ],
+   [
+    4,
+    "Applied",
+    null
+   ],
+   [
+    4,
+    "Basic",
+    7
+   ],
+   [
+    14,
+    "BasicRelease",
+    7
+   ],
+   [
+    14,
+    "Hit",
+    7
+   ],
+   [
+    14,
+    "Hit",
+    7
+   ]
+  ],
+  "dash": false,
+  "frames": [
+   5,
+   12,
+   18
+  ]
+ },
+ {
+  "label": "Leona.W",
+  "systems": [
+   "w_buf_1",
+   "w_buf_2",
+   "w_cas_hit",
+   "p_tar_buf_champ",
+   "w_tar"
+  ],
+  "clips": [
+   "spell2",
+   "spell2_idle",
+   "idle1"
+  ],
+  "orders": [
+   "W"
+  ],
+  "marks": [
+   1
+  ],
+  "hit": 1,
+  "peak": 225,
+  "shields": 0,
+  "focus": 0,
+  "stacks": 0,
+  "healed": 0,
+  "returning": false,
+  "ground": 0,
+  "slots": 0,
+  "events": [
+   [
+    1,
+    {
+     "Release": "W"
+    },
+    null
+   ],
+   [
+    1,
+    "Applied",
+    null
+   ],
+   [
+    92,
+    "Hit",
+    7
+   ]
+  ],
+  "dash": false,
+  "frames": [
+   9,
+   79,
+   96
+  ]
+ },
+ {
+  "label": "Leona.E",
+  "systems": [
+   "e_mis_weapon",
+   "p_tar_buf_champ",
+   "e_tar",
+   "e_mis_dash",
+   "e_cas_arrive"
+  ],
+  "clips": [
+   "spell3",
+   "idle1"
+  ],
+  "orders": [
+   "E"
+  ],
+  "marks": [
+   1
+  ],
+  "hit": 1,
+  "peak": 946,
+  "shields": 0,
+  "focus": 0,
+  "stacks": 0,
+  "healed": 0,
+  "returning": false,
+  "ground": 0,
+  "slots": 1,
+  "events": [
+   [
+    1,
+    "Applied",
+    null
+   ],
+   [
+    9,
+    {
+     "Release": "E"
+    },
+    null
+   ],
+   [
+    19,
+    "Hit",
+    7
+   ]
+  ],
+  "dash": true,
+  "frames": [
+   6,
+   15,
+   28
+  ]
+ },
+ {
+  "label": "Leona.R",
+  "systems": [
+   "r_cas",
+   "r_hit_aoe_green",
+   "p_tar_buf_champ",
+   "r_tar",
+   "r_hit_impact"
+  ],
+  "clips": [
+   "spell4",
+   "idle1"
+  ],
+  "orders": [
+   "R"
+  ],
+  "marks": [
+   1
+  ],
+  "hit": 1,
+  "peak": 815,
+  "shields": 0,
+  "focus": 0,
+  "stacks": 0,
+  "healed": 0,
+  "returning": false,
+  "ground": 1,
+  "slots": 0,
+  "events": [
+   [
+    1,
+    "Applied",
+    null
+   ],
+   [
+    9,
+    {
+     "Release": "R"
+    },
+    null
+   ],
+   [
+    28,
+    "Hit",
+    7
+   ]
+  ],
+  "dash": false,
+  "frames": [
+   6,
+   20,
+   32
+  ]
+ },
+ {
+  "label": "Ezreal.P",
+  "systems": [
+   "q_bow",
+   "q_mis",
+   "q_tar",
+   "p_glow01",
+   "w_cas",
+   "w_mis",
+   "w_tar",
+   "w_hit",
+   "p_glow02",
+   "e_end",
+   "e_cas",
+   "e_mis",
+   "e_tar",
+   "p_glow03",
+   "r_bow",
+   "r_gauntlet_glow",
+   "r_mis",
+   "r_tar",
+   "p_glow04",
+   "p_glow05"
+  ],
+  "clips": [
+   "spell1",
+   "idle1",
+   "spell2",
+   "spell3",
+   "spell4"
+  ],
+  "orders": [
+   "Q",
+   "W",
+   "E",
+   "R"
+  ],
+  "marks": [
+   1
+  ],
+  "hit": 6,
+  "peak": 860,
+  "shields": 0,
+  "focus": 0,
+  "stacks": 5,
+  "healed": 0,
+  "returning": false,
+  "ground": 0,
+  "slots": 1,
+  "events": [
+   [
+    1,
+    "Applied",
+    null
+   ],
+   [
+    9,
+    {
+     "Release": "Q"
+    },
+    null
+   ],
+   [
+    15,
+    "Hit",
+    2
+   ],
+   [
+    22,
+    "Applied",
+    null
+   ],
+   [
+    30,
+    {
+     "Release": "W"
+    },
+    null
+   ],
+   [
+    37,
+    "Hit",
+    2
+   ],
+   [
+    43,
+    "Applied",
+    null
+   ],
+   [
+    51,
+    {
+     "Release": "E"
+    },
+    null
+   ],
+   [
+    55,
+    "Hit",
+    2
+   ],
+   [
+    55,
+    "Hit",
+    2
+   ],
+   [
+    68,
+    "Applied",
+    null
+   ],
+   [
+    99,
+    {
+     "Release": "R"
+    },
+    null
+   ],
+   [
+    100,
+    "Hit",
+    2
+   ],
+   [
+    103,
+    "Hit",
+    3
+   ]
+  ],
+  "dash": false,
+  "frames": [
+   20,
+   64,
+   115
+  ]
+ },
+ {
+  "label": "Ezreal.Q",
+  "systems": [
+   "q_bow",
+   "q_mis",
+   "q_tar",
+   "p_glow01"
+  ],
+  "clips": [
+   "spell1",
+   "idle1"
+  ],
+  "orders": [
+   "Q"
+  ],
+  "marks": [],
+  "hit": 1,
+  "peak": 364,
+  "shields": 0,
+  "focus": 0,
+  "stacks": 1,
+  "healed": 0,
+  "returning": false,
+  "ground": 0,
+  "slots": 1,
+  "events": [
+   [
+    1,
+    "Applied",
+    null
+   ],
+   [
+    9,
+    {
+     "Release": "Q"
+    },
+    null
+   ],
+   [
+    20,
+    "Hit",
+    2
+   ]
+  ],
+  "dash": false,
+  "frames": [
+   7,
+   16,
+   23
+  ]
+ },
+ {
+  "label": "Ezreal.W",
+  "systems": [
+   "w_cas",
+   "w_mis",
+   "w_tar",
+   "w_hit",
+   "p_glow01"
+  ],
+  "clips": [
+   "spell2",
+   "idle1",
+   "attack1"
+  ],
+  "orders": [
+   "W"
+  ],
+  "marks": [
+   1
+  ],
+  "hit": 1,
+  "peak": 321,
+  "shields": 0,
+  "focus": 0,
+  "stacks": 1,
+  "healed": 0,
+  "returning": false,
+  "ground": 0,
+  "slots": 1,
+  "events": [
+   [
+    1,
+    "Applied",
+    null
+   ],
+   [
+    9,
+    {
+     "Release": "W"
+    },
+    null
+   ],
+   [
+    19,
+    "Hit",
+    2
+   ],
+   [
+    36,
+    "Applied",
+    null
+   ],
+   [
+    36,
+    "Basic",
+    2
+   ]
+  ],
+  "dash": false,
+  "frames": [
+   7,
+   16,
+   28
+  ]
+ },
+ {
+  "label": "Ezreal.E",
+  "systems": [
+   "e_end",
+   "e_cas",
+   "e_mis",
+   "e_tar",
+   "p_glow01"
+  ],
+  "clips": [
+   "spell3",
+   "idle1"
+  ],
+  "orders": [
+   "E"
+  ],
+  "marks": [],
+  "hit": 1,
+  "peak": 160,
+  "shields": 0,
+  "focus": 0,
+  "stacks": 1,
+  "healed": 0,
+  "returning": false,
+  "ground": 0,
+  "slots": 1,
+  "events": [
+   [
+    1,
+    "Applied",
+    null
+   ],
+   [
+    9,
+    {
+     "Release": "E"
+    },
+    null
+   ],
+   [
+    15,
+    "Hit",
+    2
+   ]
+  ],
+  "dash": false,
+  "frames": [
+   7,
+   13,
+   19
+  ]
+ },
+ {
+  "label": "Ezreal.R",
+  "systems": [
+   "r_bow",
+   "r_gauntlet_glow",
+   "r_mis",
+   "r_tar",
+   "p_glow01"
+  ],
+  "clips": [
+   "spell4",
+   "idle1"
+  ],
+  "orders": [
+   "R"
+  ],
+  "marks": [],
+  "hit": 1,
+  "peak": 860,
+  "shields": 0,
+  "focus": 0,
+  "stacks": 1,
+  "healed": 0,
+  "returning": false,
+  "ground": 0,
+  "slots": 1,
+  "events": [
+   [
+    1,
+    "Applied",
+    null
+   ],
+   [
+    32,
+    {
+     "Release": "R"
+    },
+    null
+   ],
+   [
+    44,
+    "Hit",
+    2
+   ]
+  ],
+  "dash": false,
+  "frames": [
+   17,
+   36,
+   43
+  ]
+ },
+ {
+  "label": "Darius.P",
+  "systems": [
+   "hemo_counter_01",
+   "hemo_bleed_indicator_hit",
+   "hemo_counter_02",
+   "hemo_counter_03",
+   "hemo_counter_04",
+   "p_axe_tip",
+   "p_enraged",
+   "p_enraged_shoulder_l",
+   "p_enraged_shoulder_r",
+   "hemo_counter_05",
+   "passive_overhead_max_stack"
+  ],
+  "clips": [
+   "attack1",
+   "idle1"
+  ],
+  "orders": [],
+  "marks": [
+   1,
+   2,
+   3,
+   4,
+   5
+  ],
+  "hit": 10,
+  "peak": 718,
+  "shields": 0,
+  "focus": 0,
+  "stacks": 0,
+  "healed": 0,
+  "returning": false,
+  "ground": 0,
+  "slots": 0,
+  "events": [
+   [
+    1,
+    "Applied",
+    null
+   ],
+   [
+    1,
+    "Basic",
+    2
+   ],
+   [
+    11,
+    "BasicRelease",
+    2
+   ],
+   [
+    11,
+    "Hit",
+    2
+   ],
+   [
+    48,
+    "Basic",
+    2
+   ],
+   [
+    49,
+    "Hit",
+    2
+   ],
+   [
+    58,
+    "BasicRelease",
+    2
+   ],
+   [
+    58,
+    "Hit",
+    2
+   ],
+   [
+    87,
+    "Hit",
+    2
+   ],
+   [
+    95,
+    "Basic",
+    2
+   ],
+   [
+    105,
+    "BasicRelease",
+    2
+   ],
+   [
+    105,
+    "Hit",
+    2
+   ],
+   [
+    125,
+    "Hit",
+    2
+   ],
+   [
+    142,
+    "Basic",
+    2
+   ],
+   [
+    152,
+    "BasicRelease",
+    2
+   ],
+   [
+    152,
+    "Hit",
+    2
+   ],
+   [
+    163,
+    "Hit",
+    2
+   ],
+   [
+    189,
+    "Basic",
+    2
+   ],
+   [
+    199,
+    "BasicRelease",
+    2
+   ],
+   [
+    199,
+    "Hit",
+    2
+   ],
+   [
+    201,
+    "Hit",
+    2
+   ]
+  ],
+  "dash": false,
+  "frames": [
+   16,
+   112,
+   207
+  ]
+ },
+ {
+  "label": "Darius.Q",
+  "systems": [
+   "q_ring_windup",
+   "q_ring",
+   "hemo_counter_01",
+   "hemo_bleed_indicator_hit",
+   "q_tar"
+  ],
+  "clips": [
+   "spell1_windup",
+   "spell1",
+   "idle1"
+  ],
+  "orders": [
+   "Q"
+  ],
+  "marks": [
+   1
+  ],
+  "hit": 1,
+  "peak": 330,
+  "shields": 0,
+  "focus": 0,
+  "stacks": 0,
+  "healed": 0,
+  "returning": false,
+  "ground": 0,
+  "slots": 0,
+  "events": [
+   [
+    1,
+    {
+     "Release": "Q"
+    },
+    null
+   ],
+   [
+    1,
+    "Applied",
+    null
+   ],
+   [
+    24,
+    "Hit",
+    1
+   ]
+  ],
+  "dash": false,
+  "frames": [
+   8,
+   22,
+   25
+  ]
+ },
+ {
+  "label": "Darius.W",
+  "systems": [
+   "w_weapon_01",
+   "w_weapon_03",
+   "w_weapon_02",
+   "hemo_counter_01",
+   "hemo_bleed_indicator_hit",
+   "w_tar"
+  ],
+  "clips": [
+   "spell2_idle",
+   "spell2",
+   "idle1"
+  ],
+  "orders": [
+   "W"
+  ],
+  "marks": [
+   1
+  ],
+  "hit": 1,
+  "peak": 304,
+  "shields": 0,
+  "focus": 0,
+  "stacks": 0,
+  "healed": 0,
+  "returning": false,
+  "ground": 0,
+  "slots": 0,
+  "events": [
+   [
+    1,
+    {
+     "Release": "W"
+    },
+    null
+   ],
+   [
+    1,
+    "Applied",
+    null
+   ],
+   [
+    15,
+    "Applied",
+    null
+   ],
+   [
+    15,
+    "Basic",
+    1
+   ],
+   [
+    25,
+    "BasicRelease",
+    1
+   ],
+   [
+    25,
+    "Hit",
+    1
+   ]
+  ],
+  "dash": false,
+  "frames": [
+   10,
+   19,
+   25
+  ]
+ },
+ {
+  "label": "Darius.E",
+  "systems": [
+   "e_weapon_trigger",
+   "e_tar_unit_trail",
+   "e_tar"
+  ],
+  "clips": [
+   "spell3",
+   "idle1"
+  ],
+  "orders": [
+   "E"
+  ],
+  "marks": [],
+  "hit": 0,
+  "peak": 152,
+  "shields": 0,
+  "focus": 0,
+  "stacks": 0,
+  "healed": 0,
+  "returning": false,
+  "ground": 0,
+  "slots": 0,
+  "events": [
+   [
+    1,
+    "Applied",
+    null
+   ],
+   [
+    9,
+    {
+     "Release": "E"
+    },
+    null
+   ]
+  ],
+  "dash": false,
+  "frames": [
+   6,
+   11,
+   16
+  ]
+ },
+ {
+  "label": "Darius.R",
+  "systems": [
+   "hemo_counter_01",
+   "hemo_bleed_indicator_hit",
+   "hemo_counter_02",
+   "hemo_counter_03",
+   "r_cast_axe",
+   "r_refresh_01",
+   "r_tar_03",
+   "r_tar_02",
+   "r_tar",
+   "r_tar_04",
+   "p_axe_tip",
+   "p_enraged",
+   "p_enraged_shoulder_l",
+   "p_enraged_shoulder_r",
+   "hemo_counter_05",
+   "passive_overhead_max_stack"
+  ],
+  "clips": [
+   "attack1",
+   "idle1",
+   "spell4"
+  ],
+  "orders": [
+   "R",
+   "R"
+  ],
+  "marks": [
+   1,
+   2,
+   3
+  ],
+  "hit": 8,
+  "peak": 1212,
+  "shields": 0,
+  "focus": 0,
+  "stacks": 0,
+  "healed": 0,
+  "returning": false,
+  "ground": 0,
+  "slots": 0,
+  "events": [
+   [
+    1,
+    "Applied",
+    null
+   ],
+   [
+    1,
+    "Basic",
+    2
+   ],
+   [
+    11,
+    "BasicRelease",
+    2
+   ],
+   [
+    11,
+    "Hit",
+    2
+   ],
+   [
+    46,
+    "Basic",
+    2
+   ],
+   [
+    49,
+    "Hit",
+    2
+   ],
+   [
+    56,
+    "BasicRelease",
+    2
+   ],
+   [
+    56,
+    "Hit",
+    2
+   ],
+   [
+    87,
+    "Hit",
+    2
+   ],
+   [
+    91,
+    "Basic",
+    2
+   ],
+   [
+    101,
+    "BasicRelease",
+    2
+   ],
+   [
+    101,
+    "Hit",
+    2
+   ],
+   [
+    102,
+    "Applied",
+    null
+   ],
+   [
+    115,
+    "Applied",
+    null
+   ],
+   [
+    125,
+    "Hit",
+    2
+   ],
+   [
+    127,
+    {
+     "Release": "R"
+    },
+    2
+   ],
+   [
+    127,
+    "Hit",
+    2
+   ],
+   [
+    127,
+    "Death",
+    2
+   ],
+   [
+    127,
+    "Gold",
+    null
+   ],
+   [
+    147,
+    "Applied",
+    null
+   ],
+   [
+    159,
+    {
+     "Release": "R"
+    },
+    1
+   ],
+   [
+    159,
+    "Hit",
+    1
+   ]
+  ],
+  "dash": false,
+  "killImpact": true,
+  "frames": [
+   122,
+   130,
+   162
+  ]
+ },
+ {
+  "label": "Vi.P",
+  "systems": [
+   "e_activate_hands_l",
+   "e_activate_hands_r",
+   "passive_shield",
+   "e_tar",
+   "e_shockwave_tar"
+  ],
+  "clips": [
+   "idle1",
+   "spell3",
+   "attack1"
+  ],
+  "orders": [
+   "E"
+  ],
+  "marks": [],
+  "hit": 1,
+  "peak": 3439,
+  "shields": 106.97500000000001,
+  "focus": 0,
+  "stacks": 0,
+  "healed": 0,
+  "returning": false,
+  "ground": 0,
+  "slots": 0,
+  "events": [
+   [
+    1,
+    {
+     "Release": "E"
+    },
+    null
+   ],
+   [
+    1,
+    "Applied",
+    null
+   ],
+   [
+    4,
+    "Applied",
+    null
+   ],
+   [
+    4,
+    "Basic",
+    2
+   ],
+   [
+    14,
+    "BasicRelease",
+    2
+   ],
+   [
+    14,
+    "Hit",
+    2
+   ],
+   [
+    48,
+    "Basic",
+    2
+   ]
+  ],
+  "dash": false,
+  "frames": [
+   12,
+   22,
+   38
+  ]
+ },
+ {
+  "label": "Vi.Q",
+  "systems": [
+   "q_channel_l",
+   "q_channel_01",
+   "q_channel_02",
+   "q_mis",
+   "passive_shield",
+   "q_tar"
+  ],
+  "clips": [
+   "charge",
+   "spell1",
+   "idle1"
+  ],
+  "orders": [
+   "Q",
+   "Q"
+  ],
+  "marks": [],
+  "hit": 1,
+  "peak": 4547,
+  "shields": 106.97500000000001,
+  "focus": 0,
+  "stacks": 0,
+  "healed": 0,
+  "returning": false,
+  "ground": 0,
+  "slots": 0,
+  "events": [
+   [
+    1,
+    {
+     "Channel": "Q"
+    },
+    null
+   ],
+   [
+    1,
+    "Applied",
+    null
+   ],
+   [
+    30,
+    {
+     "Release": "Q"
+    },
+    null
+   ],
+   [
+    30,
+    "Applied",
+    null
+   ],
+   [
+    38,
+    "Hit",
+    2
+   ]
+  ],
+  "dash": true,
+  "frames": [
+   12,
+   36,
+   44
+  ]
+ },
+ {
+  "label": "Vi.W",
+  "systems": [
+   "armorshred_hit_1",
+   "armorshred_hit_2",
+   "armorshred_hold",
+   "armorshred_child"
+  ],
+  "clips": [
+   "attack1",
+   "idle1"
+  ],
+  "orders": [],
+  "marks": [
+   1,
+   2
+  ],
+  "hit": 4,
+  "peak": 120,
+  "shields": 0,
+  "focus": 0,
+  "stacks": 0,
+  "healed": 0,
+  "returning": false,
+  "ground": 0,
+  "slots": 0,
+  "events": [
+   [
+    1,
+    "Applied",
+    null
+   ],
+   [
+    1,
+    "Basic",
+    2
+   ],
+   [
+    11,
+    "BasicRelease",
+    2
+   ],
+   [
+    11,
+    "Hit",
+    2
+   ],
+   [
+    45,
+    "Basic",
+    2
+   ],
+   [
+    55,
+    "BasicRelease",
+    2
+   ],
+   [
+    55,
+    "Hit",
+    2
+   ],
+   [
+    89,
+    "Basic",
+    2
+   ],
+   [
+    99,
+    "BasicRelease",
+    2
+   ],
+   [
+    99,
+    "Hit",
+    2
+   ],
+   [
+    99,
+    "Hit",
+    2
+   ]
+  ],
+  "dash": false,
+  "frames": [
+   16,
+   61,
+   103
+  ]
+ },
+ {
+  "label": "Vi.E",
+  "systems": [
+   "e_activate_hands_l",
+   "e_activate_hands_r",
+   "passive_shield",
+   "e_tar",
+   "e_shockwave_tar"
+  ],
+  "clips": [
+   "idle1",
+   "spell3"
+  ],
+  "orders": [
+   "E"
+  ],
+  "marks": [],
+  "hit": 1,
+  "peak": 3439,
+  "shields": 106.97500000000001,
+  "focus": 0,
+  "stacks": 0,
+  "healed": 0,
+  "returning": false,
+  "ground": 0,
+  "slots": 0,
+  "events": [
+   [
+    1,
+    {
+     "Release": "E"
+    },
+    null
+   ],
+   [
+    1,
+    "Applied",
+    null
+   ],
+   [
+    4,
+    "Applied",
+    null
+   ],
+   [
+    4,
+    "Basic",
+    2
+   ],
+   [
+    14,
+    "BasicRelease",
+    2
+   ],
+   [
+    14,
+    "Hit",
+    2
+   ]
+  ],
+  "dash": false,
+  "frames": [
+   5,
+   15,
+   19
+  ]
+ },
+ {
+  "label": "Vi.R",
+  "systems": [
+   "r_run",
+   "r_fist_r",
+   "r_target_indicator",
+   "r_cas_start",
+   "r_pillar",
+   "r_jump",
+   "r_jump_arm_wpn_trail",
+   "passive_shield",
+   "r_dunktarget_tar",
+   "r_knockback_tar"
+  ],
+  "clips": [
+   "spell4",
+   "r_run",
+   "r_land",
+   "idle1"
+  ],
+  "orders": [
+   "R"
+  ],
+  "marks": [],
+  "hit": 1,
+  "peak": 1979,
+  "shields": 106.97500000000001,
+  "focus": 0,
+  "stacks": 0,
+  "healed": 0,
+  "returning": false,
+  "ground": 0,
+  "slots": 0,
+  "events": [
+   [
+    1,
+    "Applied",
+    null
+   ],
+   [
+    9,
+    {
+     "Release": "R"
+    },
+    2
+   ],
+   [
+    45,
+    "Hit",
+    2
+   ]
+  ],
+  "dash": true,
+  "peakLift": 191.397888,
+  "lastLift": 0,
+  "frames": [
+   14,
+   36,
+   48
+  ]
+ },
+ {
+  "label": "Lux.P",
+  "systems": [
+   "P4-Lux",
+   "p_debuff",
+   "ba_mis",
+   "p_tar",
+   "ba_tar"
+  ],
+  "clips": [
+   "spell3",
+   "idle1",
+   "attack1"
+  ],
+  "orders": [
+   "E"
+  ],
+  "marks": [
+   1
+  ],
+  "hit": 3,
+  "peak": 568,
+  "shields": 0,
+  "focus": 0,
+  "stacks": 0,
+  "healed": 0,
+  "returning": false,
+  "ground": 1,
+  "slots": 1,
+  "events": [
+   [
+    1,
+    "Applied",
+    null
+   ],
+   [
+    9,
+    {
+     "Release": "E"
+    },
+    null
+   ],
+   [
+    37,
+    "Applied",
+    null
+   ],
+   [
+    37,
+    "Hit",
+    2
+   ],
+   [
+    49,
+    "Applied",
+    null
+   ],
+   [
+    49,
+    "Basic",
+    2
+   ],
+   [
+    56,
+    "BasicRelease",
+    2
+   ],
+   [
+    65,
+    "Hit",
+    2
+   ],
+   [
+    65,
+    "Hit",
+    2
+   ]
+  ],
+  "dash": false,
+  "frames": [
+   28,
+   43,
+   67
+  ]
+ },
+ {
+  "label": "Lux.Q",
+  "systems": [
+   "P4-Lux",
+   "p_debuff"
+  ],
+  "clips": [
+   "spell1",
+   "idle1"
+  ],
+  "orders": [
+   "Q"
+  ],
+  "marks": [
+   1
+  ],
+  "hit": 2,
+  "peak": 2424,
+  "shields": 0,
+  "focus": 0,
+  "stacks": 0,
+  "healed": 0,
+  "returning": false,
+  "ground": 0,
+  "slots": 1,
+  "events": [
+   [
+    1,
+    "Applied",
+    null
+   ],
+   [
+    9,
+    {
+     "Release": "Q"
+    },
+    null
+   ],
+   [
+    16,
+    "Hit",
+    1
+   ],
+   [
+    24,
+    "Hit",
+    2
+   ]
+  ],
+  "dash": false,
+  "roots": 2,
+  "frames": [
+   7,
+   20,
+   31
+  ]
+ },
+ {
+  "label": "Lux.W",
+  "systems": [
+   "P4-Lux"
+  ],
+  "clips": [
+   "spell2",
+   "run",
+   "idle1"
+  ],
+  "orders": [
+   "W"
+  ],
+  "marks": [],
+  "hit": 0,
+  "peak": 2354,
+  "shields": 80,
+  "focus": 0,
+  "stacks": 0,
+  "healed": 0,
+  "returning": true,
+  "ground": 0,
+  "slots": 1,
+  "events": [
+   [
+    1,
+    "Applied",
+    null
+   ],
+   [
+    9,
+    {
+     "Release": "W"
+    },
+    null
+   ],
+   [
+    21,
+    "Applied",
+    null
+   ]
+  ],
+  "dash": false,
+  "frames": [
+   11,
+   20,
+   32
+  ]
+ },
+ {
+  "label": "Lux.E",
+  "systems": [
+   "P4-Lux",
+   "p_debuff"
+  ],
+  "clips": [
+   "spell3",
+   "idle1"
+  ],
+  "orders": [
+   "E"
+  ],
+  "marks": [
+   1
+  ],
+  "hit": 1,
+  "peak": 572,
+  "shields": 0,
+  "focus": 0,
+  "stacks": 0,
+  "healed": 0,
+  "returning": false,
+  "ground": 1,
+  "slots": 1,
+  "events": [
+   [
+    1,
+    "Applied",
+    null
+   ],
+   [
+    9,
+    {
+     "Release": "E"
+    },
+    null
+   ],
+   [
+    59,
+    "Applied",
+    null
+   ],
+   [
+    59,
+    "Hit",
+    2
+   ]
+  ],
+  "dash": false,
+  "frames": [
+   20,
+   39,
+   62
+  ]
+ },
+ {
+  "label": "Lux.R",
+  "systems": [
+   "r_cas",
+   "r_mis_beam",
+   "p_debuff",
+   "r_tar"
+  ],
+  "clips": [
+   "spell4"
+  ],
+  "orders": [
+   "R"
+  ],
+  "marks": [
+   1
+  ],
+  "hit": 1,
+  "peak": 318,
+  "shields": 0,
+  "focus": 0,
+  "stacks": 0,
+  "healed": 0,
+  "returning": false,
+  "ground": 0,
+  "slots": 0,
+  "events": [
+   [
+    1,
+    "Applied",
+    null
+   ],
+   [
+    32,
+    {
+     "Release": "R"
+    },
+    null
+   ],
+   [
+    32,
+    "Hit",
+    2
+   ]
+  ],
+  "dash": false,
+  "frames": [
+   16,
+   33,
+   37
+  ]
+ },
+ {
+  "label": "Morgana.P",
+  "systems": [
+   "q_cas",
+   "q_mis_update",
+   "q_tar_buf_update",
+   "q_tar_update",
+   "p_heal",
+   "w_tar_update",
+   "w_cas"
+  ],
+  "clips": [
+   "idle1",
+   "spell1",
+   "spell2"
+  ],
+  "orders": [
+   "Q",
+   "W"
+  ],
+  "marks": [],
+  "hit": 4,
+  "peak": 3067,
+  "shields": 0,
+  "focus": 0,
+  "stacks": 0,
+  "healed": 9.738481202702474,
+  "returning": false,
+  "ground": 1,
+  "slots": 1,
+  "events": [
+   [
+    26,
+    "Applied",
+    null
+   ],
+   [
+    34,
+    {
+     "Release": "Q"
+    },
+    null
+   ],
+   [
+    39,
+    "Hit",
+    2
+   ],
+   [
+    50,
+    "Applied",
+    null
+   ],
+   [
+    58,
+    {
+     "Release": "W"
+    },
+    null
+   ],
+   [
+    58,
+    "Hit",
+    2
+   ],
+   [
+    74,
+    "Hit",
+    2
+   ],
+   [
+    89,
+    "Hit",
+    2
+   ]
+  ],
+  "dash": false,
+  "frames": [
+   40,
+   61,
+   76
+  ]
+ },
+ {
+  "label": "Morgana.Q",
+  "systems": [
+   "q_cas",
+   "q_mis_update",
+   "q_tar_buf_update",
+   "q_tar_update"
+  ],
+  "clips": [
+   "spell1",
+   "idle1"
+  ],
+  "orders": [
+   "Q"
+  ],
+  "marks": [],
+  "hit": 1,
+  "peak": 3067,
+  "shields": 0,
+  "focus": 0,
+  "stacks": 0,
+  "healed": 0,
+  "returning": false,
+  "ground": 0,
+  "slots": 1,
+  "events": [
+   [
+    1,
+    "Applied",
+    null
+   ],
+   [
+    9,
+    {
+     "Release": "Q"
+    },
+    null
+   ],
+   [
+    24,
+    "Hit",
+    2
+   ]
+  ],
+  "dash": false,
+  "frames": [
+   7,
+   20,
+   32
+  ]
+ },
+ {
+  "label": "Morgana.W",
+  "systems": [
+   "w_tar_update",
+   "w_cas"
+  ],
+  "clips": [
+   "spell2",
+   "idle1"
+  ],
+  "orders": [
+   "W"
+  ],
+  "marks": [],
+  "hit": 4,
+  "peak": 1387,
+  "shields": 0,
+  "focus": 0,
+  "stacks": 0,
+  "healed": 0,
+  "returning": false,
+  "ground": 1,
+  "slots": 0,
+  "events": [
+   [
+    1,
+    "Applied",
+    null
+   ],
+   [
+    9,
+    {
+     "Release": "W"
+    },
+    null
+   ],
+   [
+    9,
+    "Hit",
+    2
+   ],
+   [
+    25,
+    "Hit",
+    2
+   ],
+   [
+    40,
+    "Hit",
+    2
+   ],
+   [
+    55,
+    "Hit",
+    2
+   ]
+  ],
+  "dash": false,
+  "frames": [
+   10,
+   28,
+   54
+  ]
+ },
+ {
+  "label": "Morgana.E",
+  "systems": [
+   "e_cas",
+   "e_tar_test"
+  ],
+  "clips": [
+   "spell3",
+   "idle1"
+  ],
+  "orders": [
+   "E"
+  ],
+  "marks": [],
+  "hit": 0,
+  "peak": 2044,
+  "shields": 100,
+  "focus": 0,
+  "stacks": 0,
+  "healed": 0,
+  "returning": false,
+  "ground": 0,
+  "slots": 0,
+  "events": [
+   [
+    1,
+    {
+     "Release": "E"
+    },
+    9
+   ],
+   [
+    1,
+    "Applied",
+    null
+   ]
+  ],
+  "dash": false,
+  "frames": [
+   2,
+   13,
+   39
+  ]
+ },
+ {
+  "label": "Morgana.R",
+  "systems": [
+   "r_cas",
+   "r_indicator_ring_update",
+   "r_buff_update",
+   "r_beam_level_16_update",
+   "r_tar_explode_update"
+  ],
+  "clips": [
+   "spell4",
+   "idle1"
+  ],
+  "orders": [
+   "R"
+  ],
+  "marks": [],
+  "hit": 3,
+  "peak": 1367,
+  "shields": 0,
+  "focus": 0,
+  "stacks": 0,
+  "healed": 0,
+  "returning": false,
+  "ground": 0,
+  "slots": 0,
+  "events": [
+   [
+    1,
+    "Applied",
+    null
+   ],
+   [
+    12,
+    {
+     "Release": "R"
+    },
+    null
+   ],
+   [
+    12,
+    "Hit",
+    1
+   ],
+   [
+    12,
+    "Hit",
+    2
+   ],
+   [
+    103,
+    "Hit",
+    2
+   ]
+  ],
+  "dash": false,
+  "links": 2,
+  "escaped": true,
+  "stunned": [
+   2
+  ],
+  "frames": [
+   8,
+   32,
+   107
+  ]
+ }
+]

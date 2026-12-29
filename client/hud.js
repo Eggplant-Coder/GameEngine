@@ -2,8 +2,12 @@ const RiftHUD=(()=>{
  const $=id=>document.getElementById(id);
  const html=(el,s)=>{if(el._html!==s){el.innerHTML=s;el._html=s}};
  const txt=(el,s)=>{if(el.textContent!==String(s))el.textContent=s};
- const path='./client/assets/icons/';
- const url=k=>path+k+'.png';
+ // Original PNGs from the local roster. Keep all item paths and keys stable.
+ const skin0Icons=['darius','ezreal','morgana','vi','AshePassive','GarenPassive','AhriPassive','LeonaPassive','LuxPassive',
+   'EzrealPassive','EzrealQ','EzrealW','EzrealE','EzrealR','DariusPassive','DariusQ','DariusW','DariusE','DariusR',
+   'MorganaPassive','MorganaQ','MorganaW','MorganaE','MorganaR','ViPassive','ViQ','ViW','ViE','ViR'];
+ const originalIcons=new Set(skin0Icons);
+ const url=k=>'./client/assets/'+(originalIcons.has(k)?'skin0/':'')+'icons/'+k+'.png';
  const icons=new Set(RiftContent.icons);
  const names=['艾希','蓋倫','易大師','阿璃','雷歐娜','伊澤瑞爾','達瑞斯','菲艾','拉克絲','魔甘娜'];
  const en=['ASHE','GAREN','MASTER YI','AHRI','LEONA','EZREAL','DARIUS','VI','LUX','MORGANA'];
@@ -410,5 +414,5 @@ drawMap(){
      txt($('shopNote'),h.actions.shop?'左鍵雙擊或右鍵單擊道具即可購買':'回到我方召喚平台或死亡時才能交易')
    }
  }
- return {HUD,champions:champs,defaultLineup,gear,failed,clock};
+ return {HUD,champions:champs,defaultLineup,gear,failed,clock,iconUrl:url};
 })();
