@@ -25,7 +25,7 @@ Windows 本機 5v5 模擬器。Rust 負責對局規則，瀏覽器以 Three.js �
 
 | 想做什麼 | 開啟檔案 |
 | --- | --- |
-| 用鍵鼠玩一局 | [啟動峽谷對戰.cmd](啟動峽谷對戰.cmd) 會以獨立 Chrome 或 Edge 設定檔開啟選角頁。進場後其餘九席由[本機規則控制器](client/controller.js)操作 |
+| 用鍵鼠玩一局 | [啟動峽谷對戰.cmd](啟動峽谷對戰.cmd) 會以獨立 Chrome 或 Edge 設定檔開啟選角頁。進場後其餘九席由[內建 V2 規則控制器](rule_based_ai/controller.js)操作 |
 | 手動測試引擎 | 選好英雄後，按右上角「練習模式」。其餘九席不會自動下指令，小兵、野怪和防禦塔照常運作。練習局不錄製回放 |
 | 直接在瀏覽器玩 | [峽谷對戰.html](峽谷對戰.html) 使用 Web Worker 和 WebAssembly，每個視窗獨立執行一局。需要 WebGL 2、S3TC 與 Worker 支援 |
 | 查閱目前打包的數值 | [引擎數值.html](引擎數值.html) 可查英雄成長、各級技能、道具配方、野怪與建築 |
@@ -75,7 +75,9 @@ Windows 本機 5v5 模擬器。Rust 負責對局規則，瀏覽器以 Three.js �
 | 英雄模型大小 | [champion-display.json](client/assets/models/champion-display.json) | 依英雄名稱調整 `model_scale`，選角畫面另乘 `preview_scale`。更新後執行 `.\run.ps1 package`，不影響戰鬥判定 |
 | 遊戲鏡頭 | [client/view.js](client/view.js) 的 `PerspectiveCamera`、`cam()` | 垂直 FOV 40°、俯角 56°、距離 2306、瞄準高度固定為 0。選角預覽使用另一組數值 |
 | 畫面解析度、移動插值 | [client/view.js](client/view.js) 的 `resize()`、[client/interpolate.js](client/interpolate.js) | 像素比例隨視窗調整。一般遊玩保留 5 份位置樣本，插值延遲 1.25 Tick |
-| 電腦玩家 | [controller.js](client/controller.js) · [player-input.js](client/player-input.js) | 分路、出裝、尾刀、施法、打野與撤退。預設每 4 Tick（132 ms）動作一次，輸出 2D 玩家動作 |
+| 電腦玩家 | [V2 入口](rule_based_ai/controller.js) · [席位與輸入](client/player-input.js) | 每 4 Tick（132 ms）決策一次，席位決定位置，玩家輸入層把 2D 操作轉為命令 |
+| 英雄策略 | [策略清單](rule_based_ai/champions/index.js) · [範例](rule_based_ai/champions/ahri.js) | 每位英雄一個模組，設定出裝、升技順序、對戰與清兵動作 |
+| 團隊戰術 | [隊伍狀態](rule_based_ai/team.js) · [支援與打野](rule_based_ai/macro.js) | 每場雙方各自管理集結、支援和守家。離線與原生前台共用同一份控制器 |
 | 鍵盤、滑鼠、點選範圍 | [client/app.js](client/app.js) · [client/view.js](client/view.js) | `inputs()` 綁定鍵鼠，`issue()` 和 `order()` 送出指令，`hit()` 判定螢幕點選 |
 | HUD、小地圖、商店、音效 | [hud.js](client/hud.js) · [rift.css](client/rift.css) · [audio.js](client/audio.js) | HUD 元件和資料顯示、樣式、音效事件 |
 | 單局種子與瀏覽器 | [client/app.js](client/app.js) · [python/launch.py](python/launch.py) | 選角時按位置隨機分紅藍隊。用 `?seed=7001` 重現陣容，或 `?teams=fixed` 使用原始分隊 |

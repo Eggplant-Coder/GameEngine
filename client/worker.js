@@ -12,7 +12,9 @@ function fail(e){
 function publish(extra={}){
   const frame=game.delta(seat);
   const now=performance.now();
-  post('frame',{frame,frameId:++frameId,sent:performance.timeOrigin+now,paused,controlled,practice,replaying:!!tape,...extra});
+  const side=game.control?.[seat<5?0:1];
+  const plan=side&&!ended?RiftBots.signal(side.players):null;
+  post('frame',{frame,frameId:++frameId,sent:performance.timeOrigin+now,paused,controlled,practice,replaying:!!tape,plan,...extra});
   lastPublish=now
 }
 function timing(){
@@ -82,11 +84,11 @@ function start(msg){
   }else{
     controlled=msg.mask??(1023^(1<<seat));
     const seed=msg.seed;
-    const sides=['Blue','Red'].map(team=>new PlayerSeats(config,team,controlled));
     const pressure=['Barrage','Teamfight'].includes(msg.scenario);
     if(pressure)controlled=0;
+    const sides=pressure?null:['Blue','Red'].map(team=>RiftBots.create(config,team,controlled,seed));
     const roster=msg.lineup?.map(i=>game.description.champions[i]);
-    game.start(seed,pressure?null:sides,{record:true,roster,map:pressure?msg.scenario:'Rift'})
+    game.start(seed,sides,{record:true,roster,map:pressure?msg.scenario:'Rift'})
   }
   paused=!!msg.paused;
   timing();publish({initial:true});
@@ -129,7 +131,11 @@ self.onmessage=({data:m})=>{
         seat=m.seat;
         if(!tape&&!practice&&m.take){
           controlled=1023^(1<<seat);
-          for(const side of game.control||[])side.mask=controlled;
+          for(const side of game.control||[]){
+            side.mask=controlled;
+            // The new view is published immediately, before the next decision.
+            side.players.delete(seat);
+          }
         }
         game.cursors[seat]=Math.floor(prior/5)===Math.floor(seat/5)?game.cursors[prior]:Number.MAX_SAFE_INTEGER;
         publish({initial:true});break;

@@ -178,6 +178,7 @@
  }
  function frame(f,m){
    if(!playing)return;
+   globalThis.renderTeamPlan?.(m.plan??null);
    const now=performance.now();paused=m.paused??paused;
    const first=m.initial||!game||f.route.match_id!==game.route.match_id||f.route.generation!==game.route.generation||f.seat!==game.seat||f.tick<game.tick;
    if(game&&f.seat!==game.seat)setAim('');

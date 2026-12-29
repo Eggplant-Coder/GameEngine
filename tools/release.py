@@ -45,13 +45,14 @@ def main():
     browser=[REPO/'峽谷對戰.html',REPO/'引擎數值.html',
            *(p for p in (ENG/'client/assets').rglob('*') if p.is_file() and p!=ENG/'client/assets/maps/scene/nav.js'),
            *(ENG/'client').glob('*.js'),*(ENG/'client').glob('*.css'),
-           *(ENG/'play'/file for file in ('three.js','data.js','skill-graphs.js','runtime.js','models.json','terrain.js'))]
+           *(ENG/'rule_based_ai').rglob('*.js'),
+           *(ENG/'play'/file for file in ('controller.js','three.js','data.js','skill-graphs.js','runtime.js','models.json','terrain.js'))]
     browser_files={p.relative_to(REPO).as_posix():sha(p) for p in browser}
     manifest=dict(**info,browser_files=browser_files,rules=native,schema=STAMP.hex(),wire=[SCHEMA['major'],SCHEMA['minor']],
         **spec,status='local',version=label(spec['release']),rules_fingerprint=fingerprint,
         player_data_hash=sha(ENG/'play/player-data.json'),wire_schema_hash=STAMP.hex(),
         readable_snapshots=['LS12',wc['formats']['snapshot']],formats=wc['formats'],
-        binary=sha(dest),wasm=sha(wasm),ldb=sha(pack),controller=sha(ENG/'client/controller.js'),
+        binary=sha(dest),wasm=sha(wasm),ldb=sha(pack),controller=sha(ENG/'play/controller.js'),
         controller_adapter=sha(ENG/'client/player-input.js'),
         nav=sha(REPO/'client/assets/maps/rift-nav.bin'),
         content={p.name:sha(p)for p in sorted(root.glob('*.json'))},wiki=sources)

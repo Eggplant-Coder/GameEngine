@@ -19,10 +19,10 @@ def fingerprint(p):
 def version():
     manifest=json.loads((ROOT/'play/version.json').read_bytes())
     items=[('native',ROOT/'target/release/sim-host.exe'),('wasm',ROOT/'target/wasm32-unknown-unknown/release/sim_web.wasm'),
-           ('adapter',ROOT/'client/player-input.js'),('decisions',ROOT/'client/controller.js'),
+           ('adapter',ROOT/'client/player-input.js'),('decisions',ROOT/'play/controller.js'),
            ('offline clock',ROOT/'client/core.js'),('test',ROOT/'reference/controller.cjs'),('fixed_tape',ROOT/'tools/fixed_inputs.py')]
     files={name:fingerprint(f)for name,f in items}
-    if files['wasm']!=manifest['wasm'] or files['native']!=manifest['binary'] or files['adapter']!=manifest['controller_adapter']:
+    if files['wasm']!=manifest['wasm'] or files['native']!=manifest['binary'] or files['adapter']!=manifest['controller_adapter'] or files['decisions']!=manifest['controller']:
         raise RuntimeError('Release and test files differ')
     return dict(rules=manifest['rules'],files=files)
 def timestamp():return datetime.now(timezone.utc).isoformat(timespec='seconds')

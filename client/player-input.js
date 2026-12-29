@@ -1,11 +1,16 @@
 // The policy only sees public positions and its own HUD. This boundary alone
 // owns the association between a clickable circle and a Rust entity handle.
 globalThis.PlayerSeats=class PlayerSeats {
-  constructor(data,team,mask,create=role=>new LanePlayer(data,team,role)){
+  static roles=Object.freeze(['bot','top','jungle','mid','support']);
+  static roleOf(seat){
+    if(!Number.isInteger(seat)||seat<0||seat>=10)throw Error('Invalid player seat');
+    return PlayerSeats.roles[seat%5];
+  }
+  constructor(data,team,mask,create){
     this.team=team;
     this.mask=mask;
     this.data=data;
-    this.create=create;
+    this.create=create??(globalThis.RiftBots?RiftBots.factory(data,team,0):role=>new LanePlayer(data,team,role));
     this.players=new Map();
     this.heroes=new Map(data.champions.map(h=>[h.key,h.selection_radius]));
     this.kits=new Map(data.abilities.map(k=>[k.key,k.spells.slice(1)]));
@@ -70,7 +75,8 @@ globalThis.PlayerSeats=class PlayerSeats {
     const bodies=[];
     for(const u of units){
       if(u.hp<=0)continue;
-      const body={kind:u.kind,team:u.team,champion:u.champion,monster:u.monster,lane:u.lane,
+      const body={kind:u.kind,team:u.team,champion:u.champion,
+        role:u.champion?PlayerSeats.roleOf(u.seat):undefined,monster:u.monster,lane:u.lane,
         x:u.pos.x,y:u.pos.y,hp:u.hp,max_hp:u.max_hp,armor:u.armor,ad:u.ad,range:u.range,
         radius:u.radius,moving:u.moving,attackable:u.attackable,shield:u.effects.shield,
         marked:u.marked,immobile:u.effects.stunned>tick||u.effects.rooted>tick};
@@ -84,9 +90,9 @@ globalThis.PlayerSeats=class PlayerSeats {
       if(!h||!(this.mask&(1<<seat))){this.players.delete(seat);continue}
       const self=own.find(u=>u.seat===seat);
       if(!self)continue;
-      const role=['bot','top','jungle','mid','support'][seat-first];
-      if(!this.players.has(seat))this.players.set(seat,this.create(role));
-      const me={...visible.get(handle(h.id)),x:h.pos.x,y:h.pos.y,hp:h.hp,max_hp:h.max_hp,champion:self.champion,
+      const role=PlayerSeats.roleOf(seat);
+      if(!this.players.has(seat))this.players.set(seat,this.create(role,self.champion));
+      const me={...visible.get(handle(h.id)),role,x:h.pos.x,y:h.pos.y,hp:h.hp,max_hp:h.max_hp,champion:self.champion,
         mana:h.mana,max_mana:h.max_mana,gold:h.gold,level:h.level,rank:h.rank,items:h.items,
         can:h.actions,windup:self.windup>tick,casting:h.casting,pose:self.cast_pose?.slot,
         stunned:self.effects.stunned>tick,recalling:h.recall_until>tick,

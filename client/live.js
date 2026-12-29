@@ -4,10 +4,10 @@ globalThis.connectRift=({event,error,query})=>{
  const watch=query.get('live')==='watch',port=Number(query.get('port'));
  const code=location.hash.slice(1);if(!/^[0-9a-f]{48}$/.test(code)||port<1024||port>65535)throw Error('無效的主機連線');
  const ws=new WebSocket('ws://127.0.0.1:'+port+'/'+code);
- const seat=Number(query.get('seat'))||0;const seed=Number(query.get('seed'))||7001;
+ const seat=Number(query.get('seat'))||0;const seed=Number(query.get('seed')??7001);
  const count=Number(query.get('worlds'))||1;
  const send=obj=>{if(ws.readyState===1)ws.send(JSON.stringify(obj))};
- let controller,period=0,open=false;
+ let controller,period=0,open=false,view=seat,generation,plan=null;
  const begin=()=>{if(open&&period)send({op:'start',seat,mask:query.has('fixed')?0:1023^(1<<seat),period})};
  if(!watch&&!query.has('fixed')){
    const source=`
@@ -15,7 +15,7 @@ globalThis.connectRift=({event,error,query})=>{
     self.onmessage=({data})=>{
       try{
         if(data.init){
-          adapters=['Blue','Red'].map(team=>new PlayerSeats(data.init,team,0));
+          adapters=['Blue','Red'].map(team=>RiftBots.create(data.init,team,0,data.seed));
           postMessage({period:4});return
         }
         const inputs=[];
@@ -24,7 +24,9 @@ globalThis.connectRift=({event,error,query})=>{
           adapters[i].mask=data.mask;
           inputs.push(...adapters[i].update(data.groups[i]));
         }
-        if(inputs.length)postMessage({op:'orders',inputs,generation:data.generation});
+        const i=data.view<5?0:1;
+        const plan=data.groups[i]?RiftBots.signal(adapters[i].players):null;
+        postMessage({inputs,generation:data.generation,view:data.view,plan});
       }catch(e){postMessage({failure:e.stack||e.message})}
     }`;
    const url=URL.createObjectURL(new Blob([RiftRuntime.worker,'\n',source],{type:'text/javascript'}));
@@ -32,9 +34,12 @@ globalThis.connectRift=({event,error,query})=>{
    controller.onmessage=({data})=>{
      if(data.period){URL.revokeObjectURL(url);period=data.period;begin()}
      else if(data.failure)error(Error(data.failure));
-     else send(data);
+     else if(data.generation===generation&&data.view===view){
+       plan=data.plan;
+       if(data.inputs.length)send({op:'orders',inputs:data.inputs,generation});
+     }
    };
-   controller.postMessage({init:playerConfig()});
+   controller.postMessage({init:playerConfig(),seed});
  }else if(!watch)period=1;
  if(watch){
     const b=document.getElementById('playback');b.hidden=false;
@@ -49,7 +54,14 @@ globalThis.connectRift=({event,error,query})=>{
  ws.onopen=()=>{open=true;begin()};
  ws.onmessage=({data})=>{
    const m=JSON.parse(data);
-   if(m.type==='control'){controller?.postMessage(m);return}
+   if(m.type==='control'){
+     if(m.generation===generation)controller?.postMessage({...m,view});
+     return
+   }
+   if(controller&&m.type==='frame'){
+     if(generation!==m.generation||view!==m.frame.seat)plan=null;
+     generation=m.generation;view=m.frame.seat;m.plan=plan;
+   }
    if(m.type==='invalid')return;
    if(watch&&m.type==='frame'){ws.watchAt(m.index);m.replaying=true}
    event(m)

@@ -1,7 +1,7 @@
 // Test only the ABI of the local rule controller. No training, optimization or weight I/O.
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const root=path.resolve(__dirname,'..');
-require('../client/roster.js');require('../play/data.js');require('../client/controller.js');require('../client/player-input.js');require('../client/core.js');
+require('../client/roster.js');require('../play/data.js');require('../client/player-input.js');require('../client/core.js');
 const load=p=>fs.readFileSync(path.resolve(root,p));
 const wasm=load('target/wasm32-unknown-unknown/release/sim_web.wasm');
 const args=process.argv.filter(v=>v!=='--paired');
@@ -11,7 +11,8 @@ const seconds=Number(args[2]||120),human=Number(args[3]||-1);
 const ticks=s=>Math.ceil(s*1000/w.description.tick_ms);
 const limit=ticks(seconds);
 const mask=human<0?1023:1023^(1<<human);
-const refs=['Blue','Red'].map(t=>new PlayerSeats(config,t,mask));
+const bots=require('../rule_based_ai/controller');
+const refs=['Blue','Red'].map(t=>bots.create(config,t,mask,seed));
 const roster=process.argv.includes('--paired')?pairedRoster(seed).map(i=>w.description.roster[i]):undefined;
 w.start(seed,refs,{record:true,roster});
 const start=performance.now();

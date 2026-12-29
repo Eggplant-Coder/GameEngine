@@ -208,7 +208,7 @@ def main():
     if '--models' in sys.argv:return
     wasm=(ENG/'target/wasm32-unknown-unknown/release/sim_web.wasm').read_bytes()
     runtime='\n'.join((p.read_text(encoding='utf8') for p in [
-        CLIENT/'controller.js',CLIENT/'player-input.js',CLIENT/'core.js',CLIENT/'worker.js']))
+        PLAY/'controller.js',CLIENT/'controller.js',CLIENT/'player-input.js',CLIENT/'core.js',CLIENT/'worker.js']))
     tables={f:load(ENG/('content/'+f+'.json')) for f in ('champions','abilities','items','geometry','lane','jungle','general','objectives','coverage','selection')}
     if '--groups' in sys.argv:
         groups=Path(sys.argv[sys.argv.index('--groups')+1])
@@ -238,7 +238,7 @@ def main():
     tables['champion_display']=load(SOURCE/'models/champion-display.json')
     tables['icons']=[p.stem for p in sorted((SOURCE/'icons').glob('*.png'))]
     tables['kernel_sha256']=hashlib.sha256(wasm).hexdigest()
-    tables['controller_sha256']=hashlib.sha256((CLIENT/'controller.js').read_bytes()).hexdigest()
+    tables['controller_sha256']=hashlib.sha256((PLAY/'controller.js').read_bytes()).hexdigest()
     maps=SOURCE/'maps'
     meta=load(maps/'rift-nav.json')
     nav=(maps/'rift-nav.bin').read_bytes()

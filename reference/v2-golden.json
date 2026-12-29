@@ -1,0 +1,28 @@
+{
+  "version": "afb69f37657a9621",
+  "rules": "6ec5b560a30b6ea28182f9b60f43489e7ab8f0fc05b002ed55f940654e03b4f4",
+  "results": [
+    {
+      "seed": 7250,
+      "mask": 1015,
+      "limit": 1804,
+      "tick": 1804,
+      "winner": null,
+      "count": 469,
+      "frames": "16366a00d1b2f9a06646fb0746f18af9ac36591eaed4325e3d5255b604c6a0e2",
+      "actions": "8f4d26e96359024bde00343e9b4530bf9a7c28d67c7f4645fed57e30eb5fc470",
+      "replay": "6a24654cefbb15e20da0cd83c792a0eaca78031dd345fbe853267463b75fa3e5"
+    },
+    {
+      "seed": 7312,
+      "mask": 1023,
+      "limit": 109091,
+      "tick": 58130,
+      "winner": "Blue",
+      "count": 28436,
+      "frames": "f932a0629695f90826a3093f9ba2d19333dad1d002a89cfa89edbe2efd2e3b17",
+      "actions": "464b8b356d3eedfce43c85b2acc6f404b6c2d94f35e3cc3d52f4cb91bb8529c8",
+      "replay": "5a261031c386ea9b1991bbe2ee2c7ea471ea4ec2ee021bcfb8bc98d3041d9ff8"
+    }
+  ]
+}

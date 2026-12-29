@@ -51,6 +51,8 @@ function bundle(entries,external={}){
  return {code,hash,modules:[...modules.keys()].map(n=>path.relative(work,n).replaceAll('\\','/'))}
 }
 const addons=path.join(engine,'.dev-deps/three-0.180.0/examples/jsm');
+const bots=bundle({policy:path.join(engine,'rule_based_ai/controller.js')});
+fs.writeFileSync(path.join(out,'controller.js'),'globalThis.RiftBots='+bots.code+'.policy;\n');
 const three=bundle({loader:path.join(addons,'loaders/GLTFLoader.js'),skeleton:path.join(addons,'utils/SkeletonUtils.js')},{three:'globalThis.THREE'});
 const core=fs.readFileSync(path.join(work,'client/vendor/three.cjs'),'utf8');
 const license=fs.readFileSync(path.join(engine,'.dev-deps/three-0.180.0/LICENSE'),'utf8');

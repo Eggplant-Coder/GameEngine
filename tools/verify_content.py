@@ -29,7 +29,8 @@ def verify():
     assert sha(base64.b64decode(api['wasm']))==v['wasm']
     for name in ('controller.js','player-input.js','core.js','worker.js'):
         assert (ENGINE/'client'/name).read_text('utf8') in api['worker'],name
-    assert sha((ENGINE/'client/controller.js').read_bytes())==v['controller']
+    assert (PLAY/'controller.js').read_text('utf8') in api['worker']
+    assert sha((PLAY/'controller.js').read_bytes())==v['controller']
     terrain=json.loads((PLAY/'terrain.js').read_text('utf8').split('=',1)[1].strip().removesuffix(';'))
     assert terrain['layout']==load(ASSETS/'maps/rift-layout.json')
     assert terrain['meta']==load(ASSETS/'maps/rift-nav.json')
