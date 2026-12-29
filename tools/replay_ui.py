@@ -3,8 +3,48 @@ import json,sys,time
 from browser import *
 from display_bench import opens,enter
 from audit import audit
-REPORTS=ENGINE/'reports'/'v2'
+release=json.loads((ENGINE/'play/version.json').read_bytes())
+REPORTS=ENGINE/'reports'/release['version']
 REPORTS.mkdir(parents=True,exist_ok=True)
+
+def check_incompatible_replays(page):
+    # Keep the same page, selection, WebGL renderer and Worker for every retry.
+    page.evaluate("window.initialView=RiftTest.view")
+    before=page.evaluate("RiftTest.ui.lineup.map(h=>h.key)")
+    old=ENGINE/'releases/R001.A001.B0001/sample.rift'
+    # Test the current header even on a local build without a sealed sample.
+    data=dict(release['release'],version=release['formats']['replay_json'],
+              digest_version=release['formats']['replay_digest'],
+              rules_fingerprint=list(bytes.fromhex(release['rules_fingerprint'])))
+    def upload(obj):
+        return dict(name='test.rift',mimeType='application/json',buffer=json.dumps(obj).encode())
+    cases=[
+        (old,'R001.A001.B0001','遊戲規則','click'),
+        (old,'R001.A001.B0001','遊戲規則','Enter'),
+        (upload({'version':2}),'V2','格式','Escape'),
+        (upload({**data,'digest_version':0}),release['version'],'摘要','click'),
+        (upload({**data,'rules_fingerprint':[0]*32}),release['version'],'指紋','click'),
+    ]
+    for source,recorded,reason,button in cases:
+        with page.expect_file_chooser() as picker:
+            page.locator('#openTape').click()
+        picker.value.set_files(source)
+        page.wait_for_selector('#replayNotice[open], #error:not([hidden])',timeout=5000)
+        assert page.locator('#error').is_hidden(),page.locator('#error p').text_content()
+        dialog=page.get_by_role('dialog',name='回放版本不相容')
+        assert recorded in dialog.locator('dd').nth(0).inner_text()
+        assert release['version'] in dialog.locator('dd').nth(1).inner_text()
+        assert reason in dialog.inner_text()
+        assert not page.evaluate('RiftTest.playing')
+        ok=dialog.get_by_role('button',name='確定')
+        if button=='click':ok.click()
+        else:page.keyboard.press(button)
+        dialog.wait_for(state='hidden')
+        assert page.locator('#lobby').is_visible() and page.locator('#enter').is_enabled()
+        assert page.locator('.row.selected').get_attribute('data-champion')=='ahri'
+        assert page.evaluate('window.initialView===RiftTest.view && !RiftTest.playing && !RiftTest.stats.errors.length')
+        assert page.evaluate('RiftTest.ui.lineup.map(h=>h.key)')==before
+    print('Replay mismatch, legacy format, keyboard dismissal and selection retention OK', flush=True)
 
 target=REPORTS/'player-sample.rift'
 with sync_playwright() as pw:
@@ -13,6 +53,7 @@ with sync_playwright() as pw:
         page=create_page(browser)
         errors=opens(page,(ROOT/'峽谷對戰.html').as_uri()+'?measure=1&seed=7020')
         page.locator('[data-champion="ahri"]').click()
+        check_incompatible_replays(page)
         enter(page)
         page.keyboard.press('Control+q')
         page.wait_for_function('RiftTest.frame.me.rank[0]===1')
@@ -29,7 +70,8 @@ with sync_playwright() as pw:
         with page.expect_download() as result:page.locator('#saveTape').click()
         result.value.save_as(target)
         saved=json.loads(target.read_bytes())
-        assert saved['version']==2 and saved['until']==capture
+        assert saved['version']==release['formats']['replay_json'] and saved['until']==capture
+        assert {k:saved[k] for k in ('r','a','b')}==release['release']
         page.locator('#roster').click()
         page.locator('#file').set_input_files(target)
         page.wait_for_function('RiftTest.playing&&RiftTest.frame?.tick>10')

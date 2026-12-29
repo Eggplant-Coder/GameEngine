@@ -8,7 +8,7 @@
  const fixedTeams=live||query.get('teams')==='fixed'||(instrumentation&&['Barrage','Teamfight'].includes(query.get('scenario')));
  const randomSeed=()=>crypto.getRandomValues(new Uint32Array(1))[0];
  const nextSeed=()=>query.has('seed')?Number(query.get('seed'))>>>0:randomSeed();
- let matchSeed;
+ let matchSeed,description;
  let game=null,view,ui,worker,chosen=0,prepared=false,viewReady=false,playing=false,readOnly=false,paused=false,finished=false;
  let viCharge=false,aim='',drag=null,miniDrag=false,held=false,timer=-1,latest=0,previous=null,entered=0;
  let fov=40,counter=0,stamp=performance.now(),fps=0,frames=0,baseTick=0,lastSample=0,tickHz=0;
@@ -18,6 +18,49 @@
  const decode=s=>Uint8Array.fromBase64?Uint8Array.fromBase64(s):Uint8Array.from(atob(s),c=>c.charCodeAt(0));
  const clamp=n=>Math.min(7425,Math.max(-7425,n));
  const active=()=>playing&&!paused&&!finished&&!readOnly&&game;
+ const replayNotice=document.createElement('dialog');
+ replayNotice.id='replayNotice';
+ replayNotice.className='panel';
+ replayNotice.setAttribute('aria-labelledby','replayTitle');
+ replayNotice.setAttribute('aria-describedby','replayReason');
+ replayNotice.innerHTML=`
+   <h2 id="replayTitle">回放版本不相容</h2>
+   <p id="replayReason"></p>
+   <dl>
+     <dt>回放版本</dt><dd id="recordedVersion"></dd>
+     <dt>目前版本</dt><dd id="currentVersion"></dd>
+   </dl>
+   <form method="dialog"><button class="accent" autofocus>確定</button></form>`;
+ document.body.append(replayNotice);
+
+ function releaseLabel({r,a,b}){
+   const valid=n=>Number.isSafeInteger(n)&&n>0;
+   if(!valid(r))return '';
+   const rules='R'+String(r).padStart(3,'0');
+   return valid(a)&&valid(b)?rules+'.A'+String(a).padStart(3,'0')+'.B'+String(b).padStart(4,'0'):rules
+ }
+ // Fail before changing the draft or sending a start request. Use the running
+ // worker's description, not a potentially newer manifest on disk.
+ function replayProblem(t){
+   const d=description;
+   if(Number.isSafeInteger(t.r)&&t.r!==d.release.r)return '這份回放使用不同的遊戲規則。';
+   if(t.version!==d.replay_version)return '目前只支援 V'+d.replay_version+' 回放格式。';
+   if(t.r!==d.release.r)return '這份回放沒有記錄遊戲規則版本。';
+   if(t.digest_version!==d.digest_version){
+     const old=Number.isSafeInteger(t.digest_version)?'v'+t.digest_version:'未記錄';
+     return '回放摘要版本不符（'+old+'），目前支援 v'+d.digest_version+'。'
+   }
+   const fp=t.rules_fingerprint;
+   if(!Array.isArray(fp)||fp.length!==d.rules_fingerprint.length||
+      fp.some((v,i)=>v!==d.rules_fingerprint[i]))return '遊戲規則的指紋不符，無法重現這場對局。';
+ }
+ function showReplayNotice(tape,reason){
+   const format=Number.isSafeInteger(tape.version)?'格式 V'+tape.version+'（未記錄遊戲版本）':'未記錄';
+   $('recordedVersion').textContent=releaseLabel(tape)||format;
+   $('currentVersion').textContent=releaseLabel(description.release);
+   $('replayReason').textContent=reason;
+   replayNotice.showModal()
+ }
  function error(e){
    console.error(e);const text=e.message||String(e);
    stats.errors.push(text);$('error').hidden=false;$('error').querySelector('p').textContent=text
@@ -89,7 +132,7 @@
      const src=URL.createObjectURL(new Blob([RiftRuntime.worker],{type:'text/javascript'}));
      worker=new Worker(src);
      worker.onmessage=({data:m})=>{
-       if(m.type==='ready'){URL.revokeObjectURL(src);stats.rules=m.description.rules;resolve();return}
+       if(m.type==='ready'){URL.revokeObjectURL(src);description=m.description;stats.rules=description.rules;resolve();return}
        if(m.type==='fault')reject(Error(m.error));
        event(m)
      };
@@ -119,9 +162,10 @@
    ui.choose(i);if(viewReady)view.showHero(ui.lineup[i].index)
  }
  function startMatch(tape=null,seed=matchSeed){
-   if(!prepared||live)return;
+   if(!prepared||live||replayNotice.open)return;
    if(tape){
-     // Older recordings predate drafts and always used the original seats.
+     const reason=replayProblem(tape);
+     if(reason)return showReplayNotice(tape,reason);
      const roster=tape.roster?.map(key=>RiftHUD.champions.find(h=>h.key===key.toLowerCase()))??RiftHUD.defaultLineup.slice();
      if(roster.length!==10||roster.some(h=>!h))throw Error('回放陣容無效');
      const seat=roster.indexOf(ui.lineup[chosen]);
@@ -300,12 +344,15 @@ function inputs(){
    $('lock').onclick=()=>{view.locked=!view.locked};
    $('pauseBtn').onclick=$('options').onclick=()=>pause();
    $('continue').onclick=()=>pause(false);
+   $('openTape').disabled=true;
    $('openTape').onclick=()=>$('file').click();
    $('file').onchange=async e=>{
       const file=e.target.files[0];if(!file)return;
       try{
         if(file.size>48*1024*1024)throw Error('回放檔案太大');
-        startMatch(JSON.parse(await file.text()))
+        const tape=JSON.parse(await file.text());
+        if(!tape||typeof tape!=='object'||Array.isArray(tape))throw Error('回放檔案格式無效');
+        if(!playing)startMatch(tape)
       }catch(err){error(err)}
       finally{e.target.value=''}
    };
@@ -325,12 +372,13 @@ function inputs(){
      if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen()
    });
    document.addEventListener('keydown',e=>{
+     if(replayNotice.open)return;
      if(e.key==='Escape'){
        for(const id of ['help','scoreboard','shop'])if(!$(id).hidden){$(id).hidden=true;$('tip').hidden=true;$('search').blur();return}
        if(aim){setAim('');return}
        if(playing)pause();return
      }
-     if(!playing){if(e.key==='Enter'&&prepared&&$('help').hidden)$('enter').click();return}
+     if(!playing){if(e.key==='Enter'&&!e.repeat&&prepared&&$('help').hidden)$('enter').click();return}
      if(e.key==='Tab'){
        e.preventDefault();if(!e.repeat&&$('menu').hidden&&$('help').hidden)ui.board();
        return
@@ -401,6 +449,7 @@ function inputs(){
     const kernel=live?Promise.resolve():prepareWorker();
     await Promise.all([kernel,view.load(show)]);
     prepared=true;viewReady=true;stats.loaded=performance.now()-start;
+    $('openTape').disabled=live;
     $('lobby').classList.add('ready');$('enter').disabled=false;
     $('loadState').textContent='右鍵移動或攻擊　·　? 操作說明';
     view.showHero(ui.lineup[chosen].index);
