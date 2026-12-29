@@ -26,9 +26,11 @@ function arm(){
 function finish(){
   if(ended)return;
   ended=true;paused=true;clearTimeout(loop);
-  const digest=game.hash();
-  publish({ended:true,digest,replayVerified:tape?digest===tape.hash:null});
-  post('end',{digest,verified:tape?digest===tape.hash:null,winner:game.winner,tick:game.tick});
+  const digest=game.replayDigest();
+  const verified=tape?game.tick===tape.until&&cursor===tape.commands.length&&digest===tape.hash:null;
+  publish({ended:true,digest,replayVerified:verified});
+  post('end',{digest,verified,winner:game.winner,tick:game.tick});
+  if(verified===false)throw Error('回放驗證失敗 Tick '+game.tick+'/'+tape.until+' 預期 '+tape.hash+' 實際 '+digest)
 }
 function replayTo(target){
   const list=tape.commands;
@@ -68,11 +70,8 @@ function start(msg){
   seat=msg.seat;speed=1;ended=false;cursor=0;frameId=0;tape=msg.tape||null;
   if(seat<0||seat>=10||!Number.isInteger(seat))throw Error('選擇的席位無效');
   if(tape){
-    if(tape.version!==2||tape.rules?.join(',')!==game.description.rules.join(',')||
-      !Array.isArray(tape.commands)||!Number.isInteger(tape.until)||tape.until>Math.ceil(3600000/game.description.tick_ms)||
-      tape.until<0||tape.commands.length>500000)throw Error('無法讀取這份回放，版本或檔案格式不符');
     controlled=0;
-    game.start(tape.seed,null,{roster:tape.roster});
+    game.startReplay(tape);
     replayTo(0)
   }else{
     controlled=msg.mask??(1023^(1<<seat));
@@ -84,7 +83,9 @@ function start(msg){
     game.start(seed,pressure?null:sides,{record:true,roster,map:pressure?msg.scenario:'Rift'})
   }
   paused=!!msg.paused;
-  timing();publish({initial:true});arm()
+  timing();publish({initial:true});
+  if(tape&&tape.until===0){finish();return}
+  arm()
 }
 self.onmessage=({data:m})=>{
   try{

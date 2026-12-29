@@ -26,8 +26,8 @@ fn primary_and_restored_state_agree_with_checkpoint() {
         .unwrap();
     pilot.step_ticks(4200).unwrap();
     let hash = pilot
-        .world()
-        .hash()
+        .tape()
+        .hash
         .iter()
         .map(|k| format!("{k:02x}"))
         .collect::<String>();
@@ -38,14 +38,22 @@ fn primary_and_restored_state_agree_with_checkpoint() {
         until: 4200,
         expected: Some(hash),
         winner: None,
-        version: 2,
+        version: 3,
+        r: Some(version::R),
+        rules_fingerprint: Some(version::FINGERPRINT),
+        digest_version: Some(1),
+        map: Some(MapKind::Rift),
+        limit: Some(HOUR_TICKS),
         roster: Some(DEFAULT_ROSTER),
-        rules: Some(shared_rules().hash),
     };
     let mut w = World::new(Route::new(4, 1), Config::rift(731)).unwrap();
     let r = verify(&mut w, &spec).unwrap();
     assert_eq!(r["replay_equal"], true);
     assert_eq!(r["tick"], 4200);
+    spec.expected = None;
+    w.reset(Config::rift(731)).unwrap();
+    assert!(verify(&mut w, &spec).is_err());
+    assert_eq!(w.tick(), 0);
     spec.expected = Some("00".repeat(32));
     w.reset(Config::rift(731)).unwrap();
     assert!(verify(&mut w, &spec).is_err());

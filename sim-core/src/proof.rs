@@ -26,8 +26,8 @@ impl TraceLog {
             return Err(Reject::Past);
         }
         let mut digest = Sha256::new();
-        digest.update(b"rift-trace-v1");
-        digest.update(world.rules.hash);
+        digest.update(b"rift-trace-v2");
+        digest.update(crate::version::FINGERPRINT);
         digest.update(world.config().seed.to_le_bytes());
         Ok(Self {
             route: world.route(),

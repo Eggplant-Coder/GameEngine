@@ -4,10 +4,12 @@ use sha2::{Digest, Sha256};
 use std::sync::Arc;
 pub const MAX_FUTURE: u32 = 3600;
 const SNAP_LIMIT: u64 = 32 * 1024 * 1024;
-const MAGIC: &[u8] = b"LS10";
+const MAGIC: &[u8] = version::SNAPSHOT;
+const HEADER: usize = 4 + 4 + 32 + 32;
 
 #[derive(Clone)]
 pub struct World {
+    pub(crate) replay_log: Option<Box<replay_digest::Timeline>>,
     pub(crate) rules: Arc<Rules>,
     pub(crate) s: State,
     pub(crate) key: Route,
@@ -45,6 +47,7 @@ impl World {
     }
     pub(crate) fn from_state(key: Route, s: State, rules: Arc<Rules>) -> Self {
         let mut world = Self {
+            replay_log: None,
             key,
             s,
             rules,
@@ -185,6 +188,9 @@ impl World {
             },
         );
         // A same-tick command leaves the queue before the end-of-tick sample.
+        if let Some(log) = &mut self.replay_log {
+            log.accept(self.s.tick, c);
+        }
         self.usage
             .pending(self.s.pending.len(), self.s.pending.capacity());
         Ok(Receipt {
@@ -711,9 +717,14 @@ impl World {
         self.dispatch.finish()?;
         self.s.tick += 1;
         self.record_sight();
+        if let Some(log) = &mut self.replay_log {
+            log.capture(tick, &self.trace, &self.s.events)?;
+        }
         self.account();
         Ok(())
     }
+    /// Same-build diagnostics only. Use replay_digest for verified recordings
+    /// across builds: this hash includes source identity and the snapshot layout.
     pub fn hash(&self) -> [u8; 32] {
         let mut state = self.s.clone();
         state.units.canonicalize();
@@ -731,9 +742,10 @@ impl World {
         if payload.len() as u64 > SNAP_LIMIT {
             return Err(Reject::Capacity);
         }
-        let mut bytes = Vec::with_capacity(68 + payload.len());
+        let mut bytes = Vec::with_capacity(HEADER + payload.len());
         bytes.extend_from_slice(MAGIC);
-        bytes.extend(self.rules.hash);
+        bytes.extend(version::R.to_le_bytes());
+        bytes.extend(version::FINGERPRINT);
         bytes.extend(Sha256::digest(&payload));
         bytes.extend(payload);
         Ok(bytes)
@@ -748,23 +760,23 @@ impl World {
         rules: Arc<Rules>,
     ) -> Result<Self, Reject> {
         if key.generation == 0
-            || bytes.len() < 68
-            || bytes.len() as u64 > SNAP_LIMIT + 68
+            || bytes.len() < HEADER
+            || bytes.len() as u64 > SNAP_LIMIT + HEADER as u64
             || !bytes.starts_with(MAGIC)
         {
             return Err(Reject::InvalidSnapshot);
         }
-        if bytes[4..36] != rules.hash {
+        if bytes[4..8] != version::R.to_le_bytes() || bytes[8..40] != version::FINGERPRINT {
             return Err(Reject::WrongVersion);
         }
-        if bytes[36..68] != Sha256::digest(&bytes[68..])[..] {
+        if bytes[40..HEADER] != Sha256::digest(&bytes[HEADER..])[..] {
             return Err(Reject::InvalidSnapshot);
         }
         let s: State = bincode::DefaultOptions::new()
             .with_fixint_encoding()
             .with_limit(SNAP_LIMIT)
             .reject_trailing_bytes()
-            .deserialize(&bytes[68..])
+            .deserialize(&bytes[HEADER..])
             .map_err(|_| Reject::InvalidSnapshot)?;
         if !s.consistent(&rules) {
             return Err(Reject::InvalidSnapshot);

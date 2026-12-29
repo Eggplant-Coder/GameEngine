@@ -12,6 +12,8 @@ enum Request {
         map: MapKind,
         roster: Option<Roster>,
         limit: Option<u32>,
+        #[serde(default)]
+        record: bool,
     },
     Reset {
         route: Route,
@@ -49,6 +51,9 @@ enum Request {
     Hash {
         route: Route,
     },
+    ReplayDigest {
+        route: Route,
+    },
     Fork {
         route: Route,
     },
@@ -76,13 +81,19 @@ impl Session {
         use Request::*;
         Ok(match r {
             Describe => {
-                json!({"version":2,"tick_ms":TICK_MS,"rules":shared_rules().hash,"seats":SEATS,"roster":DEFAULT_ROSTER,"champions":Champion::ALL,"catalog_size":shared_rules().champions.len()})
+                json!({"version":2,"tick_ms":TICK_MS,"rules":shared_rules().hash,"seats":SEATS,"roster":DEFAULT_ROSTER,"champions":Champion::ALL,"catalog_size":shared_rules().champions.len(),
+                    "release":{"r":version::R,"a":version::A,"b":version::B},"rules_logic_revision":version::LOGIC_REVISION,
+                    "formats":{"ldb":catalog::PACK_VERSION,"snapshot":std::str::from_utf8(version::SNAPSHOT).unwrap(),
+                       "replay_binary":std::str::from_utf8(version::BINARY).unwrap(),"replay_json":version::REPLAY,
+                       "replay_digest":version::DIGEST},
+                    "rules_fingerprint":version::FINGERPRINT,"replay_version":version::REPLAY,"digest_version":version::DIGEST,"default_limit":HOUR_TICKS})
             }
             Create {
                 seed,
                 map,
                 roster,
                 limit,
+                record,
             } => {
                 if self.host.len() >= 128 {
                     return Err(Reject::Capacity);
@@ -93,7 +104,12 @@ impl Session {
                     roster: roster.unwrap_or(DEFAULT_ROSTER),
                     limit: limit.unwrap_or(HOUR_TICKS),
                 };
-                json!({"route":self.host.create(cfg)?})
+                let route = self.host.create(cfg)?;
+                let w = self.host.world_mut(route)?;
+                if record {
+                    w.begin_recording()?;
+                }
+                json!({"route":route,"config":w.config()})
             }
             Reset { route, seed } => {
                 let mut cfg = self.host.world(route)?.config();
@@ -175,6 +191,7 @@ impl Session {
                 json!(log.report())
             }
             Hash { route } => json!({"hash":self.host.world(route)?.hash()}),
+            ReplayDigest { route } => json!({"hash":self.host.world(route)?.replay_digest()?}),
             Fork { route } => {
                 if self.host.len() >= 128 {
                     return Err(Reject::Capacity);

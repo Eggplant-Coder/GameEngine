@@ -1,7 +1,8 @@
 //! LSB2: one, bounded, little-endian message per host round trip.
 //! Local trusted coordinator on stdio. Seats cannot upload snapshots.
 use crate::{Scheduler, encode::*};
-use bincode::Options;
+#[path = "replay_file.rs"]
+mod replay_file;
 use sha2::{Digest, Sha256};
 use sim_core::*;
 use std::{
@@ -554,15 +555,7 @@ impl Service {
             let key = if p.op == 7 {
                 host.restore(data).map_err(code)?
             } else {
-                if !data.starts_with(b"LRP2") {
-                    return Err(code(Reject::WrongVersion));
-                }
-                let tape: Replay = bincode::DefaultOptions::new()
-                    .with_fixint_encoding()
-                    .with_limit(MAX_BYTES as u64)
-                    .reject_trailing_bytes()
-                    .deserialize(&data[4..])
-                    .map_err(|_| code(Reject::InvalidSnapshot))?;
+                let tape = replay_file::decode(data).map_err(code)?;
                 let state = tape.play(Route::new(1, 1)).map_err(|_| 32u32)?;
                 host.restore(&state.snapshot().map_err(code)?)
                     .map_err(code)?
@@ -627,11 +620,13 @@ impl Service {
             15 => {
                 if task.steps == 0 {
                     self.recordings.remove(&key);
+                    w.stop_recording();
                 } else if task.steps == 1
                     && w.tick() == 0
                     && !self.recordings.contains_key(&key)
                     && w.hash() == World::new(key, w.config()).map_err(code)?.hash()
                 {
+                    w.begin_recording().map_err(code)?;
                     self.recordings.insert(key, vec![]);
                 } else {
                     return Err(34);
@@ -642,16 +637,8 @@ impl Service {
                 if w.paused() {
                     return Err(code(Reject::Paused));
                 }
-                let tape = Replay {
-                    version: 2,
-                    config: w.config(),
-                    until: w.tick(),
-                    rules: shared_rules().hash,
-                    hash: w.hash(),
-                    orders: log.clone(),
-                };
-                let mut bytes = b"LRP2".to_vec();
-                bincode::serialize_into(&mut bytes, &tape).map_err(|_| code(Reject::Capacity))?;
+                let tape = Replay::capture(w, log).map_err(code)?;
+                let bytes = replay_file::encode(&tape).map_err(code)?;
                 return wrap(&bytes);
             }
             _ => return Err(29),

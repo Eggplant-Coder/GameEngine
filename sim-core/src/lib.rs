@@ -89,6 +89,16 @@ mod projectiles;
 mod proof;
 pub use proof::{TraceDigest, TraceLog};
 mod replay;
+mod replay_digest;
+pub mod version {
+    include!(concat!(env!("OUT_DIR"), "/version.rs"));
+    pub const FINGERPRINT: [u8; 32] =
+        *include_bytes!(concat!(env!("OUT_DIR"), "/rules.fingerprint"));
+    pub const REPLAY: u32 = 3;
+    pub const DIGEST: u32 = 1;
+    pub const SNAPSHOT: &[u8; 4] = b"LS11";
+    pub const BINARY: &[u8; 4] = b"LRP3";
+}
 pub mod resolution;
 mod roster;
 pub use roster::{Champion, DEFAULT_ROSTER, Roster, SEATS, TEAM_SIZE};

@@ -130,15 +130,54 @@ class Host:
         """Open the exact executable published with the offline player."""
         exe=ROOT/'play'/('sim-host.exe' if os.name=='nt' else 'sim-host')
         release=json.loads(Path(manifest).read_bytes())
-        if release.get('schema')!=STAMP.hex() or release.get('binary')!=hashlib.sha256(exe.read_bytes()).hexdigest():
-            raise EngineError('The game executable or protocol differs from the published set. Run engine/run.ps1 release.')
+        if release.get('wire')!=list(VERSION) or release.get('schema')!=STAMP.hex():
+            raise EngineError(f"Expected LSB {VERSION} schema {STAMP.hex()}, got {release.get('wire')} schema {release.get('schema')}")
+        if release.get('binary')!=hashlib.sha256(exe.read_bytes()).hexdigest():
+            raise EngineError('The game executable differs from the published set. Run engine/run.ps1 release.')
         host=cls(threads,exe)
-        if host.rules.hex()!=release.get('rules') or any(host.info.get(k)!=release.get(k) for k in ('tick_ms','seats','map')):
+        try:
+            host._bind_release(release)
+        except Exception:
             host.close()
-            raise EngineError('The installed player and engine disagree on game data. Run engine/run.ps1 release.')
+            raise
         return host
 
+    def _bind_release(self, manifest):
+        if self.rules.hex()!=manifest.get('rules') or any(self.info.get(k)!=manifest.get(k) for k in ('tick_ms','seats','map')):
+            raise EngineError('The installed host and manifest disagree on game data.')
+        try:
+            raw=(ROOT/'play/player-data.json').read_bytes()
+            if hashlib.sha256(raw).hexdigest()!=manifest['player_data_hash']:
+                raise EngineError('Player data checksum mismatch')
+            data=json.loads(raw)
+            release=manifest['release']
+            keys=[name.lower() for name in self.info['champions']]
+            if (manifest['wire']!=list(VERSION) or manifest['schema']!=STAMP.hex()
+                    or manifest['wire_schema_hash']!=STAMP.hex()
+                    or any(type(release[k]) is not int or release[k]<=0 for k in ('r','a','b'))
+                    or manifest['version']!='R{r:03d}.A{a:03d}.B{b:04d}'.format(**release)
+                    or release['a']!=1 or data['schema']!=1 or data['tick_ms']!=self.tick_ms
+                    or data['rules_fingerprint']!=manifest['rules_fingerprint']
+                    or len(bytes.fromhex(data['rules_fingerprint']))!=32
+                    or [c['key'] for c in data['champions']]!=keys
+                    or [c['key'] for c in data['abilities']]!=keys
+                    or any(len(c['spells'])!=4 for c in data['abilities'])):
+                raise EngineError('Incompatible player table or PlayerAdapter API')
+        except (KeyError,TypeError,ValueError,OSError) as exc:
+            raise EngineError('Missing or invalid published player data') from exc
+        self.release_version=dict(release)
+        self.rules_fingerprint=data['rules_fingerprint']
+        self._player_data=data
+
+    def player_data(self):
+        # A raw developer Host can also serve the adapter if the builds match.
+        with self._guard:
+            if self._player_data is None:
+                self._bind_release(json.loads((ROOT/'play/version.json').read_bytes()))
+            return self._player_data
+
     def __init__(self,threads=4,executable=None):
+        self._player_data=None
         self._guard=RLock()
         self._id=0
         self._token=object()
@@ -271,6 +310,12 @@ class Host:
     def restore(self,snapshot):return self._load('restore',snapshot)
     def record(self,w,enabled=True):self._one('record',w,int(enabled))
     def tape(self,w):return self._one('tape',w)['bytes'].tobytes()
+    def recording_digest(self,w):
+        """Digest of a recording in progress. Independent of the debug World hash."""
+        data=self.tape(w)
+        if len(data)<88 or data[:4]!=b'LRP3' or int.from_bytes(data[48:52],'little')!=1:
+            raise EngineError('Unsupported native recording or digest')
+        return data[56:88].hex()
     def replay(self,tape):return self._load('replay',tape)
     def observe(self,worlds,mask=ALL):return self._batch('observe',worlds,None,mask,0)
     def step_ticks(self,worlds,ticks,commands=None,*,mask=ALL):

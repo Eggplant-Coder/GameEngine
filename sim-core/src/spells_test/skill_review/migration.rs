@@ -644,8 +644,8 @@ fn attack_buff_ranked_haste_and_silence_have_separate_clocks() {
 fn snapshots_reject_prior_layout_and_invalid_slow_cache() {
     let (mut w, _, b) = duel(0, 220.);
     let mut previous = w.snapshot().unwrap();
-    assert_eq!(&previous[..4], b"LS10");
-    previous[..4].copy_from_slice(b"LSS9");
+    assert_eq!(&previous[..4], b"LS11");
+    previous[..4].copy_from_slice(b"LS10");
     assert!(matches!(
         World::restore(w.route(), &previous),
         Err(Reject::InvalidSnapshot)

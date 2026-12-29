@@ -5,9 +5,10 @@ endpoint replays admitted inputs with no reference controller in the process.
 """
 from pathlib import Path
 import json,subprocess,argparse
-from acceptance import version,atomic_report
+from acceptance import atomic_report
 from fixed_inputs import CAP,ticks
 BASE=Path(__file__).resolve().parents[1]
+def version():return json.loads((BASE/'play/version.json').read_bytes())
 
 def first(a,b,path=''):
     if isinstance(a,dict) and isinstance(b,dict):
@@ -40,7 +41,7 @@ class Stream:
     def restart(self,tape):
         if self.route:self.call('close')
         self.route=None
-        self.route=self.call('create',seed=tape['seed'],map='Rift',roster=tape.get('roster'))['route']
+        self.route=self.call('create',seed=tape['seed'],map=tape['map'],roster=tape['roster'],limit=tape['limit'],record=True)['route']
         self.tape=tape
         self.tick=0
         self.cursor=0
@@ -61,7 +62,7 @@ class Stream:
             self.call('submit',**{k:c[k]for k in ('tick','seq','seat','kind')})
             self.cursor+=1
         self.step(until)
-        return dict(hash=bytes(self.call('hash')['hash']).hex(),trace=self.call('trace'))
+        return dict(hash=bytes(self.call('replay_digest')['hash']).hex(),trace=self.call('trace'))
     def close(self):
         self.p.stdin.close()
         try:self.p.wait(5)
@@ -95,15 +96,16 @@ def explain(x,y):
     return first_event or dict(field='internal state or resolved contact only')
 
 def compare(tapes):
-    current=version()['rules']
+    current=version()
     for v in tapes:
-        if v.get('version')!=2 or bytes(v['rules']).hex()!=current or not (0<v['until']<=CAP):
+        if (v.get('version')!=3 or v.get('digest_version')!=1 or v.get('r')!=current['release']['r']
+                or bytes(v['rules_fingerprint']).hex()!=current['rules_fingerprint'] or not (0<v['until']<=CAP)):
             raise ValueError('Unsupported recording version, rules or duration')
         ts=[c['submitted'] for c in v['commands']]
         if any(type(t)!=int or t<0 or t>v['until'] for t in ts) or ts!=sorted(ts):raise ValueError('command ordering')
     if tapes[0]['seed']!=tapes[1]['seed']:raise ValueError('different seeds')
     until=min(t['until'] for t in tapes)
-    result=dict(seed=tapes[0]['seed'],rules=current,limit=until)
+    result=dict(seed=tapes[0]['seed'],rules=current['rules_fingerprint'],limit=until)
     with Stream(False) as x,Stream(True) as y:
         left,right=x,y
         def restart():
@@ -140,7 +142,9 @@ def main():
     args=p.parse_args()
     if args.self_test:
         def fixture(kind):
-            return dict(seed=4242,rules=list(bytes.fromhex(version()['rules'])),version=2,until=145,
+            m=version()
+            return dict(seed=4242,rules_fingerprint=list(bytes.fromhex(m['rules_fingerprint'])),version=3,until=145,
+                 digest_version=1,r=m['release']['r'],map='Rift',limit=CAP,roster=m['roster'],
                  commands=[dict(submitted=15,tick=15,seat=0,seq=1,kind=kind)])
         same=fixture('Stop')
         changed=fixture(dict(Move={'x':0,'y':0}))

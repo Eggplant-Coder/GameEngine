@@ -12,7 +12,11 @@ pub struct Input {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Replay {
     pub version: u32,
-    pub rules: [u8; 32],
+    pub r: u32,
+    pub a: u32,
+    pub b: u32,
+    pub rules_fingerprint: [u8; 32],
+    pub digest_version: u32,
     pub config: Config,
     pub orders: Vec<Input>,
     pub until: u32,
@@ -24,8 +28,10 @@ pub struct Recorded {
 }
 impl Recorded {
     pub fn new(key: Route, cfg: Config) -> Result<Self, Reject> {
+        let mut world = World::new(key, cfg)?;
+        world.begin_recording()?;
         Ok(Self {
-            world: World::new(key, cfg)?,
+            world,
             orders: vec![],
         })
     }
@@ -47,25 +53,39 @@ impl Recorded {
         self.world.step_ticks(n)
     }
     pub fn tape(&self) -> Replay {
-        Replay {
-            version: 2,
-            rules: self.world.rules.hash,
-            config: self.world.config(),
-            until: self.world.tick(),
-            orders: self.orders.clone(),
-            hash: self.world.hash(),
-        }
+        Replay::capture(&self.world, &self.orders).expect("recording started at creation")
     }
 }
 impl Replay {
+    /// Record accepted orders, including submissions after the final completed
+    /// tick. Version A and B provide provenance only. Only R binds the rules.
+    pub fn capture(w: &World, orders: &[Input]) -> Result<Self, Reject> {
+        Ok(Self {
+            version: version::REPLAY,
+            r: version::R,
+            a: version::A,
+            b: version::B,
+            rules_fingerprint: version::FINGERPRINT,
+            digest_version: version::DIGEST,
+            config: w.config(),
+            until: w.tick(),
+            orders: orders.to_vec(),
+            hash: w.replay_digest()?,
+        })
+    }
     pub fn play(&self, key: Route) -> Result<World, Reject> {
-        let mut w = World::new(key, self.config)?;
-        if self.version != 2 || self.rules != w.rules.hash {
+        if self.version != version::REPLAY
+            || self.r != version::R
+            || self.rules_fingerprint != version::FINGERPRINT
+            || self.digest_version != version::DIGEST
+        {
             return Err(Reject::WrongVersion);
         }
-        if self.until > self.config.limit {
+        let mut w = World::new(key, self.config)?;
+        if self.until > self.config.limit || self.config != w.config() {
             return Err(Reject::InvalidSnapshot);
         }
+        w.begin_recording()?;
         for i in &self.orders {
             if i.submitted < w.tick() || i.submitted > self.until {
                 return Err(Reject::InvalidSnapshot);
@@ -86,9 +106,10 @@ impl Replay {
             )?;
         }
         w.step_ticks(self.until - w.tick())?;
-        if w.tick() != self.until || w.hash() != self.hash {
+        if w.tick() != self.until || w.replay_digest()? != self.hash {
             return Err(Reject::InvalidSnapshot);
         }
+        w.stop_recording();
         Ok(w)
     }
 }

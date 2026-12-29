@@ -17,7 +17,7 @@ def main():
     tick_s=tick_ms/1000
     sample_ticks=(30_000*args.speed + tick_ms - 1)//tick_ms
     seat_interval=max((20_000+tick_ms-1)//tick_ms, expected//12)
-    summary=dict(seed=tape['seed'],speed=args.speed,rules=bytes(tape['rules']).hex(),
+    summary=dict(seed=tape['seed'],speed=args.speed,rules=bytes(tape['rules_fingerprint']).hex(),
                 expected_hash=tape['hash'],expected_tick=expected,input_sha256=hashlib.sha256(raw).hexdigest(),samples=[])
     with sync_playwright() as pw:
         browser=launch(pw)

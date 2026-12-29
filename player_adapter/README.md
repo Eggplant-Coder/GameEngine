@@ -80,7 +80,9 @@ from engine.python.rift import Host
 
 `point` 是世界平面座標 `[x, y]`，各軸範圍為 -7425 到 7425。右鍵、指定技和重擊使用當前可見單位的 2D 選取圓，含邊界。多個合格目標重疊時，優先選離點擊座標最近的中心。沒有額外吸附、隨機偏移或 3D 投影。
 
-Adapter 從與 Chrome 共用的 `play/data.js` 讀取 `selection_radius`。近戰兵、遠程兵為 115，砲車 140，超級兵 145，防禦塔 130，英雄按角色設定。未設定的單位沿用觀測中的戰鬥半徑。這些距離以地圖單位計算，忽略選取高度。調整設定後須重新打包並重建 Adapter。
+Adapter 透過 Host 從 `play/player-data.json` 讀取 `selection_radius`。這張表與 Chrome 使用相同的來源資料，無須讀取前端 JS。近戰兵、遠程兵為 115，砲車 140，超級兵 145，防禦塔 130，英雄按角色設定。未設定的單位沿用觀測中的戰鬥半徑。這些距離以地圖單位計算，忽略選取高度。調整設定後須重新打包，開啟新 Host 才會讀到新資料。
+
+公開契約為 A001。建立 World 前可查詢 `PlayerAdapter.API_VERSION` 與 `PlayerAdapter.CAPABILITIES`。`Host.published()` 會檢查 LSB 2.1、執行檔與玩家資料表，並將配套資料保留至 Host 關閉。用 `host.release_version` 取得 R、A、B 整數，用 `host.rules_fingerprint` 取得規則指紋。既有的 `host.release(world)` 仍用來釋放對局。
 
 | op | 其他欄位 | 行為 |
 | --- | --- | --- |

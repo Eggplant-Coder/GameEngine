@@ -1,8 +1,6 @@
 """Trusted 2-D player input adapter for the local, synchronous Rift host."""
 from __future__ import annotations
 
-import hashlib
-import json
 import math
 from dataclasses import dataclass
 from numbers import Real
@@ -99,15 +97,11 @@ class _Selection:
 
 
 def _rules(host):
-    # Reuse the exact compiled group mapping and skill definitions used by the GUI.
-    version = json.loads((_rift.ROOT / "play/version.json").read_bytes())
-    data = (_rift.ROOT / "play/data.js").read_bytes()
+    content = host.player_data()
     if (_rift.SCHEMA.get("entity_identity") != "world_slot_generation"
-            or host.tick_ms != version["tick_ms"] or host.rules.hex() != version["rules"]
-            or hashlib.sha256(data).hexdigest() != version["browser_files"]["play/data.js"]):
-        raise ValueError("Adapter requires matching published engine and skill data")
-    content = json.loads(data.removeprefix(b"globalThis.RiftContent=").strip().removesuffix(b";"))
-    kits = {kit["key"]: kit["spells"][1:] for kit in content["abilities"]}
+            or host.release_version["a"] != PlayerAdapter.API_VERSION):
+        raise ValueError("Incompatible PlayerAdapter API or entity identity")
+    kits = {kit["key"]: kit["spells"] for kit in content["abilities"]}
     return _Selection.from_content(content), kits
 
 
@@ -223,6 +217,8 @@ def _seat(i):
 
 class PlayerAdapter:
     """One trusted coordinator. Pass each player only the result of observe(seat=i)."""
+    API_VERSION = 1
+    CAPABILITIES = frozenset({"observe_seat", "batch_step", "action_delay_ticks"})
 
     def __init__(self, host, world, *, action_delay_ticks=1):
         self._single = not isinstance(world, list)

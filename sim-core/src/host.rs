@@ -86,6 +86,7 @@ impl MatchHost {
     }
     pub fn fork(&mut self, from: Route) -> Result<Route, Reject> {
         let mut w = self.world(from)?.clone();
+        w.stop_recording();
         w.key = self.reserve()?;
         Ok(self.register(w))
     }
@@ -109,6 +110,7 @@ impl World {
     ) -> Result<Vec<Receipt>, (usize, Reject)> {
         let original = self.s.pending.clone();
         let seq = self.s.last_seq;
+        let replay = self.replay_log.clone();
         let mut receipts = Vec::with_capacity(inputs.len());
         let result = (|| {
             for (i, &(permit, c)) in inputs.iter().enumerate() {
@@ -119,6 +121,7 @@ impl World {
         if result.is_err() {
             self.s.pending = original;
             self.s.last_seq = seq;
+            self.replay_log = replay;
         }
         result
     }

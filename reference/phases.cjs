@@ -8,7 +8,7 @@ const wasm=load('target/wasm32-unknown-unknown/release/sim_web.wasm');
 const camps=JSON.parse(load('content/geometry.json')).camps.filter(k=>['baron','dragon'].includes(k.id)).map(c=>c.members[0].pos);
 const bosses=JSON.parse(load('protocol/schema.json')).monsters.slice(12);
 const tape=JSON.parse(fs.readFileSync(process.argv[2]));
-const checks=new Map(tape.checks.map(x=>[x.tick,x.hash]));
+const checks=new Map((tape.checks||[]).map(x=>[x.tick,x.hash]));
 function percentile(table,field){
   const ordered=table.map(r=>r[field]).sort((a,b)=>a-b);
   const pct=(p)=>{
@@ -21,8 +21,7 @@ function profile(){
  const w=new WasmRift(wasm);
  const ticks=s=>Math.ceil(s*1000/w.description.tick_ms);
  const boundaries=[...checks.keys()];
- assert.deepEqual(w.description.rules,tape.rules);
- w.start(tape.seed,null,{roster:tape.roster});
+ w.startReplay(tape);
  const samples=[],after=[0,0];
  let cursor=0,verified=0,checksum=0;
  const near=(pos,c,r)=> (pos.x-c.x)**2+(pos.y-c.y)**2<=r*r;
@@ -47,7 +46,7 @@ function profile(){
    }
    const end=performance.now();
    assert.equal(w.tick,until);assert(w.tick>t);
-   if(checks.has(until)){assert.equal(w.hash(),checks.get(until));verified++}
+   if(checks.has(until)){assert.equal(w.replayDigest(),checks.get(until));verified++}
    for(const [i,frame]of views.entries()){
      assert(frame.shared.first_event<=after[i]+1);after[i]=frame.shared.next_event-1;
    }
@@ -56,7 +55,10 @@ function profile(){
    samples.push({t,n:until-t,events:views[0].shared.events.length+views[1].shared.events.length,
         total:end-start,step:encode-step,encode:end-encode,contest})
  }
- assert.equal(verified,checks.size);assert.equal(w.hash(),tape.hash);
+ while(cursor<tape.commands.length&&tape.commands[cursor].submitted===w.tick){
+   const c=tape.commands[cursor++];w.seq[c.seat]=c.seq-1;assert.equal(w.submit(c.seat,c.kind,c.tick),null)
+ }
+ assert.equal(verified,checks.size);assert.equal(w.replayDigest(),tape.hash);
  assert.equal(cursor,tape.commands.length);assert(Number.isFinite(checksum));
  function stage(select){
     const tab=samples.filter(select);
@@ -69,7 +71,7 @@ function profile(){
  const firstContest=samples.find(s=>s.contest);
  const encounterStart=firstContest?Math.max(0,Math.min(w.tick-ticks(60),firstContest.t-ticks(30))):-1;
  const encounter=firstContest?stage(p=>p.t>=encounterStart&&p.t<encounterStart+ticks(60)):null;
- return {seed:tape.seed,pid:process.pid,rules:Buffer.from(tape.rules).toString('hex'),winner:tape.winner,
+ return {seed:tape.seed,pid:process.pid,rules:Buffer.from(tape.rules_fingerprint).toString('hex'),winner:tape.winner,
      tick:w.tick,hash:tape.hash,commands:cursor,verified,read_checksum:checksum,lost:0,
      opening:stage(p=>p.t<ticks(180)),middle:stage(p=>p.t>=ticks(900)&&p.t<ticks(1200)),
      contested:stage(p=>p.contest),encounter,finish:stage(p=>p.t>=w.tick-ticks(60)),whole:stage(()=>true)};

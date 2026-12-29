@@ -27,17 +27,36 @@ def order(w,c):
     elif op not in ('Stop','Recall','Hold'):raise ValueError(op)
     w.seq[c['seat']]=c['seq']-1
     return w.command(c['seat'],op,tick=c['tick'],**spec)
+def start_recorded(h,tape):
+    h.player_data()
+    if (tape.get('version')!=3 or tape.get('digest_version')!=1 or tape.get('r')!=h.release_version['r']
+            or bytes(tape.get('rules_fingerprint',[])).hex()!=h.rules_fingerprint):
+        raise ValueError('Incompatible replay format or rules')
+    w=h.create([tape['seed']],roster=tape['roster'],map_name=tape['map'],limit_ms=tape['limit']*h.tick_ms)[0]
+    h.record(w)
+    return w
+
+def finish_recorded(h,w,tape,cursor):
+    tail=tape['commands'][cursor:]
+    if w.tick!=tape['until'] or any(c['submitted']!=w.tick for c in tail):
+        raise ValueError('Replay timing mismatch')
+    if tail:
+        h.submit([w],[[order(w,c) for c in tail]])
+    actual=h.recording_digest(w)
+    if actual!=tape['hash']:
+        raise ValueError('Replay digest mismatch')
+    return actual
+
 def profile(tape):
     cmds=tape['commands']
-    checks={c['tick']:c['hash'] for c in tape['checks']}
+    checks={c['tick']:c['hash'] for c in tape.get('checks',[])}
     cursor=0;rate=0;rows=[];dropped=0
     geo=json.loads((ENGINE/'content/geometry.json').read_bytes())
     camps={v['id']:xy(v['members'][0]['pos']) for v in geo['camps'] if v['id'] in ('baron','dragon')}
     pit_areas=np.asarray(list(camps.values()))
     victory=tape['until']
     with Host(4) as h:
-        w=h.create([tape['seed']],roster=tape.get('roster'))[0]
-        if list(h.rules)!=tape['rules']:raise ValueError('rules mismatch')
+        w=start_recorded(h,tape)
         def ticks(seconds):return h.ticks_for_ms(seconds*1000)
         boundaries=iter(sorted(checks))
         checkpoint=next(boundaries,victory)
@@ -57,7 +76,7 @@ def profile(tape):
             if w.tick!=until or not np.isfinite(rate):raise ValueError((t,until,w.tick))
             dropped+=raw.dropped
             if w.tick in checks:
-                assert h.digest(w)==checks[w.tick],w.tick
+                assert h.recording_digest(w)==checks[w.tick],w.tick
                 checkpoint=next(boundaries,victory)
             sx=raw.seats[0]
             positions=np.stack((sx['x'],sx['y']),axis=-1)
@@ -72,7 +91,8 @@ def profile(tape):
                 combat=bool((np.linalg.norm(loc[None,:,:]-pit_areas[contested,None,:],axis=2)<1400).any())
             rows.append((t,until-t,elapsed,int(raw.results[0]['step_ns']),int(raw.results[0]['encode_ns']),
                      len(raw.events),len(raw.units),len(raw.missiles),int(combat)))
-        assert h.digest(w)==tape['hash'] and cursor==len(cmds) and not dropped
+        finish_recorded(h,w,tape,cursor)
+        assert not dropped
         data=np.asarray(rows,dtype='int64')
         def stage(which):
             idx=data[which]
@@ -89,8 +109,8 @@ def profile(tape):
         if np.any(contested):
             start=max(0,min(victory-ticks(60),int(t[contested][0])-ticks(30)))
             encounter=stage((t>=start)&(t<start+ticks(60)))
-        return dict(seed=tape['seed'],rules=h.rules.hex(),pid=h.pid,winner=tape['winner'],tick=w.tick,
-           hash=tape['hash'],verified=len(checks),lost=dropped,read_checksum=rate,commands=cursor,
+        return dict(seed=tape['seed'],rules=h.rules_fingerprint,pid=h.pid,winner=tape.get('winner'),tick=w.tick,
+           hash=tape['hash'],verified=len(checks),lost=dropped,read_checksum=rate,commands=len(cmds),
            opening=stage(t<ticks(180)),middle=stage((t>=ticks(900))&(t<ticks(1200))),
            contested=stage(contested),encounter=encounter,finish=stage(t>=victory-ticks(60)),whole=stage(t>=0),usage=h.inspect(w))
 if __name__=='__main__':

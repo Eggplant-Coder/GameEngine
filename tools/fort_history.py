@@ -1,7 +1,7 @@
 """Diagnose structural pressure and stalled bodies in a recorded match only."""
 import sys,json,hashlib
 from pathlib import Path
-from phase_bench import Host,order,ENGINE,SCHEMA,ALL
+from phase_bench import Host,order,ENGINE,SCHEMA,ALL,start_recorded,finish_recorded
 from multiplay import atomic_report
 from collections import Counter
 
@@ -11,10 +11,9 @@ def measure(file,exe=None,mechanics_check=True):
     actions=tape['commands']
     fort_data=json.loads((ENGINE/'content/geometry.json').read_bytes())['forts']
     with Host(1,exe) as h:
-        w=h.create([tape['seed']],roster=tape.get('roster'))[0]
-        assert list(h.rules)==tape['rules']
+        w=start_recorded(h,tape)
         q=0
-        expected={r['tick']:r['hash']for r in tape['checks']}
+        expected={r['tick']:r['hash']for r in tape.get('checks',[])}
         recent={}; trackers={}
         prev={}
         updates=[]
@@ -32,7 +31,7 @@ def measure(file,exe=None,mechanics_check=True):
             if q<len(actions):end=min(end,actions[q]['submitted'])
             selected=33 if end==boundary else 0
             b=h.step_ticks([w],end-w.tick,[orders],mask=selected)
-            if w.tick in expected and mechanics_check:assert h.digest(w)==expected[w.tick],w.tick
+            if w.tick in expected and mechanics_check:assert h.recording_digest(w)==expected[w.tick],w.tick
             if not selected:continue
             assert not b.dropped
             now={}
@@ -81,8 +80,8 @@ def measure(file,exe=None,mechanics_check=True):
             if second%30==0:
                 extra.append(dict(tick=w.tick,hp=[round(now[i][0],2)for i in range(30)]))
             prev=now
-        return dict(seed=tape['seed'],rules=h.rules.hex(),input=hashlib.sha256(raw).hexdigest(),tick=w.tick,hash=h.digest(w),
-          receipts=q,forts=updates,hits=dict(all_hits),idle_s=idle,longest=stopped,samples=extra,usage=h.inspect(w))
+        return dict(seed=tape['seed'],rules=h.rules_fingerprint,input=hashlib.sha256(raw).hexdigest(),tick=w.tick,
+          hash=finish_recorded(h,w,tape,q),receipts=len(actions),forts=updates,hits=dict(all_hits),idle_s=idle,longest=stopped,samples=extra,usage=h.inspect(w))
 
 if __name__=='__main__':
     source=Path(sys.argv[1])

@@ -26,7 +26,9 @@ globalThis.WasmRift=class WasmRift {
     this.tick=0;this.winner=null;this.terminal=false;this.seed=seed;
     this.seq=Array(10).fill(0);this.commands=[];this.record=!!options.record;
     this.roster=(options.roster??this.description.roster).slice();
-    this.route=this.check({op:'create',seed,map:options.map||'Rift',roster:this.roster}).route;
+    const created=this.check({op:'create',seed,map:options.map||'Rift',roster:this.roster,
+      limit:options.limit,record:this.record||!!options.replay});
+    this.route=created.route;this.config=created.config;this.roster=this.config.roster;
     this.control=control;
     this.next=this.tick;
     this.submitted=Array(10).fill(0);this.rejected={};
@@ -73,5 +75,33 @@ globalThis.WasmRift=class WasmRift {
     return this.tick
   }
   hash(){return this.check({op:'hash',route:this.route}).hash.map(n=>n.toString(16).padStart(2,'0')).join('')}
-  tape(){return {version:2,seed:this.seed,roster:this.roster,rules:this.description.rules,until:this.tick,commands:this.commands,hash:this.hash()}}
+  replayDigest(){return this.check({op:'replay_digest',route:this.route}).hash.map(n=>n.toString(16).padStart(2,'0')).join('')}
+  tape(){
+    if(!this.record)throw Error('Recording was not enabled at creation');
+    const d=this.description;
+    return {version:d.replay_version,...d.release,rules_fingerprint:d.rules_fingerprint,
+      digest_version:d.digest_version,...this.config,until:this.tick,commands:this.commands.slice(),hash:this.replayDigest()}
+  }
+  validateTape(t){
+    const d=this.description, uint=n=>Number.isSafeInteger(n)&&n>=0;
+    if(t.version!==d.replay_version||t.digest_version!==d.digest_version)throw Error('不支援的回放或摘要格式');
+    if(t.r!==d.release.r||!Array.isArray(t.rules_fingerprint)||t.rules_fingerprint.length!==32||
+       t.rules_fingerprint.some((x,i)=>x!==d.rules_fingerprint[i]))throw Error('回放的規則版本或指紋不符');
+    if(!uint(t.seed)||!uint(t.until)||!uint(t.limit)||!t.limit||t.until>t.limit||
+       !['Rift','Barrage','Teamfight','Fixture'].includes(t.map)||
+       !Array.isArray(t.roster)||t.roster.length!==d.seats||!t.roster.every(c=>d.champions.includes(c))||
+       typeof t.hash!=='string'||!/^[a-f0-9]{64}$/.test(t.hash)||
+       !Array.isArray(t.commands)||t.commands.length>500000)throw Error('回放設定或摘要無效');
+    let previous=0;
+    for(const c of t.commands){
+      if(!c||!uint(c.seat)||c.seat>=d.seats||!uint(c.seq)||!uint(c.tick)||!uint(c.submitted)||
+        c.submitted<previous||c.submitted>t.until||c.tick<c.submitted||c.tick>=t.limit)throw Error('回放指令或時間無效');
+      previous=c.submitted
+    }
+  }
+  startReplay(t){
+    this.validateTape(t);
+    this.start(t.seed,null,{roster:t.roster,map:t.map,limit:t.limit,replay:true});
+    if(this.roster.some((key,i)=>key!==t.roster[i]))throw Error('回放名單與地圖不符')
+  }
 };

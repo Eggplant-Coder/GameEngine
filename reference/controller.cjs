@@ -34,7 +34,7 @@ try{
       w.run(Math.min(ticks(3),until-w.tick));
       auditCommands();
     }
-    checks.push({tick:w.tick,hash:w.hash()});
+    checks.push({tick:w.tick,hash:w.replayDigest()});
     const seats=w.roster.map((key,i)=>{
       const v=w.observe(i,Number.MAX_SAFE_INTEGER).me;
       return [key,Math.round(v.pos.x),Math.round(v.pos.y),v.level,v.kills,v.deaths,v.cs,v.rank.join(''),v.items.filter(Boolean).join('+')]
@@ -48,12 +48,12 @@ assert(w.submitted.every((n,i)=>i===human?n===0:n>0));
 const tape=w.tape();
 if(args[6])fs.writeFileSync(args[6],JSON.stringify({...tape,checks,winner:w.winner}));
 const fork=new WasmRift(wasm);
-fork.start(tape.seed,null,{roster:tape.roster});
+fork.startReplay(tape);
 for(const c of tape.commands){
   fork.run(c.submitted-fork.tick);
   fork.seq[c.seat]=c.seq-1;
   assert.equal(fork.submit(c.seat,c.kind,c.tick),null)
 }
-fork.run(tape.until-fork.tick);assert.equal(fork.hash(),tape.hash);
+fork.run(tape.until-fork.tick);assert.equal(fork.replayDigest(),tape.hash);
 console.log('replay verified',w.tick,tape.commands.length,tape.hash);
 if(args[4])fs.writeFileSync(args[4],JSON.stringify({results,submitted:w.submitted,rejected:w.rejected,failed,failureExamples,hash:tape.hash,winner:w.winner},null,2));

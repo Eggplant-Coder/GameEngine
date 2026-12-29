@@ -16,6 +16,19 @@ pub struct Pool<T> {
     values: Vec<T>,
 }
 impl<T> Pool<T> {
+    // Include future identity allocation, but never physical row offsets.
+    pub(crate) fn replay_rows(&self) -> impl Serialize + '_
+    where
+        T: Serialize,
+    {
+        let mut rows: Vec<_> = self.iter().collect();
+        rows.sort_unstable_by_key(|row| row.0);
+        (
+            self.slots.iter().map(|s| s.generation).collect::<Vec<_>>(),
+            &self.free,
+            rows,
+        )
+    }
     pub fn new(capacity: usize) -> Self {
         Self {
             slots: Vec::with_capacity(capacity),

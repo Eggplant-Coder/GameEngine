@@ -16,7 +16,11 @@ pub struct Tape {
     pub seed: u64,
     pub roster: Option<Roster>,
     pub version: u32,
-    pub rules: Option<[u8; 32]>,
+    pub rules_fingerprint: Option<[u8; 32]>,
+    pub r: Option<u32>,
+    pub digest_version: Option<u32>,
+    pub map: Option<MapKind>,
+    pub limit: Option<u32>,
     pub commands: Vec<Input>,
     pub until: u32,
     #[serde(default)]
@@ -33,14 +37,14 @@ fn check_world(w: &World, when: u32, check: Option<&Check>) -> Result<[u8; 32], 
         return Err(format!("invalid numeric value or handle at tick {when}"));
     }
     let state = w.hash();
-    if let Some(verify) = check
-        && hex(state) != verify.hash
-    {
-        return Err(format!(
-            "WASM checkpoint mismatch at {when}, native {}, WASM {}",
-            hex(state),
-            verify.hash
-        ));
+    if let Some(verify) = check {
+        let actual = hex(w.replay_digest().map_err(|e| e.to_string())?);
+        if actual != verify.hash {
+            return Err(format!(
+                "WASM checkpoint mismatch at {when}, native {actual}, WASM {}",
+                verify.hash
+            ));
+        }
     }
     Ok(state)
 }
@@ -86,12 +90,22 @@ fn trace(w: &World, hasher: &mut Sha256) {
     }
 }
 pub fn verify(w: &mut World, tape: &Tape) -> Result<Value, String> {
-    if tape.version != 2
+    if tape.version != version::REPLAY
+        || tape.r != Some(version::R)
+        || tape.digest_version != Some(version::DIGEST)
+        || tape.rules_fingerprint != Some(version::FINGERPRINT)
         || tape.seed != w.config().seed
-        || tape.roster.is_some_and(|r| r != w.config().roster)
-        || tape.rules.is_some_and(|h| h != shared_rules().hash)
+        || tape.roster != Some(w.config().roster)
+        || tape.map != Some(w.config().map)
+        || tape.limit != Some(w.config().limit)
     {
-        return Err("wrong version, seed or roster".into());
+        return Err(
+            "unsupported replay format, rules, digest version or match configuration".into(),
+        );
+    }
+    let expected = tape.expected.as_deref().ok_or("missing replay digest")?;
+    if expected.len() != 64 || !expected.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err("invalid replay digest".into());
     }
     if tape.until > w.config().limit
         || tape.commands.len() > 500000
@@ -99,6 +113,7 @@ pub fn verify(w: &mut World, tape: &Tape) -> Result<Value, String> {
     {
         return Err("invalid input tape".into());
     }
+    w.begin_recording().map_err(|e| e.to_string())?;
     let checkpoint = (tape.until / 2).min(sec(480));
     let mut cursor = 0usize;
     let mut restored_cursor = 0usize;
@@ -170,13 +185,12 @@ pub fn verify(w: &mut World, tape: &Tape) -> Result<Value, String> {
         step(w, &tape.commands, &mut cursor)?
     }
     let hash = check_world(w, w.tick(), None)?;
-    let end = hex(hash);
-    if let Some(expected) = &tape.expected
-        && (expected != &end
-            || w.tick() != tape.until
-            || cursor != tape.commands.len()
-            || next_check != tape.checks.len()
-            || tape.winner.is_some() && w.winner() != tape.winner)
+    let end = hex(w.replay_digest().map_err(|e| e.to_string())?);
+    if expected != end
+        || w.tick() != tape.until
+        || cursor != tape.commands.len()
+        || next_check != tape.checks.len()
+        || tape.winner.is_some() && w.winner() != tape.winner
     {
         return Err(format!(
             "replay mismatch at tick {}: {} vs {}",
@@ -206,7 +220,7 @@ pub fn verify(w: &mut World, tape: &Tape) -> Result<Value, String> {
     }
     Ok(
         json!({"seed":tape.seed,"tick":w.tick(),"winner":w.winner(),"truncated":w.truncated(),"nexus_event":victory,
-     "hash":end,"commands":cursor,"checks":samples,"checkpoint":checkpoint,"bytes_at_restore":max_bytes,"dual_ticks":both,
+     "hash":end,"verified":true,"commands":cursor,"checks":samples,"checkpoint":checkpoint,"bytes_at_restore":max_bytes,"dual_ticks":both,
      "replay_equal":restore.is_some(),"validated_wasm_checkpoints":next_check,"hits":hit_count,
      "tick_trace":ordered.report(),"trace_checks":segments,
      "contact_sha256":format!("{:x}",total.finalize()),"usage":w.usage(),"summary":w.summary(),
@@ -228,6 +242,12 @@ pub fn files(threads: usize, files: &[String]) -> Result<Value, String> {
         let tape: Tape = serde_json::from_slice(&fs::read(path).map_err(|e| e.to_string())?)
             .map_err(|e| format!("{name}: {e}"))?;
         let mut config = Config::rift(tape.seed);
+        if let Some(map) = tape.map {
+            config.map = map;
+        }
+        if let Some(limit) = tape.limit {
+            config.limit = limit;
+        }
         if let Some(roster) = tape.roster {
             config.roster = roster;
         }

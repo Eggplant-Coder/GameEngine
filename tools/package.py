@@ -87,6 +87,22 @@ GRAPH_SYSTEMS = frozenset({
 })
 
 
+def player_table(tables, fingerprint):
+    """A001 projection, independent of the browser bundle and controller."""
+    def spell(s):
+        data = {k:s[k] for k in ('target','target_kinds','indicator') if k in s}
+        data['stats'] = {k:v for k,v in s['stats'].items() if k in ('inner','angle','radius','range')}
+        return data
+    return {
+        'schema': 1, 'rules_fingerprint':fingerprint, 'tick_ms':tables['tick_ms'],
+        'unit_groups': tables['unit_groups'],
+        'selection': {'units':{k:{'selection_radius':v['selection_radius']}
+                               for k,v in tables['selection']['units'].items()}},
+        'champions':[{k:c[k] for k in ('key','selection_radius')} for c in tables['champions']],
+        'abilities': [dict(key=kit['key'],spells=[spell(s) for s in kit['spells'][1:]])
+                      for kit in tables['abilities']],
+    }
+
 def validate_graphs(kits, graph, digest):
     """Match exactly one graph per source slot. No missing rows, stale or duplicate IDs."""
     if graph.get('schema_version') != 3 or graph.get('rules_hash') != digest:
@@ -202,6 +218,8 @@ def main():
         header=src.read(12)
     if header[:4]!=b'LDB\0' or int.from_bytes(header[4:8],'little')!=RULES_PACK_VERSION:raise ValueError('Invalid rules pack')
     tables['tick_ms']=int.from_bytes(header[8:12],'little')
+    player=player_table(tables,groups.with_name('rules.fingerprint').read_bytes().hex())
+    store_text(PLAY/'player-data.json',json.dumps(player,sort_keys=True,separators=(',',':'))+'\n')
     tables['models']=records
     tables['champion_display']=load(SOURCE/'models/champion-display.json')
     tables['icons']=[p.stem for p in sorted((SOURCE/'icons').glob('*.png'))]

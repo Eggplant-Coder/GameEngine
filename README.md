@@ -108,7 +108,7 @@ Windows 本機 5v5 模擬器。Rust 負責對局規則，瀏覽器以 Three.js �
 | 守衛與道具 | 4 放置守衛或使用預示者之眼。1、2、3、5、6、7 使用背包欄位。P 開啟商店，左鍵雙擊或右鍵單擊裝備與合成材料即可購買 |
 | 鏡頭 | Y 切換鎖定，空白鍵回到英雄，中鍵拖曳。小地圖左鍵看位置、右鍵移動 |
 | 回城、暫停、接手 | B 回城，Esc 開啟選單，按住 Tab 點選其他席位 |
-| 儲存與載入 | 單局選單儲存 `.rift`，回選角頁後載入。回放可換視角和速度。版本不符時拒絕播放 |
+| 儲存與載入 | 單局選單儲存 `.rift` V3，回選角頁後載入。回放可換視角和速度。同 R 與規則指紋的回放可跨建置驗證 |
 
 ## Python 介面
 
@@ -145,3 +145,7 @@ python -m venv .venv
 [run.ps1](run.ps1) 的 `package` 會建置 Windows 原生主機、WASM 和本機瀏覽器資料包，核對版本、地圖與玩家輸入。`release` 另執行完整回歸套件。以 `ENGINE_PYTHON` 指定其他 Python 執行檔。若只需 Rust 核心，可用 `cargo build --release --locked -p sim-host` 和 `cargo build --release --locked -p sim-web --target wasm32-unknown-unknown`。
 
 [地圖與美術資源](client/ASSETS.md) 已存放在 `client/assets`，沿用工作區提供的 Web-LOL 素材。建置和遊戲都不需要下載 Web-LOL。原始碼倉庫不含 `play/` 建置產物。請保留 `play/`、`client/` 和入口 HTML 的相對路徑。舊存檔或回放需要相符的規則版本。
+
+## 版本與相容性
+
+[version.json](version.json) 指定發行目標。R 表示模擬規則，A 表示 PlayerAdapter 公開 API，B 表示正式建置序號。本機配套與各項摘要列於 `play/version.json`。詳見[版本規則與發行流程](docs/VERSIONING_COMPATIBILITY_PROPOSAL.md)及[通訊與存檔格式](protocol/README.md)。

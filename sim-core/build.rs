@@ -12,6 +12,7 @@ mod clock;
 #[allow(dead_code)]
 #[path = "src/definitions.rs"]
 mod definitions;
+mod fingerprint;
 #[allow(dead_code)]
 #[path = "src/graph.rs"]
 mod graph;
@@ -87,6 +88,52 @@ fn skill_graphs(kits: &[catalog::Kit], hash: &str) -> serde_json::Value {
         }
     }
     json!({"schema_version":3,"rules_hash":hash,"spells":spells})
+}
+
+fn compatibility(
+    tables: &catalog::Catalog,
+    groups: &serde_json::Map<String, serde_json::Value>,
+    dir: &std::path::Path,
+) {
+    use serde_json::{Value, json};
+    let v: Value = serde_json::from_slice(&content("../version.json")).unwrap();
+    let release = &v["release"];
+    let mut generated = String::new();
+    for (name, n) in [
+        ("R", &release["r"]),
+        ("A", &release["a"]),
+        ("B", &release["b"]),
+        ("LOGIC_REVISION", &v["rules_logic_revision"]),
+    ] {
+        let number = u32::try_from(n.as_u64().unwrap()).unwrap();
+        assert!(number > 0);
+        generated.push_str(&format!("pub const {name}:u32={number};\n"));
+    }
+    fs::write(dir.join("version.rs"), generated).unwrap();
+    let ids = roster::Champion::ALL.map(|id| id.key());
+    let tables = fingerprint::canonical_catalog(serde_json::to_value(tables).unwrap(), &ids);
+    let mut geo: Value = serde_json::from_slice(&content("../content/geometry.json")).unwrap();
+    geo.as_object_mut().unwrap().remove("version");
+    let map: Value =
+        serde_json::from_slice(&content("../client/assets/maps/rift-nav.json")).unwrap();
+    let nav = content("../client/assets/maps/rift-nav.bin");
+    let section = |name: &str| {
+        let v = &map["sections"][name];
+        let start = v[0].as_u64().unwrap() as usize;
+        let len = v[1].as_u64().unwrap() as usize;
+        format!("{:x}", Sha256::digest(&nav[start..start + len]))
+    };
+    let effective = json!({
+        "logic":v["rules_logic_revision"],"tick_ms":clock::TICK_MS,
+        "champions":ids,"units":catalog::Kind::ALL,"groups":groups,"tables":tables,
+        "geometry":geo,"grid":[map["width"],map["height"],map["cellSize"],map["minimum"],
+        map["heightWidth"],map["heightHeight"],map["heightSpacing"],section("flags"),section("heights")]
+    });
+    let fingerprint = Sha256::new()
+        .chain_update(b"rift-rules-v1\0")
+        .chain_update(serde_json::to_vec(&effective).unwrap())
+        .finalize();
+    fs::write(dir.join("rules.fingerprint"), fingerprint).unwrap();
 }
 
 fn main() {
@@ -179,6 +226,7 @@ fn main() {
         serde_json::to_vec(&groups).unwrap(),
     )
     .unwrap();
+    compatibility(&tables, &groups, &dir);
     fs::write(dir.join("rules.ldb"), out).unwrap();
     let draft_bytes = content("../content/reserve/abilities.json");
     let drafts: Vec<catalog::Kit> =
@@ -194,7 +242,7 @@ fn main() {
         serde_json::to_vec(&preview).unwrap(),
     )
     .unwrap();
-    // Any change to the simulation, numeric inputs or embedded terrain invalidates old snapshots.
+    // Legacy build identity for exact LSB pairing. Never use it for LS11 or Replay v3.
     // A change to a unit-test-only module cannot change a normal match.
     // Keep all non-test Rust source bytes, including module declarations.
     let lib = fs::read_to_string("src/lib.rs").unwrap();
@@ -214,6 +262,8 @@ fn main() {
     paths.sort();
     let mut hash = Sha256::new();
     hash.update(b"lanesight-v3-tick-ms");
+    hash.update(fs::read(dir.join("rules.fingerprint")).unwrap());
+    hash.update(fs::read(dir.join("version.rs")).unwrap());
     for source in [
         "../content/geometry.json",
         "../client/assets/maps/rift-nav.bin",

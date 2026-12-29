@@ -151,9 +151,9 @@ impl EffectInstance {
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub(crate) struct EffectSystem {
-    serial: u64,
-    area_silence: bool,
-    timed: BTreeMap<EntityId, Vec<EffectInstance>>,
+    pub(crate) serial: u64,
+    pub(crate) area_silence: bool,
+    pub(crate) timed: BTreeMap<EntityId, Vec<EffectInstance>>,
     pub marks: BTreeMap<EntityId, Vec<Mark>>,
     pub periodic: Vec<Periodic>,
     pub continuations: Vec<timelines::Continuation>,

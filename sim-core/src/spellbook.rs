@@ -169,7 +169,7 @@ pub(crate) struct Magic {
     pub areas: Vec<Area>,
     pub links: Vec<Link>,
     pub immediate: Vec<Impact>,
-    ring_locks: std::collections::BTreeMap<(EntityId, u8, EntityId, u32), u32>,
+    pub(crate) ring_locks: std::collections::BTreeMap<(EntityId, u8, EntityId, u32), u32>,
 }
 impl Default for Magic {
     fn default() -> Self {
