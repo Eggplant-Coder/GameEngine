@@ -15,15 +15,8 @@ macro_rules! champions {
         #[repr(u8)]
         pub enum Champion { $($name),+,
             // Test-only reserve kits never allocate playable wire IDs.
-            #[cfg(test)]
-            Amumu,
-            #[cfg(test)]
-            Veigar,
             #[cfg(test)] Malphite,
             #[cfg(test)] Soraka,
-            #[cfg(test)] Kassadin,
-            #[cfg(test)] Nasus,
-            #[cfg(test)] Blitzcrank,
             #[cfg(test)] Gragas,
             #[cfg(test)] Tristana,
             #[cfg(test)] XinZhao,
@@ -36,12 +29,9 @@ macro_rules! champions {
             pub const ALL: [Self; Self::COUNT] = [$(Self::$name),+];
 
             pub const fn key(self) -> &'static str {
-                match self { $(Self::$name => $key),+, #[cfg(test)] Self::Amumu=>"amumu", #[cfg(test)] Self::Veigar=>"veigar",
+                match self { $(Self::$name => $key),+,
                     #[cfg(test)] Self::Malphite=>"malphite",
                     #[cfg(test)] Self::Soraka=>"soraka",
-                    #[cfg(test)] Self::Kassadin=>"kassadin",
-                    #[cfg(test)] Self::Nasus=>"nasus",
-                    #[cfg(test)] Self::Blitzcrank=>"blitzcrank",
                     #[cfg(test)] Self::Gragas=>"gragas",
                     #[cfg(test)] Self::Tristana=>"tristana",
                     #[cfg(test)] Self::XinZhao=>"xinzhao",
@@ -72,6 +62,11 @@ champions! {
     Vi => "vi",
     Lux => "lux",
     Morgana => "morgana",
+    Nasus => "nasus",
+    Amumu => "amumu",
+    Kassadin => "kassadin",
+    Blitzcrank => "blitzcrank",
+    Veigar => "veigar",
 }
 
 /// Seat order on each side: bot, top, jungle, mid, support.

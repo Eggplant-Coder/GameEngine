@@ -651,7 +651,7 @@
     }
   },
   "veigar.P": {
-    "signature": "bc5cbbeed75f0418db73e2437de975246391bfbee5c6b31d5b0378f67ca490c5",
+    "signature": "b91ffdfe407e47b12bb31a1f87e04197083517162df1ad5b213789d6e0932bb7",
     "world": {
       "spells_test::flat::two_kills_grant_two_sets_of_hit_kill_and_takedown_stacks": [
         "ability_hit_stack",
@@ -669,7 +669,7 @@
     ]
   },
   "veigar.Q": {
-    "signature": "056b1e56c2a8472b58409cc885684cab7475193c21c9885cba16c627e87b8e63",
+    "signature": "247331b48ad5ddbc06203cdbb6ff4c5d5629649ac4ecfe75ac73ebebc7259ad9",
     "world": {
       "spells_test::flat::two_kills_grant_two_sets_of_hit_kill_and_takedown_stacks": [
         "launch",
@@ -687,7 +687,7 @@
     ]
   },
   "veigar.W": {
-    "signature": "d1c366c702eb17fc98ed5f3779ca1789942822d10e5f32d265a76bde932b8ed6",
+    "signature": "042c56e472391ec768bd6677a8e66451d565ea38e216daa409ad62389ef86264",
     "world": {
       "spells_test::flat::released_at_cast_start_does_not_add_windup_twice": [
         "damage",
@@ -714,14 +714,12 @@
     },
     "checks": [
       "spells_test::v3_reserve::no_drift_between_original_isolated_inputs_and_reserve",
-      "spells_test::p33::veigar::authored_vision_contract"
-    ],
-    "rejections": [
+      "spells_test::p33::veigar::authored_vision_contract",
       "spells_test::p3_candidates::original_missing_vision_is_not_a_successful_ground_cast"
     ]
   },
   "veigar.E": {
-    "signature": "27e92672fbaea25f67bb87b8e8e7c3e9a3a50d0e90623c146bd4cb1350f30579",
+    "signature": "683e4e286514807edc04f02775ac132460f576605663c8ff2c8cdde5b3f70295",
     "world": {
       "spells_test::p3_candidates::event_horizon_on_formation_only_stuns_the_stationary_edge_target": [
         "cage",
@@ -744,12 +742,10 @@
     ]
   },
   "veigar.R": {
-    "signature": "9f59ae01bddecfc7108ca72b7a1d1e757fa8329520606bc86c6e026140df947f",
-    "rejections": [
-      "spells_test::v3_scenarios::missing_flight_speed_fails_before_spending"
-    ],
+    "signature": "59b11b5829d5aa564461e2f89ace5cf05b5f255e38275b395d243c2adff24543",
     "checks": [
-      "spells_test::flat::capped_missing_health_and_ranked_ap_without_inventing_r_speed"
+      "spells_test::flat::capped_missing_health_and_ranked_ap_without_inventing_r_speed",
+      "spells_test::v3_scenarios::missing_flight_speed_fails_before_spending"
     ],
     "world": {
       "spells_test::p33::accelerating_execute_tracks_health_at_impact_and_resumes_in_flight": [
@@ -825,7 +821,7 @@
     "note": "有速度和距離的單次位移與現有可重施位移的條件不同。"
   },
   "amumu.P": {
-    "signature": "d364080cca580b4254e243ecb75ea91896c98f236eb4401f156cdf27cd66b61e",
+    "signature": "2fef9aee972e18e5a6c9df4f2540a0f5b7b309bdf4985d44e4b95bd5f9a75f33",
     "world": {
       "spells_test::v3_scenarios::passive_incoming_magic_uses_raw_and_does_not_recurse": [
         "curse",
@@ -846,7 +842,7 @@
     ]
   },
   "amumu.Q": {
-    "signature": "98125cef19152800b198f9a163c4bd91202dd734c98a36d84e83a73962d72ba5",
+    "signature": "56a57cb9f4044f71540c4616d225fb6c973edf9a260cfd8ccb0e1bbc9d7ec0c4",
     "world": {
       "spells_test::flat::amumu_q_five_casts_only_the_contact_owner_moves": [
         "bandage",
@@ -890,7 +886,7 @@
     ]
   },
   "amumu.W": {
-    "signature": "a90f4c4adc710176e68b5036a19bd0778e22aa99ae44c83a9855a8d51696043a",
+    "signature": "04e94dadf1a1692bce9a617253836cc4017090353d18d18de260353899dc984c",
     "world": {
       "spells_test::v3_scenarios::authored_follow_areas_use_their_own_first_pulse_and_ranked_damage": [
         "field",
@@ -926,7 +922,7 @@
     ]
   },
   "amumu.E": {
-    "signature": "f4d3d515964630c2cbfff3a2e655fdb9fc4cbc877250006489db411496c64ef7",
+    "signature": "9aa6bf782188b6a8e97d2c9067bc3a5a386cecde4f75abdff9ee3054aaf0f017",
     "world": {
       "spells_test::v3_scenarios::physical_reduction_and_incoming_basic_refund_have_independent_eligibility": [
         "physical_reduction",
@@ -944,7 +940,7 @@
     ]
   },
   "amumu.R": {
-    "signature": "8a513a7dc586743e921ff8a944ab5d4ccaf0eff7e682114c4d5ca9737d73dde9",
+    "signature": "b9d38acfc879d9fbf82d873a3be47776b517c50641b856719d913938f331d98d",
     "world": {
       "spells_test::v3_scenarios::aura_mark_from_ultimate_does_not_boost_the_applying_hit": [
         "search",
@@ -1028,7 +1024,7 @@
     "note": "Custom 未登錄全圖低血量增幅治療。"
   },
   "kassadin.P": {
-    "signature": "868f5fd75d5fe0ab9fae4fc1c26b78fdc51a0824e4456cfa0da1371b0f91ea4e",
+    "signature": "99a413a6cad350b2ff3db55647bf9480fec76a36311cca717038e9bbe92389c6",
     "world": {
       "spells_test::v3_scenarios::magic_only_shield_does_not_grant_control_immunity": [
         "void_stone/ModifyStat"
@@ -1042,7 +1038,7 @@
     ]
   },
   "kassadin.Q": {
-    "signature": "650fb794d00ce9b9dfda8ad1f5a2a789cb847ababc95d26aa66bdb1205796a1b",
+    "signature": "8fcf3f2161b251f60e27f93a0844b7f48870aa4bcc301852a478bbfcc8c1f7c0",
     "world": {
       "spells_test::v3_scenarios::magic_only_shield_does_not_grant_control_immunity": [
         "magic_shield"
@@ -1059,7 +1055,7 @@
     ]
   },
   "kassadin.W": {
-    "signature": "0f099ad9f31eee6681ff9c40a7648eb295c6d017fbaf59e02cf4e328efff7394",
+    "signature": "bc737f07bce6759ffb328970750c1fe078195495d964cc216d18f1043e8c97f9",
     "world": {
       "spells_test::v3_scenarios::enhanced_magic_attack_restores_missing_mana_after_a_valid_hit": [
         "empower_attack",
@@ -1083,7 +1079,7 @@
     ]
   },
   "kassadin.E": {
-    "signature": "5504486a722509e8743058589194e4b7bf610b9dcbd479f8eae30599f307ad80",
+    "signature": "0dd0a766b709847f9d983658f9ecc3650f7481011854047029283c9c6dbbd175",
     "world": {
       "spells_test::v3_scenarios::cone_filters_rear_and_refunds_only_nearby_casts": [
         "search",
@@ -1103,7 +1099,7 @@
     ]
   },
   "kassadin.R": {
-    "signature": "d8b6b9f6bcda6abbe364af3190c32541d141e566b55435edfb67f842e35a7608",
+    "signature": "01c73300050ee4f184c7ca87db1c94edc4aa8b7882ab474cb413a7df717ac898",
     "world": {
       "spells_test::v3_scenarios::mana_cost_reads_precast_stack_and_failed_payment_does_not_advance_it": [
         "blink",
@@ -1125,7 +1121,7 @@
     ]
   },
   "nasus.P": {
-    "signature": "125c5cdb6400be69956b910ce4bcdb93a0775859f8627e5550e06eef85fb04a1",
+    "signature": "7e54278e28ede09e50ccec327942ab6d0aa2209a964ee56d673a17802f1d343e",
     "checks": [
       "spells_test::p3_p::level_table_is_the_only_authoritative_source",
       "spells_test::p3_p::reject_incomplete_or_unread_passive_parameters"
@@ -1143,7 +1139,7 @@
     }
   },
   "nasus.Q": {
-    "signature": "379d9dd0fbec08ee9b30f2d4365683659a84cade4810c0740eb6ac2b3e7ae879",
+    "signature": "d87c6a86008e85ceb6722693225f7ed5464870a4cb49dfc201a41d5d4b015e24",
     "checks": [
       "spells_test::p3_q::direct_strike_contract_uses_edges_policies_and_a_unique_counter",
       "spells_test::p3_q::melee_strike_requires_a_consumer_and_does_not_steal_a_ranged_slot",
@@ -1195,7 +1191,7 @@
     }
   },
   "nasus.W": {
-    "signature": "cf668b55764b8ca92b6d93ecfaf729cd4e7ec2028f2e000a60286790b15cb91c",
+    "signature": "54024e7a3020bcb7e8f47d2f620df5c31b85a9b90f34c27332d67e7c8413af3b",
     "checks": [
       "spells_test::p3_w::wither_validates_by_operation_not_champion_or_local_key",
       "spells_test::p3_w::each_ramp_requires_a_consumed_policy_and_five_legal_ranks",
@@ -1223,7 +1219,7 @@
     }
   },
   "nasus.E": {
-    "signature": "862f1205d61151393119719723333f2e6889b529cd8fa0d3a656d9d1cc4ce125",
+    "signature": "2bc141e4794f26a8c94e00d519beef65fe51485424d2fa4e7938ac76eac6c3cb",
     "checks": [
       "spells_test::p3_e::binds_release_and_delayed_area_by_source_and_operation",
       "spells_test::p3_e::malformed_field_cannot_lose_an_operation_or_mix_clocks",
@@ -1263,7 +1259,7 @@
     }
   },
   "nasus.R": {
-    "signature": "cf2e2eb746c9e51b0ae6f0ac55052c63c68b2257a90d7c7f54e9634e2e54e49c",
+    "signature": "6e3b8ef0d13512ddfc02e9911a3ad40db746ac392c20441a9bb7643672398f84",
     "checks": [
       "spells_test::p3_r::form_contract_has_one_deadline_and_five_distinct_stats",
       "spells_test::p3_r::cooldown_reference_must_resolve_to_exactly_one_other_active_slot",
@@ -1319,7 +1315,7 @@
     }
   },
   "blitzcrank.P": {
-    "signature": "08a984c4e1b15bcc8494fc39125b41c626ead92e5b3019ae1927b5898286314e",
+    "signature": "acdeca1a649d1b9304af2f18efcdddbc4a9e4857e3e393d268156aceda145e87",
     "world": {
       "spells_test::v3_scenarios::threshold_barrier_absorbs_only_damage_below_threshold": [
         "mana_barrier"
@@ -1333,7 +1329,7 @@
     ]
   },
   "blitzcrank.Q": {
-    "signature": "c11fd9877c669fef92738c32dd05eec5edd2882d392e0e54fb27834e1e4b376e",
+    "signature": "57c6c6814f26903287376d318299243fc69fc28c6ce26ac6f3a6dbd7eee26221",
     "world": {
       "spells_test::v3_scenarios::pulling_projectile_locks_until_end_and_pulls_only_first_body": [
         "launch",
@@ -1359,7 +1355,7 @@
     ]
   },
   "blitzcrank.W": {
-    "signature": "2fd49db52f4de80e60ab3f8482407b1d318dd0c426cfb6f2f6140a46ee4a25ac",
+    "signature": "19d1eabd4e0c24bd7da8bcfed3350d4c987c51f78e9d3d74723ef1f2951048eb",
     "world": {
       "spells_test::p2_effects::overdrive_follows_attack_speed_lifetime_not_its_original_deadline": [
         "attack_speed",
@@ -1393,7 +1389,7 @@
     ]
   },
   "blitzcrank.E": {
-    "signature": "9d8b6bd41c8a1ecc4b526f683ef380e01fa1d8c57b3cbafc9c0cca4bf4395191",
+    "signature": "3513992b1f6e8fef80b4618148ae2b959771e813d186453203cdd35f294eb28c",
     "world": {
       "spells_test::v3_scenarios::empowered_fist_consumes_only_on_eligible_knockup": [
         "empower_attack",
@@ -1416,7 +1412,7 @@
     ]
   },
   "blitzcrank.R": {
-    "signature": "7204d8f20d73d08efacecb499334938d2306aeb17fa84ae7725b46f0651ad6f3",
+    "signature": "3615717a8afcf366eba56e1ae3f3ca5110f1c479bf7523fe9b856d3b64963933",
     "world": {
       "spells_test::v3_scenarios::barrier_break_is_before_its_own_hit_and_independent_of_silence": [
         "search",

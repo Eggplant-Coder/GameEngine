@@ -41,7 +41,11 @@
      ArmorPenetration:'物理穿透',FlatReduction:'固定減傷',ReductionLimit:'減傷上限',MaxHealthRegenPercentPer5:'每五秒最大生命回復（%）',
      FlatMoveSpeed:'固定移速',HealingReduction:'減療比例',MagicResist:'魔防',BaseAttackDamageRatio:'基礎物攻轉換率',InitialReduction:'初始減傷',TurretScale:'塔傷減免倍率'};
    for(const e of def.effects??[]){
-     const add=(key,value)=>{rows[e.key+' · '+key]=Array.isArray(value)?value:[value]};
+     const add=(key,value)=>{
+       if(value&&typeof value==='object'&&!Array.isArray(value)){
+         for(const [name,v] of Object.entries(value))add(key+' · '+(effectLabels[name]??name),v);
+       }else rows[e.key+' · '+key]=Array.isArray(value)?value:[value];
+     };
      add('觸發',e.triggers.join(' / '));
      if(e.conditions?.length)add('條件',e.conditions.map(c=>typeof c==='string'?c:JSON.stringify(c)).join(' + '));
      if(def.id){
@@ -171,7 +175,13 @@
    panel+=skillDiagram(v.key,'PQWER'[ability],d);
    panel+='<details class="sg-source"><summary>V3 JSON</summary><pre></pre></details>';
    const pick=arr=>arr[Math.min((isP?level:rank)-1,arr.length-1)];
-   const fields={cast:[d.cast],cast_tick:[Math.ceil(1000*d.cast/tables.tick_ms-1e-8)||0],cd:d.cd,cost:d.cost,...d.stats,...effectFields(d)};
+   const costs={cost:d.cost.mana??d.cost};
+   if(d.cost.per_second!=null)costs['每秒消耗魔力']=[d.cost.per_second];
+   if(d.cost.by_stack){
+     const seq=d.cost.by_stack.cost_by_stack;
+     costs['消耗魔力（0～'+(seq.length-1)+' 層）']=[seq.join(' / ')];
+   }
+   const fields={cast:[d.cast],cast_tick:[Math.ceil(1000*d.cast/tables.tick_ms-1e-8)||0],cd:d.cd,...costs,...d.stats,...effectFields(d)};
    if(d.effects.some(e=>e.basic_effects[0].SendProjectile?.mode==='Fan'))panel+=arrows(d,pick);
    if(isP){
      panel+=stats(Object.entries(fields).map(([k,a])=>[k,a.length===2?num(a[0])+' – '+num(a[1]):pick(a)]))

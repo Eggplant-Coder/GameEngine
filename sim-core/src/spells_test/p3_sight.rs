@@ -594,7 +594,7 @@ fn field_modes_are_local_to_one_source_and_survive_restore() {
     ] {
         let mut cfg = Config::rift(491);
         cfg.roster[0] = Champion::Nasus;
-        let mut w = crate::candidate::full_world(cfg).unwrap();
+        let mut w = super::p3_candidates::scenario(cfg);
         let def = std::sync::Arc::get_mut(&mut w.rules)
             .unwrap()
             .test_spell_mut(Champion::Nasus, Slot::E);

@@ -2,6 +2,59 @@
 use crate::*;
 use serde_json::{Value, json};
 
+#[test]
+fn own_stack_display_does_not_truncate_permanent_kills_or_keep_expired_blink_costs() {
+    let mut cfg = Config::rift(123);
+    cfg.roster[1] = Champion::Nasus;
+    cfg.roster[3] = Champion::Veigar;
+    cfg.roster[8] = Champion::Kassadin;
+    let mut w = World::new(Route::new(1, 1), cfg).unwrap();
+    for i in [1, 3] {
+        w.s.heroes[i].permanent_stacks = 320;
+        assert_eq!(w.observe(i as u8).unwrap().me.stacks, 320);
+    }
+    w.s.heroes[8].runtime.stacks = 3;
+    w.s.heroes[8].runtime.expires = 2;
+    assert_eq!(w.observe(8).unwrap().me.stacks, 3);
+    w.step_ticks(2).unwrap();
+    assert_eq!(w.observe(8).unwrap().me.stacks, 0);
+}
+
+#[test]
+fn fifteen_playable_champions_keep_ten_seats_and_the_original_wire_ids() {
+    let additions = ["nasus", "amumu", "kassadin", "blitzcrank", "veigar"];
+    let rules = shared_rules();
+    let mut cfg = Config::rift(3510402581);
+    assert_eq!(cfg.roster, DEFAULT_ROSTER);
+    assert_eq!(SEATS, 10);
+    for (seat, original) in DEFAULT_ROSTER.iter().enumerate() {
+        assert_eq!(Champion::from_id(seat as u8), Some(*original));
+    }
+    let reserve: Vec<Kit> =
+        bincode::deserialize(include_bytes!(concat!(env!("OUT_DIR"), "/reserve.ldb"))).unwrap();
+    for (i, key) in additions.into_iter().enumerate() {
+        let c = Champion::from_key(key).unwrap_or_else(|| panic!("{key} not registered"));
+        assert_eq!(Champion::from_id(10 + i as u8), Some(c));
+        assert_eq!(rules.champions[c as usize].key, key);
+        assert!(!reserve.iter().any(|kit| kit.key == key));
+        let kit = &rules.kits[c as usize];
+        assert_eq!(kit.key, key);
+        for (index, spell) in kit.spells.iter().enumerate() {
+            assert!(spell.index.is_some());
+            spell.validate(key, index).unwrap();
+        }
+        cfg.roster[[1, 7, 3, 9, 8][i]] = c;
+    }
+    let mut w = World::new(Route::new(1, 1), cfg).unwrap();
+    assert!(w.rules.candidates.is_empty());
+    for (i, expected) in cfg.roster.iter().enumerate() {
+        assert_eq!(w.s.heroes[i].champion, *expected);
+    }
+    w.step_ticks(90).unwrap();
+    let other = World::restore(w.route(), &w.snapshot().unwrap()).unwrap();
+    assert_eq!(other.hash(), w.hash());
+}
+
 fn pack_with_spare_stats() -> Result<Catalog, serde_json::Error> {
     // Deserialize through the authoring boundary. This fails on a fixed-size
     // [ChampionDef; SEATS] even if an extra slot is never selected.

@@ -71,6 +71,11 @@ module.exports={
     const p=b.risky(side,80)?lane.at(s-135):side;
     if(dist(m,carry)>900&&!b.risky(carry,110))return this.walk(c,carry,'rejoin');
     if(dist(m,p)<165)return this.stop(c,'screen');
+    // Already next to our carry, with the desired spot directly behind
+    // them. Keep this shoulder instead of pushing into the same body.
+    if(dist(m,carry)<190&&dist(carry,p)<230&&
+      (m.x-carry.x)*(p.x-carry.x)+(m.y-carry.y)*(p.y-carry.y)<-.5*dist(m,carry)*dist(p,carry))
+      return this.stop(c,'screen');
     return this.walk(c,p,'escort',125);
   },
   vision(c){
@@ -92,6 +97,8 @@ module.exports={
     const push=now>750||b.call||this.role==='mid'&&now>this.roamAt-9||!enemy||allyWave.length>creeps.length+1||creeps.length>=5;
     const lethal=enemy&&(enemy.hp+enemy.shield<Math.max(m.ad,100)||health(enemy)<.2)&&threat<reach(m,enemy)+85;
     if(!paired&&!lethal){
+      const priority=this.farmPriority?.(c,creeps);
+      if(priority)return priority;
       const last=this.lastHit(c,creeps);
       if(last)return last;
     }
@@ -108,7 +115,7 @@ module.exports={
       const punish=allyWave.some(u=>u.hp<enemy.ad*1.5&&dist(u,enemy)<reach(enemy,u)+100);
       const heavy=creeps.length>=allyWave.length+3&&hp<.78;
       if(!heavy||punish||lethal||threat<460){
-        const fight=this.fight(c,lethal||punish&&hp>.65&&threat<reach(m,enemy)+115);
+        const fight=this.fight(c);
         if(fight)return fight;
       }
     }

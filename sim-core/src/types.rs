@@ -425,7 +425,8 @@ pub struct HeroView {
     pub recast_ready: u32,
     pub charge_start: Option<u32>,
     pub stance: u32,
-    pub stacks: u8,
+    /// Public HUD counter. Permanent stacks can exceed 255; the wire field is already u32.
+    pub stacks: u32,
     pub ward_next: u32,
     pub smite_next: u32,
     pub e_next: u32,

@@ -227,8 +227,9 @@ fn published_conditions_must_have_a_consumer_for_all_tags() {
 
 #[test]
 fn reserve_diagnostics_locate_the_missing_input_or_operation() {
-    let drafts: Vec<crate::catalog::Kit> =
+    let mut drafts: Vec<crate::catalog::Kit> =
         bincode::deserialize(include_bytes!(concat!(env!("OUT_DIR"), "/reserve.ldb"))).unwrap();
+    drafts.extend(read_catalog(PACK).unwrap().kits);
     let mut old = drafts.iter().find(|k| k.key == "veigar").unwrap().spells[4].clone();
     old.projectile_mut().unwrap().speed = None;
     let missing = old.validate("veigar", 4).unwrap_err();

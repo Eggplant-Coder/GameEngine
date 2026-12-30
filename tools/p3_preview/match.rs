@@ -1,4 +1,4 @@
-//! Compiled as an external consumer in a disposable preview build.
+//! External consumer of either an isolated candidate pack or the published rules.
 use sim_core::*;
 
 fn send(rec: &mut Recorded, seat: u8, kind: CommandKind) {
@@ -14,11 +14,26 @@ fn send(rec: &mut Recorded, seat: u8, kind: CommandKind) {
 }
 
 #[test]
+#[ignore = "invoked by tools/p3_preview/run.py or tools/p3_preview/registered.py"]
 fn full_match() {
-    let keys = std::env::var("PREVIEW_KEYS").unwrap();
-    let seat: u8 = std::env::var("PREVIEW_SEAT").unwrap().parse().unwrap();
+    // A direct cargo test --ignored runs a read-only mixed match. The
+    // Python runners additionally request an exported recording.
+    let requested = std::env::var("PREVIEW_KEYS").ok();
+    let keys = requested
+        .as_deref()
+        .unwrap_or("nasus,amumu,kassadin,blitzcrank,veigar");
+    let seat: u8 = std::env::var("PREVIEW_SEAT")
+        .map(|s| s.parse().unwrap())
+        .unwrap_or(1);
+    let folder =
+        std::path::PathBuf::from(std::env::var_os("MATCH_OUTPUT").unwrap_or_else(|| "..".into()));
+    let source = if requested.is_some() {
+        "expected.json"
+    } else {
+        "content/abilities.json"
+    };
     let kits: Vec<Kit> =
-        serde_json::from_slice(&std::fs::read("../expected.json").unwrap()).unwrap();
+        serde_json::from_slice(&std::fs::read(folder.join(source)).unwrap()).unwrap();
     let rules = shared_rules();
     assert_eq!(SEATS, 10);
     let mut cfg = Config::rift(9921);
@@ -128,9 +143,11 @@ fn full_match() {
         w.tick(),
         tape.orders.len()
     );
-    std::fs::write(
-        "../preview.json",
-        serde_json::to_vec(&(tape, w.winner(), checkpoints)).unwrap(),
-    )
-    .unwrap();
+    if requested.is_some() {
+        std::fs::write(
+            folder.join("preview.json"),
+            serde_json::to_vec(&(tape, w.winner(), checkpoints)).unwrap(),
+        )
+        .unwrap();
+    }
 }

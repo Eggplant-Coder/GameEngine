@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
-from .rift import ROOT, Host, EngineError
+from .rift import ROOT, VERSION, Host, EngineError
 from player_adapter import PlayerAdapter
 
 PLAY = ROOT / "play"
@@ -15,7 +15,8 @@ PLAY = ROOT / "play"
 class Release(unittest.TestCase):
     def test_manifest(self):
         m = json.loads((PLAY / 'version.json').read_bytes())
-        self.assertEqual(m["wire"], [2, 1])
+        self.assertEqual(m["wire"], [2, 2])
+        self.assertEqual(m["wire"], list(VERSION))
         # An installed release can still use the previous, sealed table.
         with (PLAY/'rules.ldb').open('rb') as pack:
             self.assertEqual(pack.read(4), b'LDB\0')

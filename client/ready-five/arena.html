@@ -8,6 +8,7 @@
 <link rel="icon" href="./client/assets/icons/ashe.png">
 <link rel="stylesheet" href="./client/rift.css">
 <link rel="stylesheet" href="./client/practice.css">
+<link rel="stylesheet" href="./client/draft.css">
 </head>
 <body>
 <canvas id="world" aria-label="三維召喚峽谷戰場"></canvas>
@@ -15,19 +16,20 @@
 <main id="lobby">
   <div class="veil"></div>
   <header class="lobby-header">
-    <div class="heading"><i class="crest">V</i><div><h1>英雄預驗</h1><small>五位候選英雄 · 練習模式</small></div></div>
+    <div class="heading"><i class="crest">V</i><div><h1>英雄練習</h1><small>五位英雄 · 六級開局</small></div></div>
     <div class="selection-label"><span>5 <em>V</em> 5</span><b>選擇你的英雄</b></div>
     <div class="lobby-actions"><a class="outline" style="display:inline-flex;align-items:center;text-decoration:none;padding:0 14px" href="./client/ready-five/index.html">技能對照</a><button hidden id="practiceStart" class="outline" disabled title="使用所選英雄，其他英雄待命，不錄製回放">練習模式</button><button hidden id="openTape" class="outline">載入回放</button><button class="outline helpBtn" aria-label="操作說明">?</button><button class="outline fullBtn" aria-label="全螢幕">⛶</button></div>
   </header>
   <div id="blueRoster" class="roster blue"></div>
   <div id="redRoster" class="roster red"></div>
+  <div id="draftChoices" role="group" aria-label="英雄名錄" hidden></div>
   <div id="featured">
     <div id="profile"><div id="role"></div><div id="name"></div><div id="abilities"></div></div>
     <button id="enter" disabled><span>進入練習場</span></button>
     <div id="loadState" role="status">正在載入地形與模型</div>
     <div id="rail"><i id="progress"></i></div>
   </div>
-  <footer><button id="shuffle" class="outline" title="同位置英雄隨機交換紅藍方，保留你選的英雄">重新分隊</button><span>六級開局 &nbsp; · &nbsp; QWER 已學習 &nbsp; · &nbsp; 中路陪練</span></footer>
+  <footer><button id="shuffle" class="outline" title="保留你的席位和英雄，重新分配電腦玩家">重新分隊</button><span>六級開局 &nbsp; · &nbsp; QWER 已學習 &nbsp; · &nbsp; 中路陪練</span></footer>
 </main>
 <section id="hud" hidden>
   <div class="topbar panel">
@@ -108,9 +110,10 @@
 <script src="./client/terrain.js"></script>
 <script src="./client/landscape.js"></script>
 <script src="./play/data.js"></script>
+<script src="./play/runtime.js"></script>
 <script src="./client/assets/ready-five/manifest.js"></script>
-<script src="./client/ready-five/practice-data.js"></script>
 <script src="./client/ready-five/setup.js"></script>
+<script src="./client/ready-five/practice-data.js"></script>
 <script src="./client/ready-five/visuals.js"></script>
 <script src="./client/models.js"></script>
 <script src="./client/audio.js"></script>

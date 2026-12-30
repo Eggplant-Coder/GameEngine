@@ -11,4 +11,9 @@ module.exports=Object.freeze({
   Lux:require('./lux'),
   Leona:require('./leona'),
   Morgana:require('./morgana'),
+  Nasus:require('./nasus'),
+  Amumu:require('./amumu'),
+  Kassadin:require('./kassadin'),
+  Blitzcrank:require('./blitzcrank'),
+  Veigar:require('./veigar'),
 });

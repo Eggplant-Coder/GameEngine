@@ -5,14 +5,9 @@ use sha2::{Digest, Sha256};
 use std::{collections::BTreeMap, sync::Arc};
 
 impl Champion {
-    pub(crate) const CANDIDATES: [Self; 12] = [
-        Self::Amumu,
-        Self::Veigar,
+    pub(crate) const CANDIDATES: [Self; 7] = [
         Self::Malphite,
         Self::Soraka,
-        Self::Kassadin,
-        Self::Nasus,
-        Self::Blitzcrank,
         Self::Gragas,
         Self::Tristana,
         Self::XinZhao,
@@ -54,7 +49,9 @@ impl Rules {
         );
     }
     fn install_test_kit(&mut self, c: Champion, kit: Candidate) {
-        assert!(Champion::CANDIDATES.contains(&c));
+        // Some negative tests override a registered kit in a private copy.
+        // Such a World still has a test-only snapshot identity.
+        assert!(Champion::CANDIDATES.contains(&c) || Champion::ALL.contains(&c));
         let stat = self
             .champions
             .iter()
@@ -68,6 +65,9 @@ impl Rules {
         self.candidates.get(&(c as u8))?.slots[index].as_ref()
     }
     pub(crate) fn test_spell_mut(&mut self, c: Champion, slot: Slot) -> &mut Ability {
+        if (c as usize) < Champion::COUNT && !self.candidates.contains_key(&(c as u8)) {
+            self.install_partial(c, self.kits[c as usize].spells.clone().map(Some));
+        }
         let row = self.candidates.get_mut(&(c as u8)).unwrap();
         // A mutation experiment must not claim intact-source evidence.
         row.original = None;

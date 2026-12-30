@@ -82,7 +82,7 @@ from engine.python.rift import Host
 
 Adapter 透過 Host 從 `play/player-data.json` 讀取 `selection_radius`。這張表與 Chrome 使用相同的來源資料，無須讀取前端 JS。近戰兵、遠程兵為 115，砲車 140，超級兵 145，防禦塔 130，英雄按角色設定。未設定的單位沿用觀測中的戰鬥半徑。這些距離以地圖單位計算，忽略選取高度。調整設定後須重新打包，開啟新 Host 才會讀到新資料。
 
-公開契約為 A001。建立 World 前可查詢 `PlayerAdapter.API_VERSION` 與 `PlayerAdapter.CAPABILITIES`。`Host.published()` 會檢查 LSB 2.1、執行檔與玩家資料表，並將配套資料保留至 Host 關閉。用 `host.release_version` 取得 R、A、B 整數，用 `host.rules_fingerprint` 取得規則指紋。既有的 `host.release(world)` 仍用來釋放對局。
+公開契約為 A001。建立 World 前可查詢 `PlayerAdapter.API_VERSION` 與 `PlayerAdapter.CAPABILITIES`。`Host.published()` 會檢查 LSB 2.2、執行檔與玩家資料表，並將配套資料保留至 Host 關閉。用 `host.release_version` 取得 R、A、B 整數，用 `host.rules_fingerprint` 取得規則指紋。既有的 `host.release(world)` 仍用來釋放對局。
 
 | op | 其他欄位 | 行為 |
 | --- | --- | --- |

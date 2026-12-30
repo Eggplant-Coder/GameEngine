@@ -8,7 +8,7 @@ REPORTS=ENGINE/'reports'/'v2'
 REPORTS.mkdir(parents=True,exist_ok=True)
 
 def run(page):
-    errors=opens(page,(ROOT/'峽谷對戰.html').as_uri()+'?measure=1&seed=27')
+    errors=opens(page,(ROOT/'峽谷對戰.html').as_uri()+'?measure=1&seed=27&teams=paired')
     heroes=json.loads((ENGINE/'play'/'data.js').read_text('utf8').split('=',1)[1].strip().removesuffix(';'))
     report={'rules':json.loads((ENGINE/'play'/'version.json').read_bytes())['rules'],'seats':[]}
     # Seed 27 moves all ten champions to the opposite side.

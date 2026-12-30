@@ -12,6 +12,7 @@ globalThis.PlayerSeats=class PlayerSeats {
     this.data=data;
     this.create=create??(globalThis.RiftBots?RiftBots.factory(data,team,0):role=>new LanePlayer(data,team,role));
     this.players=new Map();
+    this.ids=new Map(data.champions.map((h,i)=>[h.key,i]));
     this.heroes=new Map(data.champions.map(h=>[h.key,h.selection_radius]));
     this.kits=new Map(data.abilities.map(k=>[k.key,k.spells.slice(1)]));
   }
@@ -80,6 +81,8 @@ globalThis.PlayerSeats=class PlayerSeats {
         x:u.pos.x,y:u.pos.y,hp:u.hp,max_hp:u.max_hp,armor:u.armor,ad:u.ad,range:u.range,
         radius:u.radius,moving:u.moving,attackable:u.attackable,shield:u.effects.shield,
         marked:u.marked,immobile:u.effects.stunned>tick||u.effects.rooted>tick};
+      if(u.champion)Object.assign(body,{level:u.level,mr:u.mr,ms:u.ms,attackSpeed:u.attack_speed,
+        items:u.score?.items??[],stunned:u.effects.stunned>tick,pose:u.cast_pose?.slot});
       bodies.push(body);visible.set(handle(u.id),body)
     }
     const shots=projectiles.filter(p=>p.team!==this.team&&!p.target&&p.speed>0).map(
@@ -97,6 +100,11 @@ globalThis.PlayerSeats=class PlayerSeats {
         can:h.actions,windup:self.windup>tick,casting:h.casting,pose:self.cast_pose?.slot,
         stunned:self.effects.stunned>tick,recalling:h.recall_until>tick,
         charging:h.charge_start==null?null:tick-h.charge_start,spinning:self.spin,dashing:self.dash,
+        ap:h.ap,stacks:h.stacks,attackBuff:self.attack_buff,
+        // Areas are already filtered by the observing team. The slot code
+        // and center bind the toggle to this actor without exposing handles.
+        aura:frame.shared.areas.some(z=>z.team===this.team&&z.kind===11+4*this.ids.get(self.champion.toLowerCase())
+          &&Math.hypot(z.center.x-h.pos.x,z.center.y-h.pos.y)<1),
         empowered:self.garen_q_active,attackTarget:visible.get(handle(h.order?.Attack)),
         moveGoal:h.order?.Move??h.order?.AttackMove,attackWait:Math.max(0,h.attacks_at-tick),
         towerFocus:units.some(u=>u.kind==='Turret'&&u.team!==this.team&&handle(u.target)===handle(h.id)),

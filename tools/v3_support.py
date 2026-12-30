@@ -232,6 +232,7 @@ def decorate(report):
     entries = report['entries']
     labels = {'ashe': '艾希', 'garen': '蓋倫', 'masteryi': '易大師', 'ahri': '阿璃', 'leona': '雷歐娜',
               'ezreal': '伊澤瑞爾', 'darius': '達瑞斯', 'vi': '菲艾', 'lux': '拉克絲', 'morgana': '魔甘娜',
+              'nasus':'納瑟斯','amumu':'阿姆姆','kassadin':'卡薩丁','blitzcrank':'布里茨','veigar':'維迦',
               **read('content/reserve/manifest.json')['labels']}
     for key, row in entries.items():
         row['label'] = labels.get(key.split('.')[0], '')

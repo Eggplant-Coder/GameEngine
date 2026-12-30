@@ -115,7 +115,7 @@ def run(dst, keys):
         for seat in (1,6):
             env.update(PREVIEW_KEYS=','.join(lineup),PREVIEW_SEAT=str(seat))
             print("Fixture", lineup, seat, flush=True)
-            execute(*test, '--test', 'preview', '--', '--nocapture')
+            execute(*test, '--test', 'preview', '--', '--ignored', '--nocapture')
             try:
                 execute('node', str(HERE/'replay.cjs'))
             except subprocess.CalledProcessError:

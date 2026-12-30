@@ -1,0 +1,73 @@
+/* The two side columns choose a seat. The bottom rail changes only its pick. */
+#lobby.drafting {
+  --pick-color:var(--blue);
+  --tile:min(4.7vw,7.4vh,88px);
+  --pool-gap:clamp(6px,1.4vw,28px);
+  --portrait:clamp(38px,min(4.1vw,6.35vh),76px);
+}
+#lobby.drafting[data-side=red]{--pick-color:var(--red)}
+.drafting .selection-label b{color:var(--pick-color)}
+.drafting .roster{top:15.8%;height:49.6%;gap:clamp(3px,.65vh,10px)}
+.drafting .row{padding-block:3px}
+.drafting .side{margin-bottom:.25vh}
+.drafting .veil{background:linear-gradient(#020d16f7,#06192336 28%,#00081411 43%,#030f1cf5 67%,#020d16 93%),linear-gradient(90deg,#02111afc,#03131ad0 13%,transparent 40% 60%,#03131ad0 87%,#02111afc)}
+.drafting #featured{width:44%;bottom:2.25%;display:flex;align-items:center;flex-direction:column}
+.drafting #profile{position:absolute;bottom:31.5vh;margin:0;display:grid;grid-template-columns:auto 1fr;column-gap:1.55vw;text-align:left;align-items:center;white-space:nowrap}
+.drafting #profile #role{font-size:clamp(11px,.93vw,18px);text-indent:.28em}
+.drafting #name{font-size:clamp(22px,3.9vh,43px)}
+.drafting #abilities{grid-column:2;grid-row:1/3;gap:clamp(4px,.55vw,12px);border-left:1px solid #a4874e90;margin:0;padding-left:1.55vw}
+.drafting #abilities img{width:clamp(30px,4.8vh,62px)}
+.drafting #enter{height:clamp(42px,5.9vh,64px)}
+.drafting #loadState{font-size:clamp(11px,1.38vh,14px);margin-top:1.2vh;min-height:1.1em}
+.drafting #rail{position:absolute;bottom:-7px}
+#lobby.drafting>footer{bottom:4.5%;pointer-events:none}
+#lobby.drafting>footer button{pointer-events:auto}
+#draftChoices{
+  position:absolute;bottom:13.8%;left:0;right:0;display:flex;justify-content:center;align-items:end;
+  gap:var(--pool-gap);padding:0 2%;color:#d4e3e5;
+}
+.pool{display:grid;grid-template-rows:auto 1fr;gap:.85vh clamp(3px,.45vw,12px)}
+.pool>div{grid-row:1;grid-column:1/-1;color:#c5ad7b;letter-spacing:.23em;font-size:clamp(11px,1.5vh,16px);display:flex;align-items:center;gap:10px}
+.pool>div:before,.pool>div:after{content:"";height:1px;background:linear-gradient(90deg,transparent,#998153ac);flex:1}
+.pool>div:after{transform:scaleX(-1)}
+.pool .pick{grid-row:2;position:relative;display:grid;gap:.55vh;text-align:center;line-height:1.22}
+.pool .pick img{display:block;width:100%;aspect-ratio:1;object-fit:cover;border:1px solid #927751;filter:saturate(.8) brightness(.85);transition:filter .12s,border-color .12s}
+.pool .pick span{white-space:nowrap;font-size:clamp(10px,min(1vw,1.65vh),16px)}
+.pool .pick:hover img{filter:none;border-color:#f0d295}
+.pool .pick:hover{color:#f1d798}
+.pool .pick[aria-pressed=true]{color:var(--pick-color)}
+.pool .pick[aria-pressed=true] img{filter:none;border-color:var(--pick-color);box-shadow:0 0 0 2px #07131a,0 0 0 3px var(--pick-color),0 0 16px #57c3de50}
+.pool .pick[aria-pressed=true]:after{content:"";position:absolute;top:-4px;left:calc(50% - 4px);width:8px;height:8px;background:var(--pick-color);transform:rotate(45deg);box-shadow:0 0 0 2px #0b1925}
+@media(max-width:1050px){
+  #lobby.drafting{--w:21vw;--pool-gap:.86vw;--tile:5.2vw}
+  .drafting .row{gap:9px}
+  .drafting .row img{width:min(4.7vw,6vh);height:min(4.7vw,6vh)}
+  .drafting .row i{display:none}
+  .drafting .row b{font-size:15px}
+}
+@media(max-height:650px){
+  #lobby.drafting{--tile:min(4.6vw,7.6vh)}
+  .drafting #loadState{margin-top:7px}
+  .drafting #featured{bottom:1.3%}
+  .drafting #profile{bottom:32.5vh}
+  #draftChoices{bottom:15%}
+  .drafting .row img{width:5.9vh;height:5.9vh}
+  .drafting .row small{margin:0}
+  .drafting .row b{font-size:14px}
+}
+@media(max-width:800px){
+  .drafting #profile{column-gap:6px;bottom:30vh}
+  .drafting #name{font-size:20px}
+  .drafting #role{letter-spacing:.1em}
+  .drafting #abilities img{width:25px}
+  #draftChoices{bottom:14%;overflow-x:auto;justify-content:safe center;padding:5px}
+  #lobby.drafting{--tile:44px;--pool-gap:11px;--w:22%}
+  .drafting .row b{font-size:13px;letter-spacing:0}
+  .drafting .heading small,.drafting footer span{display:none}
+}
+
+.pool:not(.available) .pick{filter:none;color:#899ca7;cursor:default}
+.pool:not(.available) .pick img{filter:saturate(.52) brightness(.64);border-color:#45525a}
+.pool.available>div{color:var(--pick-color)}
+.pool.available>div:before,.pool.available>div:after{background:linear-gradient(90deg,transparent,var(--pick-color))}
+.pool.available .pick:not([aria-pressed=true]) img{filter:none}

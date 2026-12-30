@@ -10,7 +10,13 @@ fn arena() -> World {
     cfg.roster[9] = Champion::Lux;
     let mut w = game_with_config(cfg);
     let mut c = read_catalog(PACK).unwrap();
-    for kit in &mut c.kits {
+    // Only inject outbound interception into the three test casters.
+    // Other kits can require a different pass as part of their contract.
+    for kit in c
+        .kits
+        .iter_mut()
+        .filter(|k| matches!(k.key.as_str(), "lux" | "ahri" | "leona"))
+    {
         for s in &mut kit.spells {
             if let Some(p) = s.projectile_mut() {
                 p.interception = InterceptPass::Outbound;

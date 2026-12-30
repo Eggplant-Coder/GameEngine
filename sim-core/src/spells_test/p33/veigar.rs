@@ -238,6 +238,7 @@ fn two_q_kills_scale_ap_and_w_cooldown() {
     assert_eq!(w.s.heroes[0].kills, 2);
     assert!(w.s.units[w.actor(7)].alive());
     assert_eq!(w.s.heroes[0].permanent_stacks, 14);
+    assert_eq!(w.observe(0).unwrap().me.stacks, 14);
     assert_eq!(w.s.heroes[0].ap, 14.);
     w.s.heroes[0].permanent_stacks = 100;
     w.refresh_stats(0);

@@ -29,6 +29,13 @@ module.exports={
     if(enemy&&!m.towerFocus&&q&&!blocked(m,enemy,enemy,c.units,70,1))
       return this.spell(c,'Q',enemy,'disengage');
   },
+  peel(c,enemy){
+    const {m,units,threat}=c;
+    if(m.can.cast[0]&&threat<1220&&!blocked(m,enemy,enemy,units,70,1))
+      return this.spell(c,'Q',enemy,'peel-bind');
+    if(m.can.cast[1]&&threat<885&&(enemy.immobile||threat<450))
+      return this.spell(c,'W',enemy,'peel-zone');
+  },
   protect(c,needy){
     const {m,enemy,allies,shots}=c;
     if(m.can.cast[2]){

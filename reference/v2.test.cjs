@@ -47,7 +47,7 @@ test('role belongs to the seat, strategy to the champion and board to one team i
 });
 test('each active champion can play each seat with the seat-specific starter',()=>{
   const sim=new WasmRift(wasm);sim.start(42,null);
-  for(const champion of sim.roster){
+  for(const champion of sim.description.champions){
     const side=create('Blue',31,42),frame=sim.team('Blue');
     for(const u of frame.shared.units)if(u.champion)u.champion=champion;
     side.update(frame);
@@ -108,6 +108,10 @@ test('standalone Worker uses V2, transfers control and bypasses bots during prac
   for(const mode of [{tape},{practice:true},{scenario:'Teamfight'}]){
     assert.equal(send({...options,...mode}).plan,null);
     assert.equal(evaluate('game.control'),null);
+    const before=posts.length;
+    send({op:'speed',value:4});
+    assert.equal(evaluate('speed'),mode.tape?4:1);
+    assert.equal(posts.length,before,'speed changes must not emit a tape download');
   }
 });
 

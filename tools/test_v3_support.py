@@ -84,12 +84,13 @@ class Support(unittest.TestCase):
         rows = self.report['entries']
         self.assertFalse(rows['veigar.R']['incomplete'])
         self.assertTrue(rows['veigar.R']['contract'])
-        self.assertTrue(rows['veigar.R']['rejections'])
+        self.assertIn('spells_test::v3_scenarios::missing_flight_speed_fails_before_spending', rows['veigar.R']['checks'])
+        self.assertIn('spells_test::p3_candidates::original_missing_vision_is_not_a_successful_ground_cast', rows['veigar.W']['checks'])
         self.assertTrue(rows['veigar.R']['world_tests'])
         self.assertFalse(rows['veigar.W']['incomplete'])
         for name in ('amumu.W', 'nasus.R'):
             self.assertFalse(rows[name]['incomplete'])
-            self.assertFalse(rows[name]['released'])
+            self.assertTrue(rows[name]['released'])
             self.assertTrue(rows[name]['world_tests'])
         self.assertNotIn('burn_final', rows['nasus.E']['rules'])
         w = rows['xinzhao.W']
@@ -113,12 +114,12 @@ class Support(unittest.TestCase):
         self.assertIn('soraka.Q.travel', cap['QueryArea']['world'])
         self.assertNotIn('soraka.Q.travel', cap['Vision']['world'])
 
-    def test_p3_composed_contracts_are_not_kit_registration(self):
+    def test_p3_composed_contracts_survive_kit_registration(self):
         rows = self.report['entries']
         for slot in 'PQWER':
             entry = rows['nasus.' + slot]
             self.assertTrue(entry['contract'])
-            self.assertFalse(entry['released'])
+            self.assertTrue(entry['released'])
             if slot in 'PW':
                 self.assertTrue(any(f'::p3_{slot.lower()}::' in name for name in entry['world_tests']))
                 self.assertIn('nasus.' + slot, entry['legacy_binding_error'])
@@ -144,22 +145,23 @@ class Support(unittest.TestCase):
         self.assertEqual({name for name, e in rows.items() if e.get('cooldown_start') == 'OnEffectEnd'},
                          {'nasus.Q', 'jax.W', 'jax.E', 'kassadin.W', 'blitzcrank.E',
                           'gragas.W', 'xinzhao.Q', 'chogath.E'})
-        for entry in rows.values():
+        for name, entry in rows.items():
             if entry['domain'] == 'live':
-                self.assertEqual(entry['cooldown_start'], 'OnCast')
+                delayed = name in {'nasus.Q','kassadin.W','blitzcrank.E'}
+                self.assertEqual(entry['cooldown_start'], 'OnEffectEnd' if delayed else 'OnCast')
             if entry.get('cooldown_start') == 'OnEffectEnd':
                 self.assertTrue(any('::p3_cooldown::' in case for case in entry['world_tests']))
 
     def test_direct_contract_is_independent_from_the_isolated_world(self):
         rows = self.report['entries']
         self.assertTrue(rows['veigar.Q']['contract'])
-        self.assertFalse(rows['veigar.Q']['released'])
+        self.assertTrue(rows['veigar.Q']['released'])
         self.assertTrue(rows['kassadin.E']['world_tests'])
         for hero in ('nasus','amumu','kassadin','blitzcrank','veigar'):
             for slot in 'PQWER':
                 entry = rows[hero+'.'+slot]
                 self.assertTrue(entry['contract'])
-                self.assertFalse(entry['released'])
+                self.assertTrue(entry['released'])
                 self.assertFalse(entry['blockers'])
                 for rule in entry['rules'].values():
                     self.assertFalse(rule['gaps'])
@@ -169,7 +171,7 @@ class Support(unittest.TestCase):
         rows = self.report['entries']
         self.assertTrue(rows['amumu.Q']['world_tests'])
         self.assertTrue(rows['amumu.Q']['contract'])
-        self.assertFalse(rows['amumu.Q']['released'])
+        self.assertTrue(rows['amumu.Q']['released'])
         for key, entry in rows.items():
             if entry['domain'] == 'item':
                 continue

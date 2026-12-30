@@ -142,6 +142,44 @@ const RiftHUD=(()=>{
      $('announcer').textContent='';$('tip').hidden=true;$('target').hidden=true;
      for(const id of ['shop','help','scoreboard','menu'])$(id).hidden=true
    }
+   picker(pick){
+     const tray=$('draftChoices');
+     const lookup=new Map(champs.map(h=>[h.key,h]));
+     $('lobby').classList.add('drafting');
+     tray.hidden=false;
+     document.querySelector('.selection-label b').textContent='先選席位，再挑英雄';
+     for(const index of [1,2,3,0,4]){
+       const group=document.createElement('div'),title=document.createElement('div');
+       group.className='pool';group.dataset.role=index;title.textContent=roles[index];
+       group.style.gridTemplateColumns='repeat('+RiftDraft.pools[index].length+',var(--tile))';
+       group.append(title);
+       for(const key of RiftDraft.pools[index]){
+         const hero=lookup.get(key);
+         const button=document.createElement('button');
+         button.type='button';button.className='pick';button.dataset.pick=key;
+         button.innerHTML='<img alt=""><span></span>';
+         button.firstChild.src=hero.skin;
+         button.lastChild.textContent=hero.cn;
+         button.onclick=()=>pick(key);
+         group.append(button)
+       }
+       tray.append(group)
+     }
+   }
+   pickState(i){
+     const h=this.lineup[i],team=i<5?'藍隊':'紅隊';
+     $('lobby').dataset.side=i<5?'blue':'red';
+     document.querySelector('.selection-label b').textContent=team+'　·　'+roles[i%5];
+     for(const btn of $('draftChoices').querySelectorAll('.pick')){
+       const active=btn.dataset.pick===h.key;
+       const role=Number(btn.parentElement.dataset.role);
+       btn.disabled=role!==i%5;
+       btn.parentElement.classList.toggle('available',!btn.disabled);
+       btn.setAttribute('aria-pressed',String(active));
+       btn.title=btn.disabled?'先選擇'+roles[role]+'席位':team+roles[role]+'選擇'+btn.textContent;
+       btn.setAttribute('aria-label',btn.disabled?btn.textContent+' · '+roles[role]:btn.title)
+     }
+   }
    lobby(select){
      for(const side of [0,1]){
        const team=$(side?'redRoster':'blueRoster');
@@ -150,6 +188,7 @@ const RiftHUD=(()=>{
          const i=side*5+slot,h=this.lineup[i],row=document.createElement('button');
          row.className='row';row.dataset.seat=i;row.dataset.champion=h.key;
          row.innerHTML=`<img src="${h.skin}" alt=""><span><b>${h.cn}</b><small>${roles[slot]}</small></span><i>0${team.children.length}</i>`;
+         row.setAttribute('aria-label',(side?'紅隊':'藍隊')+roles[slot]+' '+h.cn);
          row.onclick=()=>select(i);team.append(row)
        }
      }
@@ -196,7 +235,7 @@ bind(i){
        el.onclick=()=>{const u=this.bySeat[n];if(!u)return;this.view.locked=false;this.view.focus={...u.pos}};
        $('party').append(el);this.mates.push({el,seat:n})
      }
-     this.chosen=this.jungle?1103:['ahri','lux','morgana'].includes(this.hero.key)?1056:['garen','leona','darius'].includes(this.hero.key)?1054:1055;
+     this.chosen=this.jungle?1103:['ahri','lux','morgana','veigar','kassadin'].includes(this.hero.key)?1056:['garen','leona','darius','nasus','blitzcrank'].includes(this.hero.key)?1054:1055;
      this.sale=-1;this.prevShop='';
    }
    notify(message,life=1600){

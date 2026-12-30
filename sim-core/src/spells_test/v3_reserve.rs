@@ -5,20 +5,14 @@ use crate::graph::EventIndex;
 use serde_json::Value;
 use std::collections::BTreeSet;
 
-const NAMES: [&str; 12] = [
-    "veigar",
-    "malphite",
-    "amumu",
-    "soraka",
-    "kassadin",
-    "nasus",
-    "blitzcrank",
-    "gragas",
-    "tristana",
-    "chogath",
-    "xinzhao",
-    "jax",
+const NAMES: [&str; 7] = [
+    "malphite", "soraka", "gragas", "tristana", "chogath", "xinzhao", "jax",
 ];
+fn authored() -> Vec<Kit> {
+    let mut data = drafts();
+    data.extend(read_catalog(PACK).unwrap().kits);
+    data
+}
 fn drafts() -> Vec<Kit> {
     let data = include_bytes!("../../../content/reserve/abilities.json");
     serde_json::from_slice(data).unwrap()
@@ -80,7 +74,7 @@ fn submitted_kits_match_stat_sources_and_compile_five_graphs_each() {
 
 #[test]
 fn no_manufactured_speed_or_vision_radius() {
-    let kits = drafts();
+    let kits = authored();
     let v = kits.iter().find(|k| k.key == "veigar").unwrap();
     let r = &v.spells[4];
     assert_eq!(r.projectile().unwrap().speed, Some(500.));
@@ -105,7 +99,7 @@ fn no_manufactured_speed_or_vision_radius() {
 
 #[test]
 fn reserve_nonplayer_slots_and_extra_formulas() {
-    let kits = drafts();
+    let kits = authored();
     let find = |key: &str| &kits.iter().find(|k| k.key == key).unwrap().spells;
     let curse = find("amumu")[0].effect(Trigger::OnIncomingMagicDamage);
     assert_eq!(
@@ -227,7 +221,7 @@ fn missing_or_unsourced_behavior_cannot_be_published_as_a_live_binding() {
 
 #[test]
 fn no_drift_between_original_isolated_inputs_and_reserve() {
-    let kits = drafts();
+    let kits = authored();
     let q = &kits.iter().find(|k| k.key == "amumu").unwrap().spells[1];
     let old: Ability = serde_json::from_str(include_str!("amumu_q.json")).unwrap();
     assert_eq!(old.stats, q.stats);
@@ -497,7 +491,7 @@ fn draft_damage_separates_current_hp_max_hp_and_cast_counters() {
 
 #[test]
 fn xin_zhao_w_slashes_start_on_cast_and_finish_before_thrust() {
-    let kits = drafts();
+    let kits = authored();
     let w = &kits.iter().find(|kit| kit.key == "xinzhao").unwrap().spells[2];
     let slash = w
         .effects

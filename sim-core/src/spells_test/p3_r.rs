@@ -52,11 +52,8 @@ fn form_contract_has_one_deadline_and_five_distinct_stats() {
 
 #[test]
 fn cooldown_reference_must_resolve_to_exactly_one_other_active_slot() {
-    let live = read_catalog(PACK).unwrap();
     for case in 0..4 {
-        let mut kits: Vec<Kit> =
-            bincode::deserialize(include_bytes!(concat!(env!("OUT_DIR"), "/reserve.ldb"))).unwrap();
-        let k = kits.iter_mut().find(|k| k.key == "nasus").unwrap();
+        let mut k = submitted(Champion::Nasus);
         let name = match case {
             0 => "".to_owned(),
             1 => k.spells[0].name.clone(),
@@ -67,7 +64,7 @@ fn cooldown_reference_must_resolve_to_exactly_one_other_active_slot() {
             }
         };
         k.spells[4].cooldown_modifier.as_mut().unwrap().spell = name;
-        assert!(reserve::validate(&kits, &live).is_err(), "case {case}");
+        assert!(k.cooldown_target(4).is_err(), "case {case}");
     }
 }
 

@@ -1,5 +1,7 @@
 # 本機控制介面 LSB2
 
+2.2 在 `champions` 依序新增 Nasus（10）、Amumu（11）、Kassadin（12）、Blitzcrank（13）、Veigar（14）。舊 ID、每局十席及表格寬度維持原樣。Host 和 Python 必須使用相同協定版本與 schema 摘要。
+
 2.1 在事件表尾端加入 `Channel`（26）和 `ChannelComplete`（27），兩者均以 detail 表示技能槽。原有 0 至 25 的編號與每筆 56 bytes 的長度維持不變。引導與蓄力開啟時發出 `Channel`，普通引導成功才發出 `ChannelComplete`，蓄力實際釋放仍使用 `Release`。主機與讀取端須共用同版 schema。
 
 [Python 程式庫](../python/rift.py) 透過本機二進位管線呼叫 Rust 主機，使用 NumPy 接收資料。從 [引擎建置指南](../README.md#從-git-建置) 安裝執行環境。
@@ -68,7 +70,7 @@ with Host.published(threads=1) as host:
 
 ### 隊伍觀測
 
-LSB2 2.0 的 `teams` 每列為 404 bytes。每隊的 `tab_champions` 包含十位英雄的類型，未見過的敵人使用 u32 最大值。`tab_items` 依絕對席位排列十組六格 u16 裝備編號，0 表示空格。Python 用 `batch.teams[row, seat // 5]["tab_items"].reshape(10, 6)` 讀取。WASM 與原生前台的對應欄位為 `frame.tab[i].items`。
+LSB2 2.2 的 `teams` 每列為 404 bytes。每隊的 `tab_champions` 包含十位英雄的類型，未見過的敵人使用 u32 最大值。`tab_items` 依絕對席位排列十組六格 u16 裝備編號，0 表示空格。Python 用 `batch.teams[row, seat // 5]["tab_items"].reshape(10, 6)` 讀取。WASM 與原生前台的對應欄位為 `frame.tab[i].items`。
 
 每隊的 `cast_slot` 有 10 個 u32，按絕對席位排列。0 表示未見施法動作，1 至 4 對應 QWER。`cast_facing` 有 20 個 f32，每席一組 x、y 朝向，無方向或不可見時為零。這兩欄取自隊伍當前畫面中的 `cast_pose`，不帶時間。前端與 Adapter 共用 [abilities.json](../content/abilities.json) 的 `indicator` 顯示設定。
 
@@ -88,11 +90,11 @@ LSB2 2.0 的 `teams` 每列為 404 bytes。每隊的 `tab_champions` 包含十�
 
 ## 存檔與版本
 
-- LDB15 是打包內容，收錄扁平技能規則、選填的首跳時間及區域跳數上限，支援未知普攻彈速、非魔力資源和射程成長。檔頭保留四位元組 `LDB\0` 及獨立的 u32 版本號。Rust 建置會驗證 JSON 並產生唯讀表。內容輸入、地形或核心規則更動後，舊雜湊可能失效。
-- `LS12` 是受信任主機的快照格式。72 bytes 標頭依序保存 magic、R（小端 u32）、32 bytes 規則指紋及 32 bytes 資料 SHA-256。本版保存效果的終止來源、獨立排程、執行階段及防重送所需的事件序號。載入時檢查格式、長度、規則、資料完整性和內部引用。校驗碼不能證明外部檔案來源。
+- LDB17 是打包內容，收錄扁平技能規則、選填的首跳時間及區域跳數上限，支援未知普攻彈速、非魔力資源和射程成長。檔頭保留四位元組 `LDB\0` 及獨立的 u32 版本號。Rust 建置會驗證 JSON 並產生唯讀表。內容輸入、地形或核心規則更動後，舊雜湊可能失效。
+- `LS13` 是受信任主機目前寫入的快照格式。72 bytes 標頭依序保存 magic、R（小端 u32）、32 bytes 規則指紋及 32 bytes 資料 SHA-256。本版保存效果的終止來源、獨立排程、執行階段及防重送所需的事件序號。載入時檢查格式、長度、規則、資料完整性和內部引用。校驗碼不能證明外部檔案來源。
 - `LRP3` 是原生回放。標頭保存 magic、R、規則指紋、A、B、摘要版本、截止 Tick、32 bytes 摘要。後接對局設定和帶時間的指令，數字為小端。從全新對局錄製，保留送出與預定執行時間。錄製中禁止轉交席位。
 - `.rift` V3 是離線 UI 的 JSON 操作紀錄。可用 `sim-host audit 1 FILE.rift` 驗證，或在選角畫面載入。新制回放須有相同 R 和規則指紋、支援的格式與摘要版本，並重現完整的指令時序、截止 Tick 和摘要。A、B 只供追蹤。
-- LSB 2.1 的欄位布局不變。傳送快照與回放時只傳 bytes，內層格式另行核對。R002 只接受同規則指紋的 LS12 快照與使用 ReplayDigest v2 的新制回放。R001 的檔案保留在原發行目錄。`host.digest(w)` 是同建置除錯用，`host.recording_digest(w)` 則取出錄製中對局的 ReplayDigest v2，會匯出目前的整份錄製，適合在檢查點使用。
+- LSB 2.2 沿用 2.1 的欄位布局。傳送快照與回放時只傳 bytes，內層格式另行核對。R005 可讀取 LS12 與 LS13 快照，回放使用 ReplayDigest v2。兩者均需相同 R 與規則指紋。舊版樣本保留在各自的發行目錄。`host.digest(w)` 是同建置除錯用，`host.recording_digest(w)` 則取出錄製中對局的 ReplayDigest v2，會匯出目前的整份錄製，適合在檢查點使用。
 
 ## 多席觀測與指令範例
 

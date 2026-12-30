@@ -6,7 +6,7 @@ from package import ENG, load, project_abilities, validate_graphs
 
 class SkillGraphs(unittest.TestCase):
     def test_cast_vision_uses_the_ground_listener_not_the_damage_radius(self):
-        kit = next(k for k in load(ENG / 'content/reserve/abilities.json') if k['key']=='veigar')
+        kit = next(k for k in load(ENG / 'content/abilities.json') if k['key']=='veigar')
         spell = kit['spells'][2]
         sight = next(r for r in spell['effects'] if r['key']=='telegraph_vision')
         self.assertEqual(sight['triggers'], ['OnCast'])
@@ -19,7 +19,7 @@ class SkillGraphs(unittest.TestCase):
         self.assertEqual(project_abilities([kit])[0]['spells'][2]['stats']['sight'], [240])
 
     def test_projection_derives_independent_attack_ranges_and_release_vision(self):
-        kits = load(ENG / 'content/reserve/abilities.json')
+        kits = load(ENG / 'content/abilities.json')
         kit = next(row for row in kits if row['key'] == 'nasus')
         data = project_abilities([kit])[0]['spells']
         for slot, key, expected in ((1, 'range_bonus', 50), (3, 'sight', 200), (4, 'range_bonus', 50)):
@@ -71,14 +71,16 @@ class SkillGraphs(unittest.TestCase):
     def test_reserve_is_separate_versioned_and_cannot_shrink_the_goal(self):
         from package import load_reserve
         reserve = load_reserve(self.file.parent, self.kits)
-        self.assertEqual(len(reserve['kits']), 12)
+        self.assertEqual(len(reserve['kits']), 7)
         self.assertEqual({k['key'] for k in reserve['kits']}, set(reserve['labels']) - {'karma'})
-        self.assertEqual(len(reserve['graphs']['spells']), 60)
+        self.assertEqual(len(reserve['graphs']['spells']), 35)
         self.assertFalse({k['key'] for k in self.kits} & {k['key'] for k in reserve['kits']})
         self.assertEqual(set(reserve['pending']), {'karma'})
         self.assertNotIn('missfortune', reserve['labels'])
-        self.assertEqual(len(reserve['labels']), 13)
-        self.assertIn('veigar.R', reserve['notes'])
+        self.assertEqual(len(reserve['labels']), 8)
+        self.assertNotIn('veigar.R', reserve['notes'])
+        self.assertEqual(len(self.kits), 15)
+        self.assertEqual(len(self.graph['spells']), 75)
         self.assertIn('malphite.W', reserve['notes'])
 
     def test_cooldown_ownership_cannot_drift_back_to_a_removed_system(self):

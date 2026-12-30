@@ -55,9 +55,9 @@ module.exports={
     if(!enemy||m.towerFocus)return;
     if(w)return this.spell(c,'W',m,'disengage');
   },
-  kite(c,u,force,pct,range){
+  kite(c,u,commit,pct,range){
     const {m,b,now,threat:d}=c;
-    if(u.champion==='Lux'&&d<800&&!u.immobile&&!force&&pct>.32&&now-this.lastQ<2.4){
+    if(u.champion==='Lux'&&d<800&&!u.immobile&&!commit&&pct>.32&&now-this.lastQ<2.4){
       const juke=step(m,u,-170);
       juke.x+=(u.y-m.y)*.32;juke.y-=(u.x-m.x)*.32;
       if(!b.risky(juke,55))return this.walk(c,juke,'orb-kite',60);

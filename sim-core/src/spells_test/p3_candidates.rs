@@ -15,7 +15,10 @@ pub(super) fn full(seats: &[(u8, Champion)]) -> World {
 /// roster must always pass the ordinary pack loader, without injected kits.
 pub(super) fn scenario(cfg: Config) -> World {
     if cfg.roster.iter().all(|&c| Champion::ALL.contains(&c)) {
-        let world = World::new(Route::new(1, 1), cfg).unwrap();
+        // Mutations in validation tests need an unshared Arc. Start with
+        // the same registered pack and fingerprint used by World::new.
+        let rules = Rules::from_validated(read_catalog(PACK).unwrap(), shared_rules().hash);
+        let world = World::new_using(Route::new(1, 1), cfg, std::sync::Arc::new(rules)).unwrap();
         assert!(world.rules.candidates.is_empty());
         world
     } else {
@@ -151,7 +154,7 @@ fn rift_from_spawn_to_contact_uses_normal_seat_commands() {
     let mut cfg = Config::rift(41);
     cfg.roster[3] = Champion::Nasus;
     cfg.roster[8] = Champion::Amumu;
-    let mut w = full_world(cfg).unwrap();
+    let mut w = scenario(cfg);
     let (a, b) = (w.actor(3), w.actor(8));
     assert_eq!(w.s.heroes[3].lifesteal, 0.10);
     for seat in [3, 8] {
@@ -185,22 +188,22 @@ fn rift_from_spawn_to_contact_uses_normal_seat_commands() {
 
 #[test]
 fn a_second_candidate_must_not_borrow_the_first_candidates_slots() {
-    let w = full(&[(0, Champion::Nasus)]);
-    assert!(w.rules.spell(Champion::Amumu, Slot::W).is_none());
-    assert!(w.rules.try_passive(Champion::Amumu).is_none());
-    assert_eq!(w.rules.champion_by_key("nasus").unwrap().key, "nasus");
+    let w = full(&[(0, Champion::Malphite)]);
+    assert!(w.rules.spell(Champion::Soraka, Slot::W).is_none());
+    assert!(w.rules.try_passive(Champion::Soraka).is_none());
+    assert_eq!(w.rules.champion_by_key("malphite").unwrap().key, "malphite");
 }
 
 #[test]
 fn test_rosters_are_never_live_configurations_or_snapshots() {
-    let mut w = full(&[(0, Champion::Nasus)]);
+    let mut w = full(&[(0, Champion::Malphite)]);
     assert!(World::new(w.route(), w.config()).is_err());
     let bytes = w.snapshot().unwrap();
     assert!(World::restore(w.route(), &bytes).is_err());
-    let other = full(&[(0, Champion::Amumu)]);
+    let other = full(&[(0, Champion::Soraka)]);
     assert!(World::restore_using(w.route(), &bytes, other.rules).is_err());
     assert!(w.begin_recording().is_err());
-    let fresh = full(&[(0, Champion::Nasus)]);
+    let fresh = full(&[(0, Champion::Malphite)]);
     let again = World::restore_using(fresh.route(), &bytes, fresh.rules).unwrap();
     assert_eq!(again.hash(), w.hash());
     let mut original = w.rules.clone();
@@ -208,7 +211,7 @@ fn test_rosters_are_never_live_configurations_or_snapshots() {
     drop(w);
     std::sync::Arc::get_mut(&mut original)
         .unwrap()
-        .test_spell_mut(Champion::Nasus, Slot::W)
+        .test_spell_mut(Champion::Malphite, Slot::W)
         .cd[0] += 1.;
     assert!(matches!(
         World::restore_using(Route::new(1, 1), &bytes, original),
@@ -304,7 +307,12 @@ fn two_kits_keep_original_stats_slots_and_cooldowns_on_either_team() {
             (Champion::Nasus, [1, 3, 2, 5, 7]),
             (Champion::Amumu, [4, 5, 2, 4, 4]),
         ] {
-            assert_eq!(w.rules.candidate_proof(c).unwrap().operations, counts);
+            let actual = if Champion::ALL.contains(&c) {
+                crate::candidate::proof(&w.rules.kits[c as usize].spells)
+            } else {
+                w.rules.candidate_proof(c).unwrap()
+            };
+            assert_eq!(actual.operations, counts);
         }
         for s in [n, m] {
             order(&mut w, s, CommandKind::Learn(Slot::W));

@@ -13,8 +13,6 @@ fn strike() -> Ability {
 #[test]
 fn melee_strike_requires_a_consumer_and_does_not_steal_a_ranged_slot() {
     let mut live = read_catalog(PACK).unwrap();
-    let kits: Vec<Kit> =
-        bincode::deserialize(include_bytes!(concat!(env!("OUT_DIR"), "/reserve.ldb"))).unwrap();
     let missile = live
         .champions
         .iter()
@@ -27,7 +25,11 @@ fn melee_strike_requires_a_consumer_and_does_not_steal_a_ranged_slot() {
         .unwrap()
         .missile = missile;
     assert!(
-        reserve::validate(&kits, &live)
+        live.kits
+            .iter()
+            .find(|k| k.key == "nasus")
+            .unwrap()
+            .validate_attack_delivery(&live.champions)
             .unwrap_err()
             .contains("melee")
     );
@@ -55,6 +57,7 @@ fn same_tick_credit_follows_the_lethal_entry_and_is_order_independent() {
                 .collect::<Vec<_>>();
             assert_eq!(lethal.len(), 1);
             let earned = w.s.heroes[0].permanent_stacks;
+            assert_eq!(w.observe(0).unwrap().me.stacks, earned);
             assert_eq!(earned, if lethal[0].source == a { 10 } else { 0 });
             outcomes.push((lethal[0].source, earned));
         }

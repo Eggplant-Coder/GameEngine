@@ -8,5 +8,10 @@
   "darius": {"model_scale": 1.0, "preview_scale": 0.98, "preview_height": 28},
   "vi": {"model_scale": 1.0, "preview_scale": 0.95, "preview_height": 28},
   "lux": {"model_scale": 1.0, "preview_scale": 1, "preview_height": 32},
-  "morgana": {"model_scale": 0.9, "preview_scale": 0.98, "preview_height": 32}
+  "morgana": {"model_scale": 0.9, "preview_scale": 0.98, "preview_height": 32},
+  "nasus": {"model_scale": 1, "preview_scale": 0.86, "preview_height": 54},
+  "amumu": {"model_scale": 1, "preview_scale": 1.25, "preview_height": 28},
+  "kassadin": {"model_scale": 1, "preview_scale": 1.04, "preview_height": 40},
+  "blitzcrank": {"model_scale": 1, "preview_scale": 0.85, "preview_height": 49},
+  "veigar": {"model_scale": 1, "preview_scale": 1.08, "preview_height": 32}
 }

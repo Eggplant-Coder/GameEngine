@@ -1,12 +1,12 @@
-# 五位候選英雄的 Client 預驗
+# 五位新英雄的練習與技能對照
 
-[離線練習場](../ready-five/arena.html)　·　[25 招對照室](../ready-five/index.html)　·　[逐招測試紀錄](../ready-five/evidence.json)　·　[正式十位的對照室](roster/index.html)
+[離線練習場](../ready-five/arena.html)　·　[25 招對照室](../ready-five/index.html)　·　[逐招測試紀錄](../ready-five/evidence.json)　·　[原十位的對照室](roster/index.html)
 
-這五位通過了 [P3.3 共同預驗](../../docs/P3_3_REVIEW.md)。這個入口只用於本機練習，正式名錄仍為十位英雄。預驗頁單獨載入五份原皮模型、技能資料和練習用 WASM。正式對局、伺服器、AI、協定及共用 `play/` 都沿用原有版本。
+五位英雄已通過 [P3.3 共同預驗](../../docs/P3_3_REVIEW.md)，並於 [P3.4](../../docs/P3_4_REVIEW.md) 加入正式名錄。[一般對戰](../../峽谷對戰.html) 可選十五位，練習模式從一級開始。此頁的六級練習保留固定十席，兩個入口共用正式版的規則、WASM 和模型。
 
 ## 怎麼試
 
-1. 在練習場左側選英雄，按「進入練習場」。開局等級 6，Q、W、E、R 各有 1 級，中路有一名待命敵人。右鍵移動或攻擊，按住 Shift 再按技能鍵可預覽方向與範圍。
+1. 在練習場兩側選席位，按「進入練習場」。開局等級 6，Q、W、E、R 各有 1 級，中路有一名待命敵人。右鍵移動或攻擊，按住 Shift 再按技能鍵可預覽方向與範圍。
 2. 練習工具提供 T 瞬移、L 升級、G 加金幣。按住 Tab 可以換席。按 Esc 可以重開或回選角。這個入口不會開啟 AI 代打、連線觀戰或儲存正式回放。
 3. 對照室支援 P、Q、W、E、R 選招及方向鍵切換。「載入 Riot 示範」才會連線播放。「對齊關鍵幀」會暫停兩側，停在同一施法階段。可用半速或四分之一速看短暫的接觸動作。右上角能直接選這位英雄進入練習場。
 
@@ -57,19 +57,19 @@
 ## 資料與重測
 
 - [原皮資料](../assets/ready-five/)含 5 份 GLB、56 個動作條目、30 張圖示，以及 111 組粒子系統、803 個發射器。原始 GLB 和瀏覽器用的壓縮副本都保留。轉換器沿用 Practice 的骨架和縮放慣例，新增 SKN v2、[舊版 ANM](https://wiki.leaguetoolkit.dev/reference/file-formats/anm/) 和重名關節處理。納瑟斯 R 的貼圖取自原皮 Avatar 的 override_base。
-- [練習包](../ready-five/practice-data.js)由現有 P3.3 工具在暫存副本建置。規則指紋為 `d92b0ca9f2b45af6382226ed8762b37e17d148c6edc371e17e892c3452c6d5ef`。十個席位固定安排為五位候選和五位原有英雄。操作練習與錄影都使用實際 WASM，沒有把測試結果寫回遊戲。
-- 兩個新增資料夾約 45.5 MB，其中本機影片約 10.1 MB。影片和影格只供檢視。官方影片不存入專案。切換解析度無須重製模型。
+- [練習設定](../ready-five/practice-data.js) 指定陣容，呼叫升級、學習技能及瞬移操作。納瑟斯、阿姆姆、卡薩丁與布里茨在藍方，維迦在紅方中路。圖庫的原始五人預驗錄影僅供視覺比對。
+- 影片和影格只供檢視，切換解析度無須重製模型。
 
-在 `engine` 目錄執行下列檢查。素材重建需要本機遊戲安裝，練習包重建需要原專案的 Rust 離線快取。使用已產出的練習場與對照室無須重建。
+在 `engine` 目錄執行下列檢查。先完成一般遊戲建置。只有重建原始素材才需要本機遊戲安裝。
 
 ```powershell
 node --test --test-reporter spec client/tests/*.test.cjs
 ..\.cuda\Scripts\python.exe -B -X utf8 client/tests/build_five_assets.py --check
-.\.venv\Scripts\python.exe -B -X utf8 client/tests/build_five_preview.py --client-only --check
+.\.venv\Scripts\python.exe -B -X utf8 client/tests/build_five_preview.py --check
 .\.venv\Scripts\python.exe -B -X utf8 client/tests/five_browser.py --check --hd
 .\.venv\Scripts\python.exe -B -X utf8 client/tests/five_browser.py --play --hd
 .\.venv\Scripts\python.exe -B -X utf8 client/tests/check_gallery.py --five
 .\.venv\Scripts\python.exe -B -X utf8 client/tests/check_gallery.py --five --references
 ```
 
-去除建置指令的 `--check` 會重建對應資料。`--client-only` 只同步介面及 Worker 並核對既有 WASM 摘要，保留上述 P3.3 快照。省略它會以目前引擎建立另一份暫存對局來比較或更新。若引擎規則或程式已更新，完整比對會報告差異，改用新版前應重新驗收技能。用 `five_browser.py --hd` 更新影格與實測紀錄，用 `record_five.py` 重錄影片。影片檢查使用工作區現有的 FFmpeg。
+執行 `build_five_preview.py` 可同步六級練習場頁面與開場設定。用 `five_browser.py --hd` 更新影格與實測紀錄，用 `record_five.py` 重錄影片。影片檢查使用工作區現有的 FFmpeg。

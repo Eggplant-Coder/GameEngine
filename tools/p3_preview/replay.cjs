@@ -2,7 +2,9 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 require('../../client/core.js');
-const sim = new WasmRift(fs.readFileSync('target/wasm32-unknown-unknown/debug/sim_web.wasm'));
+if(process.env.MATCH_OUTPUT)require('../../play/runtime.js');
+const sim = new WasmRift(process.env.MATCH_OUTPUT ? Buffer.from(RiftRuntime.wasm,'base64') :
+  fs.readFileSync('target/wasm32-unknown-unknown/debug/sim_web.wasm'));
 const [{config,orders,hash,...header},winner,checkpoints] = JSON.parse(fs.readFileSync('preview.json','utf8'));
 const tape={...header,...config,commands:orders,hash:Buffer.from(hash).toString('hex')};
 assert.throws(()=>sim.startReplay({...tape,r:tape.r+1}));

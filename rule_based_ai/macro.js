@@ -132,7 +132,7 @@ module.exports={
     const {m,enemy,threat,b}=c;
     if(mission.type==='roam'){
       const target=b.enemies.find(u=>u.role===mission.targetRole);
-      if(target&&!b.risky(target,80)){
+      if(target&&target===enemy&&c.eval?.canEngage&&!b.risky(target,80)){
         const d=dist(m,target);
         const action=this.roamSpell?.(c,target,d);
         if(action!==undefined)return action;
@@ -149,10 +149,11 @@ module.exports={
       }
     }
     if(enemy&&threat<1250&&!b.risky(enemy,15)){
-      const action=this.fight(c,true);
+      const action=this.fight(c);
       if(action)return action;
     }
     if(mission.type==='defend'&&dist(m,mission.point)<1250){
+      if(enemy&&!c.eval?.canTrade&&dist(m,enemy)<1250)return this.withdraw(c,'hold-defense');
       const creep=nearest(near(b.creeps,m,1200),m);
       if(creep)return this.farmSpell(c,creep,true)||this.hit(c,creep,'defend');
     }
@@ -186,7 +187,7 @@ module.exports={
       }
     }
     if(enemy&&!b.risky(enemy)&&threat<1160&&(!secure||this.role==='support')){
-      const answer=this.fight(c,risk.length<=help.length&&threat<690);
+      const answer=this.fight(c);
       if(answer)return answer;
     }
     if(d>1050&&!mob)return this.walk(c,pit,'rotate-'+key);

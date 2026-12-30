@@ -7,6 +7,8 @@
  const instrumentation=query.has('measure');
  const start=performance.now();
  const fixedTeams=practiceOnly||live||query.get('teams')==='fixed'||(instrumentation&&['Barrage','Teamfight'].includes(query.get('scenario')));
+ const customDraft=!fixedTeams&&query.get('teams')!=='paired'&&!!$('draftChoices');
+ const lobbyHint=customDraft?'點兩側選位置　·　下方選英雄':'右鍵移動或攻擊　·　? 操作說明';
  const randomSeed=()=>crypto.getRandomValues(new Uint32Array(1))[0];
  const nextSeed=()=>query.has('seed')?Number(query.get('seed'))>>>0:randomSeed();
  let matchSeed,description;
@@ -262,12 +264,19 @@
      worker.postMessage({op:'init',data:playerConfig(),wasm},[wasm.buffer]);
    })
  }
+ function lineupFor(seed,seat,key,previous=[]){
+   const roster=RiftDraft.deal(seed,seat,key,previous.map(h=>h.key));
+   return roster.map(k=>RiftHUD.champions.find(h=>h.key===k))
+ }
  function draft(seed,reroll=false){
    const hero=ui.lineup[chosen];
    const previous=ui.lineup;
+   const preferred=customDraft&&matchSeed!==undefined&&RiftDraft.pools[chosen%5].includes(hero.key)
+     ?hero.key:undefined;
    do{
      matchSeed=seed;
-     ui.lineup=fixedTeams?RiftHUD.defaultLineup.slice():pairedRoster(seed).map(i=>RiftHUD.defaultLineup[i]);
+     ui.lineup=customDraft?lineupFor(seed,chosen,preferred):
+       fixedTeams?RiftHUD.defaultLineup.slice():pairedRoster(seed).map(i=>RiftHUD.defaultLineup[i]);
      if(!reroll||fixedTeams||ui.lineup.some((h,i)=>h!==previous[i]))break;
      seed=randomSeed();
    }while(true);
@@ -275,14 +284,27 @@
    // member of the same draft. Pinning a key does not load its model.
    view.pinned=new Set(RiftModels.rosterKeys(ui.lineup));
    const sameHero=ui.lineup.indexOf(hero);
-   if(sameHero>=0)chosen=sameHero;
+   if(!customDraft&&sameHero>=0)chosen=sameHero;
  }
  function lobby(seed,reroll=false){
    draft(seed,reroll);
-   ui.lobby(choose);choose(chosen)
+   ui.lobby(choose);
+   choose(chosen)
  }
- function choose(i){
-   if(loading||playing||i<0||i>=10)return;chosen=i;
+ function choose(i,pick){
+   if(loading||playing||!Number.isInteger(i)||i<0||i>=10)return;
+   if(customDraft){
+     const key=pick??ui.lineup[i].key;
+     if(!RiftDraft.pools[i%5].includes(key))return;
+     const next=lineupFor(matchSeed,i,key,ui.lineup);
+     if(next.some((h,j)=>h!==ui.lineup[j])){
+       ui.lineup=next;
+       ui.lobby(choose);
+       view.pinned=new Set(RiftModels.rosterKeys(next))
+     }
+     ui.pickState(i);
+   }
+   chosen=i;
    ui.choose(i);
    if(viewReady)view.showHero(ui.lineup[i].index).catch(e=>{$('loadState').textContent=e.message})
  }
@@ -320,7 +342,7 @@
     practice=false;if(practicePanel)practicePanel.hidden=true;setAim('');
     tell({op:'stop'});LocalSound.reset();ui.reset();view.sceneReset();$('hud').hidden=true;
     $('lobby').hidden=false;$('enter').disabled=false;
-    $('loadState').textContent='右鍵移動或攻擊　·　? 操作說明';lobby(nextSeed())
+    $('loadState').textContent=lobbyHint;lobby(nextSeed())
  }
  function pause(value){
    if(loading||!playing||finished)return;
@@ -539,7 +561,10 @@ function inputs(){
        if(aim){setAim('');return}
        if(playing)pause();return
      }
-     if(!playing){if(e.key==='Enter'&&!e.repeat&&prepared&&$('help').hidden)$('enter').click();return}
+     if(!playing){
+       if(e.key==='Enter'&&!e.repeat&&prepared&&$('help').hidden&&!e.target.closest('button,a'))$('enter').click();
+       return
+     }
      if(e.key==='Tab'){
        e.preventDefault();if(!e.repeat&&$('menu').hidden&&$('help').hidden)ui.board();
        return
@@ -616,6 +641,10 @@ function inputs(){
  async function boot(){
     if(practiceOnly)chosen=RiftRuntime.startSeat;
     view=new RiftView();ui=new RiftHUD.HUD(view,action,switchSeat);ui.arm=setAim;
+    if(customDraft){
+      ui.picker(key=>choose(chosen,key));
+      view.drafting=true;
+    }
     lobby(nextSeed());inputs();
     const show=(k)=>{
        $('progress').style.width=Math.round(100*k)+'%';
@@ -636,7 +665,7 @@ function inputs(){
     $('openTape').disabled=live||practiceOnly;
     if(practicePanel)$('practiceStart').disabled=live||!canPractice;
     $('lobby').classList.add('ready');$('enter').disabled=false;
-    $('loadState').textContent='右鍵移動或攻擊　·　? 操作說明';
+    $('loadState').textContent=lobbyHint;
     if(!live)await view.showHero(ui.lineup[chosen].index);
     last=performance.now();requestAnimationFrame(animate);
     if(live){

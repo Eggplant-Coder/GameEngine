@@ -38,19 +38,19 @@
 
 ### 先收錄數值
 
-把完整的 `ChampionDef` 資料列加入 [champions.json](champions.json)，使用唯一、小寫英數或底線組成的 `key`，並附上現有格式要求的來源。執行 `.\run.ps1 release` 後，這筆資料會進入共用的 LDB13 規則包。尚未登錄的資料列不要求技能或模型，也不會出現在可選陣容和瀏覽器的可玩英雄表。新增數值仍會改變規則雜湊，舊回放須使用原本的規則版本。
+把完整的 `ChampionDef` 資料列加入 [champions.json](champions.json)，使用唯一、小寫英數或底線組成的 `key`，並附上現有格式要求的來源。執行 `.\run.ps1 release` 後，這筆資料會進入共用的 LDB17 規則包。尚未登錄的資料列不要求技能或模型，也不會出現在可選陣容和瀏覽器的可玩英雄表。新增數值仍會改變規則雜湊，舊回放須使用原本的規則版本。
 
 ### 開放上場
 
 1. 在 `champions!` 和協定 `champions` 的末尾加入同一英雄。既有順序固定，原生通訊以一個位元組表示可玩 ID。協定名稱去除底線後須與 Rust 名稱相同，轉小寫後須與數值表的 `key` 相同。例如 `Master_Yi`、`MasterYi`、`masteryi`。
 2. 補上技能組、被動與必要的 Rust 行為和驗證，再補齊該英雄的選取高度、模型、顯示設定、圖示、技能文字及覆蓋說明。建置會核對可玩名錄和技能表、拒絕重複或缺少的綁定。
-3. 重建原生版與 WebAssembly。選角頁仍使用預設十人，若要讓新英雄預設上場才修改 `DEFAULT_ROSTER`。使用 Host 指定十人名單時可以選任何已登錄的英雄。
+3. 在 [分路清單](../client/roster.js) 和 [控制器策略表](../rule_based_ai/champions/index.js) 登記英雄。每路至少保留兩位，確保雙方選角不重複。重建原生版與 WebAssembly。只有調整預設十人時才修改 `DEFAULT_ROSTER`。Host 的自訂十人名單仍可使用任何已登錄英雄。
 
 ## 效果定義
 
 [技能圖與執行順序](../docs/EFFECT_SYSTEM_V3.md) · [候選技能](reserve/abilities.json) · [待核欄位](reserve/manifest.json)
 
-LDB13 將 [SpellDefinition、ItemDefinition](../sim-core/src/catalog.rs) 與 [EffectDefinition、BasicEffect](../sim-core/src/definitions.rs) 編入同一份資料包。可在 [abilities.json](abilities.json) 搜尋 `Tormented Shadow`、`Light Binding`、`Hemorrhage`，或在 [items.json](items.json) 搜尋 `2003`、`3071`、`6653`。編輯後執行 `.\run.ps1 release`，舊快照與舊規則回放不沿用。
+LDB17 將 [SpellDefinition、ItemDefinition](../sim-core/src/catalog.rs) 與 [EffectDefinition、BasicEffect](../sim-core/src/definitions.rs) 編入同一份資料包。可在 [abilities.json](abilities.json) 搜尋 `Tormented Shadow`、`Light Binding`、`Hemorrhage`，或在 [items.json](items.json) 搜尋 `2003`、`3071`、`6653`。編輯後執行 `.\run.ps1 release`，舊快照與舊規則回放不沿用。
 
 | 參數 | 意義 |
 |---|---|
@@ -118,7 +118,7 @@ LDB13 將 [SpellDefinition、ItemDefinition](../sim-core/src/catalog.rs) 與 [Ef
 
 一般規則請使用分組。`Minion` 包含 Melee、Caster、Siege、Super，`Structure` 包含 Turret、Inhibitor、Nexus。要限縮到特定物件時可以直接寫子類。例如 `["Siege", "Structure"]` 只涵蓋砲車與所有建築。各項取聯集。
 
-在 [catalog.rs](../sim-core/src/catalog.rs) 的 `unit_kinds!` 為每種物件指定一個分組。新增成員後，使用該分組的技能會自動納入它，單獨列舉子類的規則則維持原範圍。建置會核對 [通訊協定](../protocol/schema.json) 的類型順序，並匯出相同的分組給前端。LDB13 儲存展開後的子類清單，載入時轉成位元遮罩。
+在 [catalog.rs](../sim-core/src/catalog.rs) 的 `unit_kinds!` 為每種物件指定一個分組。新增成員後，使用該分組的技能會自動納入它，單獨列舉子類的規則則維持原範圍。建置會核對 [通訊協定](../protocol/schema.json) 的類型順序，並匯出相同的分組給前端。LDB17 儲存展開後的子類清單，載入時轉成位元遮罩。
 
 清單只管施法時點選的主要目標。投射物碰撞、範圍效果、彈跳及普攻各自保留原有判定。重建資料包後才會套用這份清單。
 
@@ -171,7 +171,7 @@ LDB13 將 [SpellDefinition、ItemDefinition](../sim-core/src/catalog.rs) 與 [Ef
 2. 調整技能效果時先查看 `effects` 中的事件與動作。直線、去回、光束、區域、定時圓形、護盾、強化普攻及瞬移可沿用既有處理。被動、特殊狀態、位移和指定英雄特例可能需要新增 Rust 程式。
 3. 在引擎倉庫根目錄執行 `.\run.ps1 release`。資料編譯器會拒絕不合法的 ID、修訂、配方、超出階級數量和多種必要效果欄位缺漏。它不會自動上網更改數值。
 
-目前 `play/rules.ldb` 使用 LDB13。起始 4 bytes 為 `LDB\0`，後接版本號 13、tick_ms、payloadBytes 三個小端序 u32，再接 32 bytes 的內容 SHA-256。負載使用 [Rust 型別定義](../sim-core/src/catalog.rs) 經 bincode 1 的固定寬度小端序格式儲存。主機啟動時只反序列化一次並建立索引。英雄、技能和野怪用陣列，道具用有序索引。沒有把 Rust 指標或 struct padding 寫入檔案。較早的 [LDB1 艾希樣本](ashe.ldb) 仍有讀取驗證，正式 W 的數值來自 LDB13。
+目前 `play/rules.ldb` 使用 LDB17。起始 4 bytes 為 `LDB\0`，後接版本號 17、tick_ms、payloadBytes 三個小端序 u32，再接 32 bytes 的內容 SHA-256。負載使用 [Rust 型別定義](../sim-core/src/catalog.rs) 經 bincode 1 的固定寬度小端序格式儲存。主機啟動時只反序列化一次並建立索引。英雄、技能和野怪用陣列，道具用有序索引。沒有把 Rust 指標或 struct padding 寫入檔案。較早的 [LDB1 艾希樣本](ashe.ldb) 仍有讀取驗證，正式 W 的數值來自 LDB17。
 
 ## 明確差異
 

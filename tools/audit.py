@@ -5,9 +5,9 @@ from pathlib import Path
 import psutil
 ENGINE=Path(__file__).resolve().parents[1]
 EXE=ENGINE/'target/release'/('sim-host.exe' if os.name=='nt' else 'sim-host')
-def audit(paths,threads=4):
+def audit(paths,threads=4,*,executable=EXE):
     if not paths:raise ValueError('empty input list')
-    args=[str(EXE),'audit',str(threads),*map(str,paths)]
+    args=[str(executable),'audit',str(threads),*map(str,paths)]
     start=time.perf_counter()
     p=subprocess.Popen(args,cwd=ENGINE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
     proc=psutil.Process(p.pid)

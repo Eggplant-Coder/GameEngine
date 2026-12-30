@@ -2,9 +2,12 @@
 const {laneOf,dist,health,near,best,nearest,epic}=require('./shared');
 // Per match and per side. The board sees only the same public bodies given
 // to each player. It never receives a World, unit handle or opposing HUD.
+const {power}=require('./evaluation');
 module.exports=class TeamPlan{
   constructor(data,side,seed){
     this.side=side;this.seed=seed;this.data=data;
+    this.itemAP=new Map(data.items.map(it=>[it.id,it.stats?.ap||0]));
+    this.power=new Map();
     const camp=name=>data.geometry.camps.find(c=>c.id===name).members[0].pos;
     this.pit={dragon:camp('dragon'),north:camp('baron')};
     const monsters=data.jungle.monsters;
@@ -20,10 +23,13 @@ module.exports=class TeamPlan{
     const dt=this.data.tick_ms/1000,now=tick*dt;
     this.elapsed=(tick-this.last)*dt;this.last=tick;this.now=now;
     this.friends=[];this.enemies=[];this.mobs=[];this.structures=[];this.ourStructures=[];
+    this.power.clear();
     this.wave=[[],[],[]];this.foes=[[],[],[]];this.byRole={};
     for(const u of units){
       const ally=u.team===this.side;
       if(u.champion){
+        const ap=(u.items??[]).reduce((sum,key)=>sum+(this.itemAP.get(key)||0),0);
+        this.power.set(u,power(u,ap));
         if(ally){this.friends.push(u);this.byRole[u.role]=u}
         else if(u.attackable)this.enemies.push(u);
       }else if(this.data.unit_groups[u.kind]==='Minion'){
@@ -70,7 +76,7 @@ module.exports=class TeamPlan{
     this.track=next;
   }
   risky(p,margin=0){
-    return this.towers.find(t=>dist(p,t)<t.range+t.radius+65+margin);
+    return this.towers.find(t=>dist(p,t)<t.range+t.radius+(p.radius??65)+margin);
   }
   cover(t){
     return this.minions.filter(u=>dist(t,u)<t.range+t.radius+u.radius-8);

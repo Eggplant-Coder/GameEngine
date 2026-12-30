@@ -155,7 +155,7 @@ fn actor(b: &mut Buffer, u: &HeroView, seat: u8, permit: Permit) {
             u.recast_ready,
             u.charge_start.unwrap_or(NA),
             u.stance,
-            u.stacks as u32,
+            u.stacks,
             u.ward_next,
             u.smite_next,
             u.e_next,

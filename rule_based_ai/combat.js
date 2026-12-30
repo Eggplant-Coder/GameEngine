@@ -2,6 +2,12 @@
 const {clamp,dist,health,reach,near,hold,point,step,best,predict,blocked}=require('./shared');
 module.exports={
   spell(c,op,p,mode='trade'){
+    // A dash can end exactly at the caster. A direction must remain
+    // non-zero, while a self-targeted ground recast must keep its point.
+    if(this.kit['PQWER'.indexOf(op)]?.target==='Direction'&&dist(c.m,p)<1e-6){
+      const next=p.moving?predict(p,.1,this.dt):p;
+      p=dist(c.m,next)>1?next:dist(c.m,this.nexus)>1?this.nexus:this.home;
+    }
     if(op==='E')this.lastE=c.now;
     if(op==='Q')this.lastQ=c.now;
     if(op==='W')this.lastW=c.now;
@@ -74,35 +80,44 @@ module.exports={
     return this.duel(c,u,commit,{d,pct,range,cast,aim,line,lethal,reset})??null;
   },
 
-  fight(c,force=false){
-    const {m,enemy:u,hp,threat:d,b,allies}=c;
-    if(!u||b.risky(u,25))return null;
+  screenCarry(c){
+    const {m,b,enemy,threat,eval:ev}=c,carry=b.byRole.bot;
+    if(!carry||dist(m,carry)>1500)return null;
+    const pressured=dist(enemy,carry)<=Math.max(525,reach(enemy,carry)+150)||threat<=reach(m,enemy)+90;
+    if(!pressured)return null;
+    // Minions tanking the tower do not prevent a retaliatory lock on champion damage.
+    if(ev.underTower)return this.withdraw(c,'peel-reposition');
+    const peel=this.peel?.(c,enemy,carry);
+    if(peel)return peel;
+    if(ev.canCounterAttack&&m.can.attack)return this.hit(c,enemy,'peel-auto');
+    return null;
+  },
+  fight(c){
+    const {m,enemy:u,threat:d,b,eval:ev}=c;
+    if(!u||!ev||!ev.canPoke)return null;
     const pct=health(u),range=reach(m,u);
-    const others=near(b.enemies,u,860).length-1;
-    const help=near(allies,u,910).filter(a=>health(a)>.32);
-    const favorable=help.length>=others&&hp+.15*(help.length-others)>pct-.09;
-    const commit=force&&hp>.42||favorable&&hp>.45||pct<.28&&hp>pct+.1;
+    const commit=ev.canEngage;
     const cast=this.heroSpell(c,u,commit);
     if(cast)return cast;
     // undefined delegates to normal movement. null deliberately ends the chase.
     const follow=this.followTarget?.(c,u,commit,pct);
     if(follow!==undefined)return follow;
     if(m.range>400){
-      if(m.can.attack&&d<=range)return this.hit(c,u,'harass');
+      if(m.can.attack&&ev.canCounterAttack)return this.hit(c,u,'harass');
       if(m.attackWait>this.ticks(.15)&&d<range-35){
         const p=step(m,u,-clamp(range-d+20,115,280));
         if(!b.risky(p,40))return this.walk(c,p,'kite',45);
       }
-      const kite=this.kite?.(c,u,force,pct,range);
+      const kite=this.kite?.(c,u,commit,pct,range);
       if(kite!==undefined)return kite;
-      if(commit&&(force||pct<.5||help.length>others||u.immobile)&&d<range+250)
+      if(commit&&(pct<.5||ev.allies>=ev.enemies||u.immobile)&&d<range+250)
         return this.hit(c,u,'chase');
     }else{
-      if(d<range&&m.can.attack)return this.hit(c,u,'melee');
+      if(ev.canCounterAttack&&m.can.attack)return this.hit(c,u,'melee');
       const back=this.shortTrade?.(c,pct);
       if(back)return back;
       const chase=range+(this.chaseRange?.(m)??210);
-      if(commit&&d<(force?1030:chase)||this.pursue?.(m,d))
+      if(commit&&(d<chase||this.pursue?.(m,d))||ev.canTrade&&d<range+65)
         return this.hit(c,u,'stick');
       if(d<range+85&&!commit)return this.fallBack(c,'space');
     }

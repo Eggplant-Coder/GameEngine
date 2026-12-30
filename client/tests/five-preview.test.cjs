@@ -9,32 +9,38 @@ const read=path=>raw(path).toString('utf8').replaceAll('\r\n','\n');
 const digest=bytes=>createHash('sha256').update(bytes).digest('hex');
 require('../../play/data.js');
 require('../assets/ready-five/manifest.js');
-require('../ready-five/practice-data.js');
-const {names,abilities,baseRoster,worker,fingerprint,sha256}=RiftReadySim;
+require('../../play/runtime.js');
+const names=RiftReadyRoster.map(row=>row.hero), worker=RiftRuntime.worker;
+const abilities=RiftContent.abilities.slice(10,15);
+const initial=RiftContent.default_roster.slice();
 const live=RiftContent.champions.map(c=>c.key);
 globalThis.location={search:'?hero=blitzcrank'};
 globalThis.THREE=require('../vendor/three.cjs');
 globalThis.Ridge={grid:{heightAt:()=>0}};
 for(const path of ['ready-five/setup','core','particle-renderer','skill-particles','ready-five/visuals','tests/five_scenes'])
   require('../'+path+'.js');
-const wasm=Buffer.from(RiftReadySim.wasm,'base64');
+const wasm=Buffer.from(RiftRuntime.wasm,'base64');
 
-test('the five preview kits belong to a separate, reproducible practice-only page',()=>{
+test('registered kits use one live engine and a separate exercise entry',()=>{
   assert.deepEqual(names,['Nasus','Amumu','Kassadin','Blitzcrank','Veigar']);
-  assert.equal(live.length,10);
-  assert.deepEqual(live,baseRoster.map(c=>c.replaceAll('_','').toLowerCase()));
-  assert.ok(names.every(c=>!live.includes(c.toLowerCase())));
-  assert.doesNotMatch(read('../峽谷對戰.html'),/ready-five|RiftReadySim/);
-  assert.doesNotMatch(read('ready-five/arena.html'),/play\/runtime\.js|client\/live\.js/);
-  assert.equal(worker,['core.js','ready-five/exercise.js','worker.js'].map(read).join('\n'));
-  assert.equal(digest(wasm),sha256);
+  assert.equal(live.length,15);
+  assert.deepEqual(live.slice(10),names.map(n=>n.toLowerCase()));
+  assert.doesNotMatch(read('../峽谷對戰.html'),/practice-data|RiftReadySim/);
+  assert.match(read('ready-five/arena.html'),/play\/runtime\.js/);
+  assert.doesNotMatch(read('ready-five/arena.html'),/client\/live\.js/);
+  assert.equal(RiftRuntime.practiceOnly,undefined);
+  assert.deepEqual(initial,RiftContent.default_roster);
+  assert.equal(digest(wasm),RiftContent.kernel_sha256);
+  require('../ready-five/practice-data.js');
+  assert.ok(RiftRuntime.worker.startsWith(worker));
+  assert.ok(RiftRuntime.worker.endsWith(read('ready-five/exercise.js')));
   assert.equal(RiftRuntime.practiceOnly,true);
   assert.equal(RiftFive.line[RiftRuntime.startSeat],'Blitzcrank');
   assert.equal(new Set(RiftContent.default_roster).size,10);
   const w=new WasmRift(wasm),desc=w.description;
   assert.equal(desc.seats,10);
   assert.deepEqual(desc.champions.slice(10),names);
-  assert.equal(Buffer.from(desc.rules_fingerprint).toString('hex'),fingerprint);
+  assert.equal(digest(Buffer.from(RiftRuntime.wasm,'base64')),RiftContent.kernel_sha256);
   assert.equal(Buffer.from(desc.rules).toString('hex'),RiftContent.rules_hash);
   for(const [i,hero]of RiftReadyRoster.entries()){
     assert.equal(hero.hero,names[i]);

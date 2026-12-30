@@ -52,10 +52,14 @@ globalThis.FiveReview=(()=>{
    };
    check(cases[label](),label+' failed phase check '+JSON.stringify(r))
  }
- const stamp=bytes=>Array.from(bytes,n=>n.toString(16).padStart(2,'0')).join('');
+
  async function warm(){
-   check(stamp(w.description.rules_fingerprint)===RiftReadySim.fingerprint,'fixture rules mismatch');
-   await v.prepareBattle(RiftHUD.defaultLineup);
+   check(w.description.champions.length===RiftContent.champions.length,'live roster mismatch');
+   // The recorded scenarios use Lux as a magic damage source. Their
+   // roster can differ from both the level-six exercise and the lobby.
+   const lineup=FiveScenes.roster.map(name=>RiftHUD.champions.find(h=>h.key===name.toLowerCase()));
+   check(lineup.every(Boolean),'missing hero in the visual scenarios');
+   await v.prepareBattle(lineup);
    check(v.fx.extra?.packs.size===5,'five native packs required');
  }
  function trial(i,j,angle){

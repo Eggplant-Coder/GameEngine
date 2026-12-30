@@ -2,7 +2,7 @@
  "name": "Rift local pipe",
  "entity_identity": "world_slot_generation",
  "major": 2,
- "minor": 1,
+ "minor": 2,
  "header": "<4sHH32s32sQIIHHI",
  "max_bytes": 67108864,
  "op": [
@@ -92,7 +92,12 @@
   "Darius",
   "Vi",
   "Lux",
-  "Morgana"
+  "Morgana",
+  "Nasus",
+  "Amumu",
+  "Kassadin",
+  "Blitzcrank",
+  "Veigar"
  ],
  "units": [
   "Hero",

@@ -20,7 +20,11 @@ function factory(data,team,seed){
   return (role,champion)=>{
     const Type=types.get(champion);
     if(!Type)throw Error('No bot strategy for '+champion);
-    return new Type(data,team,role,plan);
+    const player=new Type(data,team,role,plan);
+    const kit=data.abilities.find(k=>k.key===champion.toLowerCase());
+    if(!kit)throw Error('Missing champion kit '+champion);
+    player.kit=kit.spells; // P,Q,W,E,R in the same order as the catalog.
+    return player;
   };
 }
 function create(data,team,mask,seed){

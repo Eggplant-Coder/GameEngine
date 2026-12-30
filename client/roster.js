@@ -11,3 +11,42 @@ globalThis.pairedRoster=function pairedRoster(seed){
   return Array.from({length:10},(_,seat)=>
     mask&(1<<(seat%5))? (seat+5)%10 : seat);
 };
+
+// Normal offline matches sample without replacement. Keep pairedRoster stable
+// for recorded benchmarks, native parity and callers specifying teams=paired.
+globalThis.RiftDraft=(()=>{
+  const pools=[
+    ['ashe','ezreal'],
+    ['garen','darius','nasus'],
+    ['masteryi','vi','amumu'],
+    ['ahri','lux','kassadin','veigar'],
+    ['leona','morgana','blitzcrank']
+  ].map(p=>Object.freeze(p));
+  const roles=['下路','上路','打野','中路','輔助'];
+  function deal(seed,seat,champion,previous=[]){
+    if(!Number.isInteger(seat)||seat<0||seat>=10||
+       (champion!==undefined&&!pools[seat%5].includes(champion)))
+      throw Error('無效的英雄或席位');
+    const picked=Array(10).fill(null);
+    let state=seed>>>0;
+    function draw(options){
+      state=(state+0x9e3779b9)>>>0;
+      let z=Math.imul(state^(state>>>16),0x21f0aaad);
+      z=Math.imul(z^(z>>>15),0x735a2d97);
+      return options[((z^(z>>>15))>>>0)%options.length];
+    }
+    // On the first visit even the highlighted seat is drawn from its pool.
+    picked[seat]=champion??draw(pools[seat%5]);
+    // A manual replacement retains the other lanes. Clicking an opponent
+    // already in this role trades their champion for the former pick.
+    const opposite=(seat+5)%10;
+    for(let i=0;i<10;i++){
+      if(i===seat)continue;
+      const choices=pools[i%5].filter(k=>!picked.includes(k));
+      const keep=i===opposite&&previous[i]===picked[seat]?previous[seat]:previous[i];
+      picked[i]=choices.includes(keep)?keep:draw(choices);
+    }
+    return picked;
+  }
+  return {deal,pools:Object.freeze(pools),roles:Object.freeze(roles)};
+})();

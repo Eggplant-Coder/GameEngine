@@ -49,4 +49,8 @@ function rng(seed,team,role){
 }
 const drakes=['Infernal','Mountain','Cloud','Ocean','Hextech','Chemtech','Elder'];
 const epic=u=>drakes.includes(u.monster)||['Grub','Herald','Baron'].includes(u.monster);
-module.exports={laneOf,clamp,dist,health,reach,near,hold,point,step,best,nearest,predict,blocked,rng,drakes,epic};
+// The following estimates only rank candidates. Resolution belongs to Rust.
+const ranked=(values,rank)=>values[Math.max(0,Math.min(rank-1,values.length-1))];
+const damageAmount=spell=>spell.effects.flatMap(e=>e.basic_effects).find(op=>op.Damage).Damage.amount;
+const magicDamage=(base,u)=>base*100/(100+Math.max(0,u.mr||0));
+module.exports={ranked,damageAmount,magicDamage,laneOf,clamp,dist,health,reach,near,hold,point,step,best,nearest,predict,blocked,rng,drakes,epic};

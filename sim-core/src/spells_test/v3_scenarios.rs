@@ -1,8 +1,15 @@
-//! Exercise one submitted kit at a time in the ordinary World. No registry,
-//! wire ID, GUI champion or placeholder abilities are installed by these tests.
+//! Exercise the submitted definition from the current live or reserve pack.
 use super::*;
 
 pub(super) fn submitted(champ: Champion) -> Kit {
+    if Champion::ALL.contains(&champ) {
+        return read_catalog(PACK)
+            .unwrap()
+            .kits
+            .into_iter()
+            .find(|k| k.key == champ.key())
+            .unwrap();
+    }
     let kits: Vec<Kit> =
         bincode::deserialize(include_bytes!(concat!(env!("OUT_DIR"), "/reserve.ldb"))).unwrap();
     kits.into_iter().find(|k| k.key == champ.key()).unwrap()
@@ -12,23 +19,25 @@ pub(super) fn submitted(champ: Champion) -> Kit {
 // admission, interaction and completeness tests.
 pub(super) fn scene(champ: Champion) -> World {
     let mut rules = Rules::from_validated(read_catalog(PACK).unwrap(), [45; 32]);
-    let mut k = submitted(champ);
-    for def in &mut k.spells {
-        // Run only the sourced portion in these isolated cases. In particular a
-        // missing vision radius or displacement parameter is not filled by guessing.
-        for rule in &mut def.effects {
-            rule.basic_effects.retain(|op| match op {
-                BasicEffect::Vision { radius: None, .. } => {
-                    rule.target != definitions::Recipient::Ground
-                }
-                BasicEffect::Displace(d) => d.speed.is_some(),
-                _ => true,
-            });
+    if !Champion::ALL.contains(&champ) {
+        let mut k = submitted(champ);
+        for def in &mut k.spells {
+            // Run only the sourced portion in these isolated cases. In particular a
+            // missing vision radius or displacement parameter is not filled by guessing.
+            for rule in &mut def.effects {
+                rule.basic_effects.retain(|op| match op {
+                    BasicEffect::Vision { radius: None, .. } => {
+                        rule.target != definitions::Recipient::Ground
+                    }
+                    BasicEffect::Displace(d) => d.speed.is_some(),
+                    _ => true,
+                });
+            }
+            def.effects.retain(|d| !d.basic_effects.is_empty());
         }
-        def.effects.retain(|d| !d.basic_effects.is_empty());
+        k.index_spells().unwrap();
+        rules.install_partial(champ, k.spells.map(Some));
     }
-    k.index_spells().unwrap();
-    rules.install_partial(champ, k.spells.map(Some));
     let mut cfg = Config::fixture(41);
     cfg.roster[0] = champ;
     let state = state::State::fixture(cfg, &rules);

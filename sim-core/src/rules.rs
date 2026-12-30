@@ -112,7 +112,7 @@ impl Rules {
     }
     pub fn spell(&self, c: Champion, slot: Slot) -> Option<&Ability> {
         #[cfg(test)]
-        if c as usize >= Champion::COUNT {
+        if c as usize >= Champion::COUNT || self.candidates.contains_key(&(c as u8)) {
             return self.candidate_slot(c, slot.index() + 1);
         }
         self.kits
@@ -125,7 +125,7 @@ impl Rules {
     }
     pub(crate) fn try_passive(&self, c: Champion) -> Option<&Ability> {
         #[cfg(test)]
-        if c as usize >= Champion::COUNT {
+        if c as usize >= Champion::COUNT || self.candidates.contains_key(&(c as u8)) {
             return self.candidate_slot(c, 0);
         }
         self.kits.get(c as usize).map(|k| &k.spells[0])

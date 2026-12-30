@@ -337,7 +337,19 @@ impl World {
                 .filter(|p| p.inv.read(&self.rules).charge.is_some())
                 .map(|p| p.start),
             stance: hero.q_until.max(runtime.ultimate).max(runtime.guard),
-            stacks: runtime.stacks,
+            stacks: if hero.permanent_stacks > 0 {
+                hero.permanent_stacks
+            } else if runtime.stacks > 0
+                && runtime.expires <= self.tick()
+                && self
+                    .rules
+                    .spell(hero.champion, Slot::R)
+                    .is_some_and(|s| s.cost.by_stack.is_some())
+            {
+                0
+            } else {
+                u32::from(runtime.stacks)
+            },
             ward_next: ms(hero.buffs.ward_next_ms),
             smite_next: ms(hero.buffs.smite_next_ms),
             e_next: ms(hero.e_next_ms),

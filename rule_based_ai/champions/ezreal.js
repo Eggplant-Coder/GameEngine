@@ -36,7 +36,7 @@ module.exports={
       }
     }
   },
-  kite(c,u,force,pct,range){
+  kite(c,u,commit,pct,range){
     const {threat:d}=c;
     if(u.range<350&&!u.immobile&&pct>.3&&d>range-25)return null;
   },

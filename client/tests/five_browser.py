@@ -89,12 +89,12 @@ def controls(b,hd=False):
         assert p.evaluate('RiftTest.frame.me.rank.join()')=='1,1,1,1'
         assert p.evaluate('RiftTest.frame.me.level')==6
         target=p.evaluate("""seat=>{
-          const v=RiftTest.view,rec=v.records.find(x=>x.u.seat===seat+5);
+          const v=RiftTest.view,rec=v.records.find(x=>x.u.seat===(seat+5)%10);
           if(!rec)return null;
           const pt=v.pickCenter(rec),a=RiftTest.frame.me.pos,b=rec.u.pos;
           return {x:pt.x,y:pt.y,ground:v.actorPoint(b.x,b.y),hit:v.hit(pt.x,pt.y,'enemy')?.seat,dist:Math.hypot(a.x-b.x,a.y-b.y)}
         }""",who)
-        assert target and target['hit']==who+5,(slug,target,errors)
+        assert target and target['hit']==(who+5)%10,(slug,target,errors)
         if slug=='veigar':assert target['dist']<=650,target
         spot=target['ground'] if slug in ['amumu','blitzcrank'] else target
         p.mouse.move(spot['x'],spot['y'])

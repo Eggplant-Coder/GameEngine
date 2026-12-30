@@ -45,6 +45,7 @@ def main():
     browser=[REPO/'峽谷對戰.html',REPO/'引擎數值.html',
            *(p for p in (ENG/'client/assets').rglob('*') if p.is_file() and p!=ENG/'client/assets/maps/scene/nav.js'),
            *(ENG/'client').glob('*.js'),*(ENG/'client').glob('*.css'),
+           *(ENG/'client/ready-five'/name for name in ('setup.js','visuals.js','casts.js','practice-data.js','arena.html')),
            *(ENG/'rule_based_ai').rglob('*.js'),
            *(ENG/'play'/file for file in ('controller.js','three.js','data.js','skill-graphs.js','runtime.js','models.json','terrain.js'))]
     browser_files={p.relative_to(REPO).as_posix():sha(p) for p in browser}

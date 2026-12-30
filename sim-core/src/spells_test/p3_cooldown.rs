@@ -209,8 +209,9 @@ fn armed(c: Champion, s: Slot) -> World {
 
 #[test]
 fn all_deferred_definitions_round_trip_and_reject_conflicting_owners() {
-    let data: Vec<Kit> =
+    let mut data: Vec<Kit> =
         bincode::deserialize(include_bytes!(concat!(env!("OUT_DIR"), "/reserve.ldb"))).unwrap();
+    data.extend(read_catalog(PACK).unwrap().kits);
     let mut n = 0;
     for kit in &data {
         for (i, d) in kit.spells.iter().enumerate() {

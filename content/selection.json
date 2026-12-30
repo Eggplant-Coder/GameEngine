@@ -11,7 +11,12 @@
     "darius": 155,
     "vi": 100,
     "lux": 85,
-    "morgana": 145
+    "morgana": 145,
+    "nasus": 170.0,
+    "amumu": 130.0,
+    "kassadin": 165.0,
+    "blitzcrank": 170.0,
+    "veigar": 140.0
   },
   "units": {
     "Melee":  { "key": "sru_orderminionmelee", "selection_radius": 115, "selection_height": 75, "red_selection_height": 68 },

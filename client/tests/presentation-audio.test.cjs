@@ -7,10 +7,9 @@ const {runInNewContext}=require('node:vm');
 const source=readFileSync(join(__dirname,'../audio.js'),'utf8');
 require('../../play/data.js');
 require('../../play/runtime.js');
-require('../ready-five/practice-data.js');
 require('../assets/audio/attacks/manifest.js');
 require('../core.js');
-const config={tick_ms:RiftContent.tick_ms,champions:[...RiftContent.champions,...RiftReadySim.champions]};
+const config={tick_ms:RiftContent.tick_ms,champions:RiftContent.champions};
 const id={slot:1,generation:1},focus={x:0,y:0};
 const cue=(kind,tick=15)=>({id:tick,source:id,tick,kind});
 const frame=(tick,...events)=>({tick,me:{id},units:[{id,pos:focus,champion:'Garen'}],events});
@@ -113,11 +112,10 @@ test('the shared reward is one complete verified game sample at the original pit
 
 test('all 15 actual lane last hits have unique hero audio and one identical payout cue',()=>{
   const live=new WasmRift(Buffer.from(RiftRuntime.wasm,'base64'));
-  const practice=new WasmRift(Buffer.from(RiftReadySim.wasm,'base64'));
   const paid=new Set(),launches=new Set(),impacts=new Set();
   assert.equal(Object.keys(RiftAttackSounds).length,15);
   for(const [hero,profile]of Object.entries(RiftAttackSounds)){
-    const w=RiftReadySim.names.includes(hero)?practice:live;
+    const w=live;
     const roster=w.description.roster.slice(),at=roster.indexOf(hero);
     if(at>=0)roster[at]=roster[1];
     roster[1]=hero;

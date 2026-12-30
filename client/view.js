@@ -252,8 +252,9 @@ const RiftView=(()=>{
     this.mapWarm=true
   }
   cam(x,y,preview=false){
-    const pitch=(preview?32:56)*Math.PI/180,d=preview?755:2306;
-    const a=preview?ground(x,y)+this.preview.display.preview_height:0;
+    const draft=preview&&this.drafting;
+    const pitch=(preview?32:56)*Math.PI/180,d=preview?(draft?845:755):2306;
+    const a=preview?ground(x,y)+this.preview.display.preview_height-(draft?36:0):0;
     this.camera.position.set(x,a+d*Math.sin(pitch),y+d*Math.cos(pitch));
     this.camera.lookAt(x,a,y);this.camera.updateMatrixWorld(true);
     this.clipMatrix.multiplyMatrices(this.camera.projectionMatrix,this.camera.matrixWorldInverse);

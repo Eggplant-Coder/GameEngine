@@ -1,10 +1,12 @@
 'use strict';
 const {dist,health,reach,near,hold,point,step,best,rng}=require('./shared');
 const Base=require('./base');
+const {evaluate,exposes}=require('./evaluation');
 module.exports=class V2Player extends Base{
   constructor(data,team,role,board){
     super(data,team,role);
     this.teamPlan=board;
+    this.evaluation=null;
     this.rand=rng(board.seed,team,role);
     this.buyAt=this.budget();this.resetHp=.253+this.rand()*.074;
     this.mission=null;this.roamAt=126+this.rand()*38;
@@ -52,9 +54,30 @@ module.exports=class V2Player extends Base{
     this.bypass={dest,until:now+1.95};
     return this.use('detour',point('Move',dest));
   }
+  // A Move also clears a stale Attack. Hold alone would continue walking
+  // toward the last minion or champion after the safety decision changed.
+  withdraw(c,mode){
+    const {m,enemy,b}=c;
+    if(!m.can.locomotion)return this.stop(c,mode);
+    const tower=b.risky(m,35);
+    const away=tower||enemy;
+    const back=this.escapePoint(c);
+    let dest=back;
+    if(away){
+      const candidates=[back,step(m,away,-520),step(m,this.home,520)];
+      const distanceToThreat=p=>Math.min(...c.foes.map(e=>dist(e,p)),tower?dist(p,tower)-400:Infinity);
+      const score=p=>{
+        const next=step(m,p,Math.min(420,dist(m,p)));
+        return -distanceToThreat(next)+dist(next,this.home)*.12+(b.risky(next,15)?600:0);
+      };
+      dest=best(candidates,score);
+    }
+    return this.use(mode,m.moveGoal&&dist(m.moveGoal,dest)<100?hold:point('Move',dest));
+  }
   walk(c,p,mode,epsilon=105){
     const {m}=c;
     if(!m.can.locomotion)return this.use(mode,hold);
+    if(exposes(c,p))return this.withdraw(c,'unsafe-path');
     if(dist(m,p)>390){
       const avoid=this.detour(c,p);
       if(avoid)return avoid;
@@ -64,6 +87,7 @@ module.exports=class V2Player extends Base{
   }
   hit(c,u,mode){
     const {m}=c;
+    if(dist(m,u)>reach(m,u)&&exposes(c,u))return this.withdraw(c,'unsafe-chase');
     if(m.can.locomotion&&dist(m,u)>reach(m,u)+120){
       const avoid=this.detour(c,u);
       if(avoid)return avoid;
@@ -73,8 +97,25 @@ module.exports=class V2Player extends Base{
   }
   escapePoint(c){
     const {m,b,lane,s,enemy}=c;
-    const tower=b.risky(m,130);
+    const tower=b.risky(m,this.recover?330:160);
     if(tower){
+      // At the overlap between turrets, escaping just the first one can
+      // reverse our order every decision. Clear the entire group together.
+      const close=b.towers.filter(t=>dist(m,t)<t.range+t.radius+m.radius+600);
+      if(close.length>1){
+        const paths=Array.from({length:16},(_,i)=>({
+          x:m.x+Math.cos(i*Math.PI/8)*800,y:m.y+Math.sin(i*Math.PI/8)*800
+        }));
+        return best(paths,p=>{
+          const first=step(m,p,120);
+          let clearance=Infinity;
+          for(const t of close){
+            const gain=dist(first,t)-dist(m,t);
+            clearance=Math.min(clearance,dist(p,t)-t.radius-t.range+2*gain);
+          }
+          return -clearance+dist(p,this.home)*.08;
+        });
+      }
       const p=lane.at(s-1550);
       return dist(p,tower)>1150&&dist(p,m)<2350?p:step(tower,m,1470);
     }
@@ -163,6 +204,7 @@ module.exports=class V2Player extends Base{
     const locked=this.whileLocked?.(m);
     if(locked)return locked;
     const c=this.context(obs);
+    this.evaluation=c.eval=evaluate(c,this.evaluation);
     const {b,enemy,allies,foes,threat,hp}=c;
     this.answer(c);
     const pending=this.continueSpell?.(c);
@@ -177,7 +219,7 @@ module.exports=class V2Player extends Base{
     if(recover)return recover;
     // With a visible and vulnerable Nexus, complete the siege before
     // spending gold, leaving for an objective or taking a last hit.
-    if(b.closing&&dist(m,this.nexus)<2100){
+    if(b.closing&&!c.eval?.shouldRetreat&&dist(m,this.nexus)<2100){
       const siege=this.siege(c);
       if(siege)return siege;
     }
@@ -185,8 +227,17 @@ module.exports=class V2Player extends Base{
     if(reset)return reset;
     const dodge=this.dodgeShot(c);
     if(dodge)return dodge;
-    const local=near(foes,m,930);
-    if(threat<820&&local.length>allies.length+1&&hp<.78&&health(enemy)>.25)return this.escape(c,'outnumbered');
+    if(c.eval?.shouldRetreat){
+      const mode=c.eval.reasons.includes('OUTNUMBERED')?'outnumbered':'losing-fight';
+      if(hp<.45)return this.escape(c,mode);
+      return this.withdraw(c,mode);
+    }
+    if(this.role==='support'&&enemy){
+      const response=this.screenCarry(c);
+      if(response)return response;
+    }
+    const maintain=this.maintain?.(c);
+    if(maintain)return maintain;
     const trade=this.breakTrade?.(c);
     if(trade)return trade;
     if(b.crisis&&now<b.recallUntil&&b.reinforcements.includes(this.role)&&m.can.recall&&now-this.lastDamage>1.5&&
@@ -202,8 +253,8 @@ module.exports=class V2Player extends Base{
     if(mission)return this.missionAction(c,mission);
     const group=now>800&&allies.length>=2&&b.pressure[c.l]>650;
     if(this.role==='jungle'&&now<1100&&!group){
-      if(enemy&&threat<735&&!b.risky(enemy,50)){
-        const answer=this.fight(c,hp>.6&&allies.length>0);
+      if(enemy&&threat<(this.encounterRange?.(c)??735)&&!b.risky(enemy,50)){
+        const answer=this.fight(c);
         if(answer)return answer;
       }
       const camp=this.clear(c);

@@ -788,7 +788,12 @@ fn every_rank_checks_input_resource_release_and_replay() {
                 }
                 let key = format!("{champ:?} {slot:?} rank {rank}");
                 let def = w.rules.spell(champ, slot).unwrap();
-                let (aim, delay, cost) = (def.aim(), at(def.cast), def.mana(rank));
+                let toggle = def.toggle;
+                let (aim, delay, cost) = (
+                    def.aim(),
+                    at(def.cast),
+                    def.active_cost(0, rank) + def.cost.per_second * DT,
+                );
                 let target = match aim {
                     Aim::Enemy | Aim::Any => Some(foe),
                     Aim::Ally => Some(ally),
@@ -906,6 +911,22 @@ fn every_rank_checks_input_resource_release_and_replay() {
                     go(&mut restored, 1);
                     log.capture(&w).unwrap();
                     proof.capture(&restored).unwrap();
+                    if toggle && t == 1 + delay {
+                        assert_eq!(
+                            w.s.heroes[i].runtime.toggle.map(|inv| inv.key.slot),
+                            Some(slot),
+                            "{key}"
+                        );
+                        assert_eq!(
+                            w.s.magic
+                                .areas
+                                .iter()
+                                .filter(|a| a.spell.owner == caster && a.spell.key.slot == slot)
+                                .count(),
+                            1,
+                            "{key}"
+                        );
+                    }
                     if t == 1 {
                         let frame = w.observe(seat).unwrap();
                         assert!(
@@ -933,6 +954,11 @@ fn every_rank_checks_input_resource_release_and_replay() {
                             && e.source == Some(caster)
                     })
                     .collect::<Vec<_>>();
+                if toggle {
+                    // OnToggleOn creates the attached area without a second OnRelease.
+                    assert!(launches.is_empty(), "{key} {events:?}");
+                    continue;
+                }
                 assert_eq!(launches.len(), 1, "{key} {events:?}");
                 assert_eq!(launches[0].tick, 1 + delay, "{key}");
             }

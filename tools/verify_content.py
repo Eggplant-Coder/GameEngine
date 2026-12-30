@@ -45,10 +45,14 @@ def verify():
     models=load(PLAY/'models.json')
     for key,stamp in models.items():
         src=ASSETS/f'models/{key}.glb'
-        js=(PLAY/'models'/(key+'.js')).read_text('utf8').strip()
+        extra=stamp.get('source')=='ready-five'
+        model_dir=ASSETS/'ready-five/models' if extra else PLAY/'models'
+        js=(model_dir/(key+'.js')).read_text('utf8').strip()
         literal=js.split(',',1)[1].removesuffix(');')
         unpacked=gzip.decompress(base64.b64decode(json.loads(literal)))
-        assert sha(unpacked)==stamp['sha256']==sha(src.read_bytes()),key
+        assert sha(unpacked)==stamp['sha256'] and len(unpacked)==stamp['bytes'],key
+        if not extra:
+            assert sha(unpacked)==sha(src.read_bytes()),key
     ldb=(PLAY/'rules.ldb').read_bytes()
     magic,ver,tick_ms,n,digest=struct.unpack_from('<4sIII32s',ldb)
     assert (magic,ver,tick_ms,n)==(b'LDB\0',RULES_PACK_VERSION,v['tick_ms'],len(ldb)-48)

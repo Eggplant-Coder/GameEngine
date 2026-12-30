@@ -59,7 +59,9 @@ try {
         Invoke-EnginePython tools/test_skill_graphs.py
         Invoke-EngineTool node.exe reference/v3.mjs
         Invoke-EngineTool node.exe reference/adapter-test.cjs
-        Invoke-EngineTool node.exe --test reference/v2.test.cjs reference/v2-policy.test.cjs
+        Invoke-EngineTool node.exe --test reference/v2.test.cjs reference/v2-policy.test.cjs reference/evaluation.test.cjs reference/p34-bots.test.cjs client/tests/draft.test.cjs
+        Invoke-EnginePython tools/test_p34.py
+        Invoke-EnginePython client/tests/build_five_preview.py '--check'
         Invoke-EngineTool node.exe reference/terrain.cjs
     }
     if ($Task -eq 'release') {

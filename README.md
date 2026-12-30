@@ -9,8 +9,8 @@ Windows 本機 5v5 模擬器。Rust 負責對局規則，瀏覽器以 Three.js �
 | 項目 | 內容 |
 | --- | --- |
 | 對局 | 上、中、下三路與野區，兩隊各五席。支援兵線推進、尾刀、經驗分享、防禦塔、兵營、主堡和勝負判定 |
-| 英雄 | 艾希、蓋倫、易大師、阿璃、雷歐娜、伊澤瑞爾、達瑞斯、菲艾、拉克絲、魔甘娜。每位英雄包含被動與 QWER |
-| 技能查閱 | [引擎數值](引擎數值.html) 顯示 50 份正式技能與 60 份候選草案的 [V3 JSON 及流程圖](docs/EFFECT_SYSTEM_V3.md)。草案尚未開放選角 |
+| 英雄 | 15 位可選，每位包含被動與 QWER。新增納瑟斯、阿姆姆、卡薩丁、布里茨和維迦，詳見 [P3.4](docs/P3_4_REVIEW.md) |
+| 技能查閱 | [引擎數值](引擎數值.html) 顯示 75 份正式技能與 35 份候選草案的 [V3 JSON 及流程圖](docs/EFFECT_SYSTEM_V3.md)。草案尚未開放選角 |
 | 技能支援 | [V3 支援矩陣](docs/V3_SUPPORT.md) 列出正式驗證、已通過案例與待補機制。執行 `./run.ps1 support` 可產生可搜尋的離線報告 |
 | 戰鬥 | 指定普攻、攻擊移動、前搖、投射物、指定技、範圍技、位移、控制、護盾與裝備效果 |
 | 經濟與資源 | 76 件裝備及材料、購買與出售、回城、守衛、野怪、飛龍、巴龍、預示者和召喚物 |
@@ -32,7 +32,15 @@ Windows 本機 5v5 模擬器。Rust 負責對局規則，瀏覽器以 Three.js �
 | 邊玩邊跑背景對局 | [前台對戰與20場背景.cmd](前台對戰與20場背景.cmd) 由一個原生主機管理前台 1 局和背景 20 局 |
 | 觀戰及切換場次 | [觀戰32場.cmd](觀戰32場.cmd) 在左下角選擇場次，用 Tab 切換觀察席 |
 
-單局選角頁會把上路、打野、中路、下路和輔助的兩位英雄分別抽到紅藍方，十位英雄不重複，共有 32 種分隊。左下角「重新分隊」會保留選中的英雄，可能改變你的陣營。分隊規則在 [client/roster.js](client/roster.js)。
+點左、右兩側的席位選陣營與位置，再從下方選英雄。「重新分隊」保留你的英雄和席位，其餘九席重新抽選。每場 5v5 十位英雄均不重複。點選同路對手已選的英雄會交換雙方英雄。一般對戰與練習場都沿用 [分路清單](client/roster.js)。
+
+| 位置 | 開放英雄 |
+| --- | --- |
+| 上路 | 蓋倫、達瑞斯、納瑟斯 |
+| 打野 | 易大師、菲艾、阿姆姆 |
+| 中路 | 阿璃、拉克絲、卡薩丁、維迦 |
+| 下路 | 艾希、伊澤瑞爾 |
+| 輔助 | 雷歐娜、魔甘娜、布里茨 |
 
 ## 設定位置
 
@@ -40,7 +48,7 @@ Windows 本機 5v5 模擬器。Rust 負責對局規則，瀏覽器以 Three.js �
 
 ### 英雄、技能與裝備
 
-[英雄資料庫與陣容](content/README.md#英雄資料庫與陣容)分開管理。目前收錄 173 位英雄的 [LoL Wiki 基礎數值](content/README.md#英文-lol-wiki-基礎數值快照)。正式版目前可玩十位，每一局固定兩隊各五個席位。調整資料表的排列不影響英雄 ID。
+[英雄資料庫與陣容](content/README.md#英雄資料庫與陣容)分開管理。目前收錄 173 位英雄的 [LoL Wiki 基礎數值](content/README.md#英文-lol-wiki-基礎數值快照)。正式版目前可玩 15 位，每一局固定兩隊各五個席位。調整資料表的排列不影響英雄 ID。
 
 | 想調整的項目 | 檔案 | 找這些欄位 |
 | --- | --- | --- |
@@ -80,7 +88,7 @@ Windows 本機 5v5 模擬器。Rust 負責對局規則，瀏覽器以 Three.js �
 | 團隊戰術 | [隊伍狀態](rule_based_ai/team.js) · [支援與打野](rule_based_ai/macro.js) | 每場雙方各自管理集結、支援和守家。離線與原生前台共用同一份控制器 |
 | 鍵盤、滑鼠、點選範圍 | [client/app.js](client/app.js) · [client/view.js](client/view.js) | `inputs()` 綁定鍵鼠，`issue()` 和 `order()` 送出指令，`hit()` 判定螢幕點選 |
 | HUD、小地圖、商店、音效 | [hud.js](client/hud.js) · [rift.css](client/rift.css) · [audio.js](client/audio.js) | HUD 元件和資料顯示、樣式、音效事件 |
-| 單局種子與瀏覽器 | [client/app.js](client/app.js) · [python/launch.py](python/launch.py) | 選角時按位置隨機分紅藍隊。用 `?seed=7001` 重現陣容，或 `?teams=fixed` 使用原始分隊 |
+| 單局種子與瀏覽器 | [client/app.js](client/app.js) · [python/launch.py](python/launch.py) | 選角時按位置隨機分紅藍隊。用 `?seed=7001` 重現初始陣容，`?teams=fixed` 使用預設十人，`?teams=paired` 保留預設十人同路換邊 |
 | 原生多局 | [python/multiplay.py](python/multiplay.py) 和對應的 CMD | `--worlds` 背景局數、`--threads` 背景執行緒數、`--seat` 初始席位、`--seed` 種子、`--rate` 背景速度 |
 
 ## 遊戲規則
@@ -132,7 +140,7 @@ with Host.published(threads=1) as host:
     print(world.tick, frame.seats[0, 0]["hp"])
 ```
 
-原生 API 的 `host.info['roster']` 是預設十人陣容，`host.info['champions']` 是全部可玩英雄，`host.info['catalog_size']` 包含僅有數值的資料列。使用 `host.create([7001], roster="paired")` 或 `host.reset(world, 7001, roster="paired")` 可依各局種子的低 32 位分隊，結果與瀏覽器相同。也能直接傳入十席英雄清單。命令列規則對戰可在 `node reference/controller.cjs` 的參數後加 `--paired`。
+原生 API 的 `host.info['roster']` 是預設十人陣容，`host.info['champions']` 是全部可玩英雄，`host.info['catalog_size']` 包含僅有數值的資料列。使用 `host.create([7001], roster="paired")` 或 `host.reset(world, 7001, roster="paired")` 可依各局種子的低 32 位分隊，結果與瀏覽器 `?teams=paired` 相同。也能直接傳入十席英雄清單。命令列規則對戰可在 `node reference/controller.cjs` 的參數後加 `--paired`。
 
 ## 從 Git 建置
 

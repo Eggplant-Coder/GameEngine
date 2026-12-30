@@ -20,7 +20,7 @@ def check(page, root, captures):
         wait("RiftTest.playing && !RiftTest.loading && RiftTest.frame?.tick > 0", timeout=90000)
 
     try:
-        page.goto((root / "峽谷對戰.html").as_uri() + "?measure=1&seed=7250")
+        page.goto((root / "峽谷對戰.html").as_uri() + "?measure=1&seed=7250&teams=paired")
         wait("window.RiftTest?.ready", timeout=90000)
         vi = page.locator('.row[data-champion="vi"]')
         seat = int(vi.get_attribute("data-seat"))

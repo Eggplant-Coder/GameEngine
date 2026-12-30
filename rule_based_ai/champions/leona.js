@@ -12,6 +12,15 @@ module.exports={
     if(e&&m.can.locomotion&&backup&&commit&&d>range&&d<852&&(!u.immobile||d>500))
       return cast('E',aim(.25,2000),'engage');
   },
+  peel(c,u){
+    const {m,threat,now}=c;
+    if(threat<=reach(m,u)){
+      if(m.can.cast[0]&&!m.attackBuff&&now-this.lastQ>1.5)return this.spell(c,'Q',m,'peel-stun');
+      if(m.can.attack)return this.hit(c,u,'peel-auto');
+    }
+    if(m.can.cast[3]&&!u.immobile&&threat<1100&&!c.eval.canEngage)
+      return this.spell(c,'R',u,'peel-solar');
+  },
   farm(c,u,push,{d,mob,cast}){
     const {m}=c;
     const [q]=m.can.cast;

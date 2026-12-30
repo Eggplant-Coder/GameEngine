@@ -16,10 +16,11 @@ module.exports={
   continueSpell(c){
     const {m,hp,enemy,threat}=c;
     if(m.charging!==null){
-      const target=enemy&&threat<860?enemy:this.chargeTarget||this.escapePoint(c);
+      const disengage=c.eval?.unsafe||c.eval?.shouldRetreat||hp<.26;
+      const target=disengage?this.escapePoint(c):enemy&&threat<860?enemy:this.chargeTarget||this.escapePoint(c);
       const wait=this.ticks(clamp((dist(m,target)-200)/475*1.25,.21,1.25));
       const aim=target.moving?predict(target,.22,this.dt):target;
-      return this.use('charge',m.can.cast[0]&&m.charging>=wait?point('Q',hp<.26?this.escapePoint(c):aim):hold);
+      return this.use('charge',m.can.cast[0]&&m.charging>=wait?point('Q',aim):hold);
     }
   },
   interceptSpell(c,closest){

@@ -61,6 +61,11 @@ def project_abilities(kits):
             field = any('CreateArea' in op for e in spell['effects'] for op in e['basic_effects'])
             for effect in spell['effects']:
                 for op in effect['basic_effects']:
+                    if area := op.get('CreateArea'):
+                        shape = area.get('shape')
+                        if isinstance(shape, dict) and 'Ring' in shape:
+                            expose('radius', area['radius'])
+                            expose('inner', shape['Ring']['inner_radius'])
                     if dash := op.get('Dash'):
                         expose('range', dash.get('range'))
                         expose('dash', dash.get('speed', {}).get('base'))
@@ -173,6 +178,23 @@ def load_reserve(build, live):
     return dict(**meta, pending=sorted(expected-found), kits=kits, graphs=graphs)
 
 
+def extra_models():
+    # Already packaged by the asset pipeline. Keep the original transport and
+    # verify each compressed GLB before combining it with the registered set.
+    text=(SOURCE/'ready-five/manifest.js').read_text('utf8')
+    rows=json.loads(text.split('=',1)[1].strip().removesuffix(';'))
+    stats={c['key']:c for c in load(ENG/'content/champions.json')}
+    heights=load(ENG/'content/selection.json')['champion_heights']
+    models={}
+    for row in rows:
+        key=row['key']
+        if (stats[key]['selection_radius']!=row['selection']['radius']
+                or heights[key]!=row['selection']['height']):
+            raise ValueError('Selection geometry mismatch for '+key)
+        models[key+'-base']=dict(**row['model'],clips={},source='ready-five')
+    return models
+
+
 def model_files():
     for key in playable_keys(load(ENG/'protocol/schema.json')['champions']):yield key+'-base'
     for side in ['blue','red']:
@@ -195,7 +217,17 @@ def main():
     PLAY.mkdir(exist_ok=True);MODELS.mkdir(exist_ok=True)
     records={}
     previous=load(PLAY/'models.json') if (PLAY/'models.json').exists() else {}
+    extra=extra_models()
     for name in model_files():
+        if name in extra:
+            stamp=extra[name]
+            script=(SOURCE/'ready-five/models'/(name+'.js')).read_text('utf8').strip()
+            args=json.loads('['+script.removeprefix('RiftModels.receive(').removesuffix(');')+']')
+            payload=gzip.decompress(base64.b64decode(args[1],validate=True))
+            if args[0]!=name or len(payload)!=stamp['bytes'] or hashlib.sha256(payload).hexdigest()!=stamp['sha256']:
+                raise ValueError('Invalid model '+name)
+            records[name]=stamp
+            continue
         path=SOURCE/'models'/(name+'.glb');raw=path.read_bytes()
         manifest=dict(sha256=hashlib.sha256(raw).hexdigest(),bytes=len(raw),clips=clips(path.with_suffix('.json')))
         records[name]=manifest
@@ -236,7 +268,7 @@ def main():
     store_text(PLAY/'player-data.json',json.dumps(player,sort_keys=True,separators=(',',':'))+'\n')
     tables['models']=records
     tables['champion_display']=load(SOURCE/'models/champion-display.json')
-    tables['icons']=[p.stem for p in sorted((SOURCE/'icons').glob('*.png'))]
+    tables['icons']=sorted({p.stem for folder in ('icons','ready-five/icons') for p in (SOURCE/folder).glob('*.png')})
     tables['kernel_sha256']=hashlib.sha256(wasm).hexdigest()
     tables['controller_sha256']=hashlib.sha256((PLAY/'controller.js').read_bytes()).hexdigest()
     maps=SOURCE/'maps'
