@@ -257,12 +257,24 @@
       draw(w.tick+1.25);
       const cast=first.units.find(u=>u.seat===6).cast_pose;
       const a=v.actors.get(6),pose=v.triggers.get(6);
-      check(cast?.slot===slot&&a.current.getClip()===a.clips[slot],slot+' cast mismatch');
+      // Darius Q has a separate windup and a forward-playing spin.
+      // Its local clock restarts once, at the authored clip boundary.
+      const windup=slot==='Q'?a.clips.qWindup:null;
+      check(cast?.slot===slot&&a.current.getClip()===(windup??a.clips[slot]),slot+' cast mismatch');
+      let transitions=0;
       while(w.tick<=cast.finish){
-        const time=a.current.time;
+        const time=a.current.time,prior=a.current.getClip();
         w.run(1);accept(w.delta(0));draw(w.tick+1.25);
-        check(v.triggers.get(6)===pose&&a.current.time>=time,'restart at '+slot+' '+w.tick);
+        check(v.triggers.get(6)===pose,'replaced pose at '+slot+' '+w.tick);
+        const active=a.current.getClip();
+        if(active===prior)check(a.current.time>=time,'restart at '+slot+' '+w.tick);
+        else{
+          const boundary=cast.finish-pose.contact*1000/ms;
+          check(prior===windup&&active===a.clips.Q&&w.tick===Math.ceil(boundary),'unexpected clip switch '+slot);
+          transitions++
+        }
       }
+      check(transitions===(windup?1:0)&&a.current.getClip()===a.clips[slot],'incomplete release '+slot);
     }
   });
   test('last hit reward and expiry follow displayed time, including a stalled feed',()=>{

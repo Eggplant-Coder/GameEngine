@@ -1,0 +1,155 @@
+{
+  "hero": "Veigar",
+  "scale": 0.01850000023841858,
+  "sources": {
+    "ASSETS/Characters/Veigar/Skins/Base/Veigar.skl": {
+      "bytes": 6208,
+      "sha256": "c2e37f2d63a0bd1f9ab95227ec43b2370c8a6236eaddb4674ad1b338ba74b7c1"
+    },
+    "ASSETS/Characters/Veigar/Skins/Base/Veigar.skn": {
+      "bytes": 97480,
+      "sha256": "101fb05bba7a97cbc6fa5537c64395b9f71f42310bbab73986bed7645d1bf5e1"
+    },
+    "{241d540b78aae20c}": {
+      "bytes": 174788,
+      "sha256": "d172f86ebd36465f814cac44a2afd21888208d55cc0dc8c4631e13b0110f7eb7"
+    },
+    "{08e556a574338f44}": {
+      "bytes": 45228,
+      "sha256": "0b9481347ecc4bb0807af34f86afeefc167a75ce2326b44e1ae80b83eaa584ee"
+    },
+    "{349babb2ebd1519f}": {
+      "bytes": 31712,
+      "sha256": "7fa39fde36f92acdde44050b02da98d5c8b3d62b3214c8b747ec83a8f4b5a57e"
+    },
+    "{caedf580da501fe7}": {
+      "bytes": 11898,
+      "sha256": "0e68802fb08e7126ecee49f3e3bf6de6dba40141b10442fa1682df59d4b8dc3c"
+    },
+    "{11e1b381894992aa}": {
+      "bytes": 11274,
+      "sha256": "a1924b4e72478e2932b75df2bfd230ae3332342856d18fe534b2cb29e4e4d975"
+    },
+    "{aa63951798f077f2}": {
+      "bytes": 45228,
+      "sha256": "43f3e31111f333f50ad705dd37229b29b35493df0c1672ebcae556c80abc73c6"
+    },
+    "{00e46a8bbac8bab1}": {
+      "bytes": 45228,
+      "sha256": "0d503b9eb596bd41955a3a12de338510fef16a2073c54e28e10679f05b5cf184"
+    },
+    "{2b7f0eca91e8b78a}": {
+      "bytes": 73228,
+      "sha256": "da15e539184f989438a9fa0885c6aca903f885547b082c6efe7be51006109c42"
+    },
+    "{891703fe495d4acf}": {
+      "bytes": 101228,
+      "sha256": "76553a4855ac16ba9ba57861ffa8d363c516ed9238d34c77e05317400518b31e"
+    }
+  },
+  "clips": {
+    "idle1": {
+      "source": "{08e556a574338f44}",
+      "key": "Idle1",
+      "duration": 0.967741935483871,
+      "frames": 31,
+      "animatedJoints": 50,
+      "format": "r3d2anmd3"
+    },
+    "run": {
+      "source": "{349babb2ebd1519f}",
+      "key": "Run",
+      "duration": 1.0000000521540642,
+      "frames": 31,
+      "animatedJoints": 50,
+      "format": "r3d2anmd4"
+    },
+    "attack1": {
+      "source": "{caedf580da501fe7}",
+      "key": "Attack1",
+      "duration": 0.7000000365078449,
+      "frames": 22,
+      "animatedJoints": 50,
+      "format": "r3d2anmd5"
+    },
+    "attack2": {
+      "source": "{11e1b381894992aa}",
+      "key": "Attack2",
+      "duration": 0.7000000365078449,
+      "frames": 22,
+      "animatedJoints": 50,
+      "format": "r3d2anmd5"
+    },
+    "spell1": {
+      "source": "{11e1b381894992aa}",
+      "key": "Spell1",
+      "duration": 0.7000000365078449,
+      "frames": 22,
+      "animatedJoints": 50,
+      "format": "r3d2anmd5"
+    },
+    "spell2": {
+      "source": "{aa63951798f077f2}",
+      "key": "Spell2",
+      "duration": 0.967741935483871,
+      "frames": 31,
+      "animatedJoints": 50,
+      "format": "r3d2anmd3"
+    },
+    "spell3": {
+      "source": "{00e46a8bbac8bab1}",
+      "key": "Spell3",
+      "duration": 0.967741935483871,
+      "frames": 31,
+      "animatedJoints": 50,
+      "format": "r3d2anmd3"
+    },
+    "spell4": {
+      "source": "{11e1b381894992aa}",
+      "key": "Spell4",
+      "duration": 0.7000000365078449,
+      "frames": 22,
+      "animatedJoints": 50,
+      "format": "r3d2anmd5"
+    },
+    "crit": {
+      "source": "{11e1b381894992aa}",
+      "key": "Crit",
+      "duration": 0.7000000365078449,
+      "frames": 22,
+      "animatedJoints": 50,
+      "format": "r3d2anmd5"
+    },
+    "death": {
+      "source": "{2b7f0eca91e8b78a}",
+      "key": "Death",
+      "duration": 1.6666666666666667,
+      "frames": 51,
+      "animatedJoints": 50,
+      "format": "r3d2anmd3"
+    },
+    "recall_loop": {
+      "source": "{891703fe495d4acf}",
+      "key": "{b4dcde19}",
+      "duration": 2.3333333333333335,
+      "frames": 71,
+      "animatedJoints": 50,
+      "format": "r3d2anmd3"
+    }
+  },
+  "parts": {
+    "riotRig:MAT_veigar": {
+      "texture": "{241d540b78aae20c}",
+      "hidden": false,
+      "triangles": 2032
+    }
+  },
+  "basis": [
+    "-X",
+    "Y",
+    "Z"
+  ],
+  "joints": 50,
+  "bytes": 604224,
+  "sha256": "fa3958505b5c83778a041fa7db633ff63b17a45b5e68a87acdf763521c9deee2"
+}

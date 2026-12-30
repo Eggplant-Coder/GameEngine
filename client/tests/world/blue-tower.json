@@ -1,0 +1,194 @@
+{
+ "config": {
+  "slug": "blue-tower",
+  "seed": 7781,
+  "poster": 80,
+  "span": 1230,
+  "pre": 22,
+  "fps": 60,
+  "frames": 494,
+  "stride": 1
+ },
+ "label": "blue-tower",
+ "site": 13,
+ "origin": 901,
+ "cues": [
+  {
+   "name": "tower-hit",
+   "t": 7,
+   "level": 0.18,
+   "at": 7.070707070707044
+  },
+  {
+   "name": "tower-alert",
+   "t": 29,
+   "level": 0.46,
+   "at": 29.29292929292933
+  },
+  {
+   "name": "tower-charge",
+   "t": 29,
+   "level": 0.15,
+   "at": 29.29292929292933
+  },
+  {
+   "name": "tower-blue-fall",
+   "t": 36,
+   "level": 0.22,
+   "at": 36.363636363636374
+  },
+  {
+   "name": "tower-shatter",
+   "t": 66.66666666666663,
+   "level": 0.21,
+   "at": 66.66666666666663
+  }
+ ],
+ "events": [
+  [
+   "BasicRelease",
+   2,
+   8,
+   23
+  ],
+  [
+   "Basic",
+   6,
+   5,
+   23
+  ],
+  [
+   "Hit",
+   7,
+   23,
+   5
+  ],
+  [
+   "Basic",
+   9,
+   9,
+   23
+  ],
+  [
+   "Hit",
+   9,
+   8,
+   23
+  ],
+  [
+   "Hit",
+   9,
+   8,
+   23
+  ],
+  [
+   "BasicRelease",
+   10,
+   5,
+   23
+  ],
+  [
+   "BasicRelease",
+   12,
+   9,
+   23
+  ],
+  [
+   "Hit",
+   16,
+   5,
+   23
+  ],
+  [
+   "Basic",
+   18,
+   8,
+   23
+  ],
+  [
+   "Hit",
+   19,
+   9,
+   23
+  ],
+  [
+   "BasicRelease",
+   21,
+   8,
+   23
+  ],
+  [
+   "Basic",
+   26,
+   5,
+   23
+  ],
+  [
+   "Hit",
+   28,
+   8,
+   23
+  ],
+  [
+   "Basic",
+   29,
+   23,
+   5
+  ],
+  [
+   "Basic",
+   30,
+   9,
+   23
+  ],
+  [
+   "BasicRelease",
+   30,
+   5,
+   23
+  ],
+  [
+   "BasicRelease",
+   33,
+   9,
+   23
+  ],
+  [
+   "Hit",
+   36,
+   5,
+   23
+  ],
+  [
+   "Death",
+   36,
+   5,
+   23
+  ]
+ ],
+ "death": 36,
+ "first": 1,
+ "maxPieces": 16,
+ "maxTier": 1,
+ "maxVerts": 1668,
+ "frames": 494,
+ "unit": 23,
+ "monster": null,
+ "clips": [],
+ "log": [
+  [
+   0,
+   null
+  ]
+ ],
+ "levels": [
+  1
+ ],
+ "used": [
+  "blue_hit",
+  "blue_sight",
+  "blue_aim1",
+  "blue_explode",
+  "blue_break"
+ ]
+}

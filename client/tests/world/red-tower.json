@@ -1,0 +1,213 @@
+{
+ "config": {
+  "slug": "red-tower",
+  "seed": 7781,
+  "poster": 77,
+  "span": 1230,
+  "pre": 22,
+  "fps": 60,
+  "frames": 494,
+  "stride": 1
+ },
+ "label": "red-tower",
+ "site": 18,
+ "origin": 781,
+ "cues": [
+  {
+   "name": "tower-charge",
+   "t": 1,
+   "level": 0.15,
+   "at": 1.0101010101010388
+  },
+  {
+   "name": "tower-launch",
+   "t": 8.080808080808083,
+   "level": 0.18,
+   "at": 8.080808080808083
+  },
+  {
+   "name": "tower-hit",
+   "t": 16,
+   "level": 0.18,
+   "at": 16.161616161616166
+  },
+  {
+   "name": "tower-red-fall",
+   "t": 35,
+   "level": 0.22,
+   "at": 35.353535353535335
+  },
+  {
+   "name": "tower-shatter",
+   "t": 65.6565656565657,
+   "level": 0.21,
+   "at": 65.6565656565657
+  }
+ ],
+ "events": [
+  [
+   "Basic",
+   0,
+   0,
+   28
+  ],
+  [
+   "Basic",
+   1,
+   28,
+   2
+  ],
+  [
+   "BasicRelease",
+   4,
+   0,
+   28
+  ],
+  [
+   "Basic",
+   6,
+   2,
+   28
+  ],
+  [
+   "Basic",
+   6,
+   3,
+   28
+  ],
+  [
+   "Hit",
+   9,
+   0,
+   28
+  ],
+  [
+   "BasicRelease",
+   10,
+   3,
+   28
+  ],
+  [
+   "BasicRelease",
+   11,
+   2,
+   28
+  ],
+  [
+   "Hit",
+   11,
+   2,
+   28
+  ],
+  [
+   "Hit",
+   16,
+   28,
+   2
+  ],
+  [
+   "Hit",
+   17,
+   3,
+   28
+  ],
+  [
+   "Basic",
+   18,
+   0,
+   28
+  ],
+  [
+   "BasicRelease",
+   22,
+   0,
+   28
+  ],
+  [
+   "Basic",
+   25,
+   2,
+   28
+  ],
+  [
+   "Basic",
+   26,
+   3,
+   28
+  ],
+  [
+   "Hit",
+   27,
+   0,
+   28
+  ],
+  [
+   "Hit",
+   27,
+   0,
+   28
+  ],
+  [
+   "BasicRelease",
+   30,
+   2,
+   28
+  ],
+  [
+   "BasicRelease",
+   30,
+   3,
+   28
+  ],
+  [
+   "Hit",
+   30,
+   2,
+   28
+  ],
+  [
+   "Hit",
+   35,
+   2,
+   28
+  ],
+  [
+   "Hit",
+   35,
+   2,
+   28
+  ],
+  [
+   "Death",
+   35,
+   2,
+   28
+  ]
+ ],
+ "death": 35,
+ "first": 1,
+ "maxPieces": 17,
+ "maxTier": 1,
+ "maxVerts": 1668,
+ "frames": 494,
+ "unit": 28,
+ "monster": null,
+ "clips": [],
+ "log": [
+  [
+   0,
+   null
+  ]
+ ],
+ "levels": [
+  1
+ ],
+ "used": [
+  "red_sight",
+  "red_aim1",
+  "red_shot1",
+  "red_hit",
+  "red_explode",
+  "red_break"
+ ]
+}

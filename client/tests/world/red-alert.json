@@ -1,0 +1,181 @@
+{
+ "config": {
+  "slug": "red-alert",
+  "seed": 7781,
+  "poster": 13,
+  "span": 1610,
+  "pre": 22,
+  "fps": 60,
+  "frames": 369,
+  "stride": 1
+ },
+ "label": "red-alert",
+ "site": 18,
+ "origin": 2,
+ "cues": [
+  {
+   "name": "tower-alert",
+   "t": 4,
+   "level": 0.46,
+   "at": 4.040404040404041
+  },
+  {
+   "name": "tower-charge",
+   "t": 4,
+   "level": 0.15,
+   "at": 4.040404040404041
+  },
+  {
+   "name": "tower-launch",
+   "t": 11.11111111111111,
+   "level": 0.18,
+   "at": 11.11111111111111
+  },
+  {
+   "name": "tower-hit",
+   "t": 25,
+   "level": 0.18,
+   "at": 25.252525252525253
+  },
+  {
+   "name": "tower-charge",
+   "t": 41,
+   "level": 0.15,
+   "at": 41.41414141414141
+  },
+  {
+   "name": "tower-launch",
+   "t": 48.484848484848484,
+   "level": 0.18,
+   "at": 48.484848484848484
+  },
+  {
+   "name": "tower-hit",
+   "t": 60,
+   "level": 0.18,
+   "at": 60.101010101010104
+  },
+  {
+   "name": "tower-charge",
+   "t": 78,
+   "level": 0.15,
+   "at": 78.28282828282828
+  },
+  {
+   "name": "tower-launch",
+   "t": 85.35353535353535,
+   "level": 0.18,
+   "at": 85.35353535353535
+  },
+  {
+   "name": "tower-hit",
+   "t": 105,
+   "level": 0.18,
+   "at": 105.05050505050505
+  },
+  {
+   "name": "tower-alert",
+   "t": 143,
+   "level": 0.46,
+   "at": 143.43434343434345
+  },
+  {
+   "name": "tower-charge",
+   "t": 143,
+   "level": 0.15,
+   "at": 143.43434343434345
+  },
+  {
+   "name": "tower-launch",
+   "t": 150,
+   "level": 0.18,
+   "at": 150
+  },
+  {
+   "name": "tower-hit",
+   "t": 166,
+   "level": 0.18,
+   "at": 166.16161616161617
+  }
+ ],
+ "events": [
+  [
+   "Basic",
+   4,
+   28,
+   0
+  ],
+  [
+   "Hit",
+   25,
+   28,
+   0
+  ],
+  [
+   "Basic",
+   41,
+   28,
+   0
+  ],
+  [
+   "Hit",
+   60,
+   28,
+   0
+  ],
+  [
+   "Basic",
+   78,
+   28,
+   0
+  ],
+  [
+   "Hit",
+   105,
+   28,
+   0
+  ],
+  [
+   "Basic",
+   143,
+   28,
+   0
+  ],
+  [
+   "Hit",
+   166,
+   28,
+   0
+  ]
+ ],
+ "death": null,
+ "first": 1,
+ "maxPieces": 0,
+ "maxTier": 3,
+ "maxVerts": 240,
+ "frames": 369,
+ "unit": 28,
+ "monster": null,
+ "clips": [],
+ "log": [
+  [
+   0,
+   null
+  ]
+ ],
+ "levels": [
+  1,
+  2,
+  3
+ ],
+ "used": [
+  "red_sight",
+  "red_aim1",
+  "red_shot1",
+  "red_hit",
+  "red_aim2",
+  "red_shot2",
+  "red_aim3",
+  "red_shot3"
+ ]
+}

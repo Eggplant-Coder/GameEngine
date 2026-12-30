@@ -1,0 +1,402 @@
+{
+ "config": {
+  "slug": "grub",
+  "seed": 7781,
+  "poster": 61,
+  "span": 1150,
+  "pre": 22,
+  "fps": 60,
+  "frames": 1011,
+  "stride": 1
+ },
+ "label": "grub",
+ "origin": 14538,
+ "cues": [
+  {
+   "asset": "attacks/ashe-release-1.wav",
+   "at": 65.15151515151592,
+   "level": 0.11160875994253791
+  },
+  {
+   "asset": "attacks/ashe-impact-1.wav",
+   "at": 69.19191919191871,
+   "level": 0.1470265531890528
+  },
+  {
+   "asset": "attacks/ashe-release-1.wav",
+   "at": 83.33333333333394,
+   "level": 0.11160875994253791
+  },
+  {
+   "asset": "attacks/ashe-impact-1.wav",
+   "at": 87.37373737373673,
+   "level": 0.1470265531890528
+  },
+  {
+   "asset": "attacks/ashe-release-1.wav",
+   "at": 101.0101010101007,
+   "level": 0.11160875994253791
+  },
+  {
+   "asset": "attacks/ashe-impact-1.wav",
+   "at": 105.05050505050531,
+   "level": 0.1470265531890528
+  },
+  {
+   "asset": "attacks/ashe-release-1.wav",
+   "at": 119.19191919191871,
+   "level": 0.11160875994253791
+  },
+  {
+   "asset": "attacks/ashe-impact-1.wav",
+   "at": 123.23232323232332,
+   "level": 0.1470265531890528
+  },
+  {
+   "asset": "attacks/ashe-release-2.wav",
+   "at": 137.37373737373673,
+   "level": 0.11160875994253791
+  },
+  {
+   "asset": "attacks/ashe-impact-2.wav",
+   "at": 141.41414141414134,
+   "level": 0.1470265531890528
+  },
+  {
+   "asset": "attacks/ashe-release-1.wav",
+   "at": 155.0505050505053,
+   "level": 0.11160875994253791
+  },
+  {
+   "asset": "attacks/ashe-impact-1.wav",
+   "at": 162.121212121212,
+   "level": 0.13882504549651045
+  },
+  {
+   "asset": "attacks/ashe-release-2.wav",
+   "at": 173.23232323232332,
+   "level": 0.11160875994253791
+  },
+  {
+   "asset": "attacks/ashe-impact-2.wav",
+   "at": 180.30303030303003,
+   "level": 0.13882504549651045
+  },
+  {
+   "asset": "attacks/ashe-release-2.wav",
+   "at": 191.41414141414134,
+   "level": 0.11160875994253791
+  },
+  {
+   "asset": "attacks/ashe-impact-2.wav",
+   "at": 198.48484848484804,
+   "level": 0.13882504549651045
+  },
+  {
+   "asset": "attacks/ashe-release-1.wav",
+   "at": 209.09090909090992,
+   "level": 0.11160875994253791
+  },
+  {
+   "asset": "attacks/ashe-impact-1.wav",
+   "at": 216.16161616161662,
+   "level": 0.13882504549651045
+  },
+  {
+   "asset": "attacks/ashe-release-1.wav",
+   "at": 227.27272727272793,
+   "level": 0.11160875994253791
+  },
+  {
+   "asset": "attacks/ashe-impact-1.wav",
+   "at": 234.34343434343464,
+   "level": 0.13882504549651045
+  },
+  {
+   "asset": "attacks/ashe-release-1.wav",
+   "at": 245.45454545454595,
+   "level": 0.11160875994253791
+  },
+  {
+   "asset": "attacks/ashe-impact-1.wav",
+   "at": 251.0101010101007,
+   "level": 0.15100237448227227
+  },
+  {
+   "asset": "attacks/ashe-release-1.wav",
+   "at": 263.1313131313127,
+   "level": 0.11160875994253791
+  },
+  {
+   "asset": "attacks/ashe-impact-1.wav",
+   "at": 269.1919191919187,
+   "level": 0.15100237448227227
+  },
+  {
+   "asset": "attacks/ashe-release-2.wav",
+   "at": 281.3131313131307,
+   "level": 0.11160875994253791
+  },
+  {
+   "asset": "attacks/ashe-impact-2.wav",
+   "at": 287.37373737373673,
+   "level": 0.15100237448227227
+  },
+  {
+   "asset": "attacks/ashe-release-1.wav",
+   "at": 299.49494949494874,
+   "level": 0.11160875994253791
+  },
+  {
+   "asset": "attacks/ashe-impact-1.wav",
+   "at": 305.0505050505053,
+   "level": 0.15100237448227227
+  },
+  {
+   "asset": "attacks/ashe-release-1.wav",
+   "at": 317.1717171717173,
+   "level": 0.11160875994253791
+  },
+  {
+   "asset": "attacks/ashe-impact-1.wav",
+   "at": 323.2323232323233,
+   "level": 0.15100237448227227
+  },
+  {
+   "asset": "attacks/ashe-release-2.wav",
+   "at": 389.39393939393995,
+   "level": 0.11340140534153227
+  },
+  {
+   "asset": "attacks/ashe-impact-2.wav",
+   "at": 395.45454545454595,
+   "level": 0.14105699055488788
+  },
+  {
+   "asset": "world/tower-hit.wav",
+   "at": 397.47474747474735,
+   "level": 0.150206671065831
+  },
+  {
+   "asset": "attacks/ashe-release-2.wav",
+   "at": 407.0707070707067,
+   "level": 0.11340140534153227
+  },
+  {
+   "asset": "attacks/ashe-impact-2.wav",
+   "at": 411.1111111111113,
+   "level": 0.14105699055488788
+  },
+  {
+   "asset": "world/tower-alert.wav",
+   "at": 416.1616161616166,
+   "level": 0.46
+  },
+  {
+   "asset": "world/tower-charge.wav",
+   "at": 416.1616161616166,
+   "level": 0.1335094337419783
+  },
+  {
+   "asset": "world/tower-launch.wav",
+   "at": 423.2323232323233,
+   "level": 0.16021132049037395
+  },
+  {
+   "asset": "attacks/ashe-release-2.wav",
+   "at": 425.2525252525247,
+   "level": 0.11340140534153227
+  },
+  {
+   "asset": "attacks/ashe-impact-2.wav",
+   "at": 431.3131313131307,
+   "level": 0.14105699055488788
+  },
+  {
+   "asset": "world/tower-hit.wav",
+   "at": 434.34343434343464,
+   "level": 0.150206671065831
+  },
+  {
+   "asset": "attacks/ashe-release-1.wav",
+   "at": 443.43434343434274,
+   "level": 0.11340140534153227
+  },
+  {
+   "asset": "attacks/ashe-impact-1.wav",
+   "at": 449.49494949494874,
+   "level": 0.14105699055488788
+  },
+  {
+   "asset": "world/tower-charge.wav",
+   "at": 453.0303030303039,
+   "level": 0.1335094337419783
+  },
+  {
+   "asset": "world/tower-launch.wav",
+   "at": 460.1010101010106,
+   "level": 0.16021132049037395
+  },
+  {
+   "asset": "attacks/ashe-release-2.wav",
+   "at": 461.1111111111113,
+   "level": 0.11340140534153227
+  },
+  {
+   "asset": "attacks/ashe-impact-2.wav",
+   "at": 467.1717171717173,
+   "level": 0.14105699055488788
+  },
+  {
+   "asset": "world/tower-hit.wav",
+   "at": 471.21212121212193,
+   "level": 0.150206671065831
+  },
+  {
+   "asset": "attacks/ashe-release-2.wav",
+   "at": 479.29292929292933,
+   "level": 0.11340140534153227
+  },
+  {
+   "asset": "attacks/ashe-impact-2.wav",
+   "at": 485.35353535353534,
+   "level": 0.14105699055488788
+  },
+  {
+   "asset": "world/tower-charge.wav",
+   "at": 490.40404040404064,
+   "level": 0.1335094337419783
+  },
+  {
+   "asset": "world/tower-launch.wav",
+   "at": 497.47474747474735,
+   "level": 0.16021132049037395
+  },
+  {
+   "asset": "attacks/ashe-release-1.wav",
+   "at": 497.47474747474735,
+   "level": 0.11340140534153227
+  }
+ ],
+ "events": [
+  [
+   70,
+   "Basic",
+   "69:8"
+  ],
+  [
+   70,
+   "Basic",
+   "52:9"
+  ],
+  [
+   70,
+   "Basic",
+   "64:9"
+  ],
+  [
+   81,
+   "Hit",
+   "52:9"
+  ],
+  [
+   81,
+   "Hit",
+   "69:8"
+  ],
+  [
+   81,
+   "Hit",
+   "64:9"
+  ],
+  [
+   131,
+   "Basic",
+   "69:8"
+  ],
+  [
+   131,
+   "Basic",
+   "52:9"
+  ],
+  [
+   131,
+   "Basic",
+   "64:9"
+  ],
+  [
+   142,
+   "Hit",
+   "64:9"
+  ],
+  [
+   142,
+   "Hit",
+   "69:8"
+  ],
+  [
+   192,
+   "Basic",
+   "69:8"
+  ],
+  [
+   192,
+   "Basic",
+   "64:9"
+  ],
+  [
+   203,
+   "Hit",
+   "69:8"
+  ],
+  [
+   203,
+   "Hit",
+   "64:9"
+  ],
+  [
+   253,
+   "Basic",
+   "69:8"
+  ],
+  [
+   264,
+   "Hit",
+   "69:8"
+  ],
+  [
+   314,
+   "Basic",
+   "69:8"
+  ]
+ ],
+ "deaths": [
+  141,
+  234,
+  323
+ ],
+ "frames": 1011,
+ "count": 3,
+ "stacks": 3,
+ "mite": 427.27272727272793,
+ "shots": 22,
+ "rig": "sru-voidgrub-base",
+ "smallRig": "sru-voidmite-base",
+ "clips": [
+  "spawn",
+  "idle1",
+  "hover",
+  "attack1",
+  "attack2",
+  "attack3",
+  "death",
+  "attack4",
+  "death2"
+ ],
+ "small": [
+  "run",
+  "attack1",
+  "idle1",
+  "attack2"
+ ]
+}

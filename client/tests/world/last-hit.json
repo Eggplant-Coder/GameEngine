@@ -1,0 +1,92 @@
+{
+ "config": {
+  "slug": "last-hit",
+  "seed": 42,
+  "poster": 42,
+  "span": 1100,
+  "pre": 22,
+  "fps": 60,
+  "frames": 446,
+  "stride": 1
+ },
+ "label": "last-hit",
+ "hero": "Garen",
+ "cues": [
+  {
+   "asset": "last-hit/gold.wav",
+   "at": 34.34343434343441,
+   "level": 0.085
+  },
+  {
+   "asset": "attacks/garen-release-1.wav",
+   "at": 34.34343434343441,
+   "level": 0.0718879999812748
+  },
+  {
+   "asset": "garen-aa-63889480.wav",
+   "at": 34.34343434343441,
+   "level": 0.07888165656737575
+  },
+  {
+   "asset": "last-hit/gold.wav",
+   "at": 146.46464646464642,
+   "level": 0.085
+  },
+  {
+   "asset": "attacks/garen-release-2.wav",
+   "at": 146.46464646464642,
+   "level": 0.0718879999812748
+  },
+  {
+   "asset": "garen-aa-206316614.wav",
+   "at": 146.46464646464642,
+   "level": 0.07749350529404439
+  }
+ ],
+ "events": [
+  [
+   "BasicRelease",
+   34,
+   0
+  ],
+  [
+   "Hit",
+   34,
+   60.32971823170569
+  ],
+  [
+   "LastHit",
+   34,
+   20
+  ],
+  [
+   "BasicRelease",
+   146,
+   0
+  ],
+  [
+   "Hit",
+   146,
+   46.16532905607336
+  ],
+  [
+   "LastHit",
+   146,
+   20
+  ]
+ ],
+ "rewards": [
+  {
+   "tick": 34,
+   "shown": 34.34343434343441,
+   "gold": 20
+  },
+  {
+   "tick": 146,
+   "shown": 146.46464646464642,
+   "gold": 20
+  }
+ ],
+ "frames": 446,
+ "origin": 1710
+}

@@ -36,6 +36,7 @@ const RiftAnimation=(()=>{
       R:{stance:{walk:'run_haste'},cue:{bone:'Sword',ink:'#ffdc73'}}
     }
   };
+  Object.assign(definitions,globalThis.RiftFive?.animations);
   const byRig=new Map(Object.keys(definitions).map(k=>[k.toLowerCase()+'-base',k]));
   function bind(key,actions,clips){
     const champion=byRig.get(key);
@@ -47,6 +48,7 @@ const RiftAnimation=(()=>{
       const def=kit.spells['QWER'.indexOf(slot)+1];
       const rule=profile[slot]={slot,...source};
       const clip=clips[slot]=source.clip?exact(source.clip):null;
+      if(source.swing)clips[slot+'Swing']=exact(source.swing);
       rule.duration=clip?.duration??0;
       rule.timed=def.cast>0;
       rule.contact=Math.min(rule.duration,source.contact??def.cast);
@@ -75,7 +77,7 @@ const RiftAnimation=(()=>{
   // enters at contact, never at the first frame of the windup.
   function release(rule,prev,tick,primary){
     if(rule.vanish)return {start:tick,rule,primary,vanish:true,until:(tick+rule.returns.at(-1))*ms};
-    if(rule.empower)return null;
+    if(rule.empower&&!rule.swing)return null;
     if(!rule.duration)return prev;
     const action=prev?.cast?.finish===tick&&prev.rule===rule?prev:
       {anim:rule.slot,start:tick,rule,contact:rule.contact};
@@ -154,6 +156,10 @@ const RiftModels=(()=>{
   const shared=Object.keys(RiftContent.models).filter(k=>!heroes.has(k)&&k!=='ashe-q-arrow');
   const loader=new ThreeRift.loader.GLTFLoader();
   const maps=RiftContent.models;
+  const wild=new Map();
+  function useWorldRigs(rigs){
+    for(const [kind,info] of Object.entries(rigs))wild.set(info.key,{...info,kind})
+  }
   // These GLBs live entirely inside Client so they work with the existing
   // offline worker, without replacing the prepackaged fallback assets.
   const skin0=new Set(['darius-base','ezreal-base','morgana-base','vi-base']);
@@ -178,15 +184,19 @@ const RiftModels=(()=>{
     'vi-base':7/30,'darius-base':.38,'ezreal-base':.25,'morgana-base':.29
   };
   const empoweredTime={'garen-base':10/30,'leona-base':7.5/30,'darius-base':.30,'vi-base':.22};
+  Object.assign(releaseTime,globalThis.RiftFive?.attack);
+  Object.assign(empoweredTime,globalThis.RiftFive?.empowered);
   const decode=s=>Uint8Array.fromBase64?Uint8Array.fromBase64(s):Uint8Array.from(atob(s),c=>c.charCodeAt(0));
   function receive(key,s){const f=waiting.get(key);waiting.delete(key);if(f)f(s)}
   async function asset(key){
     const replacement=skin0.has(key);
-    const spec=replacement?(await nativeIndex())[key]:maps[key];
+    const spec=replacement?(await nativeIndex())[key]:wild.get(key)??maps[key];
     const data=await new Promise((resolve,reject)=>{
       waiting.set(key,resolve);
       const js=document.createElement('script');
-      js.src=(replacement?'./client/assets/skin0/models/':'./play/models/')+key+'.js';
+      js.src=(spec.source==='objectives'?'./client/assets/objectives/models/':
+        spec.source==='ready-five'?'./client/assets/ready-five/models/':
+        replacement?'./client/assets/skin0/models/':'./play/models/')+key+'.js';
       js.onload=js.onerror=()=>{
         js.remove();
         if(waiting.delete(key))reject(Error('無法讀取模型 '+key))
@@ -202,14 +212,16 @@ const RiftModels=(()=>{
    Grub:'voidgrub',Herald:'riftherald',Baron:'baron',Elder:'elder-dragon'};
   function name(u){
     if(u.champion)return u.champion.toLowerCase()+'-base';
+    if(u.monster&&wild.size&&globalThis.RiftWildRigs?.[u.monster])return RiftWildRigs[u.monster].key;
     if(u.monster)return 'sru-'+(species[u.monster]||'dragon')+'-base';
     if(u.kind==='Ward')return (u.max_hp===4?'control':'sight')+'ward-base';
+    if(u.pet==='Voidmite'&&wild.size&&globalThis.RiftWildRigs?.Voidmite)return RiftWildRigs.Voidmite.key;
     if(u.kind==='Summon')return (u.pet==='Mercenary'?'sru-riftherald':'sru-voidgrub')+'-base';
     if(['Melee','Siege','Super','Caster'].includes(u.kind))return u.team.toLowerCase()+'-'+u.kind.toLowerCase();
     return ''
   }
   function clips(key,actions){
-    const meta=skin0.has(key)?{}:maps[key].clips;
+    const meta=skin0.has(key)?{}:(wild.get(key)??maps[key]).clips;
     const find=(...choices)=>{
       for(const str of choices){
         const m=actions.find(c=>c.name.toLowerCase()===str)||actions.find(c=>meta[c.name]===str||meta[c.name]?.endsWith('_'+str));
@@ -234,11 +246,28 @@ const RiftModels=(()=>{
       E:find('spell3','spell3_0','spell3_north','spell3_south','spell3_base'),
       R:find('spell4','spell4_base','spell4_in','spell4_loop')
     };
+    if(wild.has(key)){
+      result.spawn=find('spawn');result.alert=find('hover');
+      result.alternate=find('attack2');
+      if(['Grub','Voidmite'].includes(wild.get(key).kind)){
+        result.death2=find('death2');result.fourth=find('attack4')
+      }
+    }
+    if(key==='sru-crab-base'){
+      result.walk=find('run2','run');result.flee=find('flee','flee2');
+      result.spawn=find('spawn');result.stun=find('stun');result.death=find('hide')
+    }
     RiftAnimation.bind(key,actions,result);
     return result
   }
   async function decodeModel(view,key){
     const gltf=await asset(key);
+    let avatar;
+    if(key==='nasus-base'&&globalThis.RiftFive){
+      const ext=gltf.parser.json.meshes[0].primitives[0].extensions.KHR_materials_variants;
+      const variant=await gltf.parser.getDependency('material',ext.mappings[0].material);
+      avatar=variant.map;avatar.anisotropy=2;view.renderer.initTexture(avatar)
+    }
     const used=new Map();
     gltf.scene.traverse(o=>{
       if(!o.isMesh)return;
@@ -247,7 +276,7 @@ const RiftModels=(()=>{
         const base=mat.map?new T.MeshBasicMaterial({map:mat.map,color:mat.color,side:T.DoubleSide,alphaTest:mat.transparent?.22:0}):
           new T.MeshLambertMaterial({color:mat.color,vertexColors:!!o.geometry.attributes.color,side:T.DoubleSide});
         base.name=mat.name;
-        if(skin0.has(key))base.userData.skinPart=mat.userData?.sourceSubmesh??mat.name;
+        if(mat.userData?.sourceSubmesh||skin0.has(key))base.userData.skinPart=mat.userData?.sourceSubmesh??mat.name;
         if(base.map){base.map.anisotropy=2;view.renderer.initTexture(base.map)}
         if(!o.geometry.attributes.normal&&!base.map)o.geometry.computeVertexNormals();
         used.set(mat,base)
@@ -255,10 +284,10 @@ const RiftModels=(()=>{
       o.material=used.get(mat);o.frustumCulled=false;
       if(skin0.has(key))o.visible=!mat.userData?.defaultHidden;
     });
-    library.set(key,{model:gltf.scene,clips:clips(key,gltf.animations),users:0})
+    library.set(key,{model:gltf.scene,clips:clips(key,gltf.animations),avatar,users:0})
   }
   function ensure(view,key){
-    if(!Object.hasOwn(maps,key))return Promise.reject(Error('未登錄模型 '+key));
+    if(!wild.has(key)&&!Object.hasOwn(maps,key))return Promise.reject(Error('未登錄模型 '+key));
     if(library.has(key)){
       const current=library.get(key);
       library.delete(key);library.set(key,current);
@@ -284,7 +313,8 @@ const RiftModels=(()=>{
     if(failure)throw failure
   }
   function rosterKeys(roster){
-    return [...new Set([...shared,...roster.map(h=>h.key+'-base')])]
+    const common=wild.size?shared.filter(k=>k!=='sru-dragon-base'):shared;
+    return [...new Set([...common,...wild.keys(),...roster.map(h=>h.key+'-base')])]
   }
   // Keep the current roster and a small LRU of preview-only rigs. A mesh
   // still owned by a live actor can never be evicted by a late preview.
@@ -293,7 +323,8 @@ const RiftModels=(()=>{
     for(const k of free.slice(0,Math.max(0,free.length-spares))){
       for(const actor of pool.get(k)??[])disposeActor(actor);
       pool.delete(k);
-      const {model}=library.get(k),resources=new Set();
+      const {model,avatar}=library.get(k),resources=new Set();
+      if(avatar)resources.add(avatar);
       model.traverse(o=>{
         if(!o.isMesh)return;
         resources.add(o.geometry);resources.add(o.material);
@@ -335,7 +366,7 @@ const RiftModels=(()=>{
         R:this.root.getObjectByName('R_Hand')??this.root.getObjectByName('GripR')};
       this.wingParts=[];
       this.actions=new Map();this.current=null;this.lock=0;this.seen=0;this.first=true;
-      if(this.display){
+      if(this.display||wild.has(key)||key==='sru-crab-base'){
         this.hitLight={value:0};
         if(key==='ahri-base')this.tailLight={value:new T.Vector4(0,0,0,0)};
         this.materials=new Map();
@@ -352,6 +383,7 @@ const RiftModels=(()=>{
         const tail=(m.name==='Tails'||m.name==='Tail_Large')?this.tailLight:null;
         if(!this.materials.has(m))this.materials.set(m,litMaterial(m,this.hitLight,tail));
         o.material=this.materials.get(m);
+        if(src.avatar)this.avatar={mat:o.material,base:m.map,active:src.avatar};
         if(key==='ezreal-base'&&m.userData.skinPart==='Ezreal_Base_Gauntlet_Mat')this.gauntlet=o.material
       });
     }
@@ -407,7 +439,7 @@ const RiftModels=(()=>{
       const action=this.actionFor(clip);
       if(action!==this.current||force){
         const prev=this.current;
-        const single=label==='death'||label==='attack'||label==='stance_attack'||label==='qWindup'||label.length===1||/^[QWER](Idle|Move)$/.test(label);
+        const single=label==='death'||label==='death2'||label==='attack'||label==='stance_attack'||label==='qWindup'||label.length===1||/^[QWER](Idle|Move)$/.test(label);
         action.reset().setEffectiveWeight(1).setLoop(single?T.LoopOnce:T.LoopRepeat,single?1:Infinity);
         action.clampWhenFinished=single;action.play();
         if(prev&&prev!==action){
@@ -448,6 +480,7 @@ const RiftModels=(()=>{
       }
       this.root.rotation.y=yaw;
       let label=trigger?.clip||trigger?.anim;
+      if(trigger?.swing&&this.clips[label+'Swing'])label+='Swing';
       if(trigger?.sustained&&trigger.rule?.loop&&(tick-trigger.start)*seconds<trigger.rule.duration){
         label=trigger.rule.slot
       }
@@ -487,6 +520,8 @@ const RiftModels=(()=>{
         else if(label==='rRun'||label==='rLand'){
           const start=label==='rRun'?this.viUlt.end:this.viUlt.land;
           time=Math.min(duration,(tick-start)*seconds)
+        }else if(trigger.worldTime!=null){
+          time=Math.min(duration,trigger.worldTime)
         }else if(trigger.rule){
           time=RiftAnimation.sample(trigger,tick,clip)
         }else if(trigger.cast){
@@ -507,7 +542,7 @@ const RiftModels=(()=>{
           this.pose(this.clips[label]?label:'attack',0,0,trigger!==this.trigger);
           this.current.time=time;
           this.trigger=trigger;
-          this.lock=!trigger||trigger.rule||trigger.sustained||trigger.cast?0:trigger.until;
+          this.lock=!trigger||trigger.rule||trigger.sustained||trigger.cast||trigger.worldTime!=null?0:trigger.until;
           sampled=true
         }
       }
@@ -537,6 +572,7 @@ const RiftModels=(()=>{
     actor.current=null;actor.trigger=null;actor.trail=null;actor.strike=null;actor.lock=0;
     if(actor.hitLight)actor.hitLight.value=0;
     if(actor.tailLight)actor.tailLight.value.w=0;
+    if(actor.avatar)actor.avatar.mat.map=actor.avatar.base;
     actor.viUlt=null;
     if(actor.gauntlet)actor.gauntlet.color.setRGB(1,1,1);
     if(!pool.has(actor.key))pool.set(actor.key,[]);
@@ -544,6 +580,6 @@ const RiftModels=(()=>{
     if(list.length<32)list.push(actor);
     else disposeActor(actor);
   }
-  return {name,load,ensure,rosterKeys,trim,take,drop,receive,
+  return {name,load,ensure,rosterKeys,trim,take,drop,receive,useWorldRigs,
     assetModel:key=>library.get(key)?.model,keys:()=>[...library.keys()],clips:key=>library.get(key)?.clips}
 })();

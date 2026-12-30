@@ -1,7 +1,7 @@
-"""Portable skin0 GLB conversion for the four Client replacement rigs.
+"""Portable skin0 GLB conversion for local Client replacement and preview rigs.
 
 Same inputs and scaling convention as Practice's convert-roster-base.mjs.
-Only reads the four user-specified local archives. No install, game process
+Only reads the selected local champion archives. No install, game process
 or network connection. Requires the existing workspace .cuda environment.
 """
 import argparse
@@ -147,8 +147,31 @@ def spline(t,keys,values,is_rotation):
     return normalize(v) if is_rotation else v
 
 
-def animation(b):
+def distinct_joint(label, occurrences):
+    """Retain both sides of a legacy rig when joint labels repeat."""
+    serial=occurrences[label]
+    occurrences[label]+=1
+    return label if serial==0 else (label,serial)
+
+
+def animation(b,legacy_joints=None):
     fmt,version=struct.unpack_from('<8sI',b)
+    if (fmt,version)==(b'r3d2anmd',3):
+        # Legacy records are named, joint-major frames, with no extent or
+        # scale in the header. Validate the bone order against the source SKL.
+        bones,count,fps=struct.unpack_from('<III',b,16)
+        stride=36+count*28
+        check(legacy_joints and len(legacy_joints)==bones and count>0 and fps>0 and
+              len(b)==28+bones*stride,'legacy ANM layout')
+        tracks={}
+        for j,(token,joint) in enumerate(legacy_joints):
+            at=28+j*stride
+            name=b[at:at+32].split(b'\0',1)[0].decode('ascii')
+            check(joint==name,'legacy ANM bone order '+name)
+            values=np.frombuffer(b,'<f4',count*7,at+36).reshape(count,7).astype(float)
+            tracks[token,'rotation']=continuous(values[:,:4])
+            tracks[token,'translation']=values[:,4:]
+        return np.arange(count,dtype=float)/fps,tracks
     check(struct.unpack_from('<I',b,12)[0]==len(b)-12,'ANM extent')
     tracks={}
     if (fmt,version)==(b'r3d2canm',1):
@@ -191,10 +214,12 @@ def animation(b):
             ids=np.frombuffer(b,'<u2',offset=fo).reshape(count,bones,3)
             rot=quat48(np.frombuffer(b,'<u2',3*((ho-qo)//6),qo).reshape((-1,3)))
         t=np.arange(count)*step
+        seen=defaultdict(int)
         for j,n in enumerate(names):
-            tracks[int(n),'translation']=vec[ids[:,j,0]]
-            tracks[int(n),'scale']=vec[ids[:,j,1]]
-            tracks[int(n),'rotation']=continuous(rot[ids[:,j,2]])
+            token=distinct_joint(int(n),seen)
+            tracks[token,'translation']=vec[ids[:,j,0]]
+            tracks[token,'scale']=vec[ids[:,j,1]]
+            tracks[token,'rotation']=continuous(rot[ids[:,j,2]])
     return t,tracks
 
 
@@ -208,11 +233,11 @@ def matrix(p,q,s):
     return v
 
 
-def skeleton(b,unit):
+def skeleton(b,unit,*,position_tolerance=.01):
     length,magic,version,_,count,ni,off,_,it=struct.unpack_from('<IIIHH4I',b)
     check(magic==0x22fd4fc3 and version==0 and length==len(b),'unsupported SKL')
     influences=np.frombuffer(b,'<u2',ni,it)
-    nodes=[];ids={};parents=[];world=[];inverses=[]
+    nodes=[];ids={};parents=[];world=[];inverses=[];seen=defaultdict(int)
     for i in range(count):
         at=off+100*i
         _,idx,parent,_,label=struct.unpack_from('<HHhHI',b,at)
@@ -227,10 +252,14 @@ def skeleton(b,unit):
         inv=matrix(params[10:13]*unit,params[16:20],params[13:16])
         # Native inverse records are independently rounded. Check for a
         # wrong hierarchy, then invert the actual exported transform.
-        check(np.max(np.abs(inv@full-np.eye(4)))<.01,'inconsistent bind matrix '+name)
+        # Keep the rotation/scale check independent of skin size. Positional
+        # rounding also scales with the rig (e.g. the Elder wings at 1.75).
+        error=np.abs(inv@full-np.eye(4))
+        check(error[:3,:3].max()<.01 and error[:3,3].max()<max(position_tolerance,unit),
+              'inconsistent bind matrix '+name)
         inverses.append(np.linalg.inv(full).T.reshape(-1))
         nodes.append(dict(name=name,translation=list(p),scale=list(s),rotation=list(q)))
-        ids[label]=i;parents.append(parent)
+        ids[distinct_joint(label,seen)]=i;parents.append(parent)
         if parent>=0:
             nodes[parent].setdefault('children',[]).append(i+1)
     check(len(ids)==count and int(influences.max())<count,'invalid joint table')
@@ -248,10 +277,10 @@ class GLB:
         self.source=skin_info(self.skin)
         self.graph=clips_from(ar.read(base+'animations/skin0.bin'))
         self.hero=hero
-        # Darius faces +Z here, but his source right hand is on +X.
+        # These rigs face +Z here, but their source right hands are on +X.
         # Convert the whole rig once so the axe stays in the same hand
         # when blending into and out of a swing.
-        self.reflect_x=hero=='Darius'
+        self.reflect_x=hero in ('Darius','Nasus','Amumu','Kassadin','Blitzcrank','Veigar')
         self.unit=.01*self.source.get('skinScale',1)
         self.data=bytearray()
         self.keys={}
@@ -309,11 +338,16 @@ class GLB:
     def geometry(self):
         b=self.source_data(self.source['simpleSkin'])
         magic,version,minor,parts=struct.unpack_from('<IHHI',b)
-        check((magic,version,minor)==(0x112233,4,1),'unsupported SKN')
+        check((magic,minor)==(0x112233,1) and version in (2,4),'unsupported SKN')
         off=12+parts*80
-        _,ni,n,stride,layout=struct.unpack_from('<5I',b,off)
+        if version==2:
+            ni,n=struct.unpack_from('<II',b,off)
+            stride,layout,first_index=52,0,off+8
+        else:
+            _,ni,n,stride,layout=struct.unpack_from('<5I',b,off)
+            first_index=off+60
         check((stride,layout) in ((52,0),(56,1),(72,2)),'unexpected vertex layout')
-        start=off+60+ni*2
+        start=first_index+ni*2
         check(len(b)-start-n*stride in (0,12),'SKN extent')
         def data(at,size,dtype='<f4'):
             return np.ndarray((n,size),dtype=dtype,buffer=b,offset=start+at,
@@ -340,7 +374,7 @@ class GLB:
             o=12+i*80
             name=b[o:o+64].split(b'\0')[0].decode()
             base,count,first,length=struct.unpack_from('<4I',b,o+64)
-            index=np.frombuffer(b,'<u2',length,off+60+first*2)
+            index=np.frombuffer(b,'<u2',length,first_index+first*2)
             if self.reflect_x:
                 index=index.reshape(-1,3)[:,[0,2,1]].reshape(-1)
             check(index.min()>=base and index.max()<base+count and length%3==0,'part index')
@@ -359,11 +393,18 @@ class GLB:
             self.g['meshes'][0]['primitives'].append(dict(attributes=attributes,material=i,
                 indices=self.accessor('SCALAR',index-base,'<u2')))
 
-    def animate(self,name,label):
+    def read_animation(self,label):
         record=self.graph[label]
         ref=record['mAnimationResourceData']['mAnimationFilePath']
         raw=self.source_data(ref)
-        t,tracks=animation(raw)
+        t,tracks=animation(raw,self.legacy_joints)
+        return ref,raw,t,tracks
+
+    def check_joints(self,name,bound):
+        check(len(bound)>.7*len(self.ids),'insufficient joint coverage '+name)
+
+    def animate(self,name,label):
+        ref,raw,t,tracks=self.read_animation(label)
         clip=dict(name=name,channels=[],samplers=[])
         bound=set()
         for (h,path),value in tracks.items():
@@ -387,14 +428,19 @@ class GLB:
             dst=self.accessor('VEC4' if path=='rotation' else 'VEC3',value[keep])
             clip['channels'].append(dict(sampler=len(clip['samplers']),target=dict(node=j+1,path=path)))
             clip['samplers'].append(dict(input=src,output=dst,interpolation='LINEAR'))
-        check(len(bound)>.7*len(self.ids) and clip['channels'],'insufficient joint coverage '+name)
+        self.check_joints(name,bound)
+        check(clip['channels'],'empty animation '+name)
         self.g['animations'].append(clip)
         self.info['clips'][name]=dict(source=ref,key=label,duration=float(t[-1]),frames=len(t),
             animatedJoints=len(bound),format=raw[:8].decode()+str(raw[8]))
 
-    def convert(self):
+    def convert(self,choices=None,avatar=None):
         raw=self.source_data(self.source['skeleton'])
         nodes,self.ids,parents,inv,self.influences=skeleton(raw,self.unit)
+        self.legacy_joints=[(token,nodes[j]['name']) for token,j in self.ids.items()]
+        for token,j in self.ids.items():
+            if isinstance(token,tuple):
+                nodes[j]['name']+='_'+str(token[1]+1)
         if self.reflect_x:
             # S M S for every joint and inverse bind, S = diag(-1,1,1,1).
             # Keep quaternion time and scale intact. UVs follow the mesh.
@@ -411,7 +457,22 @@ class GLB:
         self.g['skins'].append(dict(joints=list(range(1,len(nodes)+1)),
                                      inverseBindMatrices=self.accessor('MAT4',inv)))
         self.geometry()
-        for name,label in {**CHOICES[self.hero],'death':'Death','recall_loop':'Recall'}.items():
+        if avatar is not None:
+            # A second diffuse on the same skin. Keep a single set of joints,
+            # vertex buffers and animation tracks, including in exported GLBs.
+            check(len(self.g['materials'])==1,'avatar requires a single base material')
+            extension='KHR_materials_variants'
+            self.g['extensionsUsed'].append(extension)
+            self.g['extensions']={extension:dict(variants=[dict(name='R_Avatar')])}
+            self.g['meshes'][0]['primitives'][0]['extensions']={
+                extension:dict(mappings=[dict(material=1,variants=[0])])}
+            self.g['materials'].append(dict(name='R_Avatar',doubleSided=True,
+                extensions={'KHR_materials_unlit':{}},pbrMetallicRoughness=dict(
+                    baseColorTexture=dict(index=self.texture(avatar)),metallicFactor=0,roughnessFactor=1)))
+            self.info['avatar']=avatar
+        if choices is None:
+            choices={**CHOICES[self.hero],'death':'Death','recall_loop':'Recall'}
+        for name,label in choices.items():
             self.animate(name,label)
         self.g['buffers'][0]['byteLength']=len(self.data)
         info=clean(self.g)
@@ -423,14 +484,14 @@ class GLB:
         return glb
 
 
-def build(hero):
-    converter=GLB(hero,Archive(GAME,hero))
-    glb=converter.convert()
+def build(hero,*,choices=None,game=None,root=ROOT,avatar=None):
+    converter=GLB(hero,Archive(game or GAME,hero))
+    glb=converter.convert(choices,avatar)
     stem=hero.lower()+'-base'
     js=('RiftModels.receive("'+stem+'","').encode()+base64.b64encode(gzip.compress(glb,7,mtime=0))+b'");\n'
     print(hero,converter.info['joints'],'joints,',len(converter.info['clips']),'clips,',len(glb),'GLB bytes,',len(js),'transport bytes')
-    return {ROOT/(stem+'.glb'):glb,ROOT/(stem+'.json'):json.dumps(converter.info,indent=2).encode()+b'\n',
-            ROOT/'models'/(stem+'.js'):js}
+    return {root/(stem+'.glb'):glb,root/(stem+'.json'):json.dumps(converter.info,indent=2).encode()+b'\n',
+            root/'models'/(stem+'.js'):js}
 
 
 if __name__=='__main__':

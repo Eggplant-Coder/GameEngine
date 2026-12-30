@@ -1,7 +1,7 @@
 // Offline scene adapter for the provided Web-LOL 16.18 map. Geometry and DXT mips are unmodified.
 const RiftScene=(()=>{
  const T=THREE,base='./client/assets/maps/scene/';
- const data=new Map(),textures=new Map(),models=new Map();
+ const data=new Map(),textures=new Map(),models=new Map(),fractures=new Map();
  let info,ground,source,ready=false;
  const decode=str=>Uint8Array.fromBase64?Uint8Array.fromBase64(str):Uint8Array.from(atob(str),c=>c.charCodeAt(0));
  async function inflate(str){
@@ -75,6 +75,31 @@ const RiftScene=(()=>{
   }
   return root
  }
+ // Broken3 is invisible during normal play. Partition its rigid triangles
+ // once, retaining the original map UVs and material for both tower teams.
+ function pieces(doc,buf,node,tex){
+  const skin=doc.skins[node.skin],parts=new Map();
+  const root=mesh(doc,buf,node,tex);
+  for(const [i,prim] of doc.meshes[node.mesh].primitives.entries()){
+   const shape=root.children[i],geometry=shape.geometry;
+   const joints=accessor(doc,buf,prim.attributes.JOINTS_0),indices=geometry.index.array;
+   const groups=new Map();
+   for(let j=0;j<indices.length;j+=3){
+    const bone=joints.getX(indices[j]);
+    if(joints.getX(indices[j+1])!==bone||joints.getX(indices[j+2])!==bone)throw Error('Invalid turret rigid mesh');
+    if(!groups.has(bone))groups.set(bone,[]);
+    groups.get(bone).push(indices[j],indices[j+1],indices[j+2])
+   }
+   for(const [bone,triangles] of groups){
+    const part=new T.BufferGeometry();
+    for(const [key,value] of Object.entries(geometry.attributes))part.setAttribute(key,value);
+    part.setIndex(triangles);
+    const id=doc.nodes[skin.joints[bone]].name;
+    parts.set(id,new T.Mesh(part,shape.material))
+   }
+  }
+  return parts
+ }
  async function building(name,encoded){
   const buf=decode(encoded).buffer,head=new DataView(buf);
   if(head.getUint32(0,true)!==0x46546c67)throw Error('Bad GLB '+name);
@@ -87,7 +112,25 @@ const RiftScene=(()=>{
    const tex=new T.Texture(bitmap);tex.colorSpace=T.SRGBColorSpace;tex.flipY=false;tex.needsUpdate=true;return tex
   }));
   const group=new T.Group();
+  if(name.endsWith('-turret')){
+   // On the blue statue the generic weapon marker is behind the crystal.
+   // joint2 lies inside the colored emitter on both supplied tower rigs.
+   const socket=doc.nodes.findIndex(node=>node.name==='joint2');
+   if(socket>=0){
+    const point=new T.Vector3();
+    for(let j=socket;j>=0;j=doc.nodes.findIndex(node=>node.children?.includes(j))){
+     const n=doc.nodes[j];
+     if(n.scale)point.multiply(new T.Vector3().fromArray(n.scale));
+     if(n.rotation)point.applyQuaternion(new T.Quaternion().fromArray(n.rotation));
+     if(n.translation)point.add(new T.Vector3().fromArray(n.translation))
+    }
+    group.userData.muzzle=point.toArray()
+   }
+  }
   for(const node of doc.nodes){
+   if(node.name==='Broken3'&&name.endsWith('-turret')){
+    fractures.set(name,pieces(doc,bin,node,images));continue
+   }
    if(node.mesh==null||node.extras?.initiallyHidden&&!node.extras?.destroyedVisible)continue;
    const part=mesh(doc,bin,node,images);
    part.userData.dead=!!node.extras?.destroyedVisible;group.add(part)
@@ -159,5 +202,6 @@ const RiftScene=(()=>{
    A('gem',glow,x+s*63*k,(104+bob+78*p)*k,z,20*k,43*k,23*k,0,s*.4,0,true)
   }
  }
- return {load,wild,draw,index:v=>{info=v},receive:(k,v)=>data.set(k,v),get ready(){return ready}}
+ return {load,wild,draw,pieces:side=>fractures.get(side+'-turret'),
+  index:v=>{info=v},receive:(k,v)=>data.set(k,v),get ready(){return ready}}
 })();

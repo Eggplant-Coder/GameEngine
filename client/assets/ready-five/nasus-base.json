@@ -1,0 +1,172 @@
+{
+  "hero": "Nasus",
+  "scale": 0.012300000190734864,
+  "sources": {
+    "ASSETS/Characters/Nasus/Skins/Base/Nasus.skl": {
+      "bytes": 10520,
+      "sha256": "e98d1b714d5dfc6cfe7bbba64a6482610dde398fc37642c6ed0cb8d8da2e1198"
+    },
+    "ASSETS/Characters/Nasus/Skins/Base/Nasus.skn": {
+      "bytes": 349566,
+      "sha256": "cdef190d6746167a12d63b7c13d944a51d0b16e81e82e2efbd44221a8e2ac202"
+    },
+    "{eb39924c3ad7ddae}": {
+      "bytes": 699076,
+      "sha256": "efa4b4f12fedc529121ca112589ba8148fab606b4b83fea430a102a5fd932a92"
+    },
+    "{b3193bc40fe5bdd9}": {
+      "bytes": 174788,
+      "sha256": "6fed8041509c7fdb2c45eea558756bb5b2d123390df5dcb60597bcb24625d69a"
+    },
+    "{7e1b4a6995b492ec}": {
+      "bytes": 116884,
+      "sha256": "1d23251d50403dfffa10e52e8cb01e9c02a767d73013ebd523a22797674e97c6"
+    },
+    "{8df13d77a9839c9f}": {
+      "bytes": 53228,
+      "sha256": "0b59bc736704ddda05b064e5fe7570731808feda31c4a6d3b5ebeac3dfdaa67d"
+    },
+    "{f42246864561334f}": {
+      "bytes": 134056,
+      "sha256": "27b7f3b46eab793069a81b6631a56c6eb4def73c7ab63a0c7694f81a887938d5"
+    },
+    "{02537b9273a6eaae}": {
+      "bytes": 134568,
+      "sha256": "aa8f2058290a256b2d6227b8cf2e8fcbe2866ec2019fcdc60082cb7b725c92ad"
+    },
+    "{98f4a89e613f3f85}": {
+      "bytes": 116192,
+      "sha256": "bcaf3308480987b52437dea8a0177b7943b07b3d995322ecd343224c86a7f3f0"
+    },
+    "{4d12bc6eb76d7098}": {
+      "bytes": 45120,
+      "sha256": "4669689a18e8683511e4628c5abc82d3e2fecc578828642a88fdc3164a97ba46"
+    },
+    "{46df937eaf7691a0}": {
+      "bytes": 71592,
+      "sha256": "d037939d2880f8d3c9577efe5e096879bb3b385c50f9e1f3cb9ca96ca3c69e67"
+    },
+    "{d1bad6f82b62979e}": {
+      "bytes": 58192,
+      "sha256": "503321d4b0702fb394c86846c65def1f23c74278335e52e9f151741862914346"
+    },
+    "{e730905bb87b9e7d}": {
+      "bytes": 129616,
+      "sha256": "9c8cbcc062535115785ddb8e169033cb6cc382268ed1731cf92650112ecf2ab0"
+    },
+    "{8f72edc7e9a7bdbc}": {
+      "bytes": 105648,
+      "sha256": "eb20356167f271e39e79696fb5ecf32d49738b365d9e330bc65032e65d6603f3"
+    },
+    "{4b91c804763eb844}": {
+      "bytes": 14600,
+      "sha256": "038edcd440a1446aab51911508eff9a82f63d1e8fa8fb072ce4a17d4ae3c7105"
+    }
+  },
+  "clips": {
+    "idle1": {
+      "source": "{7e1b4a6995b492ec}",
+      "key": "Idle1_Base",
+      "duration": 2.133333444595337,
+      "frames": 65,
+      "animatedJoints": 85,
+      "format": "r3d2anmd4"
+    },
+    "run": {
+      "source": "{8df13d77a9839c9f}",
+      "key": "Run",
+      "duration": 1.0666667222976685,
+      "frames": 33,
+      "animatedJoints": 85,
+      "format": "r3d2anmd4"
+    },
+    "attack1": {
+      "source": "{f42246864561334f}",
+      "key": "Attack1",
+      "duration": 2.200000114738941,
+      "frames": 67,
+      "animatedJoints": 85,
+      "format": "r3d2anmd4"
+    },
+    "attack2": {
+      "source": "{02537b9273a6eaae}",
+      "key": "Attack2",
+      "duration": 2.200000114738941,
+      "frames": 67,
+      "animatedJoints": 85,
+      "format": "r3d2anmd4"
+    },
+    "spell1": {
+      "source": "{98f4a89e613f3f85}",
+      "key": "{3355bef7}",
+      "duration": 2.200000114738941,
+      "frames": 67,
+      "animatedJoints": 85,
+      "format": "r3d2anmd4"
+    },
+    "spell2": {
+      "source": "{4d12bc6eb76d7098}",
+      "key": "{432b1d96}",
+      "duration": 0.8000000417232513,
+      "frames": 25,
+      "animatedJoints": 85,
+      "format": "r3d2anmd4"
+    },
+    "spell3": {
+      "source": "{46df937eaf7691a0}",
+      "key": "{e8c35985}",
+      "duration": 1.3333334028720856,
+      "frames": 41,
+      "animatedJoints": 85,
+      "format": "r3d2anmd4"
+    },
+    "spell4": {
+      "source": "{d1bad6f82b62979e}",
+      "key": "{dd8094d4}",
+      "duration": 1.1333333924412727,
+      "frames": 35,
+      "animatedJoints": 85,
+      "format": "r3d2anmd4"
+    },
+    "crit": {
+      "source": "{e730905bb87b9e7d}",
+      "key": "Crit",
+      "duration": 2.200000114738941,
+      "frames": 67,
+      "animatedJoints": 85,
+      "format": "r3d2anmd4"
+    },
+    "death": {
+      "source": "{8f72edc7e9a7bdbc}",
+      "key": "Death",
+      "duration": 1.1666667275130749,
+      "frames": 71,
+      "animatedJoints": 85,
+      "format": "r3d2anmd4"
+    },
+    "recall_loop": {
+      "source": "{4b91c804763eb844}",
+      "key": "{7b201d91}",
+      "duration": 2.133333444595337,
+      "frames": 65,
+      "animatedJoints": 81,
+      "format": "r3d2canm1"
+    }
+  },
+  "parts": {
+    "Nasus_Base_Mat": {
+      "texture": "{eb39924c3ad7ddae}",
+      "hidden": false,
+      "triangles": 8695
+    }
+  },
+  "basis": [
+    "-X",
+    "Y",
+    "Z"
+  ],
+  "joints": 85,
+  "avatar": "{b3193bc40fe5bdd9}",
+  "bytes": 2228928,
+  "sha256": "e2103d5885029239a60c42180600e3fca8b42506c27cc2fe473ec8bbe69f5f1c"
+}

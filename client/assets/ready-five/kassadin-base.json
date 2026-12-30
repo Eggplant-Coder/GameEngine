@@ -1,0 +1,179 @@
+{
+  "hero": "Kassadin",
+  "scale": 0.00800000011920929,
+  "sources": {
+    "ASSETS/Characters/Kassadin/Skins/Base/Kassadin.skl": {
+      "bytes": 9068,
+      "sha256": "6824d27acd01f034bd4c60e34ee08ac955682fd896a46432c7355617e3c2f911"
+    },
+    "ASSETS/Characters/Kassadin/Skins/Base/Kassadin.skn": {
+      "bytes": 259792,
+      "sha256": "f76ba75203e01bd0c0d36c9b0522e7f90b9b10a30d20e26002315f673f07fe1e"
+    },
+    "{db8c7127c054080e}": {
+      "bytes": 174788,
+      "sha256": "dbab7530b67d7c30f0870bd18e37d026dfd2acf0dacc436aa501422bb0208d2c"
+    },
+    "{714aa6b53e9a977c}": {
+      "bytes": 15814,
+      "sha256": "78ac03fff711913f8900fbf4c3c27f8d811f9ed2d20b127fccddb69837b37da3"
+    },
+    "{396b4986acd5def5}": {
+      "bytes": 48068,
+      "sha256": "6886db832dea2bb3bca60fd829fb17bd2838373b1e3171a0cd8e4a38ea41a4e1"
+    },
+    "{83bac3e75278604d}": {
+      "bytes": 21944,
+      "sha256": "23c4e15a0217b46fb50d4a23117b972c24a4de559d6846738480b1496c3eb672"
+    },
+    "{cc02db3243aae9f8}": {
+      "bytes": 22014,
+      "sha256": "d3f779dcaafbb442a902766df309be19225706c50e515d3dd6938b58539291f1"
+    },
+    "{338147d9609bbd26}": {
+      "bytes": 29286,
+      "sha256": "38eb434c8fe13b1f27149bf5cee6b953b55fbee70dc7fecab31e27f6fe69551c"
+    },
+    "{d824fece5e95fa3e}": {
+      "bytes": 14574,
+      "sha256": "62aeb6640295a75604a952477da46e386abc6a8c059e03db0bfefda470b28e26"
+    },
+    "{904899060c931ddb}": {
+      "bytes": 26166,
+      "sha256": "e4b84d1f52a5b2eae2b5108fd68e3bbd172361cf2a0bc8f54362fde50b59e981"
+    },
+    "{1cf9d0ce3fbe9d6b}": {
+      "bytes": 12356,
+      "sha256": "f4e8f03538e7fdaec4ad802a61a7991c661635385669259a8bb71292d15b07a4"
+    },
+    "{f67a7911c982da81}": {
+      "bytes": 27676,
+      "sha256": "1820cd3b59c86878de8629e075d6d71872847197fddc1d5e16c3df6b17e1604d"
+    },
+    "{3df2a52df3714b7d}": {
+      "bytes": 40768,
+      "sha256": "0522ecbae593aa7088235797f5587b6780ca05df6aff15e06c661c2330a70a13"
+    },
+    "{cbcd5a99f2422f1c}": {
+      "bytes": 30466,
+      "sha256": "5d25ee7f6de94abf61a9ef8c3e20de3bc4aceb87719b88cac542322917287622"
+    },
+    "{99cb85903303efdd}": {
+      "bytes": 58034,
+      "sha256": "a55ae6367638f8be367ee4beb8d5f0e94b08234bbd4ddf04524874a09eebc694"
+    }
+  },
+  "clips": {
+    "idle1": {
+      "source": "{714aa6b53e9a977c}",
+      "key": "Idle1",
+      "duration": 2.0,
+      "frames": 61,
+      "animatedJoints": 73,
+      "format": "r3d2canm1"
+    },
+    "run": {
+      "source": "{396b4986acd5def5}",
+      "key": "{f112f5b2}",
+      "duration": 1.6000000834465027,
+      "frames": 49,
+      "animatedJoints": 73,
+      "format": "r3d2anmd5"
+    },
+    "attack1": {
+      "source": "{83bac3e75278604d}",
+      "key": "Attack1",
+      "duration": 2.0,
+      "frames": 61,
+      "animatedJoints": 73,
+      "format": "r3d2canm1"
+    },
+    "attack2": {
+      "source": "{cc02db3243aae9f8}",
+      "key": "Attack2",
+      "duration": 2.0,
+      "frames": 61,
+      "animatedJoints": 73,
+      "format": "r3d2canm1"
+    },
+    "spell1": {
+      "source": "{338147d9609bbd26}",
+      "key": "Spell1",
+      "duration": 1.3333333730697632,
+      "frames": 41,
+      "animatedJoints": 73,
+      "format": "r3d2canm1"
+    },
+    "spell2": {
+      "source": "{d824fece5e95fa3e}",
+      "key": "Spell2",
+      "duration": 1.0,
+      "frames": 31,
+      "animatedJoints": 73,
+      "format": "r3d2canm1"
+    },
+    "spell3": {
+      "source": "{904899060c931ddb}",
+      "key": "Spell3",
+      "duration": 1.3333333730697632,
+      "frames": 41,
+      "animatedJoints": 73,
+      "format": "r3d2canm1"
+    },
+    "spell4": {
+      "source": "{1cf9d0ce3fbe9d6b}",
+      "key": "Spell4",
+      "duration": 0.3333333507180214,
+      "frames": 11,
+      "animatedJoints": 73,
+      "format": "r3d2anmd5"
+    },
+    "crit": {
+      "source": "{f67a7911c982da81}",
+      "key": "Crit",
+      "duration": 2.0,
+      "frames": 61,
+      "animatedJoints": 73,
+      "format": "r3d2canm1"
+    },
+    "death": {
+      "source": "{3df2a52df3714b7d}",
+      "key": "Death",
+      "duration": 3.2333333492279053,
+      "frames": 98,
+      "animatedJoints": 73,
+      "format": "r3d2canm1"
+    },
+    "recall_loop": {
+      "source": "{cbcd5a99f2422f1c}",
+      "key": "Idle2",
+      "duration": 7.4666666984558105,
+      "frames": 225,
+      "animatedJoints": 73,
+      "format": "r3d2canm1"
+    },
+    "run_fast": {
+      "source": "{99cb85903303efdd}",
+      "key": "{f925da22}",
+      "duration": 2.0000001043081284,
+      "frames": 61,
+      "animatedJoints": 73,
+      "format": "r3d2anmd5"
+    }
+  },
+  "parts": {
+    "Kassadin_Mat": {
+      "texture": "{db8c7127c054080e}",
+      "hidden": false,
+      "triangles": 6386
+    }
+  },
+  "basis": [
+    "-X",
+    "Y",
+    "Z"
+  ],
+  "joints": 73,
+  "bytes": 1710620,
+  "sha256": "e4e4e048ad7731087d1fb6bedad72cceeaea7f3ac9a8ac3c8d9ae5fb58142ddb"
+}

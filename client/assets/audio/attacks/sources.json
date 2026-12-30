@@ -1,0 +1,674 @@
+{
+ "attacks/ashe-release-1.wav": {
+  "event": "Play_sfx_Ashe_AsheBasicAttack_OnMissileLaunch",
+  "material": "Default",
+  "bank": "Ashe_Base_SFX",
+  "media": 85843841,
+  "original": "1c2390ce5613b0e959b17d3edd48e286211f84c37493acb4982e015e97642cf7",
+  "sha256": "7160324d0a6fbf3b38ce33112f1684ed4670791d26b073a9f80339d783e0f5f1"
+ },
+ "attacks/ashe-release-2.wav": {
+  "event": "Play_sfx_Ashe_AsheBasicAttack_OnMissileLaunch",
+  "material": "Default",
+  "bank": "Ashe_Base_SFX",
+  "media": 106727677,
+  "original": "cb8cf191b696432013915fcdf6742d256c271efb1d8369a7b1a78b91c68b7999",
+  "sha256": "12e983ae3ba4680b77d9b46caa482ed49e4eef41c675efff1c43fd85bfb8a835"
+ },
+ "attacks/ashe-impact-1.wav": {
+  "event": "Play_sfx_Ashe_AsheBasicAttack_OnHit",
+  "material": "Default",
+  "bank": "Ashe_Base_SFX",
+  "media": 69888753,
+  "original": "7a20052b6aaec4f0f3bba744ab96f87a440dc0df1c65cef431f6d84b26df4e66",
+  "sha256": "d4ecd30978a7c437755764306f35614f2bc5fd67ee9ccacadc236c9663b71e6c"
+ },
+ "attacks/ashe-impact-2.wav": {
+  "event": "Play_sfx_Ashe_AsheBasicAttack_OnHit",
+  "material": "Default",
+  "bank": "Ashe_Base_SFX",
+  "media": 67757603,
+  "original": "68fcc61893c9a3b94f7e1156e1bdde27539960c9745ada69e255baac056b2755",
+  "sha256": "bab33dbc5691417dd2d4ebde1156a22ecfa79be117d1289f52df16bf65094053"
+ },
+ "attacks/garen-release-1.wav": {
+  "event": "Play_sfx_Garen_GarenBasicAttack_OnCast",
+  "material": "Default",
+  "bank": "Garen_Base_SFX",
+  "media": 20848802,
+  "original": "b87d098488a107d673415e4c4c75091ce9ba9ef52eb9652e37ada8e85e26cca5",
+  "sha256": "1cd2b9989db8c76a6db123cd0232b405b6668abd19f46b4d98c09c11d36390ef"
+ },
+ "attacks/garen-release-2.wav": {
+  "event": "Play_sfx_Garen_GarenBasicAttack_OnCast",
+  "material": "Default",
+  "bank": "Garen_Base_SFX",
+  "media": 470705115,
+  "original": "47944e1a8ed909b3bade89629e52e099284c259675140e1fde0d6ffa4f248386",
+  "sha256": "66e837e17c6638c13fb85b7828becae734a518762f8b4a034e74f648ba7393cd"
+ },
+ "garen-aa-63889480.wav": {
+  "event": "Play_sfx_Garen_GarenBasicAttack_OnHit",
+  "material": "Flesh",
+  "bank": "Garen_Base_SFX",
+  "media": 63889480,
+  "original": "5213715ce9d7134037805279d3d78a0373c5d58290f070fb1ebcf42ebd0eb5a5",
+  "sha256": "b5bc8f33a11f241b6bcf88c8e66c68dad70cdaa1ddda37c07dfeaabab706c2e8"
+ },
+ "garen-aa-206316614.wav": {
+  "event": "Play_sfx_Garen_GarenBasicAttack_OnHit",
+  "material": "Flesh",
+  "bank": "Garen_Base_SFX",
+  "media": 206316614,
+  "original": "d517b88bb10beb93c6849c4df32d8a664ce7e1a79eb2d9ed8ece318e6fbf4a0d",
+  "sha256": "398af13141b3438fd0e178c89f0a159ba1079393025fbd414f84e8bf8cafde3f"
+ },
+ "attacks/garen-metal-1.wav": {
+  "event": "Play_sfx_Garen_GarenBasicAttack_OnHit",
+  "material": "Metal",
+  "bank": "Garen_Base_SFX",
+  "media": 53736152,
+  "original": "c638158aa8effca018675091398b10b10b4b9e5282eeb69fb5146dc00dbc731e",
+  "sha256": "26cf6ad9dedf0f2d72838fda4c754ced85e1bd6c7caebf3e4ffbd6eb242db784"
+ },
+ "attacks/garen-stone-1.wav": {
+  "event": "Play_sfx_Garen_GarenBasicAttack_OnHit",
+  "material": "Stone",
+  "bank": "Garen_Base_SFX",
+  "media": 178848513,
+  "original": "ba831ef9672a97263fef49aa36c0ab0a3e14a784bcd2fb97a6bee614d20b7981",
+  "sha256": "844c9be95c7a1479ee9ba93496476beeee2a29bd90f8d370b47dee46a425c2ad"
+ },
+ "attacks/garen-wood-1.wav": {
+  "event": "Play_sfx_Garen_GarenBasicAttack_OnHit",
+  "material": "Wood",
+  "bank": "Garen_Base_SFX",
+  "media": 117531801,
+  "original": "e6e2d68c9ff21ff271fe80aa652fb3324042c8f0590932f885328d2e0fcde514",
+  "sha256": "454c5dc15a7a763ce5baa89cf112a278ed385e883aa94ed78ec4749d5e57bfef"
+ },
+ "attacks/masteryi-release-1.wav": {
+  "event": "Play_sfx_MasterYi_MasterYiBasicAttack_OnCast",
+  "material": "Default",
+  "bank": "MasterYi_Base_SFX",
+  "media": 506082516,
+  "original": "be484b842863397abad8be4fc645d695a32118cba3c161d568f7681f347f5ff1",
+  "sha256": "9ae418484c58c0dc1b3c7d8c437a32d37abb62e3da88be91e0ac9d6fe9ba976c"
+ },
+ "attacks/masteryi-release-2.wav": {
+  "event": "Play_sfx_MasterYi_MasterYiBasicAttack_OnCast",
+  "material": "Default",
+  "bank": "MasterYi_Base_SFX",
+  "media": 104024387,
+  "original": "7650fe15b6b4b138e74947afe8d0fdd45dbc15b52a8adc426033fdf4c599de50",
+  "sha256": "dd8a977652136948303e69c05633064e6b1f6d2a15cc23f7a08d625050fa3b39"
+ },
+ "masteryi-aa-16380216.wav": {
+  "event": "Play_sfx_MasterYi_MasterYiBasicAttack_OnHit",
+  "material": "Flesh",
+  "bank": "MasterYi_Base_SFX",
+  "media": 16380216,
+  "original": "2a820999721eb3ce72c39963e79350f10cfd81409395deb131a6490935070eab",
+  "sha256": "f5f1e48e9f1781292f405bd0d69dabc7141bfcb84fe5c39eeb3b31a7a6702ce7"
+ },
+ "masteryi-aa-112126905.wav": {
+  "event": "Play_sfx_MasterYi_MasterYiBasicAttack_OnHit",
+  "material": "Flesh",
+  "bank": "MasterYi_Base_SFX",
+  "media": 112126905,
+  "original": "40a7b2855d02c37ab7e39a1bf9cb9aabae93a139b5ac7ee22495d19f8a179da4",
+  "sha256": "95077b1763e7374c601b6a40e711b352c43f93735bdd72a40dc66de910035c89"
+ },
+ "attacks/masteryi-metal-1.wav": {
+  "event": "Play_sfx_MasterYi_MasterYiBasicAttack_OnHit",
+  "material": "Metal",
+  "bank": "MasterYi_Base_SFX",
+  "media": 95976721,
+  "original": "02d9a99ef636cf82a895b75c43b74dc3683284acfb2c627166e356c0d1d2e90c",
+  "sha256": "b2b8e3c6bc186176f9d1d0674aea559e43ca1caebaa25f7fb62b4424e901276b"
+ },
+ "attacks/masteryi-stone-1.wav": {
+  "event": "Play_sfx_MasterYi_MasterYiBasicAttack_OnHit",
+  "material": "Stone",
+  "bank": "MasterYi_Base_SFX",
+  "media": 21301409,
+  "original": "fd4020684dfe854872998d1843acb325238b54acbdd2602cd2af80279bc13197",
+  "sha256": "b6f6d927fd0caceeda413ccfdf98b3da37b62130ea0f8b2b2bc3048eb239cf7a"
+ },
+ "attacks/masteryi-wood-1.wav": {
+  "event": "Play_sfx_MasterYi_MasterYiBasicAttack_OnHit",
+  "material": "Wood",
+  "bank": "MasterYi_Base_SFX",
+  "media": 31491481,
+  "original": "e1c239a7c2b752f38c7150a318e3166149c3148e3a208f58d950b105692cf91c",
+  "sha256": "cb7a3a8f9d30be406b111e49d8983e60ca4fd4d3f985c4d79df8e099bbceeaf3"
+ },
+ "attacks/ahri-release-1.wav": {
+  "event": "Play_sfx_Ahri_AhriBasicAttack_OnMissileLaunch",
+  "material": "Default",
+  "bank": "Ahri_Base_SFX",
+  "media": 798591712,
+  "original": "20be32f63245d93ddbe1b8a7f2eb39b92901047c5943f55dca47232bc3e3be56",
+  "sha256": "86d1a16b13950466ab2dfb68d9e06bdceada232b2dd5d0f9831a57e998e1e9f8"
+ },
+ "attacks/ahri-release-2.wav": {
+  "event": "Play_sfx_Ahri_AhriBasicAttack_OnMissileLaunch",
+  "material": "Default",
+  "bank": "Ahri_Base_SFX",
+  "media": 471053543,
+  "original": "0b3892a4d558ae3eee49d9e024a9f1f3796b0e9174af0351f5af0de480aeba22",
+  "sha256": "87106e11899a9c01d6120d5152c8a28d6d9e0f184a782c4809d8a8a22a68c2a8"
+ },
+ "ahri-attack/547941247.wav": {
+  "event": "Play_sfx_Ahri_AhriBasicAttack_OnHit",
+  "material": "Default",
+  "bank": "Ahri_Base_SFX",
+  "media": 547941247,
+  "original": "c315ba0bb058ac1bb07eb4807ca8070cc375127dc8bb0906a9a578f3c07ccc3f",
+  "sha256": "130dea15190414d8f5fcd88513cfe58e0b07d80682f2f4d75b314f95817aefcc"
+ },
+ "ahri-attack/429489127.wav": {
+  "event": "Play_sfx_Ahri_AhriBasicAttack_OnHit",
+  "material": "Default",
+  "bank": "Ahri_Base_SFX",
+  "media": 429489127,
+  "original": "2c4c697983343c2fdd154ad1d8b1c5a97c7970a7a2ff73f46649148c9e7265a6",
+  "sha256": "551aea4b26cd3edc9236c8784877ba0946ad195719c3ef4c5ffdcebf3b6c9bc0"
+ },
+ "attacks/leona-release-1.wav": {
+  "event": "Play_sfx_Leona_LeonaBasicAttack_OnCast",
+  "material": "Default",
+  "bank": "Leona_Base_SFX",
+  "media": 39329717,
+  "original": "56a35e5723e852591bf19fa4745bc57c95433858110e2264f17b0c4714e89745",
+  "sha256": "d99095ba894b52d3939ed1ba949bb40cf60e92c799d9674e5a8aa7877b0dba8a"
+ },
+ "attacks/leona-release-2.wav": {
+  "event": "Play_sfx_Leona_LeonaBasicAttack_OnCast",
+  "material": "Default",
+  "bank": "Leona_Base_SFX",
+  "media": 271147565,
+  "original": "b275c872706e6ff78595c1f6ead81c99edeb0751f33419cca42c78ff49115093",
+  "sha256": "02406e46c88fd5ec89bfba4989e2ac62663dee77300ca1c5afe7bb02175af4e4"
+ },
+ "leona-aa-162063785.wav": {
+  "event": "Play_sfx_Leona_LeonaBasicAttack_OnHit",
+  "material": "Flesh",
+  "bank": "Leona_Base_SFX",
+  "media": 162063785,
+  "original": "4cfa21d2f10e46e83474b72d60372cbee64e4dcfa7c2b0948051a1d84682429a",
+  "sha256": "96596ada358bbef2c3d593c867903f48aae3121e7b0660cfa2c2c4057ff92f62"
+ },
+ "attacks/leona-impact-2.wav": {
+  "event": "Play_sfx_Leona_LeonaBasicAttack_OnHit",
+  "material": "Flesh",
+  "bank": "Leona_Base_SFX",
+  "media": 204822424,
+  "original": "180fa97c7ad661d1715c4108d375a9dc44c0d97a43e5da0dfcba5e2cbc433a1e",
+  "sha256": "af35ec3635ee3a51f8f1d5ef4f0ef67b67a3a93531c214e493283f0e8772f5e3"
+ },
+ "attacks/leona-metal-1.wav": {
+  "event": "Play_sfx_Leona_LeonaBasicAttack_OnHit",
+  "material": "Metal",
+  "bank": "Leona_Base_SFX",
+  "media": 1024411739,
+  "original": "eee89ad86bad9b9e2f4dd8cd86648f3687e2dfb4782c0f21f0512ae1a457f23e",
+  "sha256": "fccbcb92ccd322f66784a0f740cc18c6d0c0dfc82ed438bc14e3da77dd02ce3d"
+ },
+ "attacks/leona-stone-1.wav": {
+  "event": "Play_sfx_Leona_LeonaBasicAttack_OnHit",
+  "material": "Stone",
+  "bank": "Leona_Base_SFX",
+  "media": 824387450,
+  "original": "7fa1e962fa1d29ac171753a9ed50aa1d3d9bf2b32a588f835abd610444878334",
+  "sha256": "73beab7a2bd6a770d83521af2fe21a5bbc3b6a7ea011040e31292e105e61f299"
+ },
+ "attacks/leona-wood-1.wav": {
+  "event": "Play_sfx_Leona_LeonaBasicAttack_OnHit",
+  "material": "Wood",
+  "bank": "Leona_Base_SFX",
+  "media": 240070409,
+  "original": "9951c7d01f143744349ef07d3c9f6efed8aacf2d84b1ecd1fb7fa5d310ba0016",
+  "sha256": "a041b44dc724f3d4f8eccd5a99dd8060d11cf251f0e2089682ea3c696bb72926"
+ },
+ "attacks/ezreal-release-1.wav": {
+  "event": "Play_sfx_Ezreal_EzrealBasicAttack_OnMissileLaunch",
+  "material": "Default",
+  "bank": "Ezreal_Base_SFX",
+  "media": 620068021,
+  "original": "bc8f263e8f0ad058a49924f8e587eb85a50141033dd6e1a5a2a22fffce741e8f",
+  "sha256": "852af6dfc9ab7be8a7070262bcc9c1664dc548d5db917c0041834084fdf76166"
+ },
+ "attacks/ezreal-release-2.wav": {
+  "event": "Play_sfx_Ezreal_EzrealBasicAttack_OnMissileLaunch",
+  "material": "Default",
+  "bank": "Ezreal_Base_SFX",
+  "media": 909069665,
+  "original": "fb294c39d4b6656bff0ba38865ef21466884c6f250cf82bbdebb25f0c1169883",
+  "sha256": "ddaf3356426ce84cb27330e8dbc09a54e7aa15e89aafc8ffa71e1952310dc7a3"
+ },
+ "attacks/ezreal-impact-1.wav": {
+  "event": "Play_sfx_Ezreal_EzrealBasicAttack_OnHit",
+  "material": "Default",
+  "bank": "Ezreal_Base_SFX",
+  "media": 725991357,
+  "original": "7b0e93687a06d6019d8a07742f42d9cc9924655ddc2b2e944a24880a95bd1633",
+  "sha256": "fe5f082371f543c55c9243f191a52b0ff9d1c598b049ebe6e17a9ce0feb39a7e"
+ },
+ "attacks/ezreal-impact-2.wav": {
+  "event": "Play_sfx_Ezreal_EzrealBasicAttack_OnHit",
+  "material": "Default",
+  "bank": "Ezreal_Base_SFX",
+  "media": 30365090,
+  "original": "a924aab6610caf35577403a9d22cacb0223542fe4525498644d8981a9bc7e355",
+  "sha256": "049533f46ba392258871b64c269c9e52b9422db5af58b9f90aebb3ae9e770ad3"
+ },
+ "attacks/darius-release-1.wav": {
+  "event": "Play_sfx_Darius_DariusBasicAttack_OnCast",
+  "material": "Default",
+  "bank": "Darius_Base_SFX",
+  "media": 32439799,
+  "original": "a9693c72de1b5f3acf49c48ddfab3248ccddd19a0e61d7495e04abb418438c97",
+  "sha256": "b7ee6e18b0947a1d72681db022d6dfdd8c67dac387cf529285ee126445827977"
+ },
+ "attacks/darius-release-2.wav": {
+  "event": "Play_sfx_Darius_DariusBasicAttack_OnCast",
+  "material": "Default",
+  "bank": "Darius_Base_SFX",
+  "media": 300119636,
+  "original": "e540b98a737d504e8819b3e262a5e0b607edafd3dfacac3cd4eca2d6ec99215c",
+  "sha256": "f295892a8253e1490627e70eb0a140e9a51142a80f373ed57d4d597e24d61af3"
+ },
+ "attacks/darius-impact-1.wav": {
+  "event": "Play_sfx_Darius_DariusBasicAttack_OnHit",
+  "material": "Flesh",
+  "bank": "Darius_Base_SFX",
+  "media": 311785540,
+  "original": "59bf134cc7260a34500b3bec06b80abd60e050d2c933e026585b8a0e0804ca38",
+  "sha256": "1995f1e9e0f5530f5d6ab46e7c77c94dd17bbc34a50fb2478de416d453ca2832"
+ },
+ "attacks/darius-impact-2.wav": {
+  "event": "Play_sfx_Darius_DariusBasicAttack_OnHit",
+  "material": "Flesh",
+  "bank": "Darius_Base_SFX",
+  "media": 329557927,
+  "original": "b0e9bceeae4186bf7cdad3a9973e9bd035e557a75d8d581a7a2d6efede75f5d8",
+  "sha256": "9a9ab9e298981f46fff23069e8d5e542f80a1657d9e00ac06d361ba068312750"
+ },
+ "attacks/darius-metal-1.wav": {
+  "event": "Play_sfx_Darius_DariusBasicAttack_OnHit",
+  "material": "Metal",
+  "bank": "Darius_Base_SFX",
+  "media": 98679036,
+  "original": "0e161ef12127e09a2bd579292c1d5e011f1a9a408a3d514ae2b5e69be345bf0f",
+  "sha256": "b5d3646f71c475f4c90b64b1b7f6624e8d25c521176709dea7aa1cb6c022518f"
+ },
+ "attacks/darius-stone-1.wav": {
+  "event": "Play_sfx_Darius_DariusBasicAttack_OnHit",
+  "material": "Stone",
+  "bank": "Darius_Base_SFX",
+  "media": 141715137,
+  "original": "944a6dd8ffd64d9087409b11fdce5b83d6a5d1f29944c6e558e174f8ac23c1b8",
+  "sha256": "c78b9118af238ed8d084dc1f0def276d7459c2775931f07af004027fefb39338"
+ },
+ "attacks/darius-wood-1.wav": {
+  "event": "Play_sfx_Darius_DariusBasicAttack_OnHit",
+  "material": "Wood",
+  "bank": "Darius_Base_SFX",
+  "media": 106115261,
+  "original": "5c1660896148b3719a05e04f31edd7f6b78fea3e34f6cc9067a5523ec094acec",
+  "sha256": "5b1427efda03c4cdecfcb3f6a97910ea4a64fa803751177bb880f6ccdec0c221"
+ },
+ "attacks/vi-release-1.wav": {
+  "event": "Play_sfx_Vi_ViBasicAttack_OnCast",
+  "material": "Default",
+  "bank": "Vi_Base_SFX",
+  "media": 16990953,
+  "original": "f2120ae1bba23cb31eb0c6940c381326ba5d680ada405251e6addc7a4348364e",
+  "sha256": "a2d97a0f6cc166db80aefbb60af14d76933f9cc8b42a432390a704bdd33c6adc"
+ },
+ "attacks/vi-release-2.wav": {
+  "event": "Play_sfx_Vi_ViBasicAttack_OnCast",
+  "material": "Default",
+  "bank": "Vi_Base_SFX",
+  "media": 55269449,
+  "original": "7a83cd732250dca5a883fd97bfb94d34186d4b6980da8060da4f70b29a8d93ca",
+  "sha256": "c05b3f9395f298cda690ec985bccdac927858bed53f2c9060371d98e29ebf0f2"
+ },
+ "attacks/vi-impact-1.wav": {
+  "event": "Play_sfx_Vi_ViBasicAttack_OnHit",
+  "material": "Flesh",
+  "bank": "Vi_Base_SFX",
+  "media": 51205834,
+  "original": "aa5eef552f7db59c2bea68dfc82e61cf3799abf9e07ce49a2ce7b0cf812cb407",
+  "sha256": "45e8f331684b5510f8342377f0452da5b0c1211f3d624fdc9acd71027fa68dc5"
+ },
+ "attacks/vi-impact-2.wav": {
+  "event": "Play_sfx_Vi_ViBasicAttack_OnHit",
+  "material": "Flesh",
+  "bank": "Vi_Base_SFX",
+  "media": 173547506,
+  "original": "4f64532a3504b0845a6f0037cdd35acd721e5473ccc9c162527f9585368ea673",
+  "sha256": "e98d52370b1656a21edf3bbe1b37f6333045284f787abab980f913926f4f57c9"
+ },
+ "attacks/vi-metal-1.wav": {
+  "event": "Play_sfx_Vi_ViBasicAttack_OnHit",
+  "material": "Metal",
+  "bank": "Vi_Base_SFX",
+  "media": 2011179,
+  "original": "960016f03f34353028e2ba77437beeb8dcc0b172bc90e524fb1390cbb062698f",
+  "sha256": "9babde9ba4be3023bf6e1a3493105f1d3d35bbac76ce745a75fc82188ca01c0e"
+ },
+ "attacks/vi-stone-1.wav": {
+  "event": "Play_sfx_Vi_ViBasicAttack_OnHit",
+  "material": "Stone",
+  "bank": "Vi_Base_SFX",
+  "media": 113754372,
+  "original": "a968264e4c50bcbcb0e3d16409af3caf545250c2a5636433fc711171c4dd31c6",
+  "sha256": "908ada4a02e66bb506d636a6b469403baf2682ac22a8269002209a34ce595b6c"
+ },
+ "attacks/vi-wood-1.wav": {
+  "event": "Play_sfx_Vi_ViBasicAttack_OnHit",
+  "material": "Wood",
+  "bank": "Vi_Base_SFX",
+  "media": 144049169,
+  "original": "a9b8a74a5503441f219e8efbf0a29c91f24127f5e559dea634224a485011c04c",
+  "sha256": "7d90f43dfbbf425ff507016f7689f67712ed8db8e78992eee818508c66f004e7"
+ },
+ "attacks/lux-release-1.wav": {
+  "event": "Play_sfx_Lux_LuxBasicAttack_OnCast",
+  "material": "Default",
+  "bank": "Lux_Base_SFX",
+  "media": 39682869,
+  "original": "cb8f828800dcf82b97d57246f2300ce023e49484e44a4ae82d5cd3f1a229cd9e",
+  "sha256": "0343797fc1a7c9a566cbc805c21d346b631cc38dec4b0caad919e600eca03a4d"
+ },
+ "attacks/lux-release-2.wav": {
+  "event": "Play_sfx_Lux_LuxBasicAttack_OnCast",
+  "material": "Default",
+  "bank": "Lux_Base_SFX",
+  "media": 124217702,
+  "original": "3a92be440526b382bd2df3191d6ca9677d169d1d8949c067c6afdb973a9fdf2b",
+  "sha256": "e3c200741b8f534523dddd5c3af35ce8252d5068e045edcdfee622a9f6268a5f"
+ },
+ "attacks/lux-impact-1.wav": {
+  "event": "Play_sfx_Lux_LuxBasicAttack_OnHit",
+  "material": "Default",
+  "bank": "Lux_Base_SFX",
+  "media": 29363137,
+  "original": "ed1d9dcc654e5e7a4e92fb31e1582584d6c76594bf4388f6a664d4c7e28debb0",
+  "sha256": "89d12bf9d00f6fdaebb7d756228ff9b65d64864c196d721cb07e4138a8d9e351"
+ },
+ "attacks/lux-impact-2.wav": {
+  "event": "Play_sfx_Lux_LuxBasicAttack_OnHit",
+  "material": "Default",
+  "bank": "Lux_Base_SFX",
+  "media": 48075948,
+  "original": "60a742829123fbcbb867cc558acbc256b8cd7f3f94a18019146976e5525c1f12",
+  "sha256": "351188575abe3f33f85be1acbc37f6c0a2ded9c9c92b9da333e4c6597d602345"
+ },
+ "attacks/morgana-release-1.wav": {
+  "event": "Play_sfx_Morgana_MorganaBasicAttack_OnCast",
+  "material": "Default",
+  "bank": "Morgana_Base_SFX",
+  "media": 981738760,
+  "original": "26aae6fb4c4a425eec9ba467c957893194a604ceaffd2e2bb0f4e59de1d4fdbe",
+  "sha256": "8cc005ced7749d1de7fc8f0a4cd1335fc95dc51f6340b2ad3dd5374c130a9749"
+ },
+ "attacks/morgana-release-2.wav": {
+  "event": "Play_sfx_Morgana_MorganaBasicAttack_OnCast",
+  "material": "Default",
+  "bank": "Morgana_Base_SFX",
+  "media": 833225625,
+  "original": "2b2960b3d72367ca46755d904bdad99c0728b2bf07076a8e7b0810c2ed233427",
+  "sha256": "620ecea4b99c4dcabe437810b5f4155e81096fff3d85620cb0f53ee49fe59bfd"
+ },
+ "attacks/morgana-impact-1.wav": {
+  "event": "Play_sfx_Morgana_MorganaBasicAttack_OnHit",
+  "material": "Default",
+  "bank": "Morgana_Base_SFX",
+  "media": 865485901,
+  "original": "17e6b602b0fbca58ba637d5f92f6c12e0db386ca0c80b60bb69d947624bd4f1a",
+  "sha256": "638bec5e26e2aa8efa09c3df4ff5cbc3be2c3c44ee10190c841bf451480f2c3a"
+ },
+ "attacks/morgana-impact-2.wav": {
+  "event": "Play_sfx_Morgana_MorganaBasicAttack_OnHit",
+  "material": "Default",
+  "bank": "Morgana_Base_SFX",
+  "media": 399458252,
+  "original": "fb94f09c17929c03be2cf007d1d730f233de06d688c5d5d8dc274bd59a5235f6",
+  "sha256": "3173989d862ce155d7c7e0fc98a593ce19cddabb1de5c42ecb13ecd415095140"
+ },
+ "attacks/nasus-release-1.wav": {
+  "event": "Play_sfx_Nasus_NasusBasicAttack_OnCast",
+  "material": "Default",
+  "bank": "Nasus_Base_SFX",
+  "media": 206127411,
+  "original": "60f2cc00d4f09a2092cd854e8c99357518ca7a8c2765efebfec87014c2e3ee6b",
+  "sha256": "67409e24a166a9da08874d7c07e9fe27892adbf4a60feba68a1de4f02c13a58c"
+ },
+ "attacks/nasus-release-2.wav": {
+  "event": "Play_sfx_Nasus_NasusBasicAttack_OnCast",
+  "material": "Default",
+  "bank": "Nasus_Base_SFX",
+  "media": 110912238,
+  "original": "00e30607dbe6c1d27d14568343335206653f0b013254948ebcb377746e5d3086",
+  "sha256": "18d5c3d0106bdd94b22699e7165f6c02968d173579e48adadd5d679c2853503a"
+ },
+ "attacks/nasus-impact-1.wav": {
+  "event": "Play_sfx_Nasus_NasusBasicAttack_OnHit",
+  "material": "Flesh",
+  "bank": "Nasus_Base_SFX",
+  "media": 179699401,
+  "original": "9ace38fdd396c807dd902973504953f50b4537ce73d9964c52c7fb744b60c241",
+  "sha256": "20ef37d5eb94a94d322e2cbdf0cb9e01c9c8f817edda22341cc753fa02fbdcd0"
+ },
+ "attacks/nasus-impact-2.wav": {
+  "event": "Play_sfx_Nasus_NasusBasicAttack_OnHit",
+  "material": "Flesh",
+  "bank": "Nasus_Base_SFX",
+  "media": 218987261,
+  "original": "62207218ae36b8712d1ff27cef5d1fa7ffbf825aa8f29d6e701567f5740ea2d3",
+  "sha256": "534516ae6426103ae46357e9dc4c21de777298009f8b8a41c4ca329219c85fdf"
+ },
+ "attacks/nasus-metal-1.wav": {
+  "event": "Play_sfx_Nasus_NasusBasicAttack_OnHit",
+  "material": "Metal",
+  "bank": "Nasus_Base_SFX",
+  "media": 85747492,
+  "original": "b187125f3cd16804b057d97486493234642c0b072153e8e5d76ce42dd3d6acfc",
+  "sha256": "b4e73e41a5bc6aaa80c1540eaed686fade95c51547b3f68a7bf3af59c4b5dd09"
+ },
+ "attacks/nasus-stone-1.wav": {
+  "event": "Play_sfx_Nasus_NasusBasicAttack_OnHit",
+  "material": "Stone",
+  "bank": "Nasus_Base_SFX",
+  "media": 196797664,
+  "original": "be0b8498a3811a91ea4c8077c1ab78cb712548b019fff5f34cb924b406ff5f8c",
+  "sha256": "6711c3b9e63eef6dffae7365405ad0704b92083c62dae0bbc787214b104f6a3e"
+ },
+ "attacks/nasus-wood-1.wav": {
+  "event": "Play_sfx_Nasus_NasusBasicAttack_OnHit",
+  "material": "Wood",
+  "bank": "Nasus_Base_SFX",
+  "media": 225882539,
+  "original": "a490e00832abfa0664b98c1e5f3038efa4fe24677ad25f2746968023de86c716",
+  "sha256": "d5fc0f5e4ad62e8359d8968caafb680111d0550d4ae4fe32371120c70730f3dc"
+ },
+ "attacks/amumu-release-1.wav": {
+  "event": "Play_sfx_Amumu_AmumuBasicAttack_OnCast",
+  "material": "Default",
+  "bank": "Amumu_Base_SFX",
+  "media": 25458819,
+  "original": "497f00c2270b961c305b48bae985f84736d5bf7c615820da324522fc901c0b21",
+  "sha256": "501a0672b1a49849cd5a63459e1d71c3bdf15acee6121a7922ebb982de1ddb28"
+ },
+ "attacks/amumu-release-2.wav": {
+  "event": "Play_sfx_Amumu_AmumuBasicAttack_OnCast",
+  "material": "Default",
+  "bank": "Amumu_Base_SFX",
+  "media": 263547814,
+  "original": "6184c60e0a67c60f44e2a8498e64ad766e9b804f75d55c8b7b3748926ba450b8",
+  "sha256": "693e459368bac639a650f097b9cf0e9c23d34913e019c40610a2ff0f7d489a21"
+ },
+ "attacks/amumu-impact-1.wav": {
+  "event": "Play_sfx_Amumu_AmumuBasicAttack_OnHit",
+  "material": "Flesh",
+  "bank": "Amumu_Base_SFX",
+  "media": 76128834,
+  "original": "e503016c99bbe52ffbf640b63051aa80075cb399ddb57de58ee9224edf4ce3a2",
+  "sha256": "151c69b32c2cdce2d88bbdcd0cf5ae9f4da59890e24ccb0ffc81bd88b2d1de9f"
+ },
+ "attacks/amumu-impact-2.wav": {
+  "event": "Play_sfx_Amumu_AmumuBasicAttack_OnHit",
+  "material": "Flesh",
+  "bank": "Amumu_Base_SFX",
+  "media": 39107420,
+  "original": "d973210c751cfb57dd2efc223428f445c7e7ec8fc0b9ceee4fca47ccab532085",
+  "sha256": "c54bc338bc82f36fbd157f366fff2c8df93524a6685d70af8ff85a22e20e95d6"
+ },
+ "attacks/amumu-metal-1.wav": {
+  "event": "Play_sfx_Amumu_AmumuBasicAttack_OnHit",
+  "material": "Metal",
+  "bank": "Amumu_Base_SFX",
+  "media": 9806565,
+  "original": "66934e1ea5a2e7e8ae9ddbb4796776e4085ccdc8a9f5a5e38311710044436605",
+  "sha256": "2e8602d86a7e10864168bffb1c5ad0c525ecba2458e2ffda06a7f80c2183ca8f"
+ },
+ "attacks/amumu-stone-1.wav": {
+  "event": "Play_sfx_Amumu_AmumuBasicAttack_OnHit",
+  "material": "Stone",
+  "bank": "Amumu_Base_SFX",
+  "media": 50451714,
+  "original": "750ecbfe1176e2fbdbf788b22890088643cb717435e031edd65231f8afe08736",
+  "sha256": "614a848981637d70f859471b973e555690dc1ddafbc56ea5ea9c44862b56566a"
+ },
+ "attacks/amumu-wood-1.wav": {
+  "event": "Play_sfx_Amumu_AmumuBasicAttack_OnHit",
+  "material": "Wood",
+  "bank": "Amumu_Base_SFX",
+  "media": 15942440,
+  "original": "de781e8a2131af1234ce505c9c28731774c922ea0f089c647d3dc8f7c61a8bbd",
+  "sha256": "6c22fb0e77a25d64b7348440ccfdb4de6294ab4656a289a359b782c512f146c0"
+ },
+ "attacks/kassadin-release-1.wav": {
+  "event": "Play_sfx_Kassadin_KassadinBasicAttack_OnCast",
+  "material": "Default",
+  "bank": "Kassadin_Base_SFX",
+  "media": 81728881,
+  "original": "a1374fec84000460d996063b7b8134a989b557a955341b453c3c1f8e24975bef",
+  "sha256": "a72bc2b4158dee53f6dd2df12f759c349403e33eda38f3545efe9e34d5c6e314"
+ },
+ "attacks/kassadin-release-2.wav": {
+  "event": "Play_sfx_Kassadin_KassadinBasicAttack_OnCast",
+  "material": "Default",
+  "bank": "Kassadin_Base_SFX",
+  "media": 610637764,
+  "original": "35df1a421024dd6039544e7283b4ad1cf789938dd5f718da715a4bbdda79a31c",
+  "sha256": "7d7b2ec30ec5d9bad0f18e755268529fb0faef282947c4558a7bd59c59b84811"
+ },
+ "attacks/kassadin-impact-1.wav": {
+  "event": "Play_sfx_Kassadin_KassadinBasicAttack_OnHit",
+  "material": "Default",
+  "bank": "Kassadin_Base_SFX",
+  "media": 522616430,
+  "original": "bdfba515138cbb2058e1958d7cee710f9f054dfc2c54bbd232175f3d759521e1",
+  "sha256": "ceacd7ad9f1058bd9a5df75ecadbf12484fda0c018ea1a961665551b7c9c55dd"
+ },
+ "attacks/kassadin-impact-2.wav": {
+  "event": "Play_sfx_Kassadin_KassadinBasicAttack_OnHit",
+  "material": "Default",
+  "bank": "Kassadin_Base_SFX",
+  "media": 633853976,
+  "original": "31875138e6d72c85baac033161d88fdb9a00ec4b3ad107140091a2dfe9666bfe",
+  "sha256": "94b662885376fbb2a77d42b3884ada8a5c52b13fecee28a013ebd84146a9dcc2"
+ },
+ "attacks/blitzcrank-release-1.wav": {
+  "event": "Play_sfx_Blitzcrank_BlitzcrankBasicAttack_OnCast",
+  "material": "Default",
+  "bank": "Blitzcrank_Base_SFX",
+  "media": 638514227,
+  "original": "4bd553ec55ebfd98b78d0fc2256ee8426ebb133301cafa3074bc79eddb3b2c88",
+  "sha256": "deb68de2480a56b46dd9afbd240cc2c61a141c3c23f5d7062611d002f24ac8d0"
+ },
+ "attacks/blitzcrank-release-2.wav": {
+  "event": "Play_sfx_Blitzcrank_BlitzcrankBasicAttack_OnCast",
+  "material": "Default",
+  "bank": "Blitzcrank_Base_SFX",
+  "media": 167525856,
+  "original": "cd6fa59e08027456787c739754df6c9586adeb8313e808607ced1ccd8d7490c8",
+  "sha256": "854dfe42fd2e2b0479f29780058b2412864913cf556708598c97ebe910be2f78"
+ },
+ "attacks/blitzcrank-impact-1.wav": {
+  "event": "Play_sfx_Blitzcrank_BlitzcrankBasicAttack_OnHit",
+  "material": "Flesh",
+  "bank": "Blitzcrank_Base_SFX",
+  "media": 43367388,
+  "original": "feb1caac23c43bf89d0def4063b253328f46b77872ccaaf1c592060eb3e55726",
+  "sha256": "68e123628ec2050706d800f972235fa450908bdf24856206acf7dc941338d845"
+ },
+ "attacks/blitzcrank-impact-2.wav": {
+  "event": "Play_sfx_Blitzcrank_BlitzcrankBasicAttack_OnHit",
+  "material": "Flesh",
+  "bank": "Blitzcrank_Base_SFX",
+  "media": 252277694,
+  "original": "b4053ae939b63c00a87b608c7b569dfe5fe54568fc3e47c78e3e9bf4b9b1366e",
+  "sha256": "152b313a1f3d80fc5de08a431d27760638ce62b96ed47f01b6f70aaab2b41b15"
+ },
+ "attacks/blitzcrank-metal-1.wav": {
+  "event": "Play_sfx_Blitzcrank_BlitzcrankBasicAttack_OnHit",
+  "material": "Metal",
+  "bank": "Blitzcrank_Base_SFX",
+  "media": 123225817,
+  "original": "a3e7b5d32d7addad2adc5b8ff34fdfbd695797a4a6dd61afda50c5ef6ec05056",
+  "sha256": "6637e62378eb233f184c58f198e3cc1f8aac4caf64b1fa17bde304365a9b07c8"
+ },
+ "attacks/blitzcrank-stone-1.wav": {
+  "event": "Play_sfx_Blitzcrank_BlitzcrankBasicAttack_OnHit",
+  "material": "Stone",
+  "bank": "Blitzcrank_Base_SFX",
+  "media": 229459750,
+  "original": "8f4fd9a882604537393902713fd6498af0ff797f747c17dbe3137c35bf09016b",
+  "sha256": "b2ddab038b2f60185319865597589a77e828a5a0da50298d4f7ebc3e9c747761"
+ },
+ "attacks/blitzcrank-wood-1.wav": {
+  "event": "Play_sfx_Blitzcrank_BlitzcrankBasicAttack_OnHit",
+  "material": "Wood",
+  "bank": "Blitzcrank_Base_SFX",
+  "media": 132186039,
+  "original": "29beb6ee62092620c840d78e450589f68caa5ba23c54f7ea7f6886d066e3b52e",
+  "sha256": "f90049e9fb6e0fb724e921842ec81c1f16eaa12ccc744b226b92c03fe693388b"
+ },
+ "attacks/veigar-release-1.wav": {
+  "event": "Play_sfx_Veigar_VeigarBasicAttack_OnMissileLaunch",
+  "material": "Default",
+  "bank": "Veigar_Base_SFX",
+  "media": 19349797,
+  "original": "419039dd3f2885bc41749d54a092a241f9029e2f046a414233a4865303bd3e08",
+  "sha256": "b7e7db5b40b8904e14f83aac1f81fe9536d6294a453acd205c03cd9c21270cc7"
+ },
+ "attacks/veigar-release-2.wav": {
+  "event": "Play_sfx_Veigar_VeigarBasicAttack_OnMissileLaunch",
+  "material": "Default",
+  "bank": "Veigar_Base_SFX",
+  "media": 121960957,
+  "original": "4ed933cb057f9d1132d8ef1c166bfe7381c405fcf011cdbae8d08107b78b27f9",
+  "sha256": "55d7d81ed1701699d19be1d341de422060d485cb110da292d8d6bef9ea6115ff"
+ },
+ "attacks/veigar-impact-1.wav": {
+  "event": "Play_sfx_Veigar_VeigarBasicAttack_OnHit",
+  "material": "Default",
+  "bank": "Veigar_Base_SFX",
+  "media": 23359294,
+  "original": "493341d9602bff6b97cab3a5bfb0aac51a7659e196b71b7cfcd822f5690a964d",
+  "sha256": "c2ef7e474ed63d4f1f62dd0007ff08a70ccb389c7ba8c689de2e16a122673058"
+ },
+ "attacks/veigar-impact-2.wav": {
+  "event": "Play_sfx_Veigar_VeigarBasicAttack_OnHit",
+  "material": "Default",
+  "bank": "Veigar_Base_SFX",
+  "media": 89854397,
+  "original": "093726c48704c2ceb90f1c265fc98f560dcf975a5dcdcb377e5c215d48a9dcfb",
+  "sha256": "7e89a7f6b19c6208dc122c059f20ee4a046e06d03f43a0e0ade5e933ffd97068"
+ }
+}

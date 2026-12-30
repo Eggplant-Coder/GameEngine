@@ -1,0 +1,711 @@
+[
+ {
+  "label": "last-hit",
+  "hero": "Ashe",
+  "cues": [
+   {
+    "asset": "attacks/ashe-release-2.wav",
+    "at": 51.24242424242425,
+    "level": 0.1209822438709259
+   },
+   {
+    "asset": "last-hit/gold.wav",
+    "at": 54.27272727272725,
+    "level": 0.085
+   },
+   {
+    "asset": "attacks/ashe-impact-2.wav",
+    "at": 54.27272727272725,
+    "level": 0.12020061953123926
+   }
+  ],
+  "events": [
+   [
+    "BasicRelease",
+    51,
+    0
+   ],
+   [
+    "Hit",
+    54,
+    13.89503824108959
+   ],
+   [
+    "LastHit",
+    54,
+    20
+   ]
+  ],
+  "rewards": [
+   {
+    "tick": 54,
+    "shown": 54.27272727272725,
+    "gold": 20
+   }
+  ],
+  "frames": 206,
+  "origin": 1710
+ },
+ {
+  "label": "last-hit",
+  "hero": "Garen",
+  "cues": [
+   {
+    "asset": "last-hit/gold.wav",
+    "at": 34.27272727272725,
+    "level": 0.085
+   },
+   {
+    "asset": "attacks/garen-release-1.wav",
+    "at": 34.27272727272725,
+    "level": 0.0718879999812748
+   },
+   {
+    "asset": "garen-aa-63889480.wav",
+    "at": 34.27272727272725,
+    "level": 0.07888165656737575
+   }
+  ],
+  "events": [
+   [
+    "BasicRelease",
+    34,
+    0
+   ],
+   [
+    "Hit",
+    34,
+    60.32971823170569
+   ],
+   [
+    "LastHit",
+    34,
+    20
+   ]
+  ],
+  "rewards": [
+   {
+    "tick": 34,
+    "shown": 34.27272727272725,
+    "gold": 20
+   }
+  ],
+  "frames": 186,
+  "origin": 1710
+ },
+ {
+  "label": "last-hit",
+  "hero": "MasterYi",
+  "cues": [
+   {
+    "asset": "last-hit/gold.wav",
+    "at": 36.27272727272725,
+    "level": 0.085
+   },
+   {
+    "asset": "attacks/masteryi-release-2.wav",
+    "at": 36.27272727272725,
+    "level": 0.0718879999812748
+   },
+   {
+    "asset": "masteryi-aa-112126905.wav",
+    "at": 36.27272727272725,
+    "level": 0.07888165656737575
+   }
+  ],
+  "events": [
+   [
+    "BasicRelease",
+    36,
+    0
+   ],
+   [
+    "Hit",
+    36,
+    60.32971823170569
+   ],
+   [
+    "LastHit",
+    36,
+    20
+   ]
+  ],
+  "rewards": [
+   {
+    "tick": 36,
+    "shown": 36.27272727272725,
+    "gold": 20
+   }
+  ],
+  "frames": 188,
+  "origin": 1710
+ },
+ {
+  "label": "last-hit",
+  "hero": "Ahri",
+  "cues": [
+   {
+    "asset": "attacks/ahri-release-1.wav",
+    "at": 50.232323232323324,
+    "level": 0.1209822438709259,
+    "fade": {
+     "after": 133.33333333332962,
+     "ms": 100
+    }
+   },
+   {
+    "asset": "last-hit/gold.wav",
+    "at": 54.27272727272725,
+    "level": 0.085
+   },
+   {
+    "asset": "ahri-attack/547941247.wav",
+    "at": 54.27272727272725,
+    "level": 0.07888165656737575
+   }
+  ],
+  "events": [
+   [
+    "BasicRelease",
+    50,
+    0
+   ],
+   [
+    "Hit",
+    54,
+    13.89503824108959
+   ],
+   [
+    "LastHit",
+    54,
+    20
+   ]
+  ],
+  "rewards": [
+   {
+    "tick": 54,
+    "shown": 54.27272727272725,
+    "gold": 20
+   }
+  ],
+  "frames": 206,
+  "origin": 1710
+ },
+ {
+  "label": "last-hit",
+  "hero": "Leona",
+  "cues": [
+   {
+    "asset": "last-hit/gold.wav",
+    "at": 52.27272727272725,
+    "level": 0.085
+   },
+   {
+    "asset": "attacks/leona-release-1.wav",
+    "at": 52.27272727272725,
+    "level": 0.0718879999812748
+   },
+   {
+    "asset": "leona-aa-162063785.wav",
+    "at": 52.27272727272725,
+    "level": 0.07888165656737575
+   }
+  ],
+  "events": [
+   [
+    "BasicRelease",
+    52,
+    0
+   ],
+   [
+    "Hit",
+    52,
+    13.89503824108959
+   ],
+   [
+    "LastHit",
+    52,
+    20
+   ]
+  ],
+  "rewards": [
+   {
+    "tick": 52,
+    "shown": 52.27272727272725,
+    "gold": 20
+   }
+  ],
+  "frames": 204,
+  "origin": 1710
+ },
+ {
+  "label": "last-hit",
+  "hero": "Ezreal",
+  "cues": [
+   {
+    "asset": "attacks/ezreal-release-1.wav",
+    "at": 50.232323232323324,
+    "level": 0.1209822438709259
+   },
+   {
+    "asset": "last-hit/gold.wav",
+    "at": 54.27272727272725,
+    "level": 0.085
+   },
+   {
+    "asset": "attacks/ezreal-impact-1.wav",
+    "at": 54.27272727272725,
+    "level": 0.12020061953123926
+   }
+  ],
+  "events": [
+   [
+    "BasicRelease",
+    50,
+    0
+   ],
+   [
+    "Hit",
+    54,
+    13.89503824108959
+   ],
+   [
+    "LastHit",
+    54,
+    20
+   ]
+  ],
+  "rewards": [
+   {
+    "tick": 54,
+    "shown": 54.27272727272725,
+    "gold": 20
+   }
+  ],
+  "frames": 206,
+  "origin": 1710
+ },
+ {
+  "label": "last-hit",
+  "hero": "Darius",
+  "cues": [
+   {
+    "asset": "last-hit/gold.wav",
+    "at": 102.27272727272725,
+    "level": 0.085
+   },
+   {
+    "asset": "attacks/darius-release-1.wav",
+    "at": 102.27272727272725,
+    "level": 0.0718879999812748
+   },
+   {
+    "asset": "attacks/darius-impact-1.wav",
+    "at": 102.27272727272725,
+    "level": 0.12115473414334656
+   }
+  ],
+  "events": [
+   [
+    "BasicRelease",
+    102,
+    0
+   ],
+   [
+    "Hit",
+    102,
+    39.02668564119945
+   ],
+   [
+    "LastHit",
+    102,
+    20
+   ]
+  ],
+  "rewards": [
+   {
+    "tick": 102,
+    "shown": 102.27272727272725,
+    "gold": 20
+   }
+  ],
+  "frames": 254,
+  "origin": 1710
+ },
+ {
+  "label": "last-hit",
+  "hero": "Vi",
+  "cues": [
+   {
+    "asset": "last-hit/gold.wav",
+    "at": 36.27272727272725,
+    "level": 0.085
+   },
+   {
+    "asset": "attacks/vi-release-2.wav",
+    "at": 36.27272727272725,
+    "level": 0.0718879999812748
+   },
+   {
+    "asset": "attacks/vi-impact-2.wav",
+    "at": 36.27272727272725,
+    "level": 0.12020061953123926
+   }
+  ],
+  "events": [
+   [
+    "BasicRelease",
+    36,
+    0
+   ],
+   [
+    "Hit",
+    36,
+    60.32971823170569
+   ],
+   [
+    "LastHit",
+    36,
+    20
+   ]
+  ],
+  "rewards": [
+   {
+    "tick": 36,
+    "shown": 36.27272727272725,
+    "gold": 20
+   }
+  ],
+  "frames": 188,
+  "origin": 1710
+ },
+ {
+  "label": "last-hit",
+  "hero": "Lux",
+  "cues": [
+   {
+    "asset": "attacks/lux-release-2.wav",
+    "at": 48.22222222222217,
+    "level": 0.1209822438709259
+   },
+   {
+    "asset": "last-hit/gold.wav",
+    "at": 53.27272727272725,
+    "level": 0.085
+   },
+   {
+    "asset": "attacks/lux-impact-2.wav",
+    "at": 53.27272727272725,
+    "level": 0.12020061953123926
+   }
+  ],
+  "events": [
+   [
+    "BasicRelease",
+    48,
+    0
+   ],
+   [
+    "Hit",
+    53,
+    13.89503824108959
+   ],
+   [
+    "LastHit",
+    53,
+    20
+   ]
+  ],
+  "rewards": [
+   {
+    "tick": 53,
+    "shown": 53.27272727272725,
+    "gold": 20
+   }
+  ],
+  "frames": 205,
+  "origin": 1710
+ },
+ {
+  "label": "last-hit",
+  "hero": "Morgana",
+  "cues": [
+   {
+    "asset": "attacks/morgana-release-2.wav",
+    "at": 47.22222222222217,
+    "level": 0.1209822438709259
+   },
+   {
+    "asset": "last-hit/gold.wav",
+    "at": 52.27272727272725,
+    "level": 0.085
+   },
+   {
+    "asset": "attacks/morgana-impact-2.wav",
+    "at": 52.27272727272725,
+    "level": 0.12020061953123926
+   }
+  ],
+  "events": [
+   [
+    "BasicRelease",
+    47,
+    0
+   ],
+   [
+    "Hit",
+    52,
+    13.89503824108959
+   ],
+   [
+    "LastHit",
+    52,
+    20
+   ]
+  ],
+  "rewards": [
+   {
+    "tick": 52,
+    "shown": 52.27272727272725,
+    "gold": 20
+   }
+  ],
+  "frames": 204,
+  "origin": 1710
+ },
+ {
+  "label": "last-hit",
+  "hero": "Nasus",
+  "cues": [
+   {
+    "asset": "last-hit/gold.wav",
+    "at": 35.27272727272725,
+    "level": 0.085
+   },
+   {
+    "asset": "attacks/nasus-release-1.wav",
+    "at": 35.27272727272725,
+    "level": 0.0718879999812748
+   },
+   {
+    "asset": "attacks/nasus-impact-1.wav",
+    "at": 35.27272727272725,
+    "level": 0.12022763701974304
+   }
+  ],
+  "events": [
+   [
+    "BasicRelease",
+    35,
+    0
+   ],
+   [
+    "Hit",
+    35,
+    60.32971823170569
+   ],
+   [
+    "LastHit",
+    35,
+    20
+   ]
+  ],
+  "rewards": [
+   {
+    "tick": 35,
+    "shown": 35.27272727272725,
+    "gold": 20
+   }
+  ],
+  "frames": 187,
+  "origin": 1710
+ },
+ {
+  "label": "last-hit",
+  "hero": "Amumu",
+  "cues": [
+   {
+    "asset": "last-hit/gold.wav",
+    "at": 103.27272727272725,
+    "level": 0.085
+   },
+   {
+    "asset": "attacks/amumu-release-2.wav",
+    "at": 103.27272727272725,
+    "level": 0.0718879999812748
+   },
+   {
+    "asset": "attacks/amumu-impact-2.wav",
+    "at": 103.27272727272725,
+    "level": 0.12102342564780648
+   }
+  ],
+  "events": [
+   [
+    "BasicRelease",
+    103,
+    0
+   ],
+   [
+    "Hit",
+    103,
+    38.58939719882994
+   ],
+   [
+    "LastHit",
+    103,
+    20
+   ]
+  ],
+  "rewards": [
+   {
+    "tick": 103,
+    "shown": 103.27272727272725,
+    "gold": 20
+   }
+  ],
+  "frames": 255,
+  "origin": 1710
+ },
+ {
+  "label": "last-hit",
+  "hero": "Kassadin",
+  "cues": [
+   {
+    "asset": "last-hit/gold.wav",
+    "at": 55.27272727272725,
+    "level": 0.085
+   },
+   {
+    "asset": "attacks/kassadin-release-1.wav",
+    "at": 55.27272727272725,
+    "level": 0.0718879999812748
+   },
+   {
+    "asset": "attacks/kassadin-impact-1.wav",
+    "at": 55.27272727272725,
+    "level": 0.12077214312563632
+   }
+  ],
+  "events": [
+   [
+    "BasicRelease",
+    55,
+    0
+   ],
+   [
+    "Hit",
+    55,
+    36.09136138973015
+   ],
+   [
+    "LastHit",
+    55,
+    20
+   ]
+  ],
+  "rewards": [
+   {
+    "tick": 55,
+    "shown": 55.27272727272725,
+    "gold": 20
+   }
+  ],
+  "frames": 207,
+  "origin": 1710
+ },
+ {
+  "label": "last-hit",
+  "hero": "Blitzcrank",
+  "cues": [
+   {
+    "asset": "last-hit/gold.wav",
+    "at": 39.27272727272725,
+    "level": 0.085
+   },
+   {
+    "asset": "attacks/blitzcrank-release-1.wav",
+    "at": 39.27272727272725,
+    "level": 0.0718879999812748
+   },
+   {
+    "asset": "attacks/blitzcrank-impact-1.wav",
+    "at": 39.27272727272725,
+    "level": 0.12022763701974304
+   }
+  ],
+  "events": [
+   [
+    "BasicRelease",
+    39,
+    0
+   ],
+   [
+    "Hit",
+    39,
+    60.32971823170569
+   ],
+   [
+    "LastHit",
+    39,
+    20
+   ]
+  ],
+  "rewards": [
+   {
+    "tick": 39,
+    "shown": 39.27272727272725,
+    "gold": 20
+   }
+  ],
+  "frames": 191,
+  "origin": 1710
+ },
+ {
+  "label": "last-hit",
+  "hero": "Veigar",
+  "cues": [
+   {
+    "asset": "attacks/veigar-release-2.wav",
+    "at": 103.22222222222217,
+    "level": 0.1209822438709259
+   },
+   {
+    "asset": "last-hit/gold.wav",
+    "at": 108.27272727272725,
+    "level": 0.085
+   },
+   {
+    "asset": "attacks/veigar-impact-2.wav",
+    "at": 108.27272727272725,
+    "level": 0.12102342564780648
+   }
+  ],
+  "events": [
+   [
+    "BasicRelease",
+    103,
+    0
+   ],
+   [
+    "Hit",
+    108,
+    38.58939719882994
+   ],
+   [
+    "LastHit",
+    108,
+    20
+   ]
+  ],
+  "rewards": [
+   {
+    "tick": 108,
+    "shown": 108.27272727272725,
+    "gold": 20
+   }
+  ],
+  "frames": 260,
+  "origin": 1710
+ }
+]

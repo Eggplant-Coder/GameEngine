@@ -1,0 +1,120 @@
+{
+  "hero": "SRU_Horde_Mini",
+  "scale": 0.004000000059604645,
+  "sources": {
+    "ASSETS/Characters/SRU_Horde_Mini/Skins/Base/SRU_Horde_Mini_Base.skl": {
+      "bytes": 3548,
+      "sha256": "cdcf04eacb7050194e2facbd083013c5e725884b19860a124518bd51cccc03af"
+    },
+    "ASSETS/Characters/SRU_Horde_Mini/Skins/Base/SRU_Horde_Mini_Base.skn": {
+      "bytes": 87584,
+      "sha256": "bd5be5f1414ef6c81e05f8cd7774a24c8fcf9bdf459801f2fc6cda37f2714817"
+    },
+    "{e380dc8e0167a642}": {
+      "bytes": 43716,
+      "sha256": "3dd432609d53f99c909bdf85409fa0b6664732509bff390628e01337299062e1"
+    },
+    "{963305663b72f231}": {
+      "bytes": 11434,
+      "sha256": "e651f5dc6e2ad2c1aa4db0be170ae74092aa44a187f37ff3ad5cb6363fd2ab20"
+    },
+    "{69540cda93421428}": {
+      "bytes": 5036,
+      "sha256": "bf6ac3c3dba75d40186f06cf125ebc2191b7c7d0c44b24aec3b259920a90df64"
+    },
+    "{bfc378e121d3b89b}": {
+      "bytes": 15096,
+      "sha256": "e264974da5680ee762b03a7c20af234135f17a1eaf1540319268e37ac322f42f"
+    },
+    "{136ffa7559dd3060}": {
+      "bytes": 14206,
+      "sha256": "e32dfec4f95ec3a47a573f91b2ac86a79bec1e22c26dc3a862a3ea954c73b491"
+    },
+    "{7724306996273f39}": {
+      "bytes": 5560,
+      "sha256": "0d81bdb6efade4423962e7996abb1db6d4437d9aa74776d8322f73fdb7ca803b"
+    },
+    "{8222dd228d408391}": {
+      "bytes": 5700,
+      "sha256": "dba80cb7f731feb670b7cd1381088e7f278e9e2e50534e7c2f274134e58304b4"
+    }
+  },
+  "clips": {
+    "idle1": {
+      "source": "{963305663b72f231}",
+      "key": "Idle1",
+      "duration": 2.3333332538604736,
+      "frames": 71,
+      "animatedJoints": 13,
+      "format": "r3d2canm1"
+    },
+    "run": {
+      "source": "{69540cda93421428}",
+      "key": "{5c335521}",
+      "duration": 0.40000002086162567,
+      "frames": 13,
+      "animatedJoints": 29,
+      "format": "r3d2anmd5"
+    },
+    "attack1": {
+      "source": "{bfc378e121d3b89b}",
+      "key": "{bf12379f}",
+      "duration": 1.3333333730697632,
+      "frames": 41,
+      "animatedJoints": 29,
+      "format": "r3d2canm1"
+    },
+    "attack2": {
+      "source": "{136ffa7559dd3060}",
+      "key": "{ef193ef4}",
+      "duration": 1.3333333730697632,
+      "frames": 41,
+      "animatedJoints": 29,
+      "format": "r3d2canm1"
+    },
+    "death": {
+      "source": "{7724306996273f39}",
+      "key": "{43224a34}",
+      "duration": 0.6000000238418579,
+      "frames": 19,
+      "animatedJoints": 29,
+      "format": "r3d2canm1"
+    },
+    "death2": {
+      "source": "{8222dd228d408391}",
+      "key": "{46224eed}",
+      "duration": 0.6666667014360428,
+      "frames": 21,
+      "animatedJoints": 29,
+      "format": "r3d2anmd5"
+    }
+  },
+  "parts": {
+    "SmallGrubby_Mat": {
+      "texture": "{e380dc8e0167a642}",
+      "hidden": false,
+      "triangles": 2324
+    }
+  },
+  "joints": 29,
+  "idleBindJoints": [
+    "L_LoLip",
+    "L_MidLip",
+    "L_Teeth1",
+    "L_Teeth2",
+    "L_Teeth3",
+    "L_Teeth4",
+    "L_Teeth5",
+    "L_UpLip",
+    "R_LoLip",
+    "R_MidLip",
+    "R_Teeth1",
+    "R_Teeth2",
+    "R_Teeth3",
+    "R_Teeth4",
+    "R_Teeth5",
+    "R_UpLip"
+  ],
+  "bytes": 320468,
+  "sha256": "57afbe2dc57ae84f91ef7e5ce33ac0274b9bcb2618212b94b8cc9b90e1f67c52"
+}

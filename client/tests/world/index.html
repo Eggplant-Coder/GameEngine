@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>峽谷實測 · 防禦塔、河道與尾兵</title>
+<link rel="stylesheet" href="world.css">
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg viewBox="0 0 44 44" width="38" height="38" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6">
+      <path d="M22 2 42 22 22 42 2 22Z M22 9 35 22 22 35 9 22Z"/>
+      <path d="m22 12 5 10-5 10-5-10Z" fill="#82ded4" stroke="none"/>
+    </svg>
+    峽谷實測
+  </div>
+  <a href="../roster/index.html">技能對照室</a>
+  <a href="../../../峽谷對戰.html" class="gold">開啟遊戲 ↗</a>
+</header>
+<main>
+  <section aria-labelledby="heading">
+    <div id="section"></div>
+    <h1 id="heading"></h1>
+    <div id="player">
+      <video playsinline controls preload="metadata" aria-label="本機有聲實測"></video>
+      <button id="start" aria-label="播放實測影片"><svg viewBox="0 0 32 32" width="29" height="29" fill="currentColor" aria-hidden="true"><path d="M9 4 28 16 9 28Z"/></svg></button>
+    </div>
+    <div class="actions">
+      <div id="marks" role="group" aria-label="跳至關鍵畫面"></div>
+      <div id="speeds" role="group" aria-label="播放速度">
+        <button data-rate=".25">¼×</button><button data-rate=".5">½×</button><button data-rate="1" aria-pressed="true">1×</button>
+      </div>
+    </div>
+    <p id="description"></p>
+    <div class="listen">
+      <audio preload="none" src="../../assets/audio/world/tower-alert.wav"></audio>
+      <button id="sound"><svg viewBox="0 0 24 24" width="19" height="19" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" fill="none" aria-hidden="true"><path d="M3 10v4m4-8v12m5-15v18m5-15v12m4-8v4"/></svg><span>單獨聽鎖定警示音</span></button>
+      <span id="gold-links" hidden><a href="../../assets/audio/last-hit/gold.wav">完整金幣聲 WAV</a>　·　<a href="https://www.youtube.com/watch?v=R3HCzWXDpk0" target="_blank" rel="noreferrer">參考影片 ↗</a></span>
+      <a href="items.png" target="_blank" rel="noopener">裝備與飾品圖示（79 張）↗</a>
+      <a id="clip" href="red-alert.mp4">開啟影片 ↗</a>
+    </div>
+  </section>
+  <aside>
+    <h2>防禦塔、河道與尾兵 <span id="counter"></span></h2>
+    <nav id="scenes" aria-label="實測片段"></nav>
+  </aside>
+</main>
+<footer>← → 切換場景　 ·　 空白鍵播放或暫停 <span>本機練習場　/　60 fps　/　含遊戲音效</span></footer>
+<script src="review.js"></script>
+</body>
+</html>

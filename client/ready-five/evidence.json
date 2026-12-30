@@ -1,0 +1,2067 @@
+[
+ {
+  "label": "Nasus.P",
+  "orders": [],
+  "samples": [
+   {
+    "tick": 12,
+    "clip": "idle1",
+    "effects": [],
+    "verts": 0
+   },
+   {
+    "tick": 32,
+    "clip": "attack1",
+    "effects": [
+     "p_lifesteal",
+     "aa_tar"
+    ],
+    "verts": 92
+   },
+   {
+    "tick": 44,
+    "clip": "idle1",
+    "effects": [
+     "p_lifesteal",
+     "aa_tar"
+    ],
+    "verts": 92
+   }
+  ],
+  "hits": 1,
+  "projectiles": 0,
+  "shield": 0,
+  "stacks": 0,
+  "ap": 0,
+  "heal": 4.85607713421075,
+  "mark": 0,
+  "damageTaken": 68.05623832464852,
+  "slow": 0,
+  "stun": 0,
+  "life": 0,
+  "maxRadius": 80,
+  "dash": false,
+  "travel": 0,
+  "pull": 2.842170943040401e-14,
+  "peak": 92,
+  "fields": [],
+  "used": [
+   "p_lifesteal",
+   "aa_tar"
+  ],
+  "clips": [
+   "idle1",
+   "attack1"
+  ],
+  "started": {
+   "p_lifesteal": 32,
+   "aa_tar": 32
+  },
+  "contacts": [
+   {
+    "tick": 32,
+    "target": 5,
+    "value": 48.56077134210711
+   }
+  ],
+  "silence": 0,
+  "haste": 0,
+  "selfSlow": 0,
+  "lift": 0
+ },
+ {
+  "label": "Nasus.Q",
+  "orders": [
+   [
+    1,
+    "Q"
+   ]
+  ],
+  "samples": [
+   {
+    "tick": 5,
+    "clip": "idle1",
+    "effects": [
+     "q_buf"
+    ],
+    "verts": 636
+   },
+   {
+    "tick": 12,
+    "clip": "spell1",
+    "effects": [
+     "q_buf"
+    ],
+    "verts": 632
+   },
+   {
+    "tick": 16,
+    "clip": "spell1",
+    "effects": [
+     "q_buf",
+     "q_wpn_trail",
+     "q_tar"
+    ],
+    "verts": 1822
+   }
+  ],
+  "hits": 1,
+  "projectiles": 0,
+  "shield": 0,
+  "stacks": 0,
+  "ap": 0,
+  "heal": 2.2737367544323206e-13,
+  "mark": 0,
+  "damageTaken": 0,
+  "slow": 0,
+  "stun": 0,
+  "life": 0,
+  "maxRadius": 80,
+  "dash": false,
+  "travel": 0,
+  "pull": 0,
+  "peak": 1822,
+  "fields": [],
+  "used": [
+   "q_buf",
+   "q_wpn_trail",
+   "q_tar"
+  ],
+  "clips": [
+   "idle1",
+   "spell1"
+  ],
+  "started": {
+   "q_buf": 1,
+   "q_wpn_trail": 15,
+   "q_tar": 15
+  },
+  "contacts": [
+   {
+    "tick": 15,
+    "target": 5,
+    "value": 66.15525371243578
+   }
+  ],
+  "silence": 0,
+  "haste": 0,
+  "selfSlow": 0,
+  "lift": 0,
+  "armed": "Q"
+ },
+ {
+  "label": "Nasus.W",
+  "orders": [
+   [
+    9,
+    "W"
+   ]
+  ],
+  "samples": [
+   {
+    "tick": 5,
+    "clip": "spell2",
+    "effects": [
+     "w_glowy_hands"
+    ],
+    "verts": 628
+   },
+   {
+    "tick": 10,
+    "clip": "spell2",
+    "effects": [
+     "w_glowy_hands",
+     "w_tar",
+     "w_runes"
+    ],
+    "verts": 744
+   },
+   {
+    "tick": 47,
+    "clip": "idle1",
+    "effects": [
+     "w_tar",
+     "w_runes"
+    ],
+    "verts": 48
+   }
+  ],
+  "hits": 0,
+  "projectiles": 0,
+  "shield": 0,
+  "stacks": 0,
+  "ap": 0,
+  "heal": 2.2737367544323206e-13,
+  "mark": 0,
+  "damageTaken": 0,
+  "slow": 151,
+  "stun": 0,
+  "life": 0,
+  "maxRadius": 80,
+  "dash": false,
+  "travel": 0,
+  "pull": 0,
+  "peak": 744,
+  "fields": [],
+  "used": [
+   "w_glowy_hands",
+   "w_tar",
+   "w_runes"
+  ],
+  "clips": [
+   "spell2",
+   "idle1"
+  ],
+  "started": {
+   "w_glowy_hands": 1,
+   "w_tar": 9,
+   "w_runes": 9
+  },
+  "contacts": [],
+  "silence": 0,
+  "haste": 0,
+  "selfSlow": 0,
+  "lift": 0
+ },
+ {
+  "label": "Nasus.E",
+  "orders": [
+   [
+    9,
+    "E"
+   ]
+  ],
+  "samples": [
+   {
+    "tick": 10,
+    "clip": "spell3",
+    "effects": [
+     "e_spiritfire",
+     "e_green_ring",
+     "e_warning",
+     "e_cas_tar"
+    ],
+    "verts": 2742
+   },
+   {
+    "tick": 18,
+    "clip": "spell3",
+    "effects": [
+     "e_spiritfire",
+     "e_green_ring",
+     "e_tick_tar",
+     "e_armorshred"
+    ],
+    "verts": 2146
+   },
+   {
+    "tick": 57,
+    "clip": "idle1",
+    "effects": [
+     "e_spiritfire",
+     "e_green_ring",
+     "e_tick_tar",
+     "e_armorshred"
+    ],
+    "verts": 2130
+   }
+  ],
+  "hits": 2,
+  "projectiles": 0,
+  "shield": 0,
+  "stacks": 0,
+  "ap": 0,
+  "heal": 2.2737367544323206e-13,
+  "mark": 0,
+  "damageTaken": 0,
+  "slow": 0,
+  "stun": 0,
+  "life": 0,
+  "maxRadius": 80,
+  "dash": false,
+  "travel": 0,
+  "pull": 0,
+  "peak": 2742,
+  "fields": [
+   52
+  ],
+  "used": [
+   "e_staff_swirl",
+   "e_spiritfire",
+   "e_green_ring",
+   "e_warning",
+   "e_cas_tar",
+   "e_tick_tar",
+   "e_armorshred"
+  ],
+  "clips": [
+   "spell3",
+   "idle1"
+  ],
+  "started": {
+   "e_staff_swirl": 1,
+   "e_spiritfire": 9,
+   "e_green_ring": 9,
+   "e_warning": 9,
+   "e_cas_tar": 9,
+   "e_tick_tar": 17,
+   "e_armorshred": 17
+  },
+  "contacts": [
+   {
+    "tick": 17,
+    "target": 5,
+    "value": 34.72294561692257
+   },
+   {
+    "tick": 48,
+    "target": 5,
+    "value": 6.944589123384515
+   }
+  ],
+  "silence": 0,
+  "haste": 0,
+  "selfSlow": 0,
+  "lift": 0
+ },
+ {
+  "label": "Nasus.R",
+  "orders": [
+   [
+    8,
+    "R"
+   ]
+  ],
+  "samples": [
+   {
+    "tick": 6,
+    "clip": "spell4",
+    "effects": [],
+    "verts": 0
+   },
+   {
+    "tick": 16,
+    "clip": "spell4",
+    "effects": [
+     "r_aura",
+     "r_handglow",
+     "r_transform"
+    ],
+    "verts": 1741
+   },
+   {
+    "tick": 48,
+    "clip": "idle1",
+    "effects": [
+     "r_aura",
+     "r_handglow"
+    ],
+    "verts": 1537
+   }
+  ],
+  "hits": 3,
+  "projectiles": 0,
+  "shield": 0,
+  "stacks": 0,
+  "ap": 0,
+  "heal": 299.9999999999998,
+  "mark": 0,
+  "damageTaken": 0,
+  "slow": 0,
+  "stun": 0,
+  "life": 300,
+  "maxRadius": 104,
+  "dash": false,
+  "travel": 0,
+  "pull": 0,
+  "peak": 1741,
+  "fields": [
+   53
+  ],
+  "used": [
+   "r_aura",
+   "r_handglow",
+   "r_transform"
+  ],
+  "clips": [
+   "spell4",
+   "idle1"
+  ],
+  "started": {
+   "r_aura": 8,
+   "r_handglow": 8,
+   "r_transform": 8
+  },
+  "contacts": [
+   {
+    "tick": 24,
+    "target": 5,
+    "value": 15.089064355507405
+   },
+   {
+    "tick": 39,
+    "target": 5,
+    "value": 15.089064355507405
+   },
+   {
+    "tick": 54,
+    "target": 5,
+    "value": 15.089064355507405
+   }
+  ],
+  "silence": 0,
+  "haste": 0,
+  "selfSlow": 0,
+  "lift": 0,
+  "avatar": true
+ },
+ {
+  "label": "Amumu.P",
+  "orders": [
+   [
+    38,
+    "E"
+   ]
+  ],
+  "samples": [
+   {
+    "tick": 13,
+    "clip": "attack1",
+    "effects": [
+     "p_shred_maintain",
+     "p_shred_hit"
+    ],
+    "verts": 48
+   },
+   {
+    "tick": 26,
+    "clip": "idle1",
+    "effects": [
+     "p_shred_maintain"
+    ],
+    "verts": 44
+   },
+   {
+    "tick": 45,
+    "clip": "attack1",
+    "effects": [
+     "e_tantrum_cas",
+     "p_shred_maintain",
+     "e_tantrum_tar"
+    ],
+    "verts": 1116
+   }
+  ],
+  "hits": 4,
+  "projectiles": 0,
+  "shield": 0,
+  "stacks": 0,
+  "ap": 0,
+  "heal": 2.2737367544323206e-13,
+  "mark": 1,
+  "damageTaken": 0,
+  "slow": 0,
+  "stun": 0,
+  "life": 0,
+  "maxRadius": 55,
+  "dash": false,
+  "travel": 0,
+  "pull": 2.842170943040401e-14,
+  "peak": 1120,
+  "fields": [],
+  "used": [
+   "p_shred_maintain",
+   "p_shred_hit",
+   "e_tantrum_cas",
+   "e_tantrum_tar"
+  ],
+  "clips": [
+   "attack1",
+   "idle1",
+   "spell3"
+  ],
+  "started": {
+   "p_shred_maintain": 10,
+   "p_shred_hit": 10,
+   "e_tantrum_cas": 30,
+   "e_tantrum_tar": 38
+  },
+  "contacts": [
+   {
+    "tick": 10,
+    "target": 5,
+    "value": 42.23262251624558
+   },
+   {
+    "tick": 38,
+    "target": 5,
+    "value": 45.13982930199935
+   },
+   {
+    "tick": 38,
+    "target": 5,
+    "value": 6.5
+   },
+   {
+    "tick": 49,
+    "target": 5,
+    "value": 42.23262251624558
+   }
+  ],
+  "silence": 0,
+  "haste": 0,
+  "selfSlow": 0,
+  "lift": 0
+ },
+ {
+  "label": "Amumu.Q",
+  "orders": [
+   [
+    9,
+    "Q"
+   ]
+  ],
+  "samples": [
+   {
+    "tick": 12,
+    "clip": "spell1",
+    "effects": [
+     "q_beam",
+     "q_mis"
+    ],
+    "verts": 388
+   },
+   {
+    "tick": 19,
+    "clip": "spell1",
+    "effects": [
+     "q_beam",
+     "q_mis"
+    ],
+    "verts": 388
+   },
+   {
+    "tick": 28,
+    "clip": "run",
+    "effects": [
+     "q_beam",
+     "q_fly",
+     "q_tar"
+    ],
+    "verts": 547
+   }
+  ],
+  "hits": 1,
+  "projectiles": 1,
+  "shield": 0,
+  "stacks": 0,
+  "ap": 0,
+  "heal": 2.2737367544323206e-13,
+  "mark": 0,
+  "damageTaken": 0,
+  "slow": 0,
+  "stun": 30,
+  "life": 0,
+  "maxRadius": 55,
+  "dash": true,
+  "travel": 911.0000000000002,
+  "pull": 0,
+  "peak": 547,
+  "fields": [],
+  "used": [
+   "q_beam",
+   "q_mis",
+   "q_fly",
+   "q_tar"
+  ],
+  "clips": [
+   "spell1",
+   "run",
+   "attack1"
+  ],
+  "started": {
+   "q_beam": 9,
+   "q_mis": 9,
+   "q_fly": 21,
+   "q_tar": 21
+  },
+  "contacts": [
+   {
+    "tick": 21,
+    "target": 5,
+    "value": 48.6121238636916
+   }
+  ],
+  "silence": 0,
+  "haste": 0,
+  "selfSlow": 0,
+  "lift": 0
+ },
+ {
+  "label": "Amumu.W",
+  "orders": [],
+  "samples": [
+   {
+    "tick": 7,
+    "clip": "idle1",
+    "effects": [
+     "w_despairpool_tar",
+     "w_despair_buf",
+     "w_tar"
+    ],
+    "verts": 4086
+   },
+   {
+    "tick": 27,
+    "clip": "idle1",
+    "effects": [
+     "w_despairpool_tar",
+     "w_despair_buf",
+     "w_tar"
+    ],
+    "verts": 4086
+   },
+   {
+    "tick": 52,
+    "clip": "idle1",
+    "effects": [],
+    "verts": 0
+   }
+  ],
+  "hits": 3,
+  "projectiles": 0,
+  "shield": 0,
+  "stacks": 0,
+  "ap": 0,
+  "heal": 2.2737367544323206e-13,
+  "mark": 0,
+  "damageTaken": 0,
+  "slow": 0,
+  "stun": 0,
+  "life": 0,
+  "maxRadius": 55,
+  "dash": false,
+  "travel": 0,
+  "pull": 0,
+  "peak": 4086,
+  "fields": [
+   55
+  ],
+  "used": [
+   "w_despairpool_tar",
+   "w_despair_buf",
+   "w_tar"
+  ],
+  "clips": [
+   "idle1"
+  ],
+  "started": {
+   "w_despairpool_tar": 1,
+   "w_despair_buf": 1,
+   "w_tar": 1
+  },
+  "contacts": [
+   {
+    "tick": 1,
+    "target": 5,
+    "value": 8.501982680194725
+   },
+   {
+    "tick": 17,
+    "target": 5,
+    "value": 8.501982680194725
+   },
+   {
+    "tick": 32,
+    "target": 5,
+    "value": 8.501982680194725
+   }
+  ],
+  "silence": 0,
+  "haste": 0,
+  "selfSlow": 0,
+  "lift": 0,
+  "endedPool": true
+ },
+ {
+  "label": "Amumu.E",
+  "orders": [
+   [
+    9,
+    "E"
+   ]
+  ],
+  "samples": [
+   {
+    "tick": 6,
+    "clip": "spell3",
+    "effects": [
+     "e_tantrum_cas"
+    ],
+    "verts": 904
+   },
+   {
+    "tick": 11,
+    "clip": "spell3",
+    "effects": [
+     "e_tantrum_cas",
+     "e_tantrum_tar"
+    ],
+    "verts": 1076
+   },
+   {
+    "tick": 17,
+    "clip": "spell3",
+    "effects": [
+     "e_tantrum_cas",
+     "e_tantrum_tar"
+    ],
+    "verts": 1076
+   }
+  ],
+  "hits": 1,
+  "projectiles": 0,
+  "shield": 0,
+  "stacks": 0,
+  "ap": 0,
+  "heal": 2.2737367544323206e-13,
+  "mark": 0,
+  "damageTaken": 0,
+  "slow": 0,
+  "stun": 0,
+  "life": 0,
+  "maxRadius": 55,
+  "dash": false,
+  "travel": 0,
+  "pull": 0,
+  "peak": 1076,
+  "fields": [],
+  "used": [
+   "e_tantrum_cas",
+   "e_tantrum_tar"
+  ],
+  "clips": [
+   "spell3"
+  ],
+  "started": {
+   "e_tantrum_cas": 1,
+   "e_tantrum_tar": 9
+  },
+  "contacts": [
+   {
+    "tick": 9,
+    "target": 5,
+    "value": 45.13982930199935
+   }
+  ],
+  "silence": 0,
+  "haste": 0,
+  "selfSlow": 0,
+  "lift": 0
+ },
+ {
+  "label": "Amumu.R",
+  "orders": [
+   [
+    9,
+    "R"
+   ]
+  ],
+  "samples": [
+   {
+    "tick": 5,
+    "clip": "spell4",
+    "effects": [
+     "r_body_cas"
+    ],
+    "verts": 4
+   },
+   {
+    "tick": 10,
+    "clip": "spell4",
+    "effects": [
+     "r_cursebandages_cas",
+     "p_shred_maintain",
+     "r_cursebandages_tar",
+     "r_buf_tar_01"
+    ],
+    "verts": 1416
+   },
+   {
+    "tick": 20,
+    "clip": "spell4",
+    "effects": [
+     "r_cursebandages_cas",
+     "p_shred_maintain",
+     "r_cursebandages_tar",
+     "r_buf_tar_01"
+    ],
+    "verts": 1408
+   }
+  ],
+  "hits": 1,
+  "projectiles": 0,
+  "shield": 0,
+  "stacks": 0,
+  "ap": 0,
+  "heal": 2.2737367544323206e-13,
+  "mark": 1,
+  "damageTaken": 0,
+  "slow": 0,
+  "stun": 45,
+  "life": 0,
+  "maxRadius": 55,
+  "dash": false,
+  "travel": 0,
+  "pull": 0,
+  "peak": 1416,
+  "fields": [],
+  "used": [
+   "r_body_cas",
+   "r_cursebandages_cas",
+   "p_shred_maintain",
+   "r_cursebandages_tar",
+   "r_buf_tar_01"
+  ],
+  "clips": [
+   "spell4"
+  ],
+  "started": {
+   "r_body_cas": 1,
+   "r_cursebandages_cas": 9,
+   "p_shred_maintain": 9,
+   "r_cursebandages_tar": 9,
+   "r_buf_tar_01": 9
+  },
+  "contacts": [
+   {
+    "tick": 9,
+    "target": 5,
+    "value": 138.8917824676903
+   }
+  ],
+  "silence": 0,
+  "haste": 0,
+  "selfSlow": 0,
+  "lift": 0
+ },
+ {
+  "label": "Kassadin.P",
+  "orders": [],
+  "samples": [
+   {
+    "tick": 7,
+    "clip": "idle1",
+    "effects": [
+     "idle_blade"
+    ],
+    "verts": 160
+   },
+   {
+    "tick": 15,
+    "clip": "idle1",
+    "effects": [
+     "idle_blade"
+    ],
+    "verts": 160
+   },
+   {
+    "tick": 25,
+    "clip": "idle1",
+    "effects": [
+     "idle_blade"
+    ],
+    "verts": 160
+   }
+  ],
+  "hits": 0,
+  "projectiles": 0,
+  "shield": 0,
+  "stacks": 0,
+  "ap": 0,
+  "heal": 0.7974999999999,
+  "mark": 0,
+  "damageTaken": 53.28005328005328,
+  "slow": 0,
+  "stun": 0,
+  "life": 0,
+  "maxRadius": 65,
+  "dash": false,
+  "travel": 0,
+  "pull": 0,
+  "peak": 160,
+  "fields": [],
+  "used": [
+   "idle_blade"
+  ],
+  "clips": [
+   "idle1"
+  ],
+  "started": {
+   "idle_blade": 1
+  },
+  "contacts": [],
+  "silence": 0,
+  "haste": 0,
+  "selfSlow": 0,
+  "lift": 0
+ },
+ {
+  "label": "Kassadin.Q",
+  "orders": [
+   [
+    9,
+    "Q"
+   ]
+  ],
+  "samples": [
+   {
+    "tick": 6,
+    "clip": "spell1",
+    "effects": [
+     "idle_blade",
+     "q_shield",
+     "q_shieldon"
+    ],
+    "verts": 1043
+   },
+   {
+    "tick": 16,
+    "clip": "spell1",
+    "effects": [
+     "idle_blade",
+     "q_shield",
+     "q_mis"
+    ],
+    "verts": 1227
+   },
+   {
+    "tick": 26,
+    "clip": "spell1",
+    "effects": [
+     "idle_blade",
+     "q_shield",
+     "q_tar"
+    ],
+    "verts": 1059
+   }
+  ],
+  "hits": 1,
+  "projectiles": 1,
+  "shield": 80,
+  "stacks": 0,
+  "ap": 0,
+  "heal": 4.547473508864641e-13,
+  "mark": 0,
+  "damageTaken": 0,
+  "slow": 0,
+  "stun": 0,
+  "life": 0,
+  "maxRadius": 65,
+  "dash": false,
+  "travel": 0,
+  "pull": 1.1368683772161603e-13,
+  "peak": 1227,
+  "fields": [],
+  "used": [
+   "idle_blade",
+   "q_shield",
+   "q_shieldon",
+   "q_mis",
+   "q_tar"
+  ],
+  "clips": [
+   "spell1",
+   "idle1"
+  ],
+  "started": {
+   "idle_blade": 1,
+   "q_shield": 1,
+   "q_shieldon": 1,
+   "q_mis": 9,
+   "q_tar": 23
+  },
+  "contacts": [
+   {
+    "tick": 23,
+    "target": 5,
+    "value": 45.13982930199935
+   }
+  ],
+  "silence": 0,
+  "haste": 0,
+  "selfSlow": 0,
+  "lift": 0
+ },
+ {
+  "label": "Kassadin.W",
+  "orders": [
+   [
+    1,
+    "W"
+   ]
+  ],
+  "samples": [
+   {
+    "tick": 5,
+    "clip": "spell2",
+    "effects": [
+     "w_buf"
+    ],
+    "verts": 356
+   },
+   {
+    "tick": 11,
+    "clip": "attack1",
+    "effects": [
+     "w_buf"
+    ],
+    "verts": 356
+   },
+   {
+    "tick": 15,
+    "clip": "attack1",
+    "effects": [
+     "w_buf",
+     "w_tar"
+    ],
+    "verts": 490
+   }
+  ],
+  "hits": 2,
+  "projectiles": 0,
+  "shield": 0,
+  "stacks": 0,
+  "ap": 0,
+  "heal": 4.547473508864641e-13,
+  "mark": 0,
+  "damageTaken": 0,
+  "slow": 0,
+  "stun": 0,
+  "life": 0,
+  "maxRadius": 65,
+  "dash": false,
+  "travel": 0,
+  "pull": 0,
+  "peak": 490,
+  "fields": [],
+  "used": [
+   "w_buf",
+   "w_tar",
+   "idle_blade"
+  ],
+  "clips": [
+   "spell2",
+   "attack1",
+   "idle1"
+  ],
+  "started": {
+   "w_buf": 1,
+   "w_tar": 13,
+   "idle_blade": 19
+  },
+  "contacts": [
+   {
+    "tick": 13,
+    "target": 5,
+    "value": 43.63724869214348
+   },
+   {
+    "tick": 13,
+    "target": 5,
+    "value": 34.72294561692257
+   }
+  ],
+  "silence": 0,
+  "haste": 0,
+  "selfSlow": 0,
+  "lift": 0,
+  "armed": "W"
+ },
+ {
+  "label": "Kassadin.E",
+  "orders": [
+   [
+    9,
+    "E"
+   ]
+  ],
+  "samples": [
+   {
+    "tick": 6,
+    "clip": "spell3",
+    "effects": [
+     "idle_blade",
+     "e_cas",
+     "e_buf"
+    ],
+    "verts": 442
+   },
+   {
+    "tick": 12,
+    "clip": "spell3",
+    "effects": [
+     "idle_blade",
+     "e_cas",
+     "e_buf",
+     "e_tar"
+    ],
+    "verts": 1071
+   },
+   {
+    "tick": 17,
+    "clip": "spell3",
+    "effects": [
+     "idle_blade",
+     "e_cas",
+     "e_buf",
+     "e_tar"
+    ],
+    "verts": 1071
+   }
+  ],
+  "hits": 1,
+  "projectiles": 0,
+  "shield": 0,
+  "stacks": 0,
+  "ap": 0,
+  "heal": 4.547473508864641e-13,
+  "mark": 0,
+  "damageTaken": 0,
+  "slow": 30,
+  "stun": 0,
+  "life": 0,
+  "maxRadius": 65,
+  "dash": false,
+  "travel": 0,
+  "pull": 5.684341886080802e-14,
+  "peak": 1071,
+  "fields": [],
+  "used": [
+   "idle_blade",
+   "e_cas",
+   "e_buf",
+   "e_tar"
+  ],
+  "clips": [
+   "spell3"
+  ],
+  "started": {
+   "idle_blade": 1,
+   "e_cas": 1,
+   "e_buf": 1,
+   "e_tar": 9
+  },
+  "contacts": [
+   {
+    "tick": 9,
+    "target": 5,
+    "value": 48.6121238636916
+   }
+  ],
+  "silence": 0,
+  "haste": 0,
+  "selfSlow": 0,
+  "lift": 0
+ },
+ {
+  "label": "Kassadin.R",
+  "orders": [
+   [
+    9,
+    "R"
+   ]
+  ],
+  "samples": [
+   {
+    "tick": 6,
+    "clip": "spell4",
+    "effects": [
+     "idle_blade"
+    ],
+    "verts": 160
+   },
+   {
+    "tick": 10,
+    "clip": "spell4",
+    "effects": [
+     "idle_blade",
+     "r_appear",
+     "r_vanish"
+    ],
+    "verts": 874
+   },
+   {
+    "tick": 16,
+    "clip": "idle1",
+    "effects": [
+     "idle_blade",
+     "r_appear",
+     "r_vanish"
+    ],
+    "verts": 874
+   }
+  ],
+  "hits": 1,
+  "projectiles": 0,
+  "shield": 0,
+  "stacks": 1,
+  "ap": 0,
+  "heal": 4.547473508864641e-13,
+  "mark": 0,
+  "damageTaken": 0,
+  "slow": 0,
+  "stun": 0,
+  "life": 0,
+  "maxRadius": 65,
+  "dash": false,
+  "travel": 434,
+  "pull": 0,
+  "peak": 874,
+  "fields": [],
+  "used": [
+   "idle_blade",
+   "r_appear",
+   "r_vanish"
+  ],
+  "clips": [
+   "spell4",
+   "idle1"
+  ],
+  "started": {
+   "idle_blade": 1,
+   "r_appear": 9,
+   "r_vanish": 9
+  },
+  "contacts": [
+   {
+    "tick": 9,
+    "target": 5,
+    "value": 65.88540039028591
+   }
+  ],
+  "silence": 0,
+  "haste": 0,
+  "selfSlow": 0,
+  "lift": 0
+ },
+ {
+  "label": "Blitzcrank.P",
+  "orders": [],
+  "samples": [
+   {
+    "tick": 82,
+    "clip": "idle1",
+    "effects": [],
+    "verts": 0
+   },
+   {
+    "tick": 101,
+    "clip": "idle1",
+    "effects": [
+     "p_shield_01",
+     "p_cas_shield"
+    ],
+    "verts": 1690
+   },
+   {
+    "tick": 136,
+    "clip": "idle1",
+    "effects": [],
+    "verts": 0
+   }
+  ],
+  "hits": 0,
+  "projectiles": 0,
+  "shield": 93.13248175182476,
+  "stacks": 0,
+  "ap": 0,
+  "heal": 0.75,
+  "mark": 0,
+  "damageTaken": 437.57189781021896,
+  "slow": 0,
+  "stun": 0,
+  "life": 0,
+  "maxRadius": 80,
+  "dash": false,
+  "travel": 0,
+  "pull": 2.842170943040401e-14,
+  "peak": 1690,
+  "fields": [],
+  "used": [
+   "p_shield_01",
+   "p_cas_shield"
+  ],
+  "clips": [
+   "idle1"
+  ],
+  "started": {
+   "p_shield_01": 99,
+   "p_cas_shield": 99
+  },
+  "contacts": [],
+  "silence": 0,
+  "haste": 0,
+  "selfSlow": 0,
+  "lift": 0,
+  "endedShield": true
+ },
+ {
+  "label": "Blitzcrank.Q",
+  "orders": [
+   [
+    9,
+    "Q"
+   ]
+  ],
+  "samples": [
+   {
+    "tick": 12,
+    "clip": "spell1",
+    "effects": [
+     "q_mis"
+    ],
+    "verts": 792
+   },
+   {
+    "tick": 20,
+    "clip": "spell1",
+    "effects": [
+     "q_mis"
+    ],
+    "verts": 792
+   },
+   {
+    "tick": 27,
+    "clip": "idle1",
+    "effects": [
+     "q_mis_return"
+    ],
+    "verts": 510
+   }
+  ],
+  "hits": 1,
+  "projectiles": 1,
+  "shield": 0,
+  "stacks": 0,
+  "ap": 0,
+  "heal": 2.2737367544323206e-13,
+  "mark": 1,
+  "damageTaken": 0,
+  "slow": 0,
+  "stun": 19,
+  "life": 0,
+  "maxRadius": 80,
+  "dash": false,
+  "travel": 0,
+  "pull": 891,
+  "peak": 792,
+  "fields": [],
+  "used": [
+   "q_cas",
+   "q_mis",
+   "q_mis_return"
+  ],
+  "clips": [
+   "spell1",
+   "idle1"
+  ],
+  "started": {
+   "q_cas": 1,
+   "q_mis": 9,
+   "q_mis_return": 23
+  },
+  "contacts": [
+   {
+    "tick": 23,
+    "target": 5,
+    "value": 76.39048035722966
+   }
+  ],
+  "silence": 0,
+  "haste": 0,
+  "selfSlow": 0,
+  "lift": 0
+ },
+ {
+  "label": "Blitzcrank.W",
+  "orders": [
+   [
+    1,
+    "W"
+   ]
+  ],
+  "samples": [
+   {
+    "tick": 7,
+    "clip": "run",
+    "effects": [
+     "w_buf",
+     "w_overdrive_01"
+    ],
+    "verts": 370
+   },
+   {
+    "tick": 45,
+    "clip": "idle1",
+    "effects": [
+     "w_buf",
+     "w_overdrive_01"
+    ],
+    "verts": 176
+   },
+   {
+    "tick": 160,
+    "clip": "idle1",
+    "effects": [],
+    "verts": 0
+   }
+  ],
+  "hits": 0,
+  "projectiles": 0,
+  "shield": 0,
+  "stacks": 0,
+  "ap": 0,
+  "heal": 4.547473508864641e-13,
+  "mark": 0,
+  "damageTaken": 0,
+  "slow": 0,
+  "stun": 0,
+  "life": 0,
+  "maxRadius": 80,
+  "dash": false,
+  "travel": 545.9750902316816,
+  "pull": 0,
+  "peak": 374,
+  "fields": [],
+  "used": [
+   "w_buf",
+   "w_overdrive_01"
+  ],
+  "clips": [
+   "idle1",
+   "run"
+  ],
+  "started": {
+   "w_buf": 1,
+   "w_overdrive_01": 1
+  },
+  "contacts": [],
+  "silence": 0,
+  "haste": 151,
+  "selfSlow": 45,
+  "lift": 0
+ },
+ {
+  "label": "Blitzcrank.E",
+  "orders": [
+   [
+    1,
+    "E"
+   ]
+  ],
+  "samples": [
+   {
+    "tick": 5,
+    "clip": "idle1",
+    "effects": [
+     "e_buf"
+    ],
+    "verts": 104
+   },
+   {
+    "tick": 16,
+    "clip": "spell3",
+    "effects": [
+     "e_buf"
+    ],
+    "verts": 104
+   },
+   {
+    "tick": 23,
+    "clip": "spell3",
+    "effects": [
+     "e_buf",
+     "e_tar_1"
+    ],
+    "verts": 144
+   }
+  ],
+  "hits": 1,
+  "projectiles": 0,
+  "shield": 0,
+  "stacks": 0,
+  "ap": 0,
+  "heal": 2.2737367544323206e-13,
+  "mark": 0,
+  "damageTaken": 0,
+  "slow": 0,
+  "stun": 30,
+  "life": 0,
+  "maxRadius": 80,
+  "dash": false,
+  "travel": 0,
+  "pull": 0,
+  "peak": 144,
+  "fields": [],
+  "used": [
+   "e_buf",
+   "e_tar_1"
+  ],
+  "clips": [
+   "idle1",
+   "spell3"
+  ],
+  "started": {
+   "e_buf": 1,
+   "e_tar_1": 19
+  },
+  "contacts": [
+   {
+    "tick": 19,
+    "target": 5,
+    "value": 88.9401083820114
+   }
+  ],
+  "silence": 0,
+  "haste": 0,
+  "selfSlow": 0,
+  "lift": 151.84183142559834,
+  "armed": "E"
+ },
+ {
+  "label": "Blitzcrank.R",
+  "orders": [
+   [
+    82,
+    "R"
+   ]
+  ],
+  "samples": [
+   {
+    "tick": 18,
+    "clip": "attack1",
+    "effects": [],
+    "verts": 0
+   },
+   {
+    "tick": 46,
+    "clip": "idle1",
+    "effects": [
+     "r_tar_passive"
+    ],
+    "verts": 142
+   },
+   {
+    "tick": 85,
+    "clip": "spell4",
+    "effects": [
+     "r_cas",
+     "r_tar"
+    ],
+    "verts": 1327
+   }
+  ],
+  "hits": 3,
+  "projectiles": 0,
+  "shield": 0,
+  "stacks": 0,
+  "ap": 0,
+  "heal": 2.2737367544323206e-13,
+  "mark": 1,
+  "damageTaken": 0,
+  "slow": 0,
+  "stun": 0,
+  "life": 0,
+  "maxRadius": 80,
+  "dash": false,
+  "travel": 0,
+  "pull": 2.842170943040401e-14,
+  "peak": 1327,
+  "fields": [],
+  "used": [
+   "r_tar_passive",
+   "r_cas",
+   "r_tar"
+  ],
+  "clips": [
+   "attack1",
+   "idle1",
+   "spell4"
+  ],
+  "started": {
+   "r_tar_passive": 45,
+   "r_cas": 74,
+   "r_tar": 82
+  },
+  "contacts": [
+   {
+    "tick": 14,
+    "target": 5,
+    "value": 44.4700541910057
+   },
+   {
+    "tick": 45,
+    "target": 5,
+    "value": 40.62584637179941
+   },
+   {
+    "tick": 82,
+    "target": 5,
+    "value": 190.97620089307415
+   }
+  ],
+  "silence": 15,
+  "haste": 0,
+  "selfSlow": 0,
+  "lift": 0
+ },
+ {
+  "label": "Veigar.P",
+  "orders": [
+   [
+    9,
+    "Q"
+   ]
+  ],
+  "samples": [
+   {
+    "tick": 12,
+    "clip": "spell1",
+    "effects": [
+     "idle_staff",
+     "q_mis"
+    ],
+    "verts": 612
+   },
+   {
+    "tick": 19,
+    "clip": "spell1",
+    "effects": [
+     "idle_staff",
+     "q_powerup",
+     "q_mis",
+     "q_tar"
+    ],
+    "verts": 672
+   },
+   {
+    "tick": 28,
+    "clip": "idle1",
+    "effects": [
+     "idle_staff",
+     "q_powerup",
+     "q_tar"
+    ],
+    "verts": 56
+   }
+  ],
+  "hits": 1,
+  "projectiles": 1,
+  "shield": 0,
+  "stacks": 0,
+  "ap": 1,
+  "heal": 0,
+  "mark": 0,
+  "damageTaken": 0,
+  "slow": 0,
+  "stun": 0,
+  "life": 0,
+  "maxRadius": 55,
+  "dash": false,
+  "travel": 0,
+  "pull": 1.1368683772161603e-13,
+  "peak": 672,
+  "fields": [],
+  "used": [
+   "idle_staff",
+   "q_cas",
+   "q_mis",
+   "q_powerup",
+   "q_tar"
+  ],
+  "clips": [
+   "spell1",
+   "idle1"
+  ],
+  "started": {
+   "idle_staff": 1,
+   "q_cas": 1,
+   "q_mis": 9,
+   "q_powerup": 16,
+   "q_tar": 16
+  },
+  "contacts": [
+   {
+    "tick": 16,
+    "target": 5,
+    "value": 55.55671298707612
+   }
+  ],
+  "silence": 0,
+  "haste": 0,
+  "selfSlow": 0,
+  "lift": 0
+ },
+ {
+  "label": "Veigar.Q",
+  "orders": [
+   [
+    9,
+    "Q"
+   ]
+  ],
+  "samples": [
+   {
+    "tick": 12,
+    "clip": "spell1",
+    "effects": [
+     "idle_staff",
+     "q_mis"
+    ],
+    "verts": 612
+   },
+   {
+    "tick": 19,
+    "clip": "spell1",
+    "effects": [
+     "idle_staff",
+     "q_powerup",
+     "q_mis",
+     "q_tar"
+    ],
+    "verts": 672
+   },
+   {
+    "tick": 25,
+    "clip": "idle1",
+    "effects": [
+     "idle_staff",
+     "q_powerup",
+     "q_tar"
+    ],
+    "verts": 96
+   }
+  ],
+  "hits": 2,
+  "projectiles": 1,
+  "shield": 0,
+  "stacks": 0,
+  "ap": 2,
+  "heal": 0,
+  "mark": 0,
+  "damageTaken": 0,
+  "slow": 0,
+  "stun": 0,
+  "life": 0,
+  "maxRadius": 55,
+  "dash": false,
+  "travel": 0,
+  "pull": 0,
+  "peak": 672,
+  "fields": [],
+  "used": [
+   "idle_staff",
+   "q_cas",
+   "q_mis",
+   "q_powerup",
+   "q_tar"
+  ],
+  "clips": [
+   "spell1",
+   "idle1"
+  ],
+  "started": {
+   "idle_staff": 1,
+   "q_cas": 1,
+   "q_mis": 9,
+   "q_powerup": 14,
+   "q_tar": 14
+  },
+  "contacts": [
+   {
+    "tick": 14,
+    "target": 6,
+    "value": 61.53846153846154
+   },
+   {
+    "tick": 20,
+    "target": 5,
+    "value": 55.55671298707612
+   }
+  ],
+  "silence": 0,
+  "haste": 0,
+  "selfSlow": 0,
+  "lift": 0
+ },
+ {
+  "label": "Veigar.W",
+  "orders": [
+   [
+    9,
+    "W"
+   ]
+  ],
+  "samples": [
+   {
+    "tick": 11,
+    "clip": "spell2",
+    "effects": [
+     "w_cas_green",
+     "idle_staff"
+    ],
+    "verts": 260
+   },
+   {
+    "tick": 36,
+    "clip": "idle1",
+    "effects": [
+     "w_cas_green",
+     "w_missile_child",
+     "idle_staff"
+    ],
+    "verts": 388
+   },
+   {
+    "tick": 39,
+    "clip": "idle1",
+    "effects": [
+     "idle_staff",
+     "q_powerup",
+     "w_aoe_explosion",
+     "w_cas_green"
+    ],
+    "verts": 92
+   }
+  ],
+  "hits": 1,
+  "projectiles": 0,
+  "shield": 0,
+  "stacks": 0,
+  "ap": 1,
+  "heal": 0,
+  "mark": 0,
+  "damageTaken": 0,
+  "slow": 0,
+  "stun": 0,
+  "life": 0,
+  "maxRadius": 55,
+  "dash": false,
+  "travel": 0,
+  "pull": 0,
+  "peak": 388,
+  "fields": [
+   67
+  ],
+  "used": [
+   "w_cas_green",
+   "idle_staff",
+   "w_cas_01",
+   "w_missile_child",
+   "q_powerup",
+   "w_aoe_explosion"
+  ],
+  "clips": [
+   "spell2",
+   "idle1"
+  ],
+  "started": {
+   "w_cas_green": 1,
+   "idle_staff": 1,
+   "w_cas_01": 1,
+   "w_missile_child": 29,
+   "q_powerup": 38,
+   "w_aoe_explosion": 38
+  },
+  "contacts": [
+   {
+    "tick": 38,
+    "target": 5,
+    "value": 59.02900754876838
+   }
+  ],
+  "silence": 0,
+  "haste": 0,
+  "selfSlow": 0,
+  "lift": 0
+ },
+ {
+  "label": "Veigar.E",
+  "orders": [
+   [
+    9,
+    "E"
+   ]
+  ],
+  "samples": [
+   {
+    "tick": 14,
+    "clip": "spell3",
+    "effects": [
+     "e_warning_green",
+     "idle_staff"
+    ],
+    "verts": 228
+   },
+   {
+    "tick": 35,
+    "clip": "idle1",
+    "effects": [
+     "e_warning_green",
+     "e_cage_green",
+     "e_cage_green_child",
+     "idle_staff"
+    ],
+    "verts": 2791
+   },
+   {
+    "tick": 70,
+    "clip": "idle1",
+    "effects": [
+     "e_warning_green",
+     "e_cage_green",
+     "e_cage_green_child",
+     "idle_staff"
+    ],
+    "verts": 2791
+   }
+  ],
+  "hits": 1,
+  "projectiles": 0,
+  "shield": 0,
+  "stacks": 0,
+  "ap": 1,
+  "heal": 0,
+  "mark": 0,
+  "damageTaken": 0,
+  "slow": 0,
+  "stun": 45,
+  "life": 0,
+  "maxRadius": 55,
+  "dash": false,
+  "travel": 0,
+  "pull": 0,
+  "peak": 2811,
+  "fields": [
+   68
+  ],
+  "used": [
+   "idle_staff",
+   "e_warning_green",
+   "e_cage_green",
+   "e_cage_green_child",
+   "q_powerup"
+  ],
+  "clips": [
+   "spell3",
+   "idle1"
+  ],
+  "started": {
+   "idle_staff": 1,
+   "e_warning_green": 9,
+   "e_cage_green": 25,
+   "e_cage_green_child": 25,
+   "q_powerup": 51
+  },
+  "contacts": [
+   {
+    "tick": 51,
+    "target": 5,
+    "value": 0
+   }
+  ],
+  "silence": 0,
+  "haste": 0,
+  "selfSlow": 0,
+  "lift": 0
+ },
+ {
+  "label": "Veigar.R",
+  "orders": [
+   [
+    9,
+    "R"
+   ]
+  ],
+  "samples": [
+   {
+    "tick": 7,
+    "clip": "spell4",
+    "effects": [
+     "idle_staff",
+     "r_cas",
+     "r_charge"
+    ],
+    "verts": 104
+   },
+   {
+    "tick": 18,
+    "clip": "spell4",
+    "effects": [
+     "idle_staff",
+     "r_mis"
+    ],
+    "verts": 100
+   },
+   {
+    "tick": 23,
+    "clip": "idle1",
+    "effects": [
+     "idle_staff",
+     "q_powerup",
+     "r_tar"
+    ],
+    "verts": 156
+   }
+  ],
+  "hits": 1,
+  "projectiles": 1,
+  "shield": 0,
+  "stacks": 0,
+  "ap": 1,
+  "heal": 0,
+  "mark": 0,
+  "damageTaken": 0,
+  "slow": 0,
+  "stun": 0,
+  "life": 0,
+  "maxRadius": 55,
+  "dash": false,
+  "travel": 0,
+  "pull": 1.1368683772161603e-13,
+  "peak": 156,
+  "fields": [],
+  "used": [
+   "idle_staff",
+   "r_cas",
+   "r_charge",
+   "r_mis",
+   "q_powerup",
+   "r_tar"
+  ],
+  "clips": [
+   "spell4",
+   "idle1"
+  ],
+  "started": {
+   "idle_staff": 1,
+   "r_cas": 1,
+   "r_charge": 1,
+   "r_mis": 9,
+   "q_powerup": 23,
+   "r_tar": 23
+  },
+  "contacts": [
+   {
+    "tick": 23,
+    "target": 5,
+    "value": 121.530309659229
+   }
+  ],
+  "silence": 0,
+  "haste": 0,
+  "selfSlow": 0,
+  "lift": 0
+ }
+]

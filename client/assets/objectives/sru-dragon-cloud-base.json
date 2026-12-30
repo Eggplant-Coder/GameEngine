@@ -1,0 +1,111 @@
+{
+  "hero": "SRU_Dragon_Air",
+  "scale": 0.0125,
+  "sources": {
+    "ASSETS/Characters/sru_dragon_air/skins/base/SRU_Dragon_Air.skl": {
+      "bytes": 13140,
+      "sha256": "00c9a9567d375fe8ec7c1be6c5ba05aa6e140bd8df3c64456a561f2291473d5f"
+    },
+    "ASSETS/Characters/sru_dragon_air/skins/base/SRU_Dragon_Air.skn": {
+      "bytes": 384714,
+      "sha256": "689734dc5943e512feed31a5240b479d26144be82f3a1d43643d01634d8d234d"
+    },
+    "{b4e6e717d2a7328e}": {
+      "bytes": 699076,
+      "sha256": "d15a1ddb576f0e6872c176bdf7fcf8bea977c44f916884daf736735434f23a6e"
+    },
+    "{637dc495041b176d}": {
+      "bytes": 23320,
+      "sha256": "2d286f17aa41ca45716febc3efc797a86fe3ed7167b86e6fe2d6f8cc07eb3928"
+    },
+    "{47d54b913fe42950}": {
+      "bytes": 24918,
+      "sha256": "ccd91c6aa570d964250bccba7bf379eff8f11c37311647a484f70ddb5abf073e"
+    },
+    "{1497ba0e756f3f06}": {
+      "bytes": 31144,
+      "sha256": "f90a99362fafe90420b776ec11ba460df0e737af6e735da83deddd8362d9cb5f"
+    },
+    "{bfb4865c1baf230c}": {
+      "bytes": 21890,
+      "sha256": "d678a66fab4df54c4b0859d0ee62b5a6b826c4cb8778399676495e97bbd799b2"
+    },
+    "{78fb8ca4e2a34633}": {
+      "bytes": 227224,
+      "sha256": "d490d040f458903115666eb2348ad942a7399fcfe15c37580914316a671cb5c4"
+    },
+    "{b752cea88e30119e}": {
+      "bytes": 84420,
+      "sha256": "347c434c2f3e52068ddda2fc3710a63a9f078534691a5e8065f99390b87bfe0c"
+    }
+  },
+  "clips": {
+    "idle1": {
+      "source": "{637dc495041b176d}",
+      "key": "{b6a527d3}",
+      "duration": 2.0,
+      "frames": 61,
+      "animatedJoints": 106,
+      "format": "r3d2canm1"
+    },
+    "hover": {
+      "source": "{47d54b913fe42950}",
+      "key": "{d0859eb0}",
+      "duration": 2.066666603088379,
+      "frames": 63,
+      "animatedJoints": 105,
+      "format": "r3d2canm1"
+    },
+    "run": {
+      "source": "{1497ba0e756f3f06}",
+      "key": "Run",
+      "duration": 2.3333332538604736,
+      "frames": 71,
+      "animatedJoints": 106,
+      "format": "r3d2canm1"
+    },
+    "attack1": {
+      "source": "{bfb4865c1baf230c}",
+      "key": "Attack1",
+      "duration": 2.0,
+      "frames": 61,
+      "animatedJoints": 106,
+      "format": "r3d2canm1"
+    },
+    "spawn": {
+      "source": "{78fb8ca4e2a34633}",
+      "key": "{e4cb0f58}",
+      "duration": 12.566666603088379,
+      "frames": 378,
+      "animatedJoints": 106,
+      "format": "r3d2canm1"
+    },
+    "death": {
+      "source": "{b752cea88e30119e}",
+      "key": "Death",
+      "duration": 8.466666221618652,
+      "frames": 255,
+      "animatedJoints": 106,
+      "format": "r3d2canm1"
+    }
+  },
+  "parts": {
+    "MAT_Dragon": {
+      "texture": "{b4e6e717d2a7328e}",
+      "hidden": false,
+      "triangles": 8695
+    },
+    "Dragon_RG_Default1": {
+      "texture": "{b4e6e717d2a7328e}",
+      "hidden": false,
+      "triangles": 376
+    }
+  },
+  "joints": 106,
+  "attackLayer": {
+    "base": "{1497ba0e756f3f06}",
+    "additive": "{bfb4865c1baf230c}"
+  },
+  "bytes": 2661900,
+  "sha256": "7c98028cae04d8ee9dd4e2ee100adb4adc7ddb3ffd74584b6edd0c5bf7c0e52c"
+}

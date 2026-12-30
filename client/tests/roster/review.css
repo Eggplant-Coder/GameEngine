@@ -48,7 +48,8 @@ main{display:block;margin:12px auto}#roster{overflow:auto;flex-direction:row;bor
 #roster button{padding:5px 8px;flex-direction:column;gap:4px;font-size:13px;min-width:74px}
 #roster img{width:37px;height:37px}.heading{margin:8px 0 20px}#skills img{width:43px;height:43px}
 }
-@media(max-width:760px){header{height:56px}.counter{display:none}.panes{grid-template-columns:1fr}
+@media(max-width:760px){header{min-height:56px;height:auto;gap:14px;flex-wrap:wrap;padding-block:9px}.counter{display:none}.panes{grid-template-columns:1fr}
+.roster-switch{margin-left:auto;font-size:13px}.brand{gap:6px}
 .cap{height:40px}#transport button{padding:6px 10px;font-size:14px}.speeds{margin:0}#skills img{width:38px;height:38px}
 #transport{margin-top:9px}.game{font-size:13px}.brand{font-size:17px}h1 small{display:block;margin:2px 0}
 }

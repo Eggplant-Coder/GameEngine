@@ -1,0 +1,122 @@
+{
+ "nasus": {
+  "source": "v1/champion-icons/75.png",
+  "sha256": "4f80a6c445146d3547f5c6d94b4ae3a91d3833d0e0ce95b4b874a410c944e1d8"
+ },
+ "NasusP": {
+  "source": "ASSETS/Characters/Nasus/HUD/Icons2D/Nasus_Passive.png",
+  "sha256": "2ec73bcd02734d93924a360f0330c8a73bfd3b8e49897c7f68a4eb406f9ee9d0"
+ },
+ "NasusQ": {
+  "source": "ASSETS/Characters/Nasus/HUD/Icons2D/Nasus_Q.png",
+  "sha256": "89449d4078c6bdef6788e964fde9f867f9e0a94ea8dd41a7c52a9622c97ac900"
+ },
+ "NasusW": {
+  "source": "ASSETS/Characters/Nasus/HUD/Icons2D/Nasus_W.png",
+  "sha256": "0dc2c3903c6960026449074c997cddd6f64ede2369b796aff0dd8c73384a0ca6"
+ },
+ "NasusE": {
+  "source": "ASSETS/Characters/Nasus/HUD/Icons2D/Nasus_E.png",
+  "sha256": "af9960eb76511a7e6f19fdfba17b0d230fac62ce38914aee8e13276853d61837"
+ },
+ "NasusR": {
+  "source": "ASSETS/Characters/Nasus/HUD/Icons2D/Nasus_R.png",
+  "sha256": "a1b689d08f57c7b24b02af2e665cbfc5d812f66a3513b0b32f2392cbf5b34cff"
+ },
+ "amumu": {
+  "source": "v1/champion-icons/32.png",
+  "sha256": "5b4fddb14974f108a658d7ab3b68f659bbe16f23b43c75f38a1a360f9709ce7e"
+ },
+ "AmumuP": {
+  "source": "ASSETS/Characters/Amumu/HUD/Icons2D/Amumu_Passive.png",
+  "sha256": "11e272017648a2eb2a885c14c0d9a59b017e7bdd06426bc72276be99b6f93994"
+ },
+ "AmumuQ": {
+  "source": "ASSETS/Characters/Amumu/HUD/Icons2D/Amumu_Q.png",
+  "sha256": "50cd677f15377edc612f70f3c5cf31a9d02a103e60a3dbb0e70128c17b3a72c1"
+ },
+ "AmumuW": {
+  "source": "ASSETS/Characters/Amumu/HUD/Icons2D/Amumu_W.png",
+  "sha256": "f16080db5d13ab4a016a12152de28f5436b2f1cdd7e3fa14e935893767788f65"
+ },
+ "AmumuE": {
+  "source": "ASSETS/Characters/Amumu/HUD/Icons2D/Amumu_E.png",
+  "sha256": "e741925f0f42933d71ed8abe1e1e618831402c04194d3225694a7871c2acf8cd"
+ },
+ "AmumuR": {
+  "source": "ASSETS/Characters/Amumu/HUD/Icons2D/Amumu_R.png",
+  "sha256": "65c8c830957d4dffa260c613de5bb3369138e142e600367b88c9c46858355a63"
+ },
+ "kassadin": {
+  "source": "v1/champion-icons/38.png",
+  "sha256": "a540d8738585359c28fdf66dcd1e284922185c21b7d0f5e5cb33c66f81c1d276"
+ },
+ "KassadinP": {
+  "source": "ASSETS/Characters/Kassadin/HUD/Icons2D/Kassadin_Passive.png",
+  "sha256": "f0c8a472eec25714356ed47a1989333e5d3f0dd52eb1cdb2d2b8cbaea2f5d0a1"
+ },
+ "KassadinQ": {
+  "source": "ASSETS/Characters/Kassadin/HUD/Icons2D/Kassadin_Q.png",
+  "sha256": "4864e561932f18a966e1b9b067f1e2c9625900ce22b359de102b12dd6f6bb2f2"
+ },
+ "KassadinW": {
+  "source": "ASSETS/Characters/Kassadin/HUD/Icons2D/Kassadin_W.png",
+  "sha256": "f3f4f41d74a0212144e80052a6c8256f474583effd5c90bd4917bf9fb68272db"
+ },
+ "KassadinE": {
+  "source": "ASSETS/Characters/Kassadin/HUD/Icons2D/Kassadin_E.png",
+  "sha256": "b8733f9b2ba33985c02602e802997441deb729a4666276addbdf6e9e6e0c65fe"
+ },
+ "KassadinR": {
+  "source": "ASSETS/Characters/Kassadin/HUD/Icons2D/Kassadin_R.png",
+  "sha256": "1ae0b449a81fe7c4801e480536c86c74f0a89e3f30f78d8718fc836d776c0135"
+ },
+ "blitzcrank": {
+  "source": "v1/champion-icons/53.png",
+  "sha256": "e63c6f3201c87d0727ab195ad11ed82202964a65d76b0b5afa77e5c9094abf5b"
+ },
+ "BlitzcrankP": {
+  "source": "ASSETS/Characters/Blitzcrank/HUD/Icons2D/BlitzcrankP.png",
+  "sha256": "2dc5a9e684838b2224138d12d0d78933b363aa0fc0867762a5c6413190e8fb3b"
+ },
+ "BlitzcrankQ": {
+  "source": "ASSETS/Characters/Blitzcrank/HUD/Icons2D/BlitzcrankQ.png",
+  "sha256": "f549da0caa5531f3b235772763a21a455938c0216025faaf0cc04c9649112654"
+ },
+ "BlitzcrankW": {
+  "source": "ASSETS/Characters/Blitzcrank/HUD/Icons2D/BlitzcrankW.png",
+  "sha256": "a06a21b15fa10354e3ae7b503dc018b4fa3bdfe1417c072a3cadad651e815fb8"
+ },
+ "BlitzcrankE": {
+  "source": "ASSETS/Characters/Blitzcrank/HUD/Icons2D/BlitzcrankE.png",
+  "sha256": "6eb11045077a19560ced4a7b8936434fe4fc1999228ef621dc7df0a5878821f2"
+ },
+ "BlitzcrankR": {
+  "source": "ASSETS/Characters/Blitzcrank/HUD/Icons2D/BlitzcrankR.png",
+  "sha256": "8d607e943e9ee6ad990c2064e498cc33f21d8911511bb82e9cbd8a1cc3e6df3f"
+ },
+ "veigar": {
+  "source": "v1/champion-icons/45.png",
+  "sha256": "26f82ac3a118b3c3281bf029b29072502b68eef74f5723afa1738b16dc52ab2c"
+ },
+ "VeigarP": {
+  "source": "ASSETS/Characters/Veigar/HUD/Icons2D/Veigar_Entropy.png",
+  "sha256": "8623ac8b04f29d07891a300a80b53921c59ba8453ce368e48b2d0716f042113b"
+ },
+ "VeigarQ": {
+  "source": "ASSETS/Characters/Veigar/HUD/Icons2D/VeigarBalefulStrike.png",
+  "sha256": "1298edf57583a83f656532444ead7a4286bfe79e799d1c17e0894461ef071948"
+ },
+ "VeigarW": {
+  "source": "ASSETS/Characters/Veigar/HUD/Icons2D/VeigarDarkMatter.png",
+  "sha256": "e7db23b742a19073d130ead27515aa9bdccdbdb330ee5caf0faa60f73a626d35"
+ },
+ "VeigarE": {
+  "source": "ASSETS/Characters/Veigar/HUD/Icons2D/VeigarEventHorizon.png",
+  "sha256": "2a1ef699ac906e9cff9a8d264ad3faaf97d8c702cc7c34bd97840fdd7450682e"
+ },
+ "VeigarR": {
+  "source": "ASSETS/Characters/Veigar/HUD/Icons2D/VeigarPrimordialBurst.png",
+  "sha256": "5ad85859ef07f09b96be2c768aaf91a5d50c864b2ed3b5b59f47ea3c89b94b2b"
+ }
+}

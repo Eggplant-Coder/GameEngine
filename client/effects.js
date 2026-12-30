@@ -4,6 +4,7 @@ globalThis.RiftEffects=(()=>{
   const ms=RiftContent.tick_ms, TAU=Math.PI*2;
   const spells=new Set(['Ahri.Q','Ahri.W','Ahri.E','Ahri.R','Lux.Q','Lux.W','Lux.E',
     'Leona.E','Ezreal.Q','Ezreal.W','Ezreal.E','Ezreal.R','Morgana.Q']);
+  for(const name of globalThis.RiftFive?.missiles??[])spells.add(name);
   const types=new Set(['Volley','Crystal','Hawk','Flurry']);
   function shotProfile(p,owner){
     if(p.kind==='Attack'){
@@ -284,10 +285,16 @@ globalThis.RiftEffects=(()=>{
       await this.native.prepare(roster,offlineScript);
       if(!this.roster){
         await offlineScript('skill-particles.js');
-        await Promise.all(['roster-projectiles.js','roster-body.js','roster-effects.js'].map(offlineScript));
+        // roster-effects reads RiftRosterShots.kinds at module evaluation.
+        await Promise.all(['roster-projectiles.js','roster-body.js'].map(offlineScript));
+        await offlineScript('roster-effects.js');
         this.roster=new RiftRosterEffects.Player(this.view)
       }
       await this.roster.prepare(roster,offlineScript)
+      if(globalThis.RiftFiveEffects){
+        this.extra??=new RiftFiveEffects(this.view);
+        await this.extra.prepare(roster,offlineScript)
+      }
     }
     async loadArrows(){
       if(this.arrows)return;
@@ -305,6 +312,7 @@ globalThis.RiftEffects=(()=>{
       this.history.reset();this.last=null;this.drawn.clear();this.fields=0;
       this.native?.reset();
       this.roster?.reset();
+      this.extra?.reset();
       this.beams.clear();this.bursts.length=0;this.zones.clear();
       if(this.arrows)this.arrows.count=0;
       if(this.batch){this.batch.count=0;this.batch.flush()}
@@ -344,7 +352,7 @@ globalThis.RiftEffects=(()=>{
       if(kind==='Lux.E')this.native?.field(z,tick)
     }
     body(u,actor,t,tick){
-      if(this.roster?.shielded(u)||(!u.effects.magic_shield&&(!u.effects.shield||this.native?.shielded(u))))return;
+      if(this.extra?.shielded(u)||this.roster?.shielded(u)||(!u.effects.magic_shield&&(!u.effects.shield||this.native?.shielded(u))))return;
       // Only draw the neutral shield cue if no observed ability owns it.
       this.batch.push('ring',u.pos.x,u.pos.y,actor.root.position.y+80,245,239,0,
         u.effects.magic_shield?0xd48eff:0x86edff,.65)
@@ -404,6 +412,7 @@ globalThis.RiftEffects=(()=>{
       this.batch.flush();
       this.native?.flush();
       this.roster?.flush();
+      this.extra?.flush();
       if(this.arrows?.count){
         const m=this.arrows.instanceMatrix;
         m.clearUpdateRanges();m.addUpdateRange(0,16*this.arrows.count);m.needsUpdate=true
@@ -413,6 +422,7 @@ globalThis.RiftEffects=(()=>{
       this.reset();
       this.native?.warm();
       this.roster?.warm();
+      this.extra?.warm();
       this.batch.push('flare',0,0,0,48,48,0,0xffffff,1);
       if(this.arrows)this.arrow({x:0,y:0},120,1,0,'Volley');
       this.flush()
@@ -431,6 +441,7 @@ globalThis.RiftEffects=(()=>{
       this.roster?.begin(slice,this.history);
       this.fields=0;this.drawn.clear();this.batch.count=0;
       if(this.arrows)this.arrows.count=0;
+      if(this.extra)this.fields+=this.extra.draw(slice,this.history,this.drawn);
       for(const z of f.areas)this.field(z,t,tick);
       for(const {u} of v.records)if(u.champion){
         const actor=v.actors.get(keyOf(u.id));
@@ -439,6 +450,7 @@ globalThis.RiftEffects=(()=>{
       this.bloom(tick);
       this.pulses(f,tick);
       for(const p of f.projectiles){
+        if(this.drawn.has(p))continue;
         const caster=v.shown.get(keyOf(p.owner));
         const kind=p.kind==='Attack'&&caster?.champion==='Lux'&&this.roster?.has('Lux')?
           'Lux.Attack':shotProfile(p,caster);

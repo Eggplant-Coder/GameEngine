@@ -7,11 +7,14 @@ const RiftHUD=(()=>{
    'EzrealPassive','EzrealQ','EzrealW','EzrealE','EzrealR','DariusPassive','DariusQ','DariusW','DariusE','DariusR',
    'MorganaPassive','MorganaQ','MorganaW','MorganaE','MorganaR','ViPassive','ViQ','ViW','ViE','ViR'];
  const originalIcons=new Set(skin0Icons);
- const url=k=>'./client/assets/'+(originalIcons.has(k)?'skin0/':'')+'icons/'+k+'.png';
+ const url=k=>'./client/assets/'+(globalThis.RiftFive?.icons.has(k)?'ready-five/':originalIcons.has(k)?'skin0/':'')+'icons/'+k+'.png';
  const icons=new Set(RiftContent.icons);
  const names=['艾希','蓋倫','易大師','阿璃','雷歐娜','伊澤瑞爾','達瑞斯','菲艾','拉克絲','魔甘娜'];
  const en=['ASHE','GAREN','MASTER YI','AHRI','LEONA','EZREAL','DARIUS','VI','LUX','MORGANA'];
  const roles=['下路','上路','打野','中路','輔助'];
+ const objectives={FirstScuttle:'峽谷河蟹',Scuttle:'峽谷河蟹',Herald:'峽谷預示者',Elder:'遠古巨龍',
+   Infernal:'火龍',Mountain:'地龍',Cloud:'風龍',Ocean:'水龍',Chemtech:'生化科技飛龍',
+   Hextech:'海克斯科技飛龍',Baron:'巴龍',Grub:'虛空幼蟲'};
  const passiveIcons=['AshePassive','GarenPassive','MasterYi_Passive1','AhriPassive','LeonaPassive',
    'EzrealPassive','DariusPassive','ViPassive','LuxPassive','MorganaPassive'];
  const skills=[
@@ -42,6 +45,14 @@ const RiftHUD=(()=>{
  ];
  const itemNames=['長劍','速度之靴','匕首','布甲','紅水晶','暴風之劍','十字鎬','狂戰士護脛','吸血鬼權杖','增幅典籍','爆裂魔杖','巨型魔棒','藍水晶','仙女護符','抗魔斗篷','鎖子甲','巨人腰帶','生命藥水','多蘭之劍','反曲弓','控制守衛','多蘭之戒','多蘭之盾','靈巧披風','無盡之刃','死亡之帽','黑色切割者','步履破壞者','殞落王者之劍','荊棘之甲','日炎聖盾','中婭沙漏','盧登回音','日輪的加冕','法師之靴','鍍板鋼蓋','水星之靴','愛歐尼亞之靴','嗜血者','海妖殺手','幻影之舞','星蝕','閃耀劍','疾風雛幼','踏苔蜥幼苗','焰爪小狼','淨蝕','燃燒寶石','海神之斧','荊棘之背心','斑比的熔渣','探索者護腕','失落之章','海克斯科技發電機','發光微粒','縛爐之斧','狂熱','考菲爾德的戰錘','三相之力','迅捷之羽','負極斗篷','惡魔法典','殘暴之力','多明尼克的問候','妖夢鬼刀','史特拉克手套','虛空之杖','黎安卓的折磨','自然之力','最後耳語','正午箭袋','掘道者','枯萎珠寶','幽魂面具','命定灰燼','翼月甲板'];
  const gear=new Map(RiftContent.items.map((it,i)=>[it.id,{...it,cn:itemNames[i]||it.name}]));
+ for(const row of globalThis.RiftFive?.heroes??[]){
+   const i=RiftContent.champions.findIndex(v=>v.key===row.key);
+   names[i]=row.cn;en[i]=row.hero.toUpperCase();
+   passiveIcons[i]=row.spells[0].icon;
+   skills[i]=row.spells.slice(1).map(s=>s.icon);
+   labels[i]=row.spells.slice(1).map(s=>s.name);
+   desc[i]=row.hints
+ }
  const champs=RiftContent.champions.map((h,i)=>{
    const kit=RiftContent.abilities[i].spells.slice(1);
    return {...h,index:i,skin:url(h.key),cn:names[i]??h.key,title:en[i]??h.key.toUpperCase(),
@@ -79,7 +90,10 @@ const RiftHUD=(()=>{
  const abilityTip=(i,j,rank=1)=>{
    const a=champs[i].kit[j];let k=rank-1;
    const val=x=>x[Math.min(x.length-1,Math.max(0,k))];
-   return `<b>${champs[i].skills[j]}　[${'QWER'[j]}]</b><small>${a.target==='Passive'?'被動':val(a.cd)+' 秒　·　'+val(a.cost)+' 魔力'+(a.stats.range?'　·　射程 '+val(a.stats.range):'')}</small>${desc[i]?.[j]??''}<span class="sub">${a.name}</span>`
+   const cost=a.cost.mana??a.cost;
+   const mana=a.cost.by_stack?a.cost.by_stack.cost_by_stack.join(' / '):
+     a.cost.per_second?'每秒 '+a.cost.per_second:val(cost);
+   return `<b>${champs[i].skills[j]}　[${'QWER'[j]}]</b><small>${a.target==='Passive'?'被動':val(a.cd)+' 秒　·　'+mana+' 魔力'+(a.stats.range?'　·　射程 '+val(a.stats.range):'')}</small>${desc[i]?.[j]??''}<span class="sub">${a.name}</span>`
  };
  function tooltip(el,get){
    el.onmouseenter=e=>{
@@ -216,7 +230,10 @@ bind(i){
          const site=RiftContent.geometry.forts[e.target.slot-10];
          this.announce((site.team===this.view.team?'我方':'敵方')+(site.role==='inhibitor'?'兵營':'防禦塔')+'已被摧毀',e.tick)
        }
-       if(e.kind==='Objective')this.announce((Math.floor(e.value/100)===this.ally?'我方':'敵方')+'擊殺史詩野怪',e.tick);
+       if(e.kind==='Objective'){
+         const name=objectives[RiftContent.jungle.monsters[e.value%100]?.kind]??'史詩野怪';
+         this.announce((Math.floor(e.value/100)===this.ally?'我方':'敵方')+'擊殺'+name,e.tick)
+       }
        if(e.source?.slot===f.seat&&e.kind?.Rejected)this.notify(e.kind.Rejected);
        if(e.source?.slot===f.seat&&e.kind==='Level')this.announce('升級至 '+e.value+' 級',e.tick)
      }
@@ -264,7 +281,8 @@ bind(i){
      if(h.recall_until>t)buffs.push('回城中  '+((h.recall_until-t)*tickMs/1000).toFixed(1)+' 秒');
      if(h.recasts>0)buffs.push('R  × '+h.recasts);
      if(h.charge_start!=null)buffs.push('蓄力  '+Math.round(100*Math.min(1,(t-h.charge_start)/Math.ceil(1250/tickMs)))+'%');
-     if(h.stacks>0)buffs.push('被動  × '+h.stacks);
+     if(h.stacks>0)buffs.push(({nasus:'虹吸打擊',kassadin:'虛空行走',veigar:'邪惡能量'}[this.hero.key]??'被動')+'  × '+h.stacks);
+     if(this.hero.key==='amumu'&&f.areas.some(z=>z.kind===10+4*this.hero.index+1&&z.team===self?.team))buffs.push('絕望開啟');
      if(h.casting)buffs.push('施放中  '+h.casting);
      if(this.hero.key==='ashe'&&h.rank[0])buffs.push('專注  '+h.focus+' / 4');
      if(['ashe','vi'].includes(this.hero.key)&&h.rank[2])buffs.push('E  × '+h.e_charges);
@@ -286,7 +304,7 @@ bind(i){
      const target=this.selected!==null?this.view.shown.get(this.selected):null;
      $('target').hidden=!target||target.hp<=0;
      if(target){
-       const kind=target.champion?this.lineup[target.seat].cn:target.monster||({Melee:'近戰小兵',Caster:'遠程小兵',Siege:'砲車',Super:'超級士兵',Inhibitor:'兵營',Nexus:'主堡',Turret:'防禦塔',Ward:'守衛',Summon:'召喚物'})[target.kind];
+       const kind=target.champion?this.lineup[target.seat].cn:objectives[target.monster]||target.monster||({Melee:'近戰小兵',Caster:'遠程小兵',Siege:'砲車',Super:'超級士兵',Inhibitor:'兵營',Nexus:'主堡',Turret:'防禦塔',Ward:'守衛',Summon:'召喚物'})[target.kind];
        html($('target'),`<b>${kind}</b>　${target.level?'Lv. '+target.level:''}<small>${Math.ceil(target.hp)} / ${Math.ceil(target.max_hp)}　${target.vulnerable?'':'保護中'}</small>`)
      }
      if(!$('shop').hidden){

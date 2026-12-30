@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>預驗技能對照 · 五位英雄</title>
+<link rel="stylesheet" href="../tests/roster/review.css">
+<body>
+<header>
+  <div class="brand"><span class="glyph" aria-hidden="true"></span>技能對照室</div>
+  <div class="counter">預驗 <span>5 位英雄</span> <span>25 個技能</span></div>
+  <a class="roster-switch" href="../tests/roster/index.html">正式十位</a><a class="game" id="practice" href="arena.html">用這位英雄練習 ↗</a>
+</header>
+<main>
+  <nav id="roster" aria-label="英雄"></nav>
+  <section id="review">
+    <div class="heading"><div><div class="kicker" id="phase"></div><h1 id="label"></h1></div>
+      <div id="skills" role="group" aria-label="選擇技能"></div>
+    </div>
+    <div class="panes">
+      <article><div class="cap"><b><i class="dot"></i>原版示範</b><a id="official" target="_blank" rel="noreferrer">Riot 英雄頁 ↗</a></div>
+        <div class="screen">
+          <video id="ref" preload="none" playsinline muted loop controls></video>
+          <div id="network"><button id="enable">載入 Riot 示範</button><span id="netHint">透過網路播放官方影片</span></div>
+        </div>
+      </article>
+      <article><div class="cap"><b><i class="dot mint"></i>本機 Client</b><a id="board" target="_blank" rel="noreferrer">查看五招影格 ↗</a></div>
+        <div class="screen"><video id="local" preload="auto" playsinline muted loop controls></video></div>
+      </article>
+    </div>
+    <div id="transport">
+      <button id="play">一起暫停</button>
+      <button id="restart">↺　重播</button>
+      <button id="sync">對齊關鍵幀</button>
+      <div class="speeds"><button data-speed=".25">¼×</button><button data-speed=".5">½×</button><button data-speed="1" aria-pressed="true">1×</button></div>
+      <div class="spacer"></div>
+      <button id="prev">←　上一招</button><button id="next">下一招　→</button>
+    </div>
+    <div class="timing">兩段影片的鏡位與目標不同。關鍵幀依施法階段配對，可再分別拖曳進度條微調。</div>
+    <div class="annotation">
+      <div class="kicker">對照重點</div><p id="note"></p>
+      <div id="evidence"></div>
+    </div>
+    <footer>鍵盤操作　P / Q / W / E / R 選招　·　← → 切換　·　空白鍵 播放或暫停</footer>
+  </section>
+</main>
+<script src="../assets/ready-five/manifest.js"></script>
+<script src="review-data.js"></script>
+<script src="motion-data.js"></script>
+<script src="../tests/roster/review.js"></script>
+</body></html>

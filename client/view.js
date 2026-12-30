@@ -133,9 +133,11 @@ const RiftView=(()=>{
     // Existing embedded viewers with no lobby still request the whole scene.
     await Promise.all([
       RiftScene.load(this.renderer,(d,n)=>progress(.9*d/n)),
+      this.loadWorld(),
       previewKey?RiftModels.ensure(this,previewKey):null
     ]);
     RiftScene.draw(this,{forts:this.forts});this.fog.attach(this.rift);
+    if(this.worldLoaded)this.arenaFX=new RiftWorld.Player(this);
     this.cam(0,0);
     const mats=new Set();this.rift.traverse(o=>{if(o.material?.map)mats.add(o.material.map)});
     let loaded=0;
@@ -153,6 +155,19 @@ const RiftView=(()=>{
     }else await this.prepareBattle(RiftHUD.defaultLineup);
     progress(1)
   }
+  async loadWorld(){
+    try{
+      if(!globalThis.RiftWorld)await new Promise((ok,fail)=>{
+        const script=document.createElement('script');
+        script.src='./client/world.js';
+        script.onload=()=>{script.remove();ok()};
+        script.onerror=()=>{script.remove();fail(Error('world.js'))};
+        document.head.append(script)
+      });
+      await RiftWorld.load();
+      this.worldLoaded=true
+    }catch(e){console.warn('未載入防禦塔與河道補充素材，保留基本模型',e)}
+  }
   async prepareEffects(roster){
     // Load the optional local script without fetch(), which requires an
     // HTTP origin. Leave the original combat cues available on failure.
@@ -169,6 +184,8 @@ const RiftView=(()=>{
     await this.fx.load();
     try{await this.fx.loadSpells(roster)}
     catch(e){console.warn('原皮特效無法使用，保留基本戰鬥提示',e)}
+    try{await this.arenaFX?.prepare()}
+    catch(e){console.warn('未載入地圖粒子，保留基本提示',e)}
     if(roster.some(h=>h.key==='ashe')){
       try{await this.fx.loadArrows()}
       catch(e){console.warn('冰箭模型無法使用，改用光箭',e)}
@@ -279,7 +296,7 @@ const RiftView=(()=>{
     for(const body of this.fallen)RiftModels.drop(body.actor);
     this.fallen.length=0;this.actors.clear();this.before.clear();this.triggers.clear();this.shown.clear();
     this.spins.clear();this.wingUntil.clear();this.hitAt.clear();this.cues.clear();this.garenSpin?.reset();
-    this.fx?.reset();
+    this.fx?.reset();this.arenaFX?.clear();
     this.motion.reset();this.frame=null;this.effects.length=0;this.projectiles.length=0;this.fog.reset();
     for(const v of this.forts)v.hp=1;
     this.records.length=0;this.hover=null;this.world.classList.remove('can-attack');
@@ -354,6 +371,7 @@ const RiftView=(()=>{
     const prev=this.frame;
     this.before.clear();
     if(prev&&!reset)for(const u of prev.units)this.before.set(key(u.id),u);
+    this.arenaFX?.update(f,this.shown,this.before,reset||!prev);
     this.frame=f;this.team=f.seat<5?'Blue':'Red';
     if(!prev||reset){
       if(!prev){this.focus={...f.me.pos};this.locked=true}
@@ -454,7 +472,7 @@ const RiftView=(()=>{
       }
       if(e.kind==='Hit'&&e.value>0&&now-start<720){
         const target=key(e.target),unit=this.shown.get(target);
-        if(unit?.champion&&unit.hp>0&&now-start<80)this.hitAt.set(target,start);
+        if(unit?.hp>0&&(unit.champion||this.arenaFX?.mobs.has(target))&&now-start<80)this.hitAt.set(target,start);
         if(unit&&(id===key(f.me.id)||key(e.target)===key(f.me.id)))this.effects.push({kind:'damage',start,p:unit.pos,hp:Math.max(1,Math.round(e.value)),hurt:id!==key(f.me.id)});
       }
       if(e.kind==='Death'&&e.target){
@@ -464,14 +482,18 @@ const RiftView=(()=>{
             RiftAnimation.primaryLost(action,e.tick,u??this.shown.get(target),f.units)
           }
         }
-        if(u&&now-start<520)this.effects.push({kind:'death',start,p:u.pos});
+        const river=this.arenaFX&&RiftWorld.wild(u);
+        if(u&&now-start<520&&!river&&!(this.arenaFX&&u.kind==='Turret'))this.effects.push({kind:'death',start,p:u.pos});
         const actor=this.actors.get(target);
         if(actor?.clips.death&&actor.root.visible){
           this.actors.delete(target);
           actor.restoreWings();
           if(actor.hitLight)actor.hitLight.value=0;
-          actor.pose('death',0,1,true);
-          this.fallen.push({actor,until:start+Math.min(u?.champion?2200:1050,actor.clips.death.duration*1000)})
+          const death=actor.clips.death2&&e.target.slot%2?'death2':'death';
+          actor.pose(death,0,river?0:1,true);
+          const duration=actor.clips[death].duration*1000;
+          const life=river?duration:Math.min(u?.champion?2200:1050,duration);
+          this.fallen.push({actor,start,river,until:start+life})
         }
         this.triggers.delete(target);this.wingUntil.delete(target);this.spins.delete(target);this.hitAt.delete(target);this.cues.delete(target);
       }
@@ -562,7 +584,10 @@ const RiftView=(()=>{
   record(u,x,y,base,p){
     // Keep model and health bar dimensions independent of click tolerance.
     const radius=u.radius;
-    const tall=u.kind==='Hero'?238:isStructure(u)?(u.kind==='Turret'?500:290):u.kind==='Monster'?Math.min(420,2*radius+98):u.kind==='Ward'?93:u.kind==='Summon'?195:117;
+    const tall=u.kind==='Hero'?238:isStructure(u)?(u.kind==='Turret'?500:290):
+      this.arenaFX&&RiftWorld.dragon(u)?(u.monster==='Elder'?622:507):
+      this.arenaFX&&RiftWorld.herald(u)?435:
+      u.kind==='Monster'?Math.min(420,2*radius+98):u.kind==='Ward'?93:u.kind==='Summon'?195:117;
     const top=this.project(x,y,base+tall).y;
     const r=Math.max(10,Math.abs(this.project(x+Math.max(26,radius),y,base).x-p.x));
     const pick=u.champion?heroPicks.get(u.champion.toLowerCase()):picks.units[u.kind];
@@ -652,12 +677,15 @@ const RiftView=(()=>{
   marker(p,attack=false){this.effects.push({kind:attack?'attack':'move',p,start:performance.now()})}
   drawBar(rec,now){
     const {u,p,r}=rec,hero=u.kind==='Hero',me=u.seat===this.frame.seat,fort=isStructure(u);
-    const lift=hero&&this.fx?.roster?.lift(key(u.id),this.frame.tick);
-    const top=lift?this.project(rec.x,rec.y,rec.base+238+lift).y:rec.top;
+    const lift=hero&&(this.fx?.roster?.lift(key(u.id),this.frame.tick)||this.fx?.extra?.lift(key(u.id),this.frame.tick));
+    // Give the emerging grub room above its crest without moving its hit area.
+    const barHeight=lift?238+lift:this.arenaFX&&u.monster==='Grub'?320:0;
+    const top=barHeight?this.project(rec.x,rec.y,rec.base+barHeight).y:rec.top;
     if(u.hp<=0)return;
     if(RiftContent.unit_groups[u.kind]==='Summon'&&u.hp>=u.max_hp&&this.hover!==u)return;
     const c=this.ctx,big=hero||fort||u.kind==='Monster'&&u.max_hp>1800;
-    const w=hero?111:fort?143:big?82:Math.max(32,Math.min(63,r*1.55)),h=hero?10:fort?9:big?7:4;
+    const epic=this.arenaFX&&u.kind==='Monster'&&(RiftWorld.herald(u)||RiftWorld.dragon(u));
+    const w=hero?111:fort?143:epic?136:big?82:Math.max(32,Math.min(63,r*1.55)),h=hero?10:fort?9:epic?12:big?7:4;
     const left=Math.round(p.x-w/2),y=Math.round(top-h-4),ally=u.team===this.team;
     if(top<0||top>this.h||left< -w||left>this.w)return;
     c.fillStyle='#080d11e8';c.fillRect(left-2,y-2,w+4,h+(hero&&u.max_mana?8:4));
@@ -672,6 +700,12 @@ const RiftView=(()=>{
       while(u.max_hp/step>w/3)step*=5;
       const count=hero?Math.max(1,Math.floor(u.max_hp/step)):5;
       c.fillStyle='#04131aa6';for(let j=1;j<count;j++)c.fillRect(left+Math.floor(w*j/count),y,1,j%5===0?h:h*.52);
+    }
+    if(epic){
+      c.save();c.font='bold 13px Spiegel, sans-serif';c.textAlign='center';
+      c.lineWidth=3;c.strokeStyle='#15120f';c.fillStyle='#fffcf3';
+      const label=String(Math.ceil(u.hp));
+      c.strokeText(label,p.x,y+h-1);c.fillText(label,p.x,y+h-1);c.restore()
     }
     const shield=u.effects.shield+u.effects.magic_shield;
     if(shield>0){
@@ -993,10 +1027,12 @@ const RiftView=(()=>{
         if(face&&(face.x||face.y))a.lastHeading=Math.atan2(face.x,face.y);
         else if(target&&(trigger?.until>now||u.target))a.lastHeading=Math.atan2(target.pos.x-x,target.pos.y-y);
         else if(move)a.lastHeading=Math.atan2(u.moving.x,u.moving.y);
+        else if(a.first&&u.monster==='Grub')a.lastHeading=Math.atan2(-x,-y);
         else if(a.first)a.lastHeading=u.team==='Red'?-.75:2.35;
         const base=u.champion==='Darius'&&u.attack_buff==='W'?(move?'wRun':'wIdle'):
           move?(u.garen_q_active?'qRun':'walk'):'idle';
         const anim=self&&f.me.recall_until>f.tick?'recall':this.stance(u,base)??base;
+        const pose=this.arenaFX?.mobs.has(id)?this.arenaFX.pose(u,id,a,f.tick,anim,trigger):null;
         if(hero)a.setCue(this.cues.get(id)??null);
         a.seen=this.frameNo;
         if(a.hitLight){
@@ -1004,8 +1040,10 @@ const RiftView=(()=>{
           a.hitLight.value=hit==null?0:(1-(now-hit)/80)**2;
         }
         if(a.tailLight)a.tailLight.value.w=0;
-        a.place(x,height,y,a.lastHeading||0,anim,dt,now,1,trigger?.until>now?trigger:null,
-          u.empowered?1.23:1,f.tick,u.dash);
+        const scale=hero&&this.fx?.extra?.scale(u);
+        if(a.avatar)a.avatar.mat.map=scale>1?a.avatar.active:a.avatar.base;
+        a.place(x,height,y,a.lastHeading||0,pose?.anim??anim,dt,now,1,pose?pose.trigger:trigger?.until>now?trigger:null,
+          scale||(u.empowered?1.23:1),f.tick,u.dash);
         if(trigger?.vanish){a.root.visible=false;continue}
         if(u.champion==='Morgana'){
           const remaining=(this.wingUntil.get(id)??0)-f.tick;
@@ -1021,16 +1059,21 @@ const RiftView=(()=>{
     for(let i=this.fallen.length-1;i>=0;i--){
       const body=this.fallen[i];
       if(now>=body.until){RiftModels.drop(body.actor);this.fallen.splice(i,1)}
-      else body.actor.mixer.update(dt)
+      else if(body.river){
+        body.actor.current.time=Math.max(0,now-body.start)*.001;
+        // Advance the crossfade but sample the death clip on display time.
+        body.actor.mixer.update(dt)
+      }else body.actor.mixer.update(dt)
     }
     this.garenSpin?.draw(f.tick,this.actors);
     this.fx?.draw(slice);
+    this.arenaFX?.draw(f,this.fx?.drawn);
     this.shadows.instanceMatrix.needsUpdate=true;
     this.renderer.render(this.scene,this.camera);
     const rightClick=this.updateHover(pointer,canOrder);
     for(const area of f.areas){
       if(area.kind<10)continue;
-      if(this.fx?.roster?.hasField(RiftEffects.areaSpell(area)))continue;
+      if(this.fx?.extra?.hasField(area)||this.fx?.roster?.hasField(RiftEffects.areaSpell(area)))continue;
       if(this.fx?.native?.get('Lux')&&RiftEffects.areaSpell(area)==='Lux.E')continue;
       const ink=area.team===this.team?'#97e7ff':'#fb8061';
       this.ring(area.center,area.radius,ink,1.65,area.team===this.team?'#5cc4fc33':'#993dd156');
@@ -1039,6 +1082,7 @@ const RiftView=(()=>{
       }
     }
     for(const u of f.units)if(u.cast_pose){
+      if(this.fx?.extra?.has(u.champion))continue;
       if(u.champion==='Lux'&&u.cast_pose.slot==='R'&&this.fx?.roster?.has('Lux'))continue;
       if(u.champion==='Darius'&&this.fx?.roster?.has('Darius'))continue;
       this.castEffect(u,u.pos)
@@ -1049,6 +1093,7 @@ const RiftView=(()=>{
       if(a.cue)this.attachedLight(a,now);
       if(a.strike&&!this.fx?.roster?.has(u.champion))this.handEffect(u,a,f.tick)
     }
+    this.arenaFX?.overlay(f);
     this.missiles(now,f);
     if(this.pickDebug)RiftSelection.draw(this,rightClick);
     for(const rec of this.records){

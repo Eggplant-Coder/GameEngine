@@ -1,0 +1,122 @@
+{
+  "hero": "SRU_RiftHerald",
+  "scale": 0.00800000011920929,
+  "sources": {
+    "ASSETS/Characters/SRU_RiftHerald/Skins/Base/SRU_RiftHerald_Base.skl": {
+      "bytes": 9380,
+      "sha256": "00f30346f1a7897a69c4d831d87f43e81c513379fee662670bf0c2f2324e333c"
+    },
+    "ASSETS/Characters/SRU_RiftHerald/Skins/Base/SRU_RiftHerald_Base.skn": {
+      "bytes": 585550,
+      "sha256": "a0bb7e5c9a0754397054bb9543f396621f98ccc5a69b8fd4f483fc7395ab70dc"
+    },
+    "{cfa8535564bfaf9a}": {
+      "bytes": 699076,
+      "sha256": "2d64f3293e66111553d3ce0cd8706b67281af593b0563d644b86e088b9ee1290"
+    },
+    "{2ef84604978ddcee}": {
+      "bytes": 17230,
+      "sha256": "f77d34f0cb353cab9d21e68f72d83aa1375eff8ad140bb91a23a6055a7c2d56a"
+    },
+    "{295d2cbcaecf76ae}": {
+      "bytes": 19320,
+      "sha256": "601e85bd5e50018b56d5ae3b745fa0509c718ef1fd778b42f7a385cd6cf4c031"
+    },
+    "{888c98f5bff99371}": {
+      "bytes": 20930,
+      "sha256": "c7b0222a4be88b2d41932b325840affb69ce36f12d88f14415121bd2ac134bcd"
+    },
+    "{0cbc479420adb0b1}": {
+      "bytes": 27384,
+      "sha256": "baeea077ad4301ee13753310e8ed3f09620cd9055164e5bb9e760c0f0b42056f"
+    },
+    "{8b8cf1bca262d0a4}": {
+      "bytes": 27864,
+      "sha256": "2f1e06746f63a570721bfd497744b12f7245246b4c6a7e34cd67d2cdd5340a5e"
+    },
+    "{3f5307cea3c7384f}": {
+      "bytes": 54912,
+      "sha256": "3c82f357c6fc412069e6d1c687936f710d86858fd2d7e246175a10fcfb555e0d"
+    },
+    "{48b26b07f5104f7a}": {
+      "bytes": 35424,
+      "sha256": "f25a8e3bf2e4cc324b147921c70dfd9e5e9dbdd2bd8bfd9154a2c8b58a4ff350"
+    }
+  },
+  "clips": {
+    "idle1": {
+      "source": "{2ef84604978ddcee}",
+      "key": "{862df511}",
+      "duration": 2.6666667461395264,
+      "frames": 81,
+      "animatedJoints": 76,
+      "format": "r3d2canm1"
+    },
+    "hover": {
+      "source": "{295d2cbcaecf76ae}",
+      "key": "{b24ad809}",
+      "duration": 2.3333332538604736,
+      "frames": 71,
+      "animatedJoints": 76,
+      "format": "r3d2canm1"
+    },
+    "run": {
+      "source": "{888c98f5bff99371}",
+      "key": "Run",
+      "duration": 1.3333333730697632,
+      "frames": 41,
+      "animatedJoints": 76,
+      "format": "r3d2canm1"
+    },
+    "attack1": {
+      "source": "{0cbc479420adb0b1}",
+      "key": "Attack1",
+      "duration": 2.6666667461395264,
+      "frames": 81,
+      "animatedJoints": 76,
+      "format": "r3d2canm1"
+    },
+    "attack2": {
+      "source": "{8b8cf1bca262d0a4}",
+      "key": "Attack2",
+      "duration": 2.6666667461395264,
+      "frames": 81,
+      "animatedJoints": 76,
+      "format": "r3d2canm1"
+    },
+    "attack3": {
+      "source": "{0cbc479420adb0b1}",
+      "key": "Attack3",
+      "duration": 2.6666667461395264,
+      "frames": 81,
+      "animatedJoints": 76,
+      "format": "r3d2canm1"
+    },
+    "spawn": {
+      "source": "{3f5307cea3c7384f}",
+      "key": "{3a224d98}",
+      "duration": 3.633333444595337,
+      "frames": 110,
+      "animatedJoints": 76,
+      "format": "r3d2canm1"
+    },
+    "death": {
+      "source": "{48b26b07f5104f7a}",
+      "key": "Death",
+      "duration": 3.0,
+      "frames": 91,
+      "animatedJoints": 76,
+      "format": "r3d2canm1"
+    }
+  },
+  "parts": {
+    "RiftHerald_Mat": {
+      "texture": "{cfa8535564bfaf9a}",
+      "hidden": false,
+      "triangles": 14373
+    }
+  },
+  "joints": 76,
+  "bytes": 2136248,
+  "sha256": "46b413a758a13b9309635e667db986cb855bdc612a0bb40b36e4f89804c5c744"
+}

@@ -1,0 +1,150 @@
+{
+  "hero": "SRU_Horde",
+  "scale": 0.01,
+  "sources": {
+    "ASSETS/Characters/SRU_Horde/Skins/Base/SRU_Horde.skl": {
+      "bytes": 8176,
+      "sha256": "68798fc085156e79a8aa4ac40230bab8726c08112c11bd5ef2926c1fc9a61e14"
+    },
+    "ASSETS/Characters/SRU_Horde/Skins/Base/SRU_Horde.skn": {
+      "bytes": 208388,
+      "sha256": "02990652aa22211bc2fe71360eb5474e41aff2a5e59894f30acd14fc95bc1404"
+    },
+    "{b68f7e403cd2ed5e}": {
+      "bytes": 174788,
+      "sha256": "6aa244d4018ea734c0bf2c823bf0c9adf89854af3dfd9729b4e4c7f4e401d175"
+    },
+    "{6fb2455d454edd1b}": {
+      "bytes": 26498,
+      "sha256": "dc38a22303a75a7900a85dc40296944576537d8cea838d3946fb9fae93724db7"
+    },
+    "{845e7d9957e99bc4}": {
+      "bytes": 15352,
+      "sha256": "ba7281f1731e6815b1f245787971f0d1c2a54eee7922f24fb190f83abb651840"
+    },
+    "{8c16d6c5fe385cf0}": {
+      "bytes": 42198,
+      "sha256": "2182565e0e5860035e6c4a55825b50fdb40fc5da614b6a3a76ec6f8b63d66f2d"
+    },
+    "{8df35382a756e5a9}": {
+      "bytes": 32890,
+      "sha256": "8f16c76054931e2213136b56b3bffc4d10575d2980b2a426a359b1e5aeaceb65"
+    },
+    "{eff72d636cbf414d}": {
+      "bytes": 32988,
+      "sha256": "09c46514b3941eebb84c8bdc32dae05a9d38892cb14020ac187523c768dfb877"
+    },
+    "{a6bcb8521fd5f4e7}": {
+      "bytes": 31208,
+      "sha256": "82a6f0b5827b30fa21cd71d22fb3dd9d4d29655932319bc3150cb3ba0a784cf6"
+    },
+    "{2b1d28c140f6d84d}": {
+      "bytes": 33328,
+      "sha256": "a26aaca15084d93d618090f97176b0fcd75e99a236bfe1ccf8a5a0adce294d31"
+    },
+    "{bc2b18b3ca923518}": {
+      "bytes": 31458,
+      "sha256": "83c85a13b9393b82a9154e5fe2e13892dee2ffc5846abe07efa782da04270ba7"
+    },
+    "{b42e3754a1e118cc}": {
+      "bytes": 41818,
+      "sha256": "1a992ed40ba96876031cae4adf538a291353612c73b92968705f184c9af61a9b"
+    },
+    "{68c33d1376619435}": {
+      "bytes": 48058,
+      "sha256": "b90ab62c23d942a22be05bb8194a37e0403ca871c45fb030feb09ae1ed25f7c6"
+    }
+  },
+  "clips": {
+    "idle1": {
+      "source": "{6fb2455d454edd1b}",
+      "key": "{005d064b}",
+      "duration": 2.3333332538604736,
+      "frames": 71,
+      "animatedJoints": 67,
+      "format": "r3d2canm1"
+    },
+    "hover": {
+      "source": "{845e7d9957e99bc4}",
+      "key": "{64ae7bbd}",
+      "duration": 2.3333332538604736,
+      "frames": 71,
+      "animatedJoints": 67,
+      "format": "r3d2canm1"
+    },
+    "run": {
+      "source": "{8c16d6c5fe385cf0}",
+      "key": "Run",
+      "duration": 1.2000000476837158,
+      "frames": 37,
+      "animatedJoints": 67,
+      "format": "r3d2canm1"
+    },
+    "spawn": {
+      "source": "{8df35382a756e5a9}",
+      "key": "{b7f6bcfc}",
+      "duration": 1.6666666269302368,
+      "frames": 51,
+      "animatedJoints": 57,
+      "format": "r3d2canm1"
+    },
+    "attack1": {
+      "source": "{eff72d636cbf414d}",
+      "key": "{bf12379f}",
+      "duration": 1.3333333730697632,
+      "frames": 41,
+      "animatedJoints": 67,
+      "format": "r3d2canm1"
+    },
+    "attack2": {
+      "source": "{a6bcb8521fd5f4e7}",
+      "key": "{cb16c7b1}",
+      "duration": 1.3333333730697632,
+      "frames": 41,
+      "animatedJoints": 67,
+      "format": "r3d2canm1"
+    },
+    "attack3": {
+      "source": "{2b1d28c140f6d84d}",
+      "key": "{cb09fbbe}",
+      "duration": 1.3333333730697632,
+      "frames": 41,
+      "animatedJoints": 67,
+      "format": "r3d2canm1"
+    },
+    "attack4": {
+      "source": "{bc2b18b3ca923518}",
+      "key": "{ef193ef4}",
+      "duration": 1.3333333730697632,
+      "frames": 41,
+      "animatedJoints": 67,
+      "format": "r3d2canm1"
+    },
+    "death": {
+      "source": "{b42e3754a1e118cc}",
+      "key": "{43224a34}",
+      "duration": 1.6666666269302368,
+      "frames": 51,
+      "animatedJoints": 67,
+      "format": "r3d2canm1"
+    },
+    "death2": {
+      "source": "{68c33d1376619435}",
+      "key": "{46224eed}",
+      "duration": 1.9333332777023315,
+      "frames": 59,
+      "animatedJoints": 67,
+      "format": "r3d2canm1"
+    }
+  },
+  "parts": {
+    "Big_Grubby_Mat1": {
+      "texture": "{b68f7e403cd2ed5e}",
+      "hidden": false,
+      "triangles": 5662
+    }
+  },
+  "joints": 67,
+  "bytes": 1296948,
+  "sha256": "b4ebf5a42fb41a6bed2dd8a935fac5179265f078152a36629c8ff626cc652f3d"
+}

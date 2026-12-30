@@ -1,0 +1,57 @@
+@font-face{font-family:Spiegel;src:url(../../assets/fonts/spiegel-regular.otf)}
+@font-face{font-family:Beaufort;src:url(../../assets/fonts/beaufortforlol-bold.otf)}
+:root{color-scheme:dark;--gold:#eccd91;--muted:#96acbb;--ink:#edf1f2;--border:#263b4b;--cyan:#93e4d9;--width:min(92%,1630px)}
+*{box-sizing:border-box}
+body{min-height:100vh;margin:0;background:radial-gradient(ellipse at 18% -10%,#16334480,transparent 55%),#08121c;color:var(--ink);font:16px/1.5 Spiegel,"Microsoft JhengHei",system-ui,sans-serif}
+header,.brand,footer,.actions,#marks,#speeds,.listen,#sound,h2{display:flex;align-items:center}
+header{padding:0 4%;height:72px;gap:29px;border-bottom:1px solid var(--border);background:#0a1720}
+.brand{margin-right:auto;gap:15px;font-weight:700;letter-spacing:.12em;font-size:21px;color:#f2deb8}
+.brand svg,a.gold{color:var(--gold)}
+a{color:var(--muted);font-size:15px;text-decoration:none}a:hover{color:var(--cyan)}
+button{font:inherit;color:inherit;cursor:pointer;background:#112432;border:1px solid #30475a;border-radius:5px}
+button:hover{border-color:var(--cyan);color:var(--cyan)}
+button:focus-visible,a:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+main{width:var(--width);margin:32px auto 19px;display:grid;grid-template-columns:minmax(0,1fr) clamp(292px,23%,370px);gap:clamp(30px,3.2vw,72px)}
+#section{font-size:14px;color:var(--gold);letter-spacing:.16em;font-weight:700}
+h1{font-size:clamp(29px,2.5vw,40px);line-height:1.2;margin:8px 0 22px;letter-spacing:.045em}
+#player{aspect-ratio:16/9;position:relative;background:#030a0f;border-radius:5px;box-shadow:0 0 0 1px #3a5060;overflow:hidden}
+video{width:100%;height:100%;display:block}
+#start{position:absolute;inset:0;margin:auto;width:72px;height:72px;background:#071925d9;border-radius:50%;color:var(--gold);border-color:currentColor;box-shadow:0 0 0 5px #09172288}
+#start:hover{color:var(--cyan);background:#11282b}
+.actions,#marks,.listen{flex-wrap:wrap;gap:10px}
+.actions{margin:18px 0;gap:16px}
+#marks button{padding:8px 14px;font-size:15px}
+#marks.heroes{display:grid;flex:1 1 560px;grid-template-columns:repeat(5,1fr);gap:5px}
+#marks.heroes button{padding:6px 4px;font-size:14px}
+#marks button span{font-variant-numeric:tabular-nums;font-size:13px;color:var(--muted);padding-left:9px}
+#marks button[aria-current=true],#speeds button[aria-pressed=true]{color:var(--cyan);background:#122d36;border-color:#5d9795}
+#speeds{margin-left:auto;gap:4px}#speeds button{width:48px;padding:7px 0}
+#description{margin:20px 0 13px;font-size:17px;line-height:1.72;color:#c4d3db}
+.listen{justify-content:space-between;border-top:1px solid var(--border);padding-top:14px}
+#sound{gap:9px;background:transparent;border:none;font-size:15px;padding:7px 0;color:var(--gold)}
+#sound:hover{color:var(--cyan)}
+h2{margin:14px 0 16px;justify-content:space-between;font-size:18px;font-weight:600;letter-spacing:.065em}
+#counter{font:16px Beaufort;color:var(--gold)}
+#scenes{display:grid;gap:5px}
+#scenes button{display:flex;gap:15px;align-items:center;padding:9px;text-align:left;background:transparent;line-height:1.3;border-color:transparent;border-left:2px solid transparent;border-radius:0}
+#scenes button:hover{background:#0f2331}
+#scenes button[aria-pressed=true]{border-left-color:var(--gold);background:linear-gradient(90deg,#c9a46725,transparent);color:var(--gold)}
+#scenes img{width:36%;aspect-ratio:16/9;object-fit:cover;border-radius:3px}
+#scenes small{display:block;color:var(--muted);margin-top:7px;font-size:13px}
+footer{width:var(--width);margin:auto;border-top:1px solid var(--border);padding:19px 0 28px;justify-content:space-between;color:var(--muted);font-size:13px}
+@media(max-width:1000px){
+ main{grid-template-columns:100%;gap:8px;margin-top:23px}
+ #scenes{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #scenes button{gap:9px}
+}
+@media(max-width:570px){
+ header{height:58px;gap:16px}.brand{font-size:17px;letter-spacing:.04em;gap:6px}.brand svg{width:26px}
+ a{font-size:13px}h1{margin-bottom:14px}
+ #start{height:50px;width:50px}#start svg{width:20px}
+ #marks button{font-size:14px;padding:7px 9px}#marks button span{display:none}
+ #marks.heroes{grid-template-columns:repeat(3,1fr)}
+ .actions{gap:10px}#speeds{margin:0}#speeds button{padding:4px 0}
+ #description{font-size:15px}#scenes button{display:block;padding:6px}
+ #scenes img{width:100%;margin-bottom:5px}#scenes small{margin-top:4px}
+ footer{display:block}footer span{display:block;margin-top:7px}
+}

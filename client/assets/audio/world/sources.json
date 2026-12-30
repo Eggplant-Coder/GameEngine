@@ -1,0 +1,186 @@
+{
+  "tower-alert": {
+    "bank": "HUD_Global",
+    "event": "Play_sfx_hud_Turret_targetingwarning",
+    "media": 509359922,
+    "source_sha256": "26f3c8ccb0c86093ee1e2159a1f6753e537fdd7c0a2eba0cdb00ada2106037e2",
+    "seconds": 1.7742,
+    "sha256": "33dbcb6c78e7a153ec5edacd70393f6227749e8c1d0fee7086bfc67a7219a209"
+  },
+  "tower-charge": {
+    "bank": "ENV_Global_Buildings_SFX",
+    "event": "Play_sfx_Env_TurretChampionBasicAttack_cast",
+    "media": 368519065,
+    "source_sha256": "07c23a4a5dd6091097a5060c530395e647e6a139e1b7ca5da9bcf37f30720e76",
+    "seconds": 1.0104,
+    "sha256": "5acae3bfa04d4568445278ef085e94a9dbf5719bc4923a9fd67a296c8c37dfd3"
+  },
+  "tower-launch": {
+    "bank": "ENV_Global_Buildings_SFX",
+    "event": "Play_sfx_Env_TurretChampionBasicAttack_missilelaunch",
+    "media": 252398269,
+    "source_sha256": "7c9ef0fb3d92a83f8fb553bd22161bf6e5362140e626d9f42fba9366d5bdc29d",
+    "seconds": 1.3366,
+    "sha256": "c2f35d1f4701c6c7c6a4adb4bd0e7de538a686074cc65351265ad592b14a65ea"
+  },
+  "tower-hit": {
+    "bank": "ENV_Global_Buildings_SFX",
+    "event": "Play_sfx_Env_TurretChampionBasicAttack_hit",
+    "media": 95962594,
+    "source_sha256": "dd8ed8022e508f84745ab74c9dcda4182f9a043eec2136b7370bc619aa5235ba",
+    "seconds": 1.3594,
+    "sha256": "1eb487f759b056c259adcf7be7ffd839ebec9b90f256a8f40aaafc486b62becd"
+  },
+  "tower-blue-fall": {
+    "bank": "ENV_Global_Buildings_SFX",
+    "event": "Play_sfx_ENV_OrderTurret_break03",
+    "media": 472890284,
+    "source_sha256": "04b473ede7facab7c78afbc7c152abd339d61dff22f6fad97da321cda362d103",
+    "seconds": 7.5986,
+    "sha256": "f6a5540b8762eb8293d27f44c0e713a991fff6b66756db5dcd4a33e90f349ed1"
+  },
+  "tower-red-fall": {
+    "bank": "ENV_Global_Buildings_SFX",
+    "event": "Play_sfx_ENV_ChaosTurret_break03",
+    "media": 24265824,
+    "source_sha256": "d6ea724a0f2aaaa9d02e66be9fc44a9929cb344dade141df03d4cf136de2f00f",
+    "seconds": 7.6916,
+    "sha256": "8563739bb98a9733a061eb3c9e1caa46630b8106ded372968daa46c1cd666d3b"
+  },
+  "tower-shatter": {
+    "bank": "ENV_Global_Buildings_SFX",
+    "event": "Play_sfx_Env_Turret_shatter",
+    "media": 824419625,
+    "source_sha256": "6ecadb32046cc7786af265d187275b6b6fe88920cf184da999e38884963f338e",
+    "seconds": 6.3635,
+    "sha256": "9db7cce29c7f187cd384f13acb95559e4cad349e1c555578b51b4ecd6edccd86"
+  },
+  "crab-spawn": {
+    "bank": "NPC_Map11_Crab_SFX",
+    "event": "Play_sfx_SRU_Crab_spawn_cast",
+    "media": 509451067,
+    "source_sha256": "74f25272f74f3f4b38af4c6bd9cb953fb9f002c56583b42066ce4692e0df7b5b",
+    "seconds": 2.2965,
+    "sha256": "3845dd4bb4962070ee0868cfd9916773243672087815e97cbf2e60c8d5db789b"
+  },
+  "crab-flee": {
+    "bank": "NPC_Map11_Crab_SFX",
+    "event": "Play_sfx_SRU_Crab_Sru_CrabDash_OnCast",
+    "media": 760914406,
+    "source_sha256": "c87885f43c380e9a84e412e3475ccd9f5f13b178c3a6b1468a977d14b6525926",
+    "seconds": 1.9318,
+    "sha256": "e0e343bedbc2d0141c6495f2f141c463d8bda15efce2da138c061db9b777804a"
+  },
+  "crab-death": {
+    "bank": "NPC_Map11_Crab_SFX",
+    "event": "Play_sfx_SRU_Crab_death_cast",
+    "media": 1014060077,
+    "source_sha256": "21bf1a7412b3ab1ba758557a67c10f4a32b6975e5b88c0dab3aeb48458609c99",
+    "seconds": 1.9424,
+    "sha256": "65d8d17f4882f414f666f763ffe25625057434bcbb6e5b3fb32e6d59a3f22e0b"
+  },
+  "herald-spawn": {
+    "bank": "NPC_Map11_RiftHerald_SFX",
+    "event": "Play_sfx_SRU_RiftHerald_spawn",
+    "media": 250218266,
+    "source_sha256": "f9ce671158bc57e6aed80bd3d02200c45853a4f922d0f44192478c7ee3c4f821",
+    "seconds": 3.1387,
+    "sha256": "ed89f6fd26c280ac821b7c0996fa341d5744483228ab5059126111714830d790"
+  },
+  "herald-attack": {
+    "bank": "NPC_Map11_RiftHerald_SFX",
+    "event": "Play_sfx_SRU_RiftHeraldBasicAttack_OnCast",
+    "media": 803053261,
+    "source_sha256": "308e4381c08f91318bb48a1caf01047f44277611b5614f1b0ca31a6ab6bd6aa0",
+    "seconds": 1.312,
+    "sha256": "f3d21a53b368da35d8871e8c9adbe68ecbd55d3632d3115b25a094763d4e1843"
+  },
+  "herald-hit": {
+    "bank": "NPC_Map11_RiftHerald_SFX",
+    "event": "Play_sfx_SRU_RiftHeraldBasicAttack_OnHit",
+    "media": 1020779596,
+    "source_sha256": "9bf2d41034515466186eef1c42492b07db2e5f28ca3546c778dc1165133bba50",
+    "seconds": 2.8632,
+    "sha256": "cc409d74980ed12a53e64c24f3c6025721dc35e9ff6cee6a9f32178d30c2181d"
+  },
+  "herald-death": {
+    "bank": "NPC_Map11_RiftHerald_SFX",
+    "event": "Play_sfx_SRU_RiftHerald_death",
+    "media": 65657948,
+    "source_sha256": "32b4b75f16c65ae00198b602d352c420f30a6f7acdf280592ae027c6bebd1bea",
+    "seconds": 3.4912,
+    "sha256": "34340c084f9302c81c979288000ac0ae569ab811ed1c495d91880de433832ae6"
+  },
+  "dragon-spawn": {
+    "bank": "NPC_Map11_Dragons_SFX",
+    "event": "Play_sfx_SRU_Dragon_spawn_cast",
+    "media": 723525234,
+    "source_sha256": "352f9c2063f3f935f1b0f2534ca83cac6afff29411b6e5a674ecb8ce78529c9f",
+    "seconds": 8.5537,
+    "sha256": "18183d730f258167f89ed3ea1f746889c46e47a63a13507a91801842fd6af2b5"
+  },
+  "dragon-death": {
+    "bank": "NPC_Map11_Dragons_SFX",
+    "event": "Play_sfx_SRU_Dragon_death_cast",
+    "media": 162887946,
+    "source_sha256": "9c2b9b159856e2fdbe9f5c6cb692d1f7358725b56134cebd9188d10735a22f8a",
+    "seconds": 10.0255,
+    "sha256": "75ee5b5ff81b84e63b3009427370e50534e215de58c8731ed8b2f461a478e66f"
+  },
+  "infernal-attack": {
+    "bank": "NPC_Map11_Dragons_Infernal_SFX",
+    "event": "Play_sfx_SRU_Dragon_Infernal_Attack_OnMissileLaunch",
+    "media": 830741793,
+    "source_sha256": "e9d4f7225d71df31b140acd689cf68a086b451b981f1a38eeb6582536399e3ee",
+    "seconds": 1.5649,
+    "sha256": "0167fc0cc269b07c4466e2d268bdeed146997d919316af12412a9500e24c46cb"
+  },
+  "cloud-attack": {
+    "bank": "NPC_Map11_Dragons_Cloud_SFX",
+    "event": "Play_sfx_SRU_Dragon_Cloud_Attack_OnCast",
+    "media": 714090056,
+    "source_sha256": "d0796b9da0f982fe0cfb9f0496e5bf0bab210b6671f134faf74cc5469d8f9df8",
+    "seconds": 1.6894,
+    "sha256": "878997b1b7613b7838fa6c328fab393a739f4db1bbd723700a83aa76dfaede77"
+  },
+  "ocean-attack": {
+    "bank": "NPC_Map11_Dragons_Ocean_SFX",
+    "event": "Play_sfx_SRU_Dragon_Ocean_Attack_OnCast",
+    "media": 1032691145,
+    "source_sha256": "d567aa526b21ab1d5050e575daa2e1912b1f81a315135ccdf4fbf2f01b32d085",
+    "seconds": 2.9603,
+    "sha256": "e324dc8fb35ad65998298583444c216fac0b7df6208566ebfe66ab5c7c47f048"
+  },
+  "mountain-attack": {
+    "bank": "NPC_Map11_Dragons_Mountain_SFX",
+    "event": "Play_sfx_SRU_Dragon_Mountain_Attack_OnMissileLaunch",
+    "media": 662868628,
+    "source_sha256": "80413d22ef47d9d85c1cd601f03e361bf267b497f45fbdaf1477c2c52f61e7c4",
+    "seconds": 1.7598,
+    "sha256": "0d554ab3d8b48ae172d07dc10724e6c51177de9ec3c194b01a40c04ccd3840f4"
+  },
+  "hextech-attack": {
+    "bank": "NPC_Map11_Dragons_Hextech_SFX",
+    "event": "Play_sfx_SRU_Dragon_Hextech_HextechAttack_cast",
+    "media": 1071801730,
+    "source_sha256": "d1473afc4a3eabf064d3ea42485dd3b2f742ce62abaa27121bfff679763e7df8",
+    "seconds": 0.8062,
+    "sha256": "a5c9e8ed3cae0d03a8ac11c97b550997852e55403a6dc5baa61e984873c864cf"
+  },
+  "chemtech-attack": {
+    "bank": "NPC_Map11_Dragons_Chemtech_SFX",
+    "event": "Play_sfx_SRU_Dragon_Chemtech_ChemtechAttack_buffactivate",
+    "media": 508371548,
+    "source_sha256": "c3cc26dd9d5b2adc2a90bfa9d18fe9d772f665b0b9e698fdc4dfe92cfe78d537",
+    "seconds": 1.1194,
+    "sha256": "7d52a5845774e467f96c7bf7c34eb6f228ecf3c23c91ae5cff6a7e2b008be0f3"
+  },
+  "elder-attack": {
+    "bank": "NPC_Map11_Dragons_Elder_SFX",
+    "event": "Play_sfx_SRU_Dragon_Elder_ElderDragonAttack_OnCast",
+    "media": 563654890,
+    "source_sha256": "7d2c497dedfcc57c012755e42baafb7b582b97918fa5a419bdaf78a1267df30a",
+    "seconds": 1.8717,
+    "sha256": "80863cc4dc5308df8cebe86a018262c42bdf5bb1e54a3a9916eeacdb1f453b92"
+  }
+}

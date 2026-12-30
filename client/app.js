@@ -2,10 +2,11 @@
 (()=>{
  const $=id=>document.getElementById(id);
  const pointer={x:innerWidth/2,y:innerHeight/2,onWorld:false,inViewport:false};
- const query=new URLSearchParams(location.search),live=query.has('live');
+ const query=new URLSearchParams(location.search),practiceOnly=!!globalThis.RiftRuntime?.practiceOnly;
+ const live=!practiceOnly&&query.has('live');
  const instrumentation=query.has('measure');
  const start=performance.now();
- const fixedTeams=live||query.get('teams')==='fixed'||(instrumentation&&['Barrage','Teamfight'].includes(query.get('scenario')));
+ const fixedTeams=practiceOnly||live||query.get('teams')==='fixed'||(instrumentation&&['Barrage','Teamfight'].includes(query.get('scenario')));
  const randomSeed=()=>crypto.getRandomValues(new Uint32Array(1))[0];
  const nextSeed=()=>query.has('seed')?Number(query.get('seed'))>>>0:randomSeed();
  let matchSeed,description;
@@ -286,6 +287,7 @@
    if(viewReady)view.showHero(ui.lineup[i].index).catch(e=>{$('loadState').textContent=e.message})
  }
  function startMatch(tape=null,seed=matchSeed,practiceRequested=false){
+   if(practiceOnly&&(tape||!canPractice))return;
    if(!prepared||loading||live||replayNotice.open)return;
    if(tape){
      const reason=replayProblem(tape);
@@ -297,7 +299,7 @@
      ui.lineup=roster;
    }else if(seed!==matchSeed)draft(seed);
    if(playing)tell({op:'stop'});
-   practice=canPractice&&!tape&&practiceRequested===true;
+   practice=canPractice&&!tape&&(practiceRequested===true||practiceOnly);
    if(practicePanel)practicePanel.hidden=!practice;
    $('saveTape').hidden=practice;
    ui.reset();LocalSound.reset();view.motion.speed=1;view.motion.buffer=1.25;
@@ -394,7 +396,9 @@
    if(d.target==='SelfCast'&&radius)v.ring(a,radius,paint,2,'#31dded29');
    if(d.target==='Ground'&&radius){
      const k=range?Math.min(1,range/Math.max(.001,Math.hypot(a.x-b.x,a.y-b.y))):1;
-     v.ring({x:a.x+(b.x-a.x)*k,y:a.y+(b.y-a.y)*k},radius,paint,2,'#31dded29')
+     const center={x:a.x+(b.x-a.x)*k,y:a.y+(b.y-a.y)*k};
+     v.ring(center,radius,paint,2,'#31dded29');
+     if(d.indicator==='ring'&&val('inner'))v.ring(center,val('inner'),paint,1.6)
    }
    if(d.target==='Direction'){
      const c=v.ctx,angle=Math.atan2(b.y-a.y,b.x-a.x),half=val('angle')*Math.PI/360;
@@ -507,9 +511,13 @@ function inputs(){
    $('shuffle').onclick=()=>lobby(randomSeed(),true);
    $('roster').onclick=returnLobby;
    $('saveTape').onclick=()=>tell({op:'tape'});
-   $('enter').onclick=()=>startMatch();
+   function enterBattle(training){
+     if(!live&&navigator.userActivation?.isActive)LocalSound.enter($('audio'));
+     startMatch(null,matchSeed,training)
+   }
+   $('enter').onclick=()=>enterBattle(false);
    if(practicePanel){
-     $('practiceStart').onclick=()=>startMatch(null,matchSeed,true);
+     $('practiceStart').onclick=()=>enterBattle(true);
      $('practiceGold').onclick=()=>practiceTool('Gold');
      $('practiceLevel').onclick=()=>practiceTool('LevelUp');
      $('practiceTeleport').onclick=()=>practiceTool('Teleport');
@@ -594,7 +602,7 @@ function inputs(){
         if(slice.reset)LocalSound.reset();
         ui.frame(f,slice.reset);
         ui.draw(now,finished||slice.reset);
-        LocalSound.frame(f,view.focus,paused,view.motion.speed)
+        LocalSound.frame(f,view.focus,paused,view.motion.speed,view.arenaFX?.cues)
       }
       if(instrumentation){const r=view.renderer.info.render;stats.frames.push([now,performance.now(),game.tick,r.calls,r.triangles,view.actors.size,view.focus.x,view.focus.y])}
       if(!readOnly&&now-stamp>700){
@@ -606,6 +614,7 @@ function inputs(){
     requestAnimationFrame(animate)
  }
  async function boot(){
+    if(practiceOnly)chosen=RiftRuntime.startSeat;
     view=new RiftView();ui=new RiftHUD.HUD(view,action,switchSeat);ui.arm=setAim;
     lobby(nextSeed());inputs();
     const show=(k)=>{
@@ -619,12 +628,12 @@ function inputs(){
     try{
       hud.inert=true;hud.style.zIndex='-1';
       ui.bind(chosen);hud.hidden=false;
-      await Promise.all([kernel,view.load(show,ui.lineup[chosen].key+'-base')])
+      await Promise.all([kernel,LocalSound.prepare(),view.load(show,ui.lineup[chosen].key+'-base')])
     }finally{
       hud.hidden=true;hud.inert=false;hud.style.zIndex=''
     }
     prepared=true;viewReady=true;stats.loaded=performance.now()-start;
-    $('openTape').disabled=live;
+    $('openTape').disabled=live||practiceOnly;
     if(practicePanel)$('practiceStart').disabled=live||!canPractice;
     $('lobby').classList.add('ready');$('enter').disabled=false;
     $('loadState').textContent='右鍵移動或攻擊　·　? 操作說明';

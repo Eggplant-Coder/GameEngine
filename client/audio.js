@@ -106,44 +106,163 @@ const RiftSounds={
 const LocalSound=(()=>{
   const playing=new Set(),root='./client/assets/audio/';let enabled=false;
   const ahri={Q:'orb',W:'fox-fire',E:'charm',R:'spirit-rush'};
-  const tones=new Set();
-  let chime=null,frozen=false,rate=1;
+  let frozen=false,rate=1,chosen=false,lastGold=-Infinity;
   function play(a){
     a.play().catch(()=>{
       // A pause can interrupt the initial play() promise before it resolves.
       if(!a.paused||!frozen)playing.delete(a)
     })
   }
-  function lastHit(){
-    if(!chime||chime.state!=='running')return;
-    const t=chime.currentTime,osc=chime.createOscillator(),gain=chime.createGain();
-    osc.frequency.setValueAtTime(1360,t);
-    osc.frequency.exponentialRampToValueAtTime(1860,t+.075);
-    gain.gain.setValueAtTime(0,t);
-    gain.gain.linearRampToValueAtTime(.032,t+.005);
-    gain.gain.exponentialRampToValueAtTime(.0001,t+.15);
-    tones.add(osc);osc.onended=()=>tones.delete(osc);
-    osc.connect(gain);gain.connect(chime.destination);osc.start(t);osc.stop(t+.16)
+  const personal=(e,f)=>e.source?.slot===f.me.id.slot&&e.source?.generation===f.me.id.generation;
+  function reward(f){
+    const ms=RiftContent.tick_ms;
+    // One attack may finish several minions in the same display slice.
+    // Use the credited event, not a death, an XP gain or passive gold.
+    let tick=-Infinity;
+    for(const e of f.events){
+      if(e.kind!=='LastHit'||!(e.value>0)||!personal(e,f))continue;
+      const age=(f.tick-e.tick)*ms;
+      if(age>=0&&age<=167)tick=Math.max(tick,e.tick)
+    }
+    if(!Number.isFinite(tick)||(tick-lastGold)*ms<85)return;
+    lastGold=tick;
+    clip('last-hit/gold.wav',.085,true)
+  }
+  const key=id=>id==null?null:id.slot+'/'+id.generation;
+  const pending=[];
+  // Ahri_Base_SFX, Stop_sfx_Ahri_AhriBasicAttack_OnMissileLaunch:
+  // action 709351149 stops only the missile container, linearly over 100 ms.
+  function stopFlight(voice,tick){
+    if(voice&&!voice.flightStop)voice.flightStop={tick,ms:100,gain:voice.volume}
+  }
+  function fadeFlights(tick){
+    for(const voice of playing){
+      const stop=voice.flightStop;
+      if(!stop)continue;
+      const age=Math.max(0,tick-stop.tick)*RiftContent.tick_ms;
+      voice.volume=stop.gain*Math.max(0,1-age/stop.ms);
+      if(age>=stop.ms){voice.pause();playing.delete(voice)}
+    }
+  }
+  let previous=[];
+  async function prepare(){
+    if(globalThis.RiftAttackSounds)return;
+    await new Promise(resolve=>{
+      const tag=document.createElement('script');
+      tag.src=root+'attacks/manifest.js';
+      tag.onload=()=>{tag.remove();resolve()};
+      tag.onerror=()=>{tag.remove();console.warn('無法載入額外普攻音效，保留既有音效');resolve()};
+      document.head.append(tag)
+    })
+  }
+  function material(u){
+    if(!u)return 'Flesh';
+    if(u.champion)return globalThis.RiftAttackSounds[u.champion]?.armor??'Flesh';
+    if(u.kind==='Siege'||u.kind==='Super')return u.team==='Red'?'Metal':'Stone';
+    if(['Turret','Nexus','Inhibitor','Ward'].includes(u.kind))return 'Stone';
+    if(u.monster==='Red')return 'Wood';
+    if(['Blue','Krug','AncientKrug','MiniKrug'].includes(u.monster))return 'Stone';
+    return 'Flesh'
+  }
+  // Match visible releases to confirmed hits, never infer an impact solely
+  // from a death, a timer, a spell or a projectile disappearing into fog.
+  function attacks(f,focus){
+    const profiles=globalThis.RiftAttackSounds;
+    if(!profiles)return;
+    const ms=RiftContent.tick_ms,lookup=(list,id)=>list.find(u=>u.id.slot===id.slot&&u.id.generation===id.generation);
+    const near=(p,r)=>Math.max(0,1-Math.hypot(p.x-focus.x,p.y-focus.y)/r);
+    const sample=f.sampleTick??f.tick;
+    for(let i=pending.length-1;i>=0;i--){
+      const s=pending[i];
+      if((f.tick-s.at)*ms>1550){stopFlight(s.flight,f.tick);pending.splice(i,1);continue}
+      if(!s.speed)continue;
+      const shot=f.projectiles?.find(p=>(p.kind==='Attack'||p.kind==='Flurry')&&key(p.owner)===s.owner&&key(p.target)===s.target);
+      if(shot){s.point=shot.pos;s.sample=sample}
+      // Resolve any Hit in this same sample before expiring a disappearing
+      // projectile. A later hit from another spell must not inherit it.
+      else if(s.flight&&f.projectiles&&sample>s.at)s.gone=true
+    }
+    for(const e of f.events){
+      if(!e.source||!['BasicRelease','Hit'].includes(e.kind))continue;
+      const age=(f.tick-e.tick)*ms;
+      if(age<0||age>50)continue;
+      const source=lookup(f.units,e.source),owner=key(e.source),target=key(e.target);
+      const victim=e.target&&(lookup(f.units,e.target)??lookup(previous,e.target));
+      if(e.kind==='BasicRelease'){
+        const profile=profiles[source?.champion];
+        if(!profile)continue;
+        const speed=RiftContent.champions.find(c=>c.key===source.champion.toLowerCase())?.missile??0;
+        const index=e.id%profile.release.length;
+        const own=personal(e,f),amount=near(source.pos,1950);
+        const voice=clip(profile.release[index],(speed?.138:.082)*amount*(own?1:.64));
+        const flight=source.champion==='Ahri'?voice:null;
+        if(!victim){stopFlight(flight,f.tick);continue}
+        pending.push({owner,target,at:e.tick,speed,profile,index,own,flight,material:material(victim),
+          point:source.pos,sample:e.tick,pos:victim.pos});
+        if(pending.length>64)stopFlight(pending.shift().flight,f.tick);
+        continue
+      }
+      for(let i=0;i<pending.length;i++){
+        const s=pending[i];
+        if(s.owner!==owner||s.target!==target||e.tick<s.at)continue;
+        const point=victim?.pos??s.pos;
+        if(!s.speed&&s.at!==e.tick)continue;
+        if(s.speed){
+          const remaining=Math.hypot(s.point.x-point.x,s.point.y-point.y);
+          const reach=(Math.max(0,e.tick-s.sample)+1.5)*ms*s.speed/1000+(victim?.radius??55);
+          if(remaining>reach)continue
+        }
+        pending.splice(i,1);
+        stopFlight(s.flight,f.tick);
+        const variants=s.profile[s.material]??s.profile.impact;
+        const path=variants[s.index%variants.length];
+        const gain=path.startsWith('attacks/')?.16:.105;
+        const payout=s.own&&lastGold===e.tick;
+        clip(path,gain*near(point,1950)*(payout?.78:s.own?1:.68));
+        break
+      }
+    }
+    for(let i=pending.length-1;i>=0;i--){
+      const s=pending[i];
+      if(!s.speed||s.gone||!f.units.some(u=>key(u.id)===s.target&&u.hp>0)){
+        stopFlight(s.flight,f.tick);pending.splice(i,1)
+      }
+    }
+    previous=f.units
   }
   function toggle(button){
+    chosen=true;
     enabled=!enabled;
-    if(enabled&&globalThis.AudioContext){
-      chime??=new AudioContext();
-      chime.resume().catch(()=>{})
-    }else if(chime)chime.suspend().catch(()=>{});
     button.textContent=enabled?'音效開':'音效關';
     button.setAttribute('aria-pressed',enabled);
     if(!enabled)reset()
   }
+  // Start only in direct response to entering a game. Muting the HUD also
+  // mutes warnings and survives further restarts and seat changes.
+  function enter(button){
+    if(!chosen)toggle(button)
+  }
+  function clip(path,volume,priority=false){
+    if(volume<=.001)return;
+    if(playing.size>=8){
+      const quietest=[...playing].filter(a=>!a.priority).sort((a,b)=>a.volume-b.volume)[0];
+      if(!quietest||!priority&&quietest.volume>=volume)return;
+      quietest.pause();playing.delete(quietest)
+    }
+    const a=new Audio(root+path);a.volume=volume;
+    a.priority=priority;a.playbackRate=rate;
+    playing.add(a);
+    a.onended=a.onerror=()=>playing.delete(a);play(a);
+    return a
+  }
   function reset(){
     for(const a of playing)a.pause();
     playing.clear();
-    for(const osc of tones)osc.disconnect();
-    tones.clear();
-    if(frozen&&enabled&&chime)chime.resume().catch(()=>{});
+    lastGold=-Infinity;
+    pending.length=0;previous=[];
     frozen=false;rate=1
   }
-  function frame(f,focus,paused=false,speed=1){
+  function frame(f,focus,paused=false,speed=1,world=[]){
     if(!enabled)return;
     const nextRate=Math.max(.5,Math.min(4,speed));
     if(rate!==nextRate){
@@ -152,19 +271,28 @@ const LocalSound=(()=>{
     }
     if(frozen!==paused){
       frozen=paused;
-      if(chime)(paused?chime.suspend():chime.resume()).catch(()=>{});
       for(const a of playing){
         if(paused)a.pause();
         else if(!a.ended)play(a)
       }
     }
-    if(paused||!f.events.length)return;
-    if(f.events.some(e=>e.kind==='LastHit'&&(f.tick-e.tick)*RiftContent.tick_ms<=167&&
-      e.source?.slot===f.me.id.slot&&e.source.generation===f.me.id.generation))lastHit();
+    if(paused)return;
+    fadeFlights(f.tick);
+    for(const event of world){
+      const age=(f.tick-event.tick)*RiftContent.tick_ms;
+      if(age<0||age>180)continue;
+      const distance=event.personal?0:Math.hypot(event.pos.x-focus.x,event.pos.y-focus.y);
+      if(distance>=2100)continue;
+      clip('world/'+event.name+'.wav',event.level*(1-distance/2100),event.personal)
+    }
+    if(f.events.length)reward(f);
+    attacks(f,focus);
+    if(!f.events.length)return;
     for(const e of f.events){
       if((f.tick-e.tick)*RiftContent.tick_ms>50||!e.source||playing.size>=6)continue;
       const u=f.units.find(v=>v.id.slot===e.source.slot&&v.id.generation===e.source.generation);
       if(!u)continue;
+      if(e.kind==='BasicRelease'&&globalThis.RiftAttackSounds?.[u.champion])continue;
       const d=Math.hypot(u.pos.x-focus.x,u.pos.y-focus.y);
       if(d>2050)continue;
       const name=u.champion?.toLowerCase(),slot=e.kind?.Release??e.kind?.Channel;
@@ -172,11 +300,8 @@ const LocalSound=(()=>{
       if(e.kind===(u.champion?'BasicRelease':'Basic'))family=name==='ahri'?'ahri-attack':u.monster==='Baron'?'baron-basic':name+'-aa';
       if(slot)family=name==='ahri'?'ahri-'+ahri[slot]:name==='lux'&&slot==='Q'?'lux-binding':name==='ashe'&&slot==='E'?'hawkshot-cast':name+'-'+slot.toLowerCase();
       const files=RiftSounds[family];if(!files)continue;
-      const a=new Audio(root+files[e.id%files.length]);a.volume=.16*(1-d/2050);
-      a.playbackRate=rate;
-      playing.add(a);
-      a.onended=a.onerror=()=>playing.delete(a);play(a)
+      clip(files[e.id%files.length],.16*(1-d/2050))
     }
   }
-  return {toggle,frame,reset}
+  return {prepare,toggle,enter,frame,reset}
 })();

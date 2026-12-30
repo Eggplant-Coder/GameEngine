@@ -12,7 +12,7 @@ const labels=[
  ['先承受傷害，再用 Q 定身並接上 W，觀察命中與自身回血。','比較暗色能量、鎖鏈和定身時的腳下光圈。','注意地面暗影的圓形邊界和能量流動。','黑盾的外殼和亮邊隨魔法護盾狀態顯示。','兩名敵人先被鎖住，其中一人跑出範圍，只有留下來的目標會被暈眩。']
 ];
 const $=id=>document.getElementById(id),local=$('local'),ref=$('ref');
-const keys='PQWER',icon=path=>'../../assets/'+path+'.png';
+const keys='PQWER',icon=path=>(roster[0].practice?'../assets/':'../../assets/')+path+'.png';
 let i=0,j=1,speed=1,online=false,revision=0,wanted=true;
 function seekBoth(){
   const clip=motions[5*i+j];
@@ -37,6 +37,13 @@ function playback(on){
 }
 function remote(){
   const token=revision,sp=roster[i].spells[j],base='https://lol.dyn.riotcdn.net/x/videos/'+sp.video;
+  ref.hidden=!sp.video;
+  if(!sp.video){
+    ref.onerror=ref.onloadeddata=null;ref.pause();ref.removeAttribute('src');ref.load();
+    $('network').hidden=false;$('enable').disabled=true;$('enable').textContent='無獨立影片';
+    $('netHint').textContent='英雄資料未提供影片，可從上方英雄頁核對技能說明。';
+    return
+  }
   $('network').hidden=false;$('netHint').textContent='正在連線至 Riot…';$('enable').disabled=true;$('enable').textContent='載入官方示範';
   const tryUrl=(url,backup)=>{
     const fail=()=>{
@@ -64,14 +71,15 @@ function show(hero,skill){
   $('roster').replaceChildren();$('skills').replaceChildren();
   roster.forEach((ch,k)=>button($('roster'),ch.portrait,ch.name,()=>show(k,j),k===i,ch.name));
   h.spells.forEach((a,k)=>button($('skills'),a.icon,a.key+' · '+a.name,()=>show(i,k),k===j,a.key));
-  $('phase').textContent=h.name+'     /     '+(j===0?'被動':s.key)+'     ·     '+String(i*5+j+1).padStart(2,'0')+' / 50';
+  $('phase').textContent=h.name+'     /     '+(j===0?'被動':s.key)+'     ·     '+String(i*5+j+1).padStart(2,'0')+' / '+motions.length;
   $('label').textContent=s.name;
   const name=document.createElement('small');name.textContent=s.en;$('label').append(name);
-  $('note').textContent=labels[i][j];
+  $('note').textContent=s.note??labels[i][j];
   const record=motions[i*5+j];
-  $('evidence').textContent='練習模式實測　·　'+(record.ref==null?'官方被動影片尚未核實，僅標定本機畫面。':
+  $('evidence').textContent='練習模式實測　·　'+(record.ref==null?(s.video?'官方被動影片尚未核實，僅標定本機畫面。':'本機英雄資料未列出獨立示範影片。'):
     '官方 '+record.ref.toFixed(2)+' 秒　/　本機 '+record.anchor.toFixed(2)+' 秒');
-  $('official').href='https://www.leagueoflegends.com/en-us/champions/'+h.slug+'/';
+  $('official').href='https://www.leagueoflegends.com/'+(h.practice?'zh-tw':'en-us')+'/champions/'+h.slug+'/';
+  if(h.practice)$('practice').href='arena.html?hero='+h.slug;
   $('board').href=h.slug+'.webp';
   const pair={ahri:'QE',lux:'QWE'};
   if(pair[h.slug]?.includes(s.key)){
@@ -85,9 +93,11 @@ function show(hero,skill){
   local.src='motion/'+record.slug+'.mp4';local.load();
   local.onloadeddata=()=>{local.playbackRate=speed;if(!wanted)local.currentTime=record.anchor};
   if(online)remote();
+  else if(!s.video)remote();
+  else{$('enable').disabled=false;$('enable').textContent='載入 Riot 示範';$('netHint').textContent='透過網路播放官方影片'}
   playback(true)
 }
-function step(d){const index=(5*i+j+d+50)%50;show(Math.floor(index/5),index%5)}
+function step(d){const index=(5*i+j+d+motions.length)%motions.length;show(Math.floor(index/5),index%5)}
 $('enable').onclick=()=>{online=true;remote()};
 $('sync').onclick=seekBoth;
 $('restart').onclick=()=>{for(const v of [local,ref])if(v.readyState)v.currentTime=0;playback(true)};

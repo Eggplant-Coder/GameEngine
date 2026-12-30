@@ -10,15 +10,18 @@ const digest=bytes=>createHash('sha256').update(bytes).digest('hex');
 const heroes=['ashe','garen','masteryi','ahri','leona','ezreal','darius','vi','lux','morgana'];
 const replacements={'darius-base':89,'ezreal-base':150,'morgana-base':183,'vi-base':72};
 require('../assets/skin0/manifest.js');
+require('../assets/ready-five/manifest.js');
+const preview={'nasus-base':85,'amumu-base':40,'kassadin-base':73,'blitzcrank-base':46,'veigar-base':50};
 
 function model(key){
-  const bytes=file('skin0/'+key+'.glb');
-  const manifest=globalThis.RiftSkin0Models[key];
-  const info=JSON.parse(file('skin0/'+key+'.json'));
+  const dir=preview[key]?'ready-five/':'skin0/';
+  const bytes=file(dir+key+'.glb');
+  const manifest=globalThis.RiftSkin0Models[key]??RiftReadyRoster.find(h=>h.key+'-base'===key).model;
+  const info=JSON.parse(file(dir+key+'.json'));
   assert.equal(bytes.length,manifest.bytes);
   assert.equal(digest(bytes),manifest.sha256);
   assert.equal(digest(bytes),info.sha256);
-  const js=file('skin0/models/'+key+'.js').toString();
+  const js=file(dir+'models/'+key+'.js').toString();
   const [name,encoded]=JSON.parse('['+js.match(/^RiftModels\.receive\((.*)\);\s*$/)[1]+']');
   assert.equal(name,key);
   assert.deepEqual(gunzipSync(Buffer.from(encoded,'base64')),bytes);
@@ -50,7 +53,7 @@ function model(key){
   return {g,data,info}
 }
 
-for(const [key,joints] of Object.entries(replacements))test(key+' GLB preserves the rig, UVs, influences and animation tracks',()=>{
+for(const [key,joints] of Object.entries({...replacements,...preview}))test(key+' GLB preserves the rig, UVs, influences and animation tracks',()=>{
   const {g,data,info}=model(key),skin=g.skins[0];
   assert.equal(info.joints,joints);
   assert.equal(skin.joints.length,joints);
@@ -69,6 +72,24 @@ for(const [key,joints] of Object.entries(replacements))test(key+' GLB preserves 
     }
   }
   assert.deepEqual(g.animations.map(a=>a.name),Object.keys(info.clips));
+  if(preview[key]){
+    assert.equal(new Set(g.nodes.map(n=>n.name)).size,g.nodes.length);
+    for(const clip of ['idle1','attack1','attack2','run','death','spell1','spell2','spell3','spell4'])
+      assert.ok(info.clips[clip],key+' '+clip);
+    if(key==='nasus-base'){
+      const primitive=g.meshes[0].primitives[0];
+      const variant=primitive.extensions.KHR_materials_variants.mappings[0].material;
+      assert.equal(g.materials[variant].name,'R_Avatar');
+      assert.notEqual(variant,primitive.material);
+      assert.notEqual(info.avatar,Object.values(info.parts)[0].texture);
+      assert.ok(info.sources[info.avatar]&&g.images.length===2)
+    }
+    if(key==='veigar-base'){
+      const toes=g.nodes.map((n,i)=>/^toe(_2)?$/.test(n.name)?i:-1).filter(i=>i>0);
+      assert.equal(toes.length,2);
+      for(const node of toes)assert.ok(g.animations.some(a=>a.channels.some(ch=>ch.target.node===node)))
+    }
+  }
   for(const clip of g.animations){
     assert.ok(info.clips[clip.name].animatedJoints>.7*joints);
     const pairs=new Set();
@@ -109,9 +130,9 @@ test('Darius preserves handedness, winding and the separate Q windup',()=>{
   assert.ok(facing>.95*ids.length/3,'reflection reversed the triangle winding')
 });
 
-for(const h of heroes)test(h+' base-skin emitters have complete atlases and bounded geometry',()=>{
+for(const h of [...heroes,...RiftReadyRoster.map(c=>c.key)])test(h+' base-skin emitters have complete atlases and bounded geometry',()=>{
   const tag='roster-'+h;
-  require('../assets/effects/'+tag+'.js');
+  require('../assets/'+(heroes.includes(h)?'':'ready-five/')+'effects/'+tag+'.js');
   const raw=gunzipSync(Buffer.from(globalThis.RiftSpellPacks[tag],'base64')),end=4+raw.readUInt32LE(0);
   const m=JSON.parse(raw.subarray(4,end).toString());
   assert.equal(m.hero,tag);assert.equal(m.version,1);

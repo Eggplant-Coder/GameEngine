@@ -1,0 +1,12 @@
+{
+  "bank": "MISC_Gameplay_SFX",
+  "event": "Play_sfx_GoldAquisition_P_cast",
+  "media": 661711436,
+  "source": "661711436.wem",
+  "source_sha256": "a7f8f3c2cc019fb0f1939368c904098f5efc5da17f438e6708c1898b90d53ac4",
+  "sample_rate": 44100,
+  "frames": 74380,
+  "channels": 2,
+  "pcm_gain": 0.225,
+  "wav_sha256": "3a14b288955bb436bc069a8b5855dbbc50e568d0d5dd6c81a8d1a2dccd3e3f94"
+}

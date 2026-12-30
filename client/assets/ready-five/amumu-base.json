@@ -1,0 +1,163 @@
+{
+  "hero": "Amumu",
+  "scale": 0.017999999523162842,
+  "sources": {
+    "ASSETS/Characters/Amumu/Skins/Base/Amumu.skl": {
+      "bytes": 5032,
+      "sha256": "95a56907b41109183b28462ae362c9c64d1c740101cdb71ee4364577f1b78bda"
+    },
+    "ASSETS/Characters/Amumu/Skins/Base/Amumu.skn": {
+      "bytes": 90388,
+      "sha256": "173f880bf2e22c47c88b3f15a6d3fc60aa3833faf709a0b20a7db4afe1824335"
+    },
+    "{cd4a426b97dfe5aa}": {
+      "bytes": 174788,
+      "sha256": "52d87c206f3d0b07b88c1177ce4ed8e1b6c547584900a3f16889b18856107fb6"
+    },
+    "{1eee5c398342855c}": {
+      "bytes": 45148,
+      "sha256": "cff3609d55cfe1751f296200c0a27cf3a0904e58bd06b4a7e39f0b12b622a54e"
+    },
+    "{28808b6a263c76c9}": {
+      "bytes": 21628,
+      "sha256": "b47ce9ed595b30d3c026b2be0e398f1bcf67b0a27075be6ebb16c31fe4d9b8ca"
+    },
+    "{444d8ae9331db522}": {
+      "bytes": 29468,
+      "sha256": "6c994248ecb6d3936da02ce6f44e54bf067063e0acf2268e1c563c6ca6dad803"
+    },
+    "{f4aedc0d0d1a036c}": {
+      "bytes": 29468,
+      "sha256": "2d4016c34607e34bd843c8aa8f91ea6c26c32ac38c68e97faa3ad272aa3aee1d"
+    },
+    "{e0c28708fd79dce5}": {
+      "bytes": 35068,
+      "sha256": "8cee47ec4aaf769785eb83125b888bc3685ade2a7f86e4f5385e6c16c7b82c6f"
+    },
+    "{755ecb7ccffbb757}": {
+      "bytes": 14908,
+      "sha256": "4543edb8c89159e453c3e96eebe9dfdaba1c537591a13b5566e33cea221e45f7"
+    },
+    "{0e4b873f5d8a0838}": {
+      "bytes": 39548,
+      "sha256": "ace583124931b2bfd2b89c0623eee738b7631004cfb21d71fe8a8f6a30c62572"
+    },
+    "{1f2095516b3faca2}": {
+      "bytes": 51868,
+      "sha256": "7316fadda0f5700ffcabcb0c9dfd972b81eb7569d83f9c3768187d8c06283426"
+    },
+    "{e86804b2cea840ee}": {
+      "bytes": 29468,
+      "sha256": "7d714586386f470093b0e4e3302c87b5aad315f9d98c5154c70f29f09b5ca16e"
+    },
+    "{8d099364babd9a9a}": {
+      "bytes": 66428,
+      "sha256": "290e55c0818155993300995d684274f6bf61140ef47e9f3d2c7e29655183e25a"
+    }
+  },
+  "clips": {
+    "idle1": {
+      "source": "{1eee5c398342855c}",
+      "key": "Idle1",
+      "duration": 1.2666666666666666,
+      "frames": 39,
+      "animatedJoints": 40,
+      "format": "r3d2anmd3"
+    },
+    "run": {
+      "source": "{28808b6a263c76c9}",
+      "key": "Run",
+      "duration": 0.5483870967741935,
+      "frames": 18,
+      "animatedJoints": 40,
+      "format": "r3d2anmd3"
+    },
+    "attack1": {
+      "source": "{444d8ae9331db522}",
+      "key": "Attack1",
+      "duration": 0.7741935483870968,
+      "frames": 25,
+      "animatedJoints": 40,
+      "format": "r3d2anmd3"
+    },
+    "attack2": {
+      "source": "{f4aedc0d0d1a036c}",
+      "key": "Attack2",
+      "duration": 0.7741935483870968,
+      "frames": 25,
+      "animatedJoints": 40,
+      "format": "r3d2anmd3"
+    },
+    "spell1": {
+      "source": "{e0c28708fd79dce5}",
+      "key": "Spell1",
+      "duration": 0.9354838709677419,
+      "frames": 30,
+      "animatedJoints": 40,
+      "format": "r3d2anmd3"
+    },
+    "spell2": {
+      "source": "{755ecb7ccffbb757}",
+      "key": "Spell2",
+      "duration": 0.34375,
+      "frames": 12,
+      "animatedJoints": 40,
+      "format": "r3d2anmd3"
+    },
+    "spell3": {
+      "source": "{0e4b873f5d8a0838}",
+      "key": "Spell3",
+      "duration": 1.1,
+      "frames": 34,
+      "animatedJoints": 40,
+      "format": "r3d2anmd3"
+    },
+    "spell4": {
+      "source": "{1f2095516b3faca2}",
+      "key": "Spell4",
+      "duration": 1.4666666666666666,
+      "frames": 45,
+      "animatedJoints": 40,
+      "format": "r3d2anmd3"
+    },
+    "crit": {
+      "source": "{e86804b2cea840ee}",
+      "key": "Crit",
+      "duration": 0.7741935483870968,
+      "frames": 25,
+      "animatedJoints": 40,
+      "format": "r3d2anmd3"
+    },
+    "death": {
+      "source": "{8d099364babd9a9a}",
+      "key": "Death",
+      "duration": 1.9,
+      "frames": 58,
+      "animatedJoints": 40,
+      "format": "r3d2anmd3"
+    },
+    "recall_loop": {
+      "source": "{1eee5c398342855c}",
+      "key": "Idle1",
+      "duration": 1.2666666666666666,
+      "frames": 39,
+      "animatedJoints": 40,
+      "format": "r3d2anmd3"
+    }
+  },
+  "parts": {
+    "riotRig:SadMummy1": {
+      "texture": "{cd4a426b97dfe5aa}",
+      "hidden": false,
+      "triangles": 2228
+    }
+  },
+  "basis": [
+    "-X",
+    "Y",
+    "Z"
+  ],
+  "joints": 40,
+  "bytes": 525980,
+  "sha256": "c79f59a7332414b28523fe0b383f998a669f5b2c14f439b5cdaf9798c9e17316"
+}

@@ -12,8 +12,8 @@ CLOCKS=[[2.23,4.72,0.79,0.73,0.9],[4.26,1.95,1.075,2.13,1.55],[3.97,1.425,0.98,0
 SAMPLES=[[18,159,15,20,18],[278,10,9,28,20],[136,5,25,8,7],[290,43,6,20,13],[99,16,77,18,32],[115,16,29,12,40],[207,22,19,7,162],[24,39,102,16,47],[43,31,19,44,34],[62,20,45,21,39]]
 
 
-def encode(p,case):
-    clip=OUT/'motion'/(case['slug']+'.mp4')
+def encode(p,case,folder=OUT):
+    clip=folder/'motion'/(case['slug']+'.mp4')
     tmp=clip.with_suffix('.tmp.mp4')
     args=[str(FFMPEG),'-hide_banner','-loglevel','error','-y','-f','image2pipe','-framerate','60','-c:v','mjpeg',
           '-i','pipe:0','-an','-c:v','libx264','-pix_fmt','yuv420p','-threads','3','-preset','fast','-crf','18',

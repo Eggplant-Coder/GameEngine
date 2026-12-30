@@ -80,7 +80,9 @@ function start(msg){
   }else if(practice){
     controlled=0;
     const roster=msg.lineup?.map(i=>game.description.champions[i]);
-    game.start(msg.seed,null,{practice:true,roster})
+    game.start(msg.seed,null,{practice:true,roster});
+    // Only the separate practice build supplies a starting exercise.
+    self.preparePractice?.(game,seat)
   }else{
     controlled=msg.mask??(1023^(1<<seat));
     const seed=msg.seed;

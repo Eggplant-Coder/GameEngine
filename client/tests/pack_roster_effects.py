@@ -15,8 +15,8 @@ from pack_spell_effects import (GAME, OUTPUT, Archive, Image, TexConverter, binf
 
 heroes=('Ashe','Garen','MasterYi','Ahri','Leona','Ezreal','Darius','Vi','Lux','Morgana')
 
-def allsystems(h):
- ar=Archive(GAME,h);s=ar.read(f'data/characters/{h}/skins/skin0.bin')
+def allsystems(h,game=None):
+ ar=Archive(game or GAME,h);s=ar.read(f'data/characters/{h}/skins/skin0.bin')
  linked=binfile.BinReader(io.BytesIO(s[4:])).read_binfile_header()[1]
  byid={};resources={};errors=[]
  for f in [None]+linked:
@@ -162,9 +162,15 @@ def atlas(ar,paths):
             pixels[at:at+w*4]=rgba[i*w*4:(i+1)*w*4]
     return width,height,tex,pixels
 
-def build(h):
-    ar,data,_,_,errors=allsystems(h)
+def build(h,*,select=skills,game=None):
+    ar,data,_,_,errors=allsystems(h,game)
     check(not errors,'unparsed particle blocks '+str(errors[:2]))
+    selected=select(h,data)
+    origins={k:next(n for n,v in data.items() if profiles(v)==particles) for k,particles in selected.items()}
+    return pack_systems(h,ar,selected,origins)
+
+
+def pack_systems(h,ar,selected,origins):
     systems={};textures={};meshes={};source_names={}
     def tex(path):
         path=path.lower()
@@ -172,9 +178,9 @@ def build(h):
         if name in textures and textures[name]!=path:name+='_'+str(path_id(path))
         textures[name]=path
         return name
-    for k,particles in sorted(skills(h,data).items()):
+    for k,particles in sorted(selected.items()):
         out={}
-        source_names[k]=next(n for n,v in data.items() if profiles(v)==particles)
+        source_names[k]=origins[k]
         for j,p in enumerate(particles):
             if not p:continue
             p=dict(p)

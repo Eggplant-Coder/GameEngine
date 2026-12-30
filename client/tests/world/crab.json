@@ -1,0 +1,139 @@
+{
+ "config": {
+  "slug": "crab",
+  "seed": 7781,
+  "poster": 76,
+  "span": 986,
+  "pre": 22,
+  "fps": 60,
+  "frames": 347,
+  "stride": 1
+ },
+ "label": "crab",
+ "site": 12,
+ "origin": 5297,
+ "cues": [
+  {
+   "name": "crab-spawn",
+   "t": 8,
+   "level": 0.11,
+   "at": 8.08080808080831
+  },
+  {
+   "name": "crab-flee",
+   "t": 66,
+   "level": 0.095,
+   "at": 66.16161616161662
+  },
+  {
+   "name": "crab-death",
+   "t": 103,
+   "level": 0.2,
+   "at": 103.030303030303
+  }
+ ],
+ "events": [
+  [
+   "Basic",
+   55,
+   0,
+   "40:3"
+  ],
+  [
+   "BasicRelease",
+   59,
+   0,
+   "40:3"
+  ],
+  [
+   "Hit",
+   64,
+   0,
+   "40:3"
+  ],
+  [
+   "Basic",
+   73,
+   0,
+   "40:3"
+  ],
+  [
+   "BasicRelease",
+   77,
+   0,
+   "40:3"
+  ],
+  [
+   "Hit",
+   84,
+   0,
+   "40:3"
+  ],
+  [
+   "Basic",
+   91,
+   0,
+   "40:3"
+  ],
+  [
+   "BasicRelease",
+   95,
+   0,
+   "40:3"
+  ],
+  [
+   "Hit",
+   103,
+   0,
+   "40:3"
+  ],
+  [
+   "Death",
+   103,
+   0,
+   "40:3"
+  ]
+ ],
+ "death": 103,
+ "first": 8,
+ "maxPieces": 0,
+ "maxTier": 0,
+ "maxVerts": 992,
+ "frames": 347,
+ "unit": "40:3",
+ "monster": "FirstScuttle",
+ "rig": "sru-crab-base",
+ "fallen": "entry_448a6eb4",
+ "deathSeconds": 0.9510000000000001,
+ "clips": [
+  "entry_36b514cb",
+  "entry_9dd9dc06",
+  "entry_3d2d1fe6"
+ ],
+ "log": [
+  [
+   0,
+   null
+  ],
+  [
+   50,
+   "entry_36b514cb"
+  ],
+  [
+   100,
+   "entry_3d2d1fe6"
+  ],
+  [
+   150,
+   null
+  ]
+ ],
+ "levels": [],
+ "used": [
+  "crab_spawn",
+  "crab_splash",
+  "crab_wake",
+  "crab_dash",
+  "shrine_ally"
+ ]
+}

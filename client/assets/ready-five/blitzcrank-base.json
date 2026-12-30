@@ -1,0 +1,163 @@
+{
+  "hero": "Blitzcrank",
+  "scale": 0.01350000023841858,
+  "sources": {
+    "ASSETS/Characters/Blitzcrank/Skins/Base/blitzcrank.skl": {
+      "bytes": 5756,
+      "sha256": "973aaf1eeeee5ec1fc2603be88af67750881e6ff088ca720f7efe33c508b82f0"
+    },
+    "ASSETS/Characters/Blitzcrank/Skins/Base/blitzcrank.skn": {
+      "bytes": 149292,
+      "sha256": "67c3953ca7c8ed2134ab3d25a1a90ff40ae799b9dceff40e07706dfcf477aae2"
+    },
+    "{a4179d1b72988db4}": {
+      "bytes": 174788,
+      "sha256": "50e5b731175ef55c66ea5f2041e9d6107c472afdef89b4d68401cc539add2611"
+    },
+    "{39a7363f1ff01cdb}": {
+      "bytes": 41612,
+      "sha256": "542f0608f10ffe8c7e69b12e5c3b29f76bce71944e18516a8298f9b7d2961d21"
+    },
+    "{569b72f7692e0d3b}": {
+      "bytes": 41612,
+      "sha256": "a93ed5232277eb66ef59790f8274a43d1bb316c1a260935a52dc826df7f0f789"
+    },
+    "{4871f030beb53226}": {
+      "bytes": 37748,
+      "sha256": "2039658a640cdb0d76825e98185397754ad2e407af725d290393db00737e9205"
+    },
+    "{4375ee79a49d479d}": {
+      "bytes": 37748,
+      "sha256": "433e908d5525a0b649e310f9d596d3447b6e383ed92e5aa7ef10f49816f37bd8"
+    },
+    "{98b720e495696032}": {
+      "bytes": 37748,
+      "sha256": "d230edf53056e49c63c8fdd26170b469f94789a3a5b8e0839c3a25fdc25b4cfa"
+    },
+    "{5dee0cac89237450}": {
+      "bytes": 29036,
+      "sha256": "248d2929c3f50dcdfe316e095f3f99fd344232e586e90803b980787b54dc26ec"
+    },
+    "{87f67ffcadd5ed14}": {
+      "bytes": 41612,
+      "sha256": "8644b3b365341f6217fa1b5abdcbd4b15c1e897671f5adbad82546fd83804b66"
+    },
+    "{5e94058935a19644}": {
+      "bytes": 37748,
+      "sha256": "9c0fd012de03979de98dee9953dc1ca416d70cff2b3faa9b21557e7ae42cc942"
+    },
+    "{8685bf79c1e5f2f2}": {
+      "bytes": 67372,
+      "sha256": "c515951dbfbb923451a7e0fbe4432d882795261442732bada390ff17a694269e"
+    },
+    "{0a48fca331645512}": {
+      "bytes": 147228,
+      "sha256": "67634b8af5cc19815498c5ab67cf7d0c6815feca7764ea78a856c6fe54838380"
+    }
+  },
+  "clips": {
+    "idle1": {
+      "source": "{39a7363f1ff01cdb}",
+      "key": "Idle1",
+      "duration": 0.967741935483871,
+      "frames": 31,
+      "animatedJoints": 46,
+      "format": "r3d2anmd3"
+    },
+    "run": {
+      "source": "{569b72f7692e0d3b}",
+      "key": "Run",
+      "duration": 0.967741935483871,
+      "frames": 31,
+      "animatedJoints": 46,
+      "format": "r3d2anmd3"
+    },
+    "attack1": {
+      "source": "{4871f030beb53226}",
+      "key": "Attack1",
+      "duration": 0.8709677419354839,
+      "frames": 28,
+      "animatedJoints": 46,
+      "format": "r3d2anmd3"
+    },
+    "attack2": {
+      "source": "{4375ee79a49d479d}",
+      "key": "Attack2",
+      "duration": 0.8709677419354839,
+      "frames": 28,
+      "animatedJoints": 46,
+      "format": "r3d2anmd3"
+    },
+    "spell1": {
+      "source": "{98b720e495696032}",
+      "key": "Spell1",
+      "duration": 0.8709677419354839,
+      "frames": 28,
+      "animatedJoints": 46,
+      "format": "r3d2anmd3"
+    },
+    "spell2": {
+      "source": "{98b720e495696032}",
+      "key": "Spell2",
+      "duration": 0.8709677419354839,
+      "frames": 28,
+      "animatedJoints": 46,
+      "format": "r3d2anmd3"
+    },
+    "spell3": {
+      "source": "{5dee0cac89237450}",
+      "key": "Spell3",
+      "duration": 0.8709677159786224,
+      "frames": 28,
+      "animatedJoints": 46,
+      "format": "r3d2anmd4"
+    },
+    "spell4": {
+      "source": "{87f67ffcadd5ed14}",
+      "key": "Spell4",
+      "duration": 0.967741935483871,
+      "frames": 31,
+      "animatedJoints": 46,
+      "format": "r3d2anmd3"
+    },
+    "crit": {
+      "source": "{5e94058935a19644}",
+      "key": "Crit",
+      "duration": 0.8709677419354839,
+      "frames": 28,
+      "animatedJoints": 46,
+      "format": "r3d2anmd3"
+    },
+    "death": {
+      "source": "{8685bf79c1e5f2f2}",
+      "key": "Death",
+      "duration": 1.6666666666666667,
+      "frames": 51,
+      "animatedJoints": 46,
+      "format": "r3d2anmd3"
+    },
+    "recall_loop": {
+      "source": "{0a48fca331645512}",
+      "key": "Recall",
+      "duration": 3.7333333333333334,
+      "frames": 113,
+      "animatedJoints": 46,
+      "format": "r3d2anmd3"
+    }
+  },
+  "parts": {
+    "riotRig:MAT_blitzcrank": {
+      "texture": "{a4179d1b72988db4}",
+      "hidden": false,
+      "triangles": 2850
+    }
+  },
+  "basis": [
+    "-X",
+    "Y",
+    "Z"
+  ],
+  "joints": 46,
+  "bytes": 703620,
+  "sha256": "8e68a8ef48142f7ef35cf0afdfd1989eb0888ceaed185248dd95c108484b6dfa"
+}
