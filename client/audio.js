@@ -145,15 +145,24 @@ const LocalSound=(()=>{
     }
   }
   let previous=[];
-  async function prepare(){
-    if(globalThis.RiftAttackSounds)return;
-    await new Promise(resolve=>{
+  function loadScript(path){
+    return new Promise(resolve=>{
       const tag=document.createElement('script');
-      tag.src=root+'attacks/manifest.js';
+      tag.src=path;
       tag.onload=()=>{tag.remove();resolve()};
-      tag.onerror=()=>{tag.remove();console.warn('無法載入額外普攻音效，保留既有音效');resolve()};
+      tag.onerror=()=>{tag.remove();console.warn('無法載入音效，保留既有音效',path);resolve()};
       document.head.append(tag)
     })
+  }
+  async function prepare(){
+    await Promise.all([globalThis.RiftAttackSounds||loadScript(root+'attacks/manifest.js'),
+      globalThis.RiftSpellAudio||loadScript('./client/spell-audio.js')]);
+    const spells=globalThis.RiftSpellAudio;
+    if(!spells)return;
+    try{
+      await spells.prepare(RiftContent.champions);
+      spells.preload().catch(e=>console.warn('技能音效將於施放時載入',e))
+    }catch(e){console.warn('無法使用 WEM，保留既有音效',e)}
   }
   function material(u){
     if(!u)return 'Flesh';
@@ -218,7 +227,12 @@ const LocalSound=(()=>{
         const path=variants[s.index%variants.length];
         const gain=path.startsWith('attacks/')?.16:.105;
         const payout=s.own&&lastGold===e.tick;
-        clip(path,gain*near(point,1950)*(payout?.78:s.own?1:.68));
+        const level=gain*near(point,1950)*(payout?.78:s.own?1:.68);
+        // Frost Shot shares the champion attack's impact event. Preserve
+        // the existing lane/gold mix and never layer WAV and WEM together.
+        const shared=s.profile===profiles.Ashe&&victim?.champion&&!payout&&
+          globalThis.RiftSpellAudio?.frost?.(owner,point,level,f.tick);
+        if(!shared)clip(path,level);
         break
       }
     }
@@ -235,12 +249,14 @@ const LocalSound=(()=>{
     enabled=!enabled;
     button.textContent=enabled?'音效開':'音效關';
     button.setAttribute('aria-pressed',enabled);
-    if(!enabled)reset()
+    if(!enabled)reset();
+    else globalThis.RiftSpellAudio?.unlock()
   }
   // Start only in direct response to entering a game. Muting the HUD also
   // mutes warnings and survives further restarts and seat changes.
   function enter(button){
-    if(!chosen)toggle(button)
+    if(!chosen)toggle(button);
+    else if(enabled)globalThis.RiftSpellAudio?.unlock()
   }
   function clip(path,volume,priority=false){
     if(volume<=.001)return;
@@ -256,6 +272,7 @@ const LocalSound=(()=>{
     return a
   }
   function reset(){
+    globalThis.RiftSpellAudio?.reset();
     for(const a of playing)a.pause();
     playing.clear();
     lastGold=-Infinity;
@@ -264,6 +281,7 @@ const LocalSound=(()=>{
   }
   function frame(f,focus,paused=false,speed=1,world=[]){
     if(!enabled)return;
+    globalThis.RiftSpellAudio?.frame(f,focus,paused,speed);
     const nextRate=Math.max(.5,Math.min(4,speed));
     if(rate!==nextRate){
       rate=nextRate;
@@ -296,6 +314,7 @@ const LocalSound=(()=>{
       const d=Math.hypot(u.pos.x-focus.x,u.pos.y-focus.y);
       if(d>2050)continue;
       const name=u.champion?.toLowerCase(),slot=e.kind?.Release??e.kind?.Channel;
+      if(slot&&globalThis.RiftSpellAudio?.handles(u.champion))continue;
       let family='';
       if(e.kind===(u.champion?'BasicRelease':'Basic'))family=name==='ahri'?'ahri-attack':u.monster==='Baron'?'baron-basic':name+'-aa';
       if(slot)family=name==='ahri'?'ahri-'+ahri[slot]:name==='lux'&&slot==='Q'?'lux-binding':name==='ashe'&&slot==='E'?'hawkshot-cast':name+'-'+slot.toLowerCase();

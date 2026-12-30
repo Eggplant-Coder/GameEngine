@@ -5,6 +5,7 @@
 | 位置 | 來源與用途 |
 | --- | --- |
 | [assets/audio/attacks/](assets/audio/attacks/) 和 [assets/audio/last-hit/](assets/audio/last-hit/) | 15 位英雄各自的普攻與命中音效，以及一份全英雄共用的尾兵金幣聲 |
+| [assets/audio/skills/](assets/audio/skills/) | 正式十位英雄的原皮技能 WEM、事件與來源。參見[解碼、時序與效能](tests/SKILL_AUDIO.md)及[試聽](tests/roster/index.html#ahri-Q) |
 | [assets/objectives/](assets/objectives/) 和 [assets/audio/world/](assets/audio/world/) | 防禦塔的瞄準與倒塌、河道野怪原皮模型、動畫和音效。詳見[場景驗證](tests/WORLD.md) |
 | [assets/ready-five/](assets/ready-five/) | 五位候選英雄的原皮 GLB、壓縮副本、粒子包、圖示和來源紀錄。只在預驗頁載入 |
 | [ready-five/](ready-five/index.html) | [練習場](ready-five/arena.html)使用獨立的 P3.3 練習包。對照室使用本機影片和實測影格，詳見[重建和驗收方式](tests/FIVE_READY.md) |

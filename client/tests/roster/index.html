@@ -23,7 +23,7 @@
           <div id="network"><button id="enable">載入 Riot 示範</button><span id="netHint">透過網路播放官方影片</span></div>
         </div>
       </article>
-      <article><div class="cap"><b><i class="dot mint"></i>本機 Client</b><a id="board" target="_blank" rel="noreferrer">查看五招影格 ↗</a></div>
+      <article><div class="cap"><b><i class="dot mint"></i>本機 Client</b><button id="listen" aria-pressed="false" title="播放本機技能原廠音效">試聽音效</button><a id="board" target="_blank" rel="noreferrer">查看五招影格 ↗</a></div>
         <div class="screen"><video id="local" preload="auto" playsinline muted loop controls></video></div>
       </article>
     </div>
@@ -38,6 +38,7 @@
     <div class="timing">兩段影片的鏡位與目標不同。關鍵幀依施法階段配對，可再分別拖曳進度條微調。</div>
     <div class="annotation">
       <div class="kicker">對照重點</div><p id="note"></p>
+      <div id="audio-note" hidden></div>
       <div id="evidence"></div>
     </div>
     <footer>鍵盤操作　P / Q / W / E / R 選招　·　← → 切換　·　空白鍵 播放或暫停　·　<a href="../world/index.html">防禦塔、河道與尾兵實測 ↗</a></footer>
@@ -46,4 +47,7 @@
 <script src="review-data.js"></script>
 <script src="motion-data.js"></script>
 <script src="review.js"></script>
+<script src="../../spell-audio.js"></script>
+<script src="audio-cues.js"></script>
+<script src="sound-review.js"></script>
 </body></html>

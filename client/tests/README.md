@@ -4,6 +4,8 @@
 
 [虛空幼蟲與攻塔小蟲](world/index.html#grub)　·　[76 件物品與 3 個飾品](world/items.png)
 
+[50 招技能試聽](roster/index.html#ahri-Q)　·　[原廠 WEM 解碼、效能和測試](SKILL_AUDIO.md)
+
 納瑟斯、阿姆姆、卡薩丁、布里茨、維迦請用 [五人離線練習場](../ready-five/arena.html)、[25 招對照室](../ready-five/index.html) 和 [逐招驗收紀錄](FIVE_READY.md)。五人僅供預驗，正式名錄維持十位。
 
 十位英雄的 P、Q、W、E、R 請看 [技能對照室](roster/index.html) 和 [逐招評估與重測方式](ROSTER_REVIEW.md)。達瑞斯、伊澤瑞爾、魔甘娜與菲艾已改用本機原皮模型、動作與技能圖示。以下各階段的量測保留當時的條件。
