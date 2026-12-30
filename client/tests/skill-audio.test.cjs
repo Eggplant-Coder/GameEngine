@@ -8,6 +8,7 @@ require('../../play/data.js');
 require('../../play/runtime.js');
 require('../core.js');
 require('./roster_scenes.js');
+require('./five_scenes.js');
 require('../assets/audio/attacks/manifest.js');
 require('../spell-cues.js');
 require('../wem.js');
@@ -35,10 +36,10 @@ function trial(i,k,options={}){
 }
 const names=rows=>rows.filter(c=>c.op==='play').map(c=>c.event);
 
-test('all ten Skin0 packs have complete original RIFF media, exact provenance and a 20 MB budget',()=>{
+test('all fifteen Skin0 packs have complete original RIFF media, exact provenance and a 20 MB budget',()=>{
   const codec=RiftWemCodec(RiftWemSetups),seen=new Set();
   let total=0;
-  assert.equal(Object.keys(info).length,10);
+  assert.equal(Object.keys(info).length,15);
   for(const [hero,entry]of Object.entries(info)){
     const [ids,bytes]=bundles[hero];
     assert.equal(entry.bank,hero+'_Base_SFX');
@@ -72,9 +73,9 @@ test('all ten Skin0 packs have complete original RIFF media, exact provenance an
     assert.deepEqual(routes,new Set(ids));
     assert.deepEqual(Object.keys(entry.unresolved).length,hero==='Ashe'?4:0)
   }
-  assert.equal(seen.size,489);
+  assert.equal(seen.size,626);
   const bytes=readdirSync(root).reduce((n,f)=>n+statSync(join(root,f)).size,0);
-  const runtime=['audio.js','wem.js','spell-audio.js','spell-cues.js','tests/roster/audio-cues.js',
+  const runtime=['audio.js','wem.js','spell-audio.js','spell-cues.js','tests/roster/audio-cues.js','ready-five/audio-cues.js',
     'tests/roster/sound-review.js'].reduce((n,f)=>n+statSync(join(__dirname,'..',f)).size,0);
   const old=readFileSync(join(__dirname,'../audio.js'),'utf8').split(';')[0];
   const fallback=Object.entries(JSON.parse(old.slice(old.indexOf('{'))))
@@ -156,20 +157,25 @@ test('old, duplicate and off-roster events cannot replay an old cast',()=>{
   assert.deepEqual(tr.update(f),[]);
   const old={...f,tick:f.tick+1000,events:f.events.map(e=>({...e,id:e.id+1000}))};
   tr.reset();assert.deepEqual(names(tr.update(old)),[]);
-  const off={...f,units:f.units.map(u=>({...u,champion:'Veigar'}))};
+  const off={...f,units:f.units.map(u=>({...u,champion:'OffRoster'}))};
   tr.reset();assert.deepEqual(tr.update(off),[])
 });
 
-test('the 50 local review clips reference playable sound events and the correct hero',()=>{
+test('the 75 local review clips reference playable sound events and the correct hero',()=>{
   require('./roster/audio-cues.js');
-  assert.equal(Object.keys(RiftSkillReview).length,50);
-  for(const [slug,row]of Object.entries(RiftSkillReview)){
+  const original=RiftSkillReview;
+  require('../ready-five/audio-cues.js');
+  const combined={...original,...RiftSkillReview};
+  globalThis.RiftSkillReview=original;
+  assert.equal(Object.keys(combined).length,75);
+  for(const [slug,row]of Object.entries(combined)){
     assert.ok(slug.startsWith(row.hero.toLowerCase()+'-'));
     let prev=0,fired=0;
     for(const [time,cue]of row.logs){
       assert.ok(Number.isInteger(time)&&time>=prev);prev=time;
       if(cue.op==='play'){
-        assert.ok(packs[row.hero][cue.event]&&cue.gain>0,slug+' '+cue.event);fired++
+        if(cue.external)assert.ok(slug==='kassadin-p'&&cue.caster==='Lux');
+        assert.ok(packs[cue.caster??row.hero][cue.event]&&cue.gain>0,slug+' '+cue.event);fired++
       }else if(cue.op==='basic'){
         assert.doesNotMatch(cue.path,/\.\.|:|^\//);
         assert.ok(statSync(join(__dirname,'../assets/audio',cue.path)).size>44);fired++
@@ -212,4 +218,57 @@ test('miss, recast, multi-leg, timed expiry and sustain cues use distinct edges'
   }});
   assert.ok(names(inner).includes('DariusCleave_hit_inner'));
   assert.ok(!names(inner).includes('DariusCleave_hit_outter'))
+});
+
+function fiveTrial(i,j,end,stride=1){
+  const sc=FiveScenes.trial(sim,i,j),tr=new Tracker(),out=[];
+  tr.update(sc.initial);
+  while(sc.n<end){
+    const events=[];
+    let f;
+    for(let n=0;n<stride&&sc.n<end;n++){
+      f=sc.step();events.push(...f.events)
+    }
+    out.push(...tr.update({...f,events}))
+  }
+  return out.filter(e=>e.hero===sc.hero&&e.slot===sc.slot||e.owner===RiftSpellCues.key(sc.initial.me.id)&&e.op==='stop'&&e.slot===sc.slot)
+}
+
+test('the five new champions cover all 25 live slots and share only the four passive sources',()=>{
+  const shared=[];
+  for(let i=0;i<5;i++)for(let j=0;j<5;j++){
+    const [hero,,frames]=FiveScenes.rows[i],label=hero+'.'+'PQWER'[j];
+    const rows=fiveTrial(i,j,frames[j].at(-1)+16);
+    if(rows.some(e=>e.op==='link')){
+      assert.equal(names(rows).length,0,label);
+      shared.push(label)
+    }else{
+      assert.ok(names(rows).length,label);
+      for(const name of names(rows))assert.ok(packs[hero][name],label+' '+name)
+    }
+  }
+  assert.deepEqual(shared,['Nasus.P','Amumu.P','Kassadin.P','Veigar.P'])
+});
+
+test('authoritative state ends aura, transformation, wither and shield at both display cadences',()=>{
+  for(const stride of [1,4]){
+    const aura=fiveTrial(1,2,75,stride);
+    assert.deepEqual(names(aura),['AuraofDespair_OnBuffActivate','AuraofDespair_OnBuffDeactivate']);
+    assert.equal(aura.filter(c=>c.op==='stop'&&c.group==='W/aura').length,1);
+    assert.equal(names(fiveTrial(0,4,472,stride)).at(-1),'NasusR_OnBuffDeactivate');
+    assert.equal(names(fiveTrial(0,2,170,stride)).at(-1),'NasusW_OnBuffDeactivate');
+    assert.equal(names(fiveTrial(2,1,60,stride)).at(-1),'NullLance_OnBuffDeactivate');
+    const field=fiveTrial(4,3,140,stride);
+    assert.ok(field.some(c=>c.group==='E/field'&&c.op==='stop'));
+    assert.equal(names(field).filter(e=>e==='VeigarEventHorizon_loop').length,1)
+  }
+});
+
+test('actual impacts distinguish bolt, silence, two targets and delayed meteors',()=>{
+  assert.deepEqual(names(fiveTrial(3,4,100)),['StaticField_OnBuffActivate','StaticField_hit','StaticField_OnCast','StaticField_hit']);
+  assert.equal(names(fiveTrial(4,1,32)).filter(c=>c==='VeigarBalefulStrikeMis_OnHit').length,2);
+  assert.deepEqual(names(fiveTrial(4,2,35)),['VeigarDarkMatter_OnCast']);
+  assert.equal(names(fiveTrial(4,2,44)).at(-1),'VeigarDarkMatter_hit');
+  assert.equal(names(fiveTrial(1,3,25)).at(-1),'Tantrum_hit');
+  assert.equal(names(fiveTrial(1,4,25)).at(-1),'CurseoftheSadMummy_hit')
 });

@@ -4,7 +4,7 @@ async cfg=>{
   const v=RiftTest.view, audio=RiftSpellAudio, logs=[], played=[], basics=[], ms=RiftContent.tick_ms;
   LocalSound.reset();
   LocalSound.enter(document.querySelector('#audio'));
-  const session=RosterReview.start(cfg.seat,cfg.key);
+  const session=cfg.five?FiveReview.trial(cfg.seat,cfg.key):RosterReview.start(cfg.seat,cfg.key);
   const {scene}=session;
   const owner=RiftSpellCues.key(scene.initial.me.id);
   const native=HTMLMediaElement.prototype.play;
@@ -17,12 +17,14 @@ async cfg=>{
     if(audio.stats().pending)throw Error('Stalled decode '+cfg.slug);
   };
   audio.observe(c=>{
-    if(c.owner!==owner||videoTime<0)return;
+    const incoming=scene.label==='Kassadin.P'&&c.owner===RiftSpellCues.key(scene.initial.units.find(u=>u.seat===scene.foe)?.id);
+    if((c.owner!==owner&&!incoming)||videoTime<0)return;
     if(c.op==='started'){
       played.push([c.event,c.id,c.volume]);
       return
     }
     const {owner:who,pos,hero,tick,trigger,...cue}=c;
+    if(incoming){cue.caster='Lux';cue.external=true}
     if(c.op==='play')cue.gain=+Math.max(0,1-Math.hypot(pos.x-v.focus.x,pos.y-v.focus.y)/2250).toFixed(4);
     logs.push([videoTime,cue]);
   });
@@ -35,12 +37,13 @@ async cfg=>{
     await settle();
     async function step(at,stamp){
       videoTime=stamp;
-      const frame=at===0?v.frame:session.feed(at).frame;
+      const sample=at===0?v.frame:session.feed(at);
+      const frame=sample.frame??sample;
       LocalSound.frame(frame,v.focus,false,1,v.arenaFX?.cues);
       await settle()
     }
     await step(0,-1);
-    for(let n=1;n<cfg.start;n+=4)await step(n,-1);
+    for(let n=1;n<cfg.start;n+=cfg.five?1:4)await step(n,-1);
     for(let j=0;j<cfg.frames;j++){
       const t=cfg.start+Math.max(0,j-cfg.pre)*1000/(60*ms);
       await step(t,Math.round(j*1000/60))
@@ -51,7 +54,7 @@ async cfg=>{
       logs.push([time,{op:'basic',path,level:+level.toFixed(5),...(fade&&{fade})}])
     }
     logs.sort((a,b)=>a[0]-b[0]);
-    return {hero:scene.champ,slot:scene.slot,logs,played}
+    return {hero:scene.champ??scene.hero,slot:scene.slot,logs,played}
   }finally{
     audio.observe(null);
     HTMLMediaElement.prototype.play=native;

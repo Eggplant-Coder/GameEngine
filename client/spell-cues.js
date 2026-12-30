@@ -21,7 +21,12 @@ globalThis.RiftSpellCues=(()=>{
     Darius:{Q:'DariusCleave_OnCast',W:'DariusNoxianTacticsONH_OnCast',E:'DariusAxeGrabCone_OnCast',R:'DariusExecute_OnCast'},
     Vi:{Q:'ViQ_OnCast',E:'ViE_OnCast',R:'ViR_OnCast'},
     Lux:{Q:'LuxLightBinding_OnCast',W:'LuxPrismaticWave_OnCast',E:'LuxLightStrikeKugel_OnCast',R:'LuxR_OnCast'},
-    Morgana:{Q:'MorganaQ_OnCast',W:'MorganaW_cast',R:'MorganaR_cast_others'}
+    Morgana:{Q:'MorganaQ_OnCast',W:'MorganaW_cast',R:'MorganaR_cast_others'},
+    Nasus:{Q:'NasusQ_OnCast',W:'NasusW_OnCast',E:'NasusE_cast',R:'NasusR_OnCast'},
+    Amumu:{Q:'BandageToss_OnCast',E:'Tantrum_OnCast',R:'CurseoftheSadMummy_OnCast'},
+    Kassadin:{Q:'NullLance_OnCast',W:'NetherBlade_OnCast',E:'ForcePulse_OnCast',R:'RiftWalk_OnCast'},
+    Blitzcrank:{Q:'RocketGrab_OnCast',W:'Overdrive_OnCast',E:'PowerFist_OnCast',R:'StaticField_OnCast'},
+    Veigar:{Q:'VeigarBalefulStrike_OnCast',W:'VeigarDarkMatter_OnCast',E:'VeigarEventHorizon_OnCast',R:'VeigarR_OnCast'}
   };
   // Aura names here come from the native Play events. Some abilities end
   // with a Stop fade only. They deliberately have no invented exit sound.
@@ -39,7 +44,15 @@ globalThis.RiftSpellCues=(()=>{
     'Darius.W':['DariusNoxianTacticsONH_OnBuffActivate','DariusNoxianTacticsONH_OnBuffDeactivate',4],
     'Vi.E':['ViE_OnBuffActivate','ViE_OnBuffDeactivate',6],
     'Vi.P':['ViPassiveBuff_OnBuffActivate','ViPassiveBuff_OnBuffDeactivate',3],
-    'Morgana.E':['MorganaE_OnBuffActivate','MorganaE_OnBuffDeactivate',5]
+    'Morgana.E':['MorganaE_OnBuffActivate','MorganaE_OnBuffDeactivate',5],
+    'Nasus.Q':['NasusQ_OnBuffActivate','NasusQ_OnBuffDeactivate',10],
+    'Nasus.W':['NasusW_loop','NasusW_OnBuffDeactivate',5],
+    'Nasus.R':['NasusR_loop','NasusR_OnBuffDeactivate',15],
+    'Kassadin.Q':['NullLance_OnBuffActivate','NullLance_OnBuffDeactivate',1.5],
+    'Kassadin.W':['NetherBlade_OnBuffActivate','NetherBlade_OnBuffDeactivate',5],
+    'Blitzcrank.P':['ManaBarrier_OnBuffActivate',null,10],
+    'Blitzcrank.W':['Overdrive_OnBuffActivate','Overdrive_OnBuffDeactivate',5],
+    'Blitzcrank.E':['PowerFist_OnBuffActivate',null,5]
   };
   const flights={
     'Ashe.Q':'AsheQAttack_OnMissileLaunch','Ashe.W':'VolleyAttackWithSound_OnMissileLaunch',
@@ -50,16 +63,22 @@ globalThis.RiftSpellCues=(()=>{
     'Ezreal.E':'EzrealEMissile_OnMissileLaunch','Ezreal.R':'EzrealR_OnMissileLaunch',
     'Leona.E':'LeonaZenithBladeMissile_OnMissileLaunch','Lux.Q':'LuxLightBindingDummy_OnMissileLaunch',
     'Lux.W':'LuxPrismaticWaveMissile_OnMissileLaunch','Lux.E':'LuxLightStrikeKugel_OnMissileLaunch',
-    'Morgana.Q':'MorganaQ_OnMissileLaunch'
+    'Morgana.Q':'MorganaQ_OnMissileLaunch','Amumu.Q':'BandageToss_missilelaunch',
+    'Kassadin.Q':'NullLance_OnMissileLaunch','Blitzcrank.Q':'RocketGrabMissile_OnMissileLaunch',
+    'Veigar.Q':'VeigarBalefulStrikeMis_OnMissileLaunch','Veigar.R':'VeigarR_OnMissileLaunch'
   };
   const impacts={
     'Ashe.Q':'AsheQAttack_OnHit','Ashe.W':'VolleyAttack_OnHit','Ashe.R':'EnchantedCrystalArrow_hit',
     'Ahri.W':'AhriWDamageMissile_hit','Ahri.E':'AhriEMissile_hit','Ahri.R':'AhriRMissile_OnHit',
     'Ezreal.Q':'EzrealQ_OnHit','Ezreal.W':'EzrealW_OnHit','Ezreal.E':'EzrealEMissile_OnHit','Ezreal.R':'EzrealR_OnHit',
-    'Morgana.Q':'MorganaQ_OnHit'
+    'Morgana.Q':'MorganaQ_OnHit','Amumu.Q':'BandageToss_hit','Kassadin.Q':'NullLance_OnHit',
+    'Blitzcrank.Q':'RocketGrabMissile_OnHit','Veigar.Q':'VeigarBalefulStrikeMis_OnHit','Veigar.R':'VeigarR_OnHit'
   };
   const missileSlot=p=>p.kind?.Spell?.[1]??({Flurry:'Q',Volley:'W',Crystal:'R',Hawk:'E'})[p.kind];
-  const passiveSources={Ashe:'AsheBasicAttack_OnHit',Ezreal:'EzrealPassiveStacks',Morgana:'MorganaPassive'};
+  const passiveSources={Ashe:'AsheBasicAttack_OnHit',Ezreal:'EzrealPassiveStacks',Morgana:'MorganaPassive',
+    Nasus:'SoulEater',Amumu:'CursedTouch',Kassadin:'VoidStone',Veigar:'PhenomenalEvilPower'};
+  const areaCode=(name,slot)=>10+4*RiftContent.champions.findIndex(h=>h.key===name)+'QWER'.indexOf(slot);
+  const areas={Amumu:areaCode('amumu','W'),Nasus:areaCode('nasus','E'),Veigar:areaCode('veigar','E')};
   const sec=(tick,start)=>(tick-start)*dt;
 
   class Tracker{
@@ -78,7 +97,7 @@ globalThis.RiftSpellCues=(()=>{
       this.out.push({op:'stop',owner:a.id,slot,group:slot+'/'+group,fade,tick:this.now})
     }
     link(a,event,pos){
-      // These three passives do not resolve to an independent Play action
+      // These passives do not resolve to an independent Play action
       // in the supplied base banks. The triggering AA/ability is audible once.
       this.out.push({op:'link',hero:a.hero,owner:a.id,slot:'P',phase:'passive',event,
         trigger:passiveSources[a.hero],tick:this.now,pos})
@@ -92,6 +111,7 @@ globalThis.RiftSpellCues=(()=>{
         name='VolleyRank'+this.frame.me.rank[1]+'_OnCast';
       if(tag==='Morgana.R'&&a.self)name='MorganaR_cast_self';
       x=a[slot]={start:tick,finish,contacts:0};
+      if(tag==='Kassadin.E')this.play(a,slot,'sustain','ForcePulse_loop_buffactivate',a.u.pos,'charge');
       if(tag==='Morgana.R')x.links=new Set();
       if(tag==='Lux.Q')x.bound=new Map();
       this.play(a,slot,'cast',name,a.u.pos,'cast');
@@ -131,6 +151,7 @@ globalThis.RiftSpellCues=(()=>{
       if(e.kind==='BasicRelease'){
         const enhanced=a.armed??this.old.get(a.id)?.attack_buff;
         a.basic={tick,target,enhanced};a.armed=null;
+        if(hero==='Nasus'&&enhanced==='Q')this.play(a,'Q','cast','NasusQAttack_OnCast');
         if(hero==='Garen'&&a.buffs.has('Q'))this.play(a,'Q','hit','GarenQAttack_OnCast');
         if(hero==='Leona'&&enhanced==='Q')this.play(a,'Q','cast','LeonaShieldOfDaybreakAttack_OnCast');
         if(hero==='Darius'&&enhanced==='W')this.play(a,'W','cast','DariusNoxianTacticsONHAttack_OnCast');
@@ -164,9 +185,12 @@ globalThis.RiftSpellCues=(()=>{
         this.play(a,slot,'cast',target===key(this.frame.me?.id)?'MorganaE_cast_self':'MorganaE_cast_others',shield?.pos)
       }
       if(name==='Ahri.R')a.dashes++;
-      if(name!=='Ahri.R'||!a.buffs.has(slot))
-        this.activate(a,slot,tick,name==='Morgana.E'?target:null);
+      if((name!=='Ahri.R'||!a.buffs.has(slot))&&name!=='Kassadin.Q')
+        this.activate(a,slot,tick,name==='Morgana.E'||name==='Nasus.W'?target:null);
       switch(name){
+        case 'Nasus.R':this.play(a,slot,'sustain','NasusR_OnBuffActivate');break;
+        case 'Kassadin.E':this.stop(a,slot,'charge');break;
+        case 'Kassadin.R':this.play(a,slot,'hit','RiftWalk_buffactivate');break;
         case 'Ashe.Q':this.stop(a,slot,'ready');break;
         case 'Ashe.W':this.play(a,slot,'flight','VolleyAttack_OnCast',u.pos,'fan',{scale:.6});break;
         case 'MasterYi.W':this.play(a,slot,'cast','Meditate_foley',u.pos,null,{scale:.6});break;
@@ -240,6 +264,68 @@ globalThis.RiftSpellCues=(()=>{
       const mark=()=>{if(dst?.marked>0&&!this.ambiguous.has(k))this.marks.set(k,a.id)};
       const shot=this.contactShot(a,victim,k);
       const {Q,W,E,R}=a;
+      // Void Stone has no separate sound. Keep the incoming spell's own
+      // impact, once, and report its resolved source for the review.
+      if(victim.champion==='Kassadin'&&this.actors.has(k)&&shot&&e.value>0){
+        const incoming=hero==='Lux'&&shot==='Q'?'LuxLightBindingMis_OnBuffActivate':
+          ['Amumu','Morgana','Ezreal','Veigar','Kassadin','Blitzcrank'].includes(hero)&&impacts[hero+'.'+shot];
+        if(incoming)this.link(this.actors.get(k),incoming,pos)
+      }
+      if(hero==='Nasus'){
+        if(basic&&a.basic.enhanced==='Q')hit('Q','NasusQAttack_OnHit');
+        if(basic&&healed(u,a.last))this.link(a,'NasusBasicAttack_OnHit',u.pos);
+        return
+      }
+      if(hero==='Amumu'){
+        if(basic&&dst?.marked&&!this.ambiguous.has(k))this.link(a,'AmumuBasicAttack_OnHit',pos);
+        if(E?.release===t)hit('E','Tantrum_hit');
+        else if(R?.release===t){
+          if(!R.hit)this.play(a,'R','hit','CurseoftheSadMummy_hitlocation');
+          R.hit=t;hit('R','CurseoftheSadMummy_hit')
+        }
+        else if(!basic&&!Q?.hit&&recent('Q',1.2)&&(shot==='Q'||u.dash)&&fx.stunned>t){
+          Q.hit=t;hit('Q',impacts['Amumu.Q'])
+        }
+        return
+      }
+      if(hero==='Kassadin'){
+        if(basic&&a.basic.enhanced==='W')hit('W','NetherBlade_hit');
+        else if(E?.release===t)hit('E','ForcePulse_OnHit');
+        else if(!basic&&Q?.target===k&&!Q.hit&&R?.release!==t&&recent('Q',1.25)&&
+                (shot==='Q'||t-Q.release<=3)){
+          Q.hit=t;hit('Q',impacts['Kassadin.Q'])
+        }
+        return
+      }
+      if(hero==='Blitzcrank'){
+        if(basic&&dst?.marked&&!this.ambiguous.has(k)){
+          a.bolts??=new Map();
+          if(!a.bolts.has(k)){
+            a.bolts.set(k,t+ticks(1));
+            this.play(a,'R','sustain','StaticField_OnBuffActivate',pos)
+          }
+        }
+        if(basic&&a.basic.enhanced==='E')hit('E','PowerFist_hit');
+        else if(R?.release===t)hit('R','StaticField_hit');
+        else if(!basic&&recent('Q',1.2)&&!Q.hit&&fx.stunned>t&&(shot==='Q'||t-Q.release<=3)){
+          Q.hit=t;hit('Q',impacts['Blitzcrank.Q'])
+        }else if(!basic&&a.bolts?.has(k)&&Math.abs(a.bolts.get(k)-t)<=1){
+          hit('R','StaticField_hit');
+          if(dst?.marked)a.bolts.set(k,t+ticks(1));else a.bolts.delete(k)
+        }
+        return
+      }
+      if(hero==='Veigar'){
+        let event;
+        if(!basic&&R?.target===k&&!R.hit&&recent('R',1.5)&&(shot==='R'||t-R.release<=3)){
+          R.hit=t;event=impacts['Veigar.R'];hit('R',event)
+        }else if(!basic&&recent('Q',1.1)&&(shot==='Q'||t-Q.release<=2)){
+          event=impacts['Veigar.Q'];hit('Q',event)
+        }else if(!basic&&W?.field&&Math.abs(W.field.until-t)<=1)event='VeigarDarkMatter_hit';
+        else if(!basic&&fx.stunned>t&&E?.field)event='VeigarEventHorizon_loop';
+        if(event&&a.self&&this.frame.me.stacks>a.stack)this.link(a,event,u.pos);
+        return
+      }
       if(hero==='Ashe'){
         if(shot==='AA'&&dst&&fx.slowed>tick&&fx.slowed!==last?.effects.slowed)
           this.link(a,'AsheBasicAttack_OnHit',pos);
@@ -371,6 +457,15 @@ globalThis.RiftSpellCues=(()=>{
         if(tag==='Garen.E')off||=!u.spin;
         if(tag==='Vi.E'||tag==='Darius.W'||tag==='Leona.Q')off||=u.attack_buff!==slot;
         if(tag==='Vi.P')off||=!u.effects.shield;
+        if(tag==='Nasus.Q'||tag==='Kassadin.W'||tag==='Blitzcrank.E')off||=u.attack_buff!==slot;
+        if(tag==='Blitzcrank.P')off||=!u.effects.shield;
+        if(tag==='Blitzcrank.W')off||=u.effects.haste<=t;
+        if(tag==='Kassadin.Q')off||=!u.effects.magic_shield;
+        if(tag==='Nasus.R')off||=u.radius<=80;
+        if(tag==='Nasus.W'){
+          if(!alive(v)){this.deactivate(a,slot,true);continue}
+          off||=v.effects.slowed<=t
+        }
         if(tag==='Morgana.E'){
           if(!alive(v)){this.deactivate(a,slot,true);continue}
           off||=!v.effects.magic_shield
@@ -388,6 +483,17 @@ globalThis.RiftSpellCues=(()=>{
       }
       if(!last)return;
       const me=this.frame.me,stack=me?.stacks;
+      if(hero==='Kassadin'&&Q&&u.effects.magic_shield>0&&!last.effects.magic_shield&&sec(t,Q.start)<.55)
+        this.activate(a,'Q',t);
+      if(hero==='Blitzcrank'){
+        if(u.effects.shield>0&&!last.effects.shield&&last.hp>u.hp&&u.hp<=u.max_hp*.30)
+          this.activate(a,'P',t);
+        if(last.effects.shield>0&&last.effects.shield>u.effects.shield&&a.barrier&&u.hp<last.hp)
+          this.play(a,'P','hit','ManaBarrier_hit');
+        a.barrier=a.buffs.has('P');
+        if(a.bolts)for(const [id,due] of a.bolts)
+          if(t>due+2||!alive(this.units.get(id)))a.bolts.delete(id)
+      }
       if(hero==='Garen'){
         if(u.hp<last.hp-.01){
           a.hurt=t;
@@ -503,6 +609,43 @@ globalThis.RiftSpellCues=(()=>{
     }
     fields(a){
       const {hero,u}=a,t=this.next,zones=this.frame.areas??[];
+      if(hero==='Amumu'){
+        // The toggle has no Release. A live aura follows its owner's feet.
+        const active=zones.some(z=>z.kind===areas.Amumu&&z.team===u.team&&distance(z.center,u.pos)<120);
+        if(active&&!a.aura)this.play(a,'W','sustain','AuraofDespair_OnBuffActivate',u.pos,'aura',{loop:true});
+        if(!active&&a.aura){
+          this.stop(a,'W','aura');
+          this.play(a,'W','end','AuraofDespair_OnBuffDeactivate')
+        }
+        a.aura=active;
+        return
+      }
+      if(hero==='Nasus'||hero==='Veigar'){
+        for(const slot of hero==='Nasus'?['E']:['W','E']){
+          const x=a[slot];
+          if(!x||x.done)continue;
+          const code=areas[hero]-(slot==='W'?1:0);
+          const field=zones.find(z=>z.kind===code&&z.team===u.team&&(!x.field||
+            z.until===x.field.until&&distance(z.center,x.field.center)<1));
+          if(field){
+            if(!x.field&&sec(t,x.start)>.9)continue;
+            x.field=field;
+            if(hero==='Nasus'&&!x.began&&x.release!=null&&t>x.release+ticks(.264)){
+              x.began=true;this.play(a,slot,'sustain','NasusE_hit',field.center,'field')
+            }
+            if(hero==='Veigar'&&slot==='E'&&!x.began&&x.release!=null&&t>x.release+ticks(.5)){
+              x.began=true;
+              this.play(a,slot,'sustain','VeigarEventHorizon_buffactivate',field.center,'field');
+              this.play(a,slot,'sustain','VeigarEventHorizon_loop',field.center,'field')
+            }
+          }else if(x.field){
+            if(slot==='W'&&t>=x.field.until)this.play(a,slot,'hit','VeigarDarkMatter_hit',x.field.center);
+            if(x.began)this.stop(a,slot,'field');
+            x.done=true;x.field=null
+          }
+        }
+        return
+      }
       if(hero==='Ashe'){
         const e=a.E;
         if(!e?.last||e.flight||e.ended)return;
@@ -595,7 +738,7 @@ globalThis.RiftSpellCues=(()=>{
         if(e.kind==='Death')deaths.add(owner+'>'+target);
         else{
           events.push(e);targets.add(target);
-          if(['Vi','Ezreal','Darius','Lux','Leona'].includes(this.actors.get(owner)?.hero)){
+          if(['Vi','Ezreal','Darius','Lux','Leona','Amumu','Blitzcrank'].includes(this.actors.get(owner)?.hero)){
             if(owners.has(target)&&owners.get(target)!==owner)this.ambiguous.add(target);
             owners.set(target,owner)
           }

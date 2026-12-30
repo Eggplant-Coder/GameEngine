@@ -57,8 +57,50 @@ def run(browser):
     page.close()
 
 
+def five(browser):
+    p=browser.new_page(viewport={'width':1440,'height':900})
+    errors=[]
+    p.on('pageerror',lambda err:errors.append(str(err)))
+    p.on('console',lambda m:errors.append(m.text[:160]) if m.type=='error' else None)
+    p.on('requestfailed',lambda r:errors.append(r.url[-100:]) if r.failure!='net::ERR_ABORTED' else None)
+    p.set_default_timeout(9500)
+    p.goto((OUT.parent.parent/'ready-five/index.html').as_uri()+'#nasus-P')
+    p.wait_for_function('local.readyState>=2')
+    p.evaluate("""()=>{
+      window.heard=[];window.wav=[];
+      RiftSpellAudio.observe(c=>{if(c.op==='started')heard.push(c.event)});
+      const play=HTMLMediaElement.prototype.play;
+      HTMLMediaElement.prototype.play=function(){
+        if(this instanceof HTMLAudioElement)wav.push(this.src.split('/').pop());
+        return play.call(this)
+      }
+    }""")
+    p.locator('#listen').click()
+    p.wait_for_function("wav.some(s=>s.startsWith('nasus-impact'))")
+    p.locator('#play').click()
+    p.wait_for_function("local.paused&&RiftSpellAudio.stats().state==='suspended'")
+    p.locator('#play').click()
+    p.wait_for_function("RiftSpellAudio.stats().state==='running'")
+    for n in range(1,25):
+        p.locator('#next').click()
+        slug=p.evaluate('motions[i*5+j].slug')
+        expected=p.evaluate("""s=>RiftSkillReview[s].logs.filter(([,c])=>c.op==='play').map(([,c])=>c.event)""",slug)
+        assert expected,slug
+        p.wait_for_function('local.readyState>=2')
+        p.evaluate('window.heard=[]')
+        p.locator('#restart').click()
+        p.wait_for_function('events=>events.every(e=>heard.includes(e))',arg=expected)
+        assert not errors,(slug,errors)
+    p.locator('#listen').click()
+    assert p.evaluate('RiftSpellAudio.stats().voices===0&&RiftSpellAudio.stats().errors===0')
+    print('All 25 new clips played offline, including basic attack, incoming magic damage and toggles',flush=True)
+    p.close()
+
+
 if __name__=='__main__':
     with sync_playwright()as pw:
         b=launch(pw)
-        try:run(b)
+        try:
+            run(b)
+            five(b)
         finally:b.close()

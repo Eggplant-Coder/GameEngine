@@ -69,7 +69,8 @@ globalThis.RiftSpellAudio=(()=>{
     if(loader)return loader;
     loader=(async()=>{
       const begin=performance.now();
-      const files=['ashe','garen','masteryi','ahri','leona','ezreal','darius','vi','lux','morgana'];
+      const files=['ashe','garen','masteryi','ahri','leona','ezreal','darius','vi','lux','morgana',
+        'nasus','amumu','kassadin','blitzcrank','veigar'];
       await Promise.all([script('wem.js'),replayOnly||script('spell-cues.js'),script(root+'setups.js')]);
       if(!globalThis.AudioContext)throw Error('Web Audio unavailable');
       decoder=new OfflineAudioContext(2,1,rate);
@@ -168,7 +169,8 @@ globalThis.RiftSpellAudio=(()=>{
     'Lux.Q':'LuxLightBindingMis_OnBuffActivate','Lux.W':'LuxPrismaticWaveShield_buffactivate',
     'Lux.E':'LuxLightStrikeKugel_buffactivate','Lux.R':'LuxRBeam_beammiddle',
     'MasterYi.Q':'AlphaStrike_hit','Leona.E':'LeonaZenithBladeMissile_hitchampion',
-    'Leona.R':'LeonaSolarFlare_hit','Leona.W':'LeonaSolarBarrier_hit'
+    'Leona.R':'LeonaSolarFlare_hit','Leona.W':'LeonaSolarBarrier_hit',
+    'Veigar.W':'VeigarDarkMatter_hit','Nasus.E':'NasusE_hit','Kassadin.E':'ForcePulse_OnHit'
   };
   function anticipate(cue){
     if(!tracker||pending.size>5)return;

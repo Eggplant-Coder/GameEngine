@@ -3,9 +3,10 @@ import argparse
 import json
 from pathlib import Path
 from roster_browser import OUT, ready, launch, sync_playwright
+from five_browser import DEST, ready as five_ready
 
 HERE=Path(__file__).resolve().parent
-SHARED={'ashe-p','ezreal-p','morgana-p'}
+SHARED={'ashe-p','ezreal-p','morgana-p','nasus-p','amumu-p','kassadin-p','veigar-p'}
 
 
 def verify(scene,row):
@@ -23,6 +24,9 @@ def verify(scene,row):
         if slug=='ashe-p':
             assert clips==['AsheBasicAttack_OnHit'] and played.count(clips[0])==1
             assert not any(c.get('path','').startswith('attacks/ashe-impact-') for _,c in row['logs'])
+        elif slug in ('nasus-p','amumu-p'):
+            assert not clips and any(c.get('path','').startswith('attacks/'+slug[:-2]+'-impact-')
+                                     for _,c in row['logs']),row
         else:assert not clips and set(links)<=set(played),(slug,links,played)
     else:assert clips,(slug,row['logs'])
     if slug=='ahri-q':
@@ -37,17 +41,23 @@ def verify(scene,row):
     if slug=='lux-w':assert len([k for k in clips if 'Shield' in k])==4,clips
     if slug=='lux-e':assert clips.count('LuxLightStrikeKugel_hit')==1,clips
     if slug=='morgana-r':assert clips.count('MorganaR_detonate')==1,clips
+    if slug=='nasus-q':assert clips.count('NasusQAttack_OnHit')==1,clips
+    if slug=='amumu-w':assert clips==['AuraofDespair_OnBuffActivate','AuraofDespair_OnBuffDeactivate'],clips
+    if slug=='kassadin-q':assert 'NullLance_OnBuffDeactivate' in clips,clips
+    if slug=='blitzcrank-r':assert clips.count('StaticField_hit')==2,clips
+    if slug=='veigar-q':assert clips.count('VeigarBalefulStrikeMis_OnHit')==2,clips
 
 
-def run(browser,write):
-    p,errors=ready(browser,2560,1440)
-    p.add_script_tag(path=str(OUT/'motion-data.js'))
+def run(browser,write,five):
+    out=DEST if five else OUT
+    p,errors=(five_ready if five else ready)(browser,2560,1440)
+    p.add_script_tag(path=str(out/'motion-data.js'))
     motion=p.evaluate('motions')
-    assert len(motion)==50
+    assert len(motion)==(25 if five else 50)
     code=(HERE/'skill_audio_probe.js').read_text('utf8')
     rows={}
     for cfg in motion:
-        row=p.evaluate(code,cfg)
+        row=p.evaluate(code,dict(cfg,five=five))
         assert not errors,errors
         verify(cfg,row)
         print(cfg['slug'],len(row['played']),'WEM voices','linked' if cfg['slug'] in SHARED else 'dedicated',flush=True)
@@ -57,20 +67,23 @@ def run(browser,write):
       return r
     }""")
     print(summary,flush=True)
-    assert summary['loaded']==489 and summary['errors']==0 and not summary['worker']
-    assert 0<summary['packedBytes']<12*1024*1024
+    assert summary['loaded']==626 and summary['errors']==0 and not summary['worker']
+    assert 0<summary['packedBytes']<13*1024*1024
     assert summary['peakBytes']<=summary['limit'] and not summary['voices']
     if write:
         output='globalThis.RiftSkillReview='+json.dumps(rows,separators=(',',':'))+';\n'
-        (OUT/'audio-cues.js').write_bytes(output.encode('utf8'))
+        (out/'audio-cues.js').write_bytes(output.encode('utf8'))
     p.close()
 
 
 if __name__=='__main__':
     ap=argparse.ArgumentParser()
     ap.add_argument('--write',action='store_true',help='Update local video playback cues')
+    ap.add_argument('--five',action='store_true',help='Only run the additional five champions')
     args=ap.parse_args()
     with sync_playwright()as pw:
         b=launch(pw)
-        try:run(b,args.write)
+        try:
+            if not args.five:run(b,args.write,False)
+            run(b,args.write,True)
         finally:b.close()

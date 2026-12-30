@@ -17,10 +17,10 @@ from tempfile import TemporaryDirectory
 from build_attack_audio import HEROES, MATERIALS, skin_bank
 from build_rift_world import chunks, event_key, save
 from convert_skin0 import names
-from pack_spell_effects import Archive, CLIENT, GAME, binfile, check, sha
+from pack_spell_effects import Archive, CLIENT, GAME, binfile, check, path_id, sha
 
 OUT = CLIENT/'assets/audio/skills'
-LIVE = HEROES[:10]
+LIVE = HEROES
 SETUPS = OUT/'setups.js'
 HEADER = 'globalThis.RiftWemSetups='
 # These Play actions refer to missing objects in Ashe's own events bank.
@@ -52,9 +52,24 @@ def ability(hero, event):
     # variants together and never play a second invented FrostArrow layer.
     if hero == 'Ashe' and name == 'AsheBasicAttack_OnHit':
         return True
-    if re.match(r'(Dance|Death|Respawn|Taunt|Recall|Laugh|Joke|Idle)3D', name, re.I):
+    if re.match(r'(Dance|Death|Respawn|Taunt|Recall|Laugh|Joke|Idle)(?:3D|_)', name, re.I):
         return False
     return 'wuju' in name.lower() or not re.match(hero+r'(BasicAttack|CritAttack)', name, re.I)
+
+
+def amumu_events(ar, unit, table):
+    # The Skin0 string list names two OnHit actions that aren't present.
+    # Resolve only the exact sound names in the linked Skin0 particle BINs.
+    skin = ar.read('data/characters/Amumu/skins/skin0.bin')
+    refs = {p.decode() for p in re.findall(rb'(?i)[\w/._]+\.bin', skin)}
+    found = {s.decode() for path in refs if path_id(path) in ar.files
+             for s in re.findall(rb'Play_sfx_Amumu_[A-Za-z0-9_]+', ar.read(path))}
+    prefix = 'Play_sfx_Amumu_'
+    extra = [prefix+s for s in ('CurseoftheSadMummy_hit','CurseoftheSadMummy_hitlocation','Tantrum_hit')]
+    check(all(e in found and event_key(e) in table for e in extra),'missing Amumu particle event')
+    skip = {prefix+'CurseoftheSadMummy_OnHit',prefix+'Tantrum_OnHit'}
+    check(all(e in unit['events'] and event_key(e) not in table for e in skip),'review updated Amumu bank')
+    return dict(unit,events=[e for e in unit['events'] if e not in skip]+extra)
 
 
 def parent_offset(kind, raw):
@@ -255,6 +270,8 @@ def build(game, tool):
     for hero in LIVE:
         ar = Archive(game, hero)
         unit, (table, media), _ = skin_bank(ar, hero)
+        if hero == 'Amumu':
+            unit = amumu_events(ar, unit, table)
         events, ids, unresolved = event_table(hero, unit, table)
         raw, source = bytearray(), {}
         for mid in ids:

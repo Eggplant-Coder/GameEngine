@@ -3,6 +3,7 @@
 (()=>{
   const player=document.getElementById('local'),toggle=document.getElementById('listen');
   const sound=RiftSpellAudio,extra=new Map(),tip=document.getElementById('audio-note');
+  const audioRoot=new URL('../../assets/audio/',document.currentScript.src);
   let active=false,ready=false,clip,cursor=0,at=-1,raf=0;
   function stop(){
     cancelAnimationFrame(raf);
@@ -16,6 +17,10 @@
     const slug=player.src.split('/').pop().replace('.mp4','');
     clip=RiftSkillReview[slug];
     tip.textContent=({
+      'nasus-p':'納瑟斯普攻吸血時，沿用普攻命中聲。',
+      'amumu-p':'阿姆姆普攻施加詛咒，接著用 E 觸發額外傷害。被動沒有額外音軌。',
+      'kassadin-p':'卡薩丁的被動降低受到的魔法傷害。這段聽到的是拉克絲 Q 的命中聲。',
+      'veigar-p':'維迦用 Q 命中英雄累積魔攻，沿用該次命中聲。',
       'ashe-p':'冰霜射擊沿用艾希的普攻命中音。',
       'ezreal-p':'每次增加層數時，聽到的是觸發疊層的技能命中音。',
       'morgana-p':'生命回復伴隨原技能音效，沒有額外疊加治療聲。'
@@ -49,11 +54,11 @@
     while(cursor<clip.logs.length&&clip.logs[cursor][0]<=now+6){
       const [start,cue]=clip.logs[cursor++];
       if(cue.op==='basic'){
-        const a=new Audio('../../assets/audio/'+cue.path);
+        const a=new Audio(new URL(cue.path,audioRoot));
         a.volume=cue.level;a.playbackRate=player.playbackRate;
         extra.set(a,{cue,start});a.onended=a.onerror=()=>extra.delete(a);
         a.play().catch(()=>extra.delete(a))
-      }else sound.submit({...cue,hero:clip.hero,owner:'review'},cue.gain??1)
+      }else sound.submit({...cue,hero:cue.caster??clip.hero,owner:cue.external?'opponent':'review'},cue.gain??1)
     }
     for(const [a,{cue,start}]of extra){
       if(!cue.fade)continue;
@@ -71,7 +76,8 @@
     try{
       toggle.disabled=true;toggle.textContent='載入音效…';
       sound.unlock();
-      await sound.prepare(null,true);
+      const keys=new Set(Object.values(RiftSkillReview).flatMap(r=>[r.hero,...r.logs.map(([,c])=>c.caster).filter(Boolean)]));
+      await sound.prepare([...keys].map(k=>({key:k.toLowerCase()})),true);
       ready=true;active=true;
       toggle.setAttribute('aria-pressed','true');toggle.textContent='音效開';
       document.getElementById('restart').click();

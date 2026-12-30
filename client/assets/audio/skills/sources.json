@@ -3047,5 +3047,882 @@
     "sha256": "9226521f5b1e824ee182440f81f5b6745cfd3398888c436ac13905b3f7fd0c52"
    }
   }
+ },
+ "Nasus": {
+  "bank": "Nasus_Base_SFX",
+  "paths": [
+   "ASSETS/Sounds/Wwise2016/SFX/Characters/Nasus/Skins/Base/Nasus_Base_SFX_audio.bnk",
+   "ASSETS/Sounds/Wwise2016/SFX/Characters/Nasus/Skins/Base/Nasus_Base_SFX_events.bnk"
+  ],
+  "unresolved": {},
+  "sha256": "dc444200bdb4ca03fe1040e7210d49fa781f9470116e5901260097d541e710dc",
+  "files": {
+   "4364946": {
+    "bytes": 28901,
+    "frames": 176509,
+    "channels": 1,
+    "sha256": "9277c5e62f9710b623e8010d418265e7fe293ad50c8f341e0f3d2e35078ea30a"
+   },
+   "9620577": {
+    "bytes": 6725,
+    "frames": 35915,
+    "channels": 1,
+    "sha256": "4cf3bf5736409bc0eb29655853a6bb02fdeabda055d41b009cb5c4978c4dc692"
+   },
+   "28293339": {
+    "bytes": 22447,
+    "frames": 121889,
+    "channels": 1,
+    "sha256": "6f7e7ccbe9586ea3b1158d015dcaea257c48f5d71e2439731d179d052a89a1a0"
+   },
+   "65609219": {
+    "bytes": 70994,
+    "frames": 270335,
+    "channels": 2,
+    "sha256": "af54b10ed67f845c7ca9bf97408800dfcae1af5c7c79698d8dbd5a397822e08b"
+   },
+   "72063650": {
+    "bytes": 17524,
+    "frames": 92691,
+    "channels": 1,
+    "sha256": "6c1f241880dd7525d9711f838f12196e82821f43e4b19a508b2faa05c408810f"
+   },
+   "148015402": {
+    "bytes": 71139,
+    "frames": 289766,
+    "channels": 2,
+    "sha256": "ec6cfdfe23e83f0542229b5687fdf7fe34290b6cd4b74f8c4c13ce438f8e4527"
+   },
+   "163415635": {
+    "bytes": 25920,
+    "frames": 147170,
+    "channels": 1,
+    "sha256": "4d994fdd01b5aee852d99e92053e5df7561b166342b477d83793dcdac0988ec5"
+   },
+   "170540666": {
+    "bytes": 67179,
+    "frames": 352800,
+    "channels": 1,
+    "sha256": "8c528503160b1b3febe72991a3edacec358b902f61793dc387279063f4297ab4"
+   },
+   "264097075": {
+    "bytes": 44887,
+    "frames": 195048,
+    "channels": 2,
+    "sha256": "5376d920bdfc74cce8c799ad1494601aba3ff5df11d81c4d679cf4a4ffb46e43"
+   },
+   "276533787": {
+    "bytes": 9126,
+    "frames": 49818,
+    "channels": 1,
+    "sha256": "3e9003c47da47adbc90dbab5240c5a43199ed956efad12efedd995296c6c379a"
+   },
+   "279912839": {
+    "bytes": 5737,
+    "frames": 29008,
+    "channels": 1,
+    "sha256": "c38c0de21ad6ade7b1a1b285ff7a2a589e4b55044e691c8adb3194d08358a9fe"
+   },
+   "303136215": {
+    "bytes": 19839,
+    "frames": 113218,
+    "channels": 1,
+    "sha256": "4033dae53577c58809175b76a402e0df5a765bc899f4651e6699f178033c1cb4"
+   },
+   "305737238": {
+    "bytes": 19125,
+    "frames": 101765,
+    "channels": 1,
+    "sha256": "b2d7e1ee3263c178d53cc56707146ba540a7eaed7cf6e7d75d4ecbe55af6d7f5"
+   },
+   "310117708": {
+    "bytes": 8992,
+    "frames": 49127,
+    "channels": 1,
+    "sha256": "66a62fe89983bc1a35fc2c9220b9bcc3f32ddb4d2027b3be356895a3b04e3bc8"
+   },
+   "313876458": {
+    "bytes": 23324,
+    "frames": 129824,
+    "channels": 1,
+    "sha256": "462c1a8ca5b954bc0551ef853aeaedd9b26e3cb3ec6d47f05d7cbc1acae11c7f"
+   },
+   "340115586": {
+    "bytes": 13484,
+    "frames": 74982,
+    "channels": 1,
+    "sha256": "769df2747f622a265bcaa3f41fcc9d036f2aedac4accbbc9751ed313d186384f"
+   },
+   "379860826": {
+    "bytes": 25277,
+    "frames": 149589,
+    "channels": 1,
+    "sha256": "003d7982a6ad7a9bba70cf40b9ec55ea6010c57e671d9b83b75870c15f6e391c"
+   },
+   "431026853": {
+    "bytes": 64704,
+    "frames": 351767,
+    "channels": 1,
+    "sha256": "e2644fb9dc09612736c4b28220fdf81d1717805daedfcd204fc5a4534b96e40d"
+   },
+   "455154507": {
+    "bytes": 25820,
+    "frames": 151826,
+    "channels": 1,
+    "sha256": "0ead14c96aecfa717afd3947a26b519c889f5d41dbc9fccfbb6853e430344b3a"
+   },
+   "459183047": {
+    "bytes": 5432,
+    "frames": 27687,
+    "channels": 1,
+    "sha256": "52da11a0d59ba2cede2bd5bae39ffdc82f7715fcbb01b76c3a22b81fbd741647"
+   },
+   "472825000": {
+    "bytes": 21933,
+    "frames": 126485,
+    "channels": 1,
+    "sha256": "4b6b33d805709303585d778852a49a87e5515278d4bb622c378b5e65e2b4ef16"
+   },
+   "479586928": {
+    "bytes": 19598,
+    "frames": 102044,
+    "channels": 1,
+    "sha256": "b6563b7a3a60a7af536d91741cb914333254809ad736d685e0470ee91e0a934a"
+   },
+   "510407889": {
+    "bytes": 9726,
+    "frames": 57055,
+    "channels": 1,
+    "sha256": "ee7347d95ddb6e915710963ee718fb8a17ca838b81e466f0e17106986f1e3bce"
+   },
+   "527693881": {
+    "bytes": 67872,
+    "frames": 352800,
+    "channels": 1,
+    "sha256": "3815416c6ca65259723c2011ee585ad07562db37977690ca3c039d8901e9f12d"
+   },
+   "640796017": {
+    "bytes": 6190,
+    "frames": 32431,
+    "channels": 1,
+    "sha256": "96757a7e4990b986b1eae26df8a66b98338849591ff7682f37d16a7883d89294"
+   },
+   "651421611": {
+    "bytes": 73388,
+    "frames": 299105,
+    "channels": 2,
+    "sha256": "af1b51e5d92a68b702fe02123ba591ef7f4ed9c80fcde15a129cef7637e2cc34"
+   },
+   "677934504": {
+    "bytes": 19680,
+    "frames": 111294,
+    "channels": 1,
+    "sha256": "fee9532a97cdaad13d7c1f0249e66e0a94b8b477edf3348e0401f4fc79a72c51"
+   },
+   "679181591": {
+    "bytes": 19050,
+    "frames": 102665,
+    "channels": 1,
+    "sha256": "fe0ec12631b2dec7d14af3e3904bfea90810a0ce68dd223a102c1487aa098fb0"
+   },
+   "697669980": {
+    "bytes": 10205,
+    "frames": 57535,
+    "channels": 1,
+    "sha256": "3592b1e732b27fa63e6d19f0c32654895f3b87954153fffa99fa715dc4cbd90b"
+   },
+   "719075421": {
+    "bytes": 65878,
+    "frames": 350211,
+    "channels": 1,
+    "sha256": "8cc39c21474dcd8da66bee95e0c3d8ba0c99a2b247fc646c961844b187e8b230"
+   },
+   "780708407": {
+    "bytes": 70992,
+    "frames": 288334,
+    "channels": 2,
+    "sha256": "2de8c2f3a1ee7de549d37ff8c444fa27d9b8737915d3cc32ce53218f1a350c8c"
+   },
+   "789291228": {
+    "bytes": 19603,
+    "frames": 106248,
+    "channels": 1,
+    "sha256": "7faeca7d27af5f95e379b312f1c48aab005649742c9a047ea3aed9befb6b113f"
+   },
+   "798010820": {
+    "bytes": 66320,
+    "frames": 352800,
+    "channels": 1,
+    "sha256": "525f25bfc64e4b2d903542e626c38dd9e1b7f0be237374e6944979cd6ee606f3"
+   },
+   "826630843": {
+    "bytes": 67414,
+    "frames": 352800,
+    "channels": 1,
+    "sha256": "c9c9b4e3438833c55b08fee69e499f4a55b200f777523857ce4b372db408cbb4"
+   },
+   "838625070": {
+    "bytes": 16345,
+    "frames": 90349,
+    "channels": 1,
+    "sha256": "5e4186da0b2e1bd4610c015afccae2445545a0617bf17f2020bed45204c0d3ce"
+   },
+   "848913713": {
+    "bytes": 18908,
+    "frames": 103547,
+    "channels": 1,
+    "sha256": "9094bd90bc0be44b38e36dfdaa661466f0d7d79058fbc96c169171edc1032cde"
+   },
+   "856791618": {
+    "bytes": 18428,
+    "frames": 104275,
+    "channels": 1,
+    "sha256": "00df22c3a656bab34c600a10a89a2d7f86d6c6fb37eb7a8fd5b82346e0793939"
+   },
+   "906849285": {
+    "bytes": 65945,
+    "frames": 352800,
+    "channels": 1,
+    "sha256": "8c899391eec714815658026de3cbee4fbe5e13406b237a424831e96fcbcd5c66"
+   },
+   "920388153": {
+    "bytes": 21341,
+    "frames": 123278,
+    "channels": 1,
+    "sha256": "0b89057e1c3765a90b51226e1a956d74371172af945edc9a87f4a4b046dc7730"
+   }
+  }
+ },
+ "Amumu": {
+  "bank": "Amumu_Base_SFX",
+  "paths": [
+   "ASSETS/Sounds/Wwise2016/SFX/Characters/Amumu/Skins/Base/Amumu_Base_SFX_audio.bnk",
+   "ASSETS/Sounds/Wwise2016/SFX/Characters/Amumu/Skins/Base/Amumu_Base_SFX_events.bnk"
+  ],
+  "unresolved": {},
+  "sha256": "1324ce1cda4b42687e7b60e55bcee4a246f97c818e96dcb069828f17ee183eac",
+  "files": {
+   "13527611": {
+    "bytes": 3670,
+    "frames": 19477,
+    "channels": 1,
+    "sha256": "44590d98ae7f6d0a2fa5bdee95c733bff0f3bfbaf13d721f0b174a75dde588a4"
+   },
+   "40766456": {
+    "bytes": 147693,
+    "frames": 759232,
+    "channels": 1,
+    "sha256": "a21ce14668d4e34fe78e2fae54e205b7a1e09214ed2e1497f35889071cccd6d8"
+   },
+   "57950015": {
+    "bytes": 8034,
+    "frames": 46626,
+    "channels": 1,
+    "sha256": "816960332de15995476076608d189f2dc037de4d00ab5e572b657520814da53b"
+   },
+   "113350435": {
+    "bytes": 23262,
+    "frames": 126787,
+    "channels": 1,
+    "sha256": "b80fe473549f4aa1864bc9810f60dfd337558568be78e0a5b3beb24fa1a09213"
+   },
+   "137511031": {
+    "bytes": 4523,
+    "frames": 22648,
+    "channels": 1,
+    "sha256": "32356177b86d9a449ea172077f6bc4a0f0dd8f0853156997a0ff5f81fd9c7d02"
+   },
+   "169957955": {
+    "bytes": 11678,
+    "frames": 63370,
+    "channels": 1,
+    "sha256": "2dcd79d980eb9a106bc0f968516b307d3b7317cba5450f177a92d74e0e5e26a0"
+   },
+   "212689809": {
+    "bytes": 5866,
+    "frames": 31995,
+    "channels": 1,
+    "sha256": "7d55990e7b91d93c4484b37d412b43be49544d8c8f0f127cbcc3df61f7d54195"
+   },
+   "276187214": {
+    "bytes": 20387,
+    "frames": 125868,
+    "channels": 1,
+    "sha256": "7312404f05c2093d7fd90b2536153c13928c610feef2e8b6d32c4cb51449346a"
+   },
+   "287871695": {
+    "bytes": 3619,
+    "frames": 19868,
+    "channels": 1,
+    "sha256": "8e84b6322b02e613f65d139d3b2e55268f442e9ce3925235b53ac799507ee16b"
+   },
+   "374969195": {
+    "bytes": 37823,
+    "frames": 220854,
+    "channels": 1,
+    "sha256": "86175a1e5798e793767cba95d011ab5c8a3ac87431e20ac460199b5032b399cd"
+   },
+   "394432882": {
+    "bytes": 6356,
+    "frames": 45018,
+    "channels": 1,
+    "sha256": "4a392c6380abf94edcd56974acf05cb1ee7fe77934b23ae422b6d6d8fcfa73b5"
+   },
+   "523640465": {
+    "bytes": 47644,
+    "frames": 272868,
+    "channels": 1,
+    "sha256": "84f71b3b3c4a399adef389dafec3e4646a039f5666940234756eefec3056b9e6"
+   },
+   "566395759": {
+    "bytes": 4036,
+    "frames": 18650,
+    "channels": 1,
+    "sha256": "6708a90199e4da45972c44a00edcc8bd6b256910def95d36fc0bd65c9018b7b1"
+   },
+   "630309328": {
+    "bytes": 12162,
+    "frames": 64657,
+    "channels": 1,
+    "sha256": "c63535199a95d2b3c0c6d2ae2dd4118afcdf6391333f77445f1c7239118c4c95"
+   },
+   "696904256": {
+    "bytes": 11447,
+    "frames": 71662,
+    "channels": 1,
+    "sha256": "a8f4ef6f948972a09288ed15f6aa14f262ad6d74f514e8f372e274275e7283e2"
+   },
+   "708180886": {
+    "bytes": 11003,
+    "frames": 55148,
+    "channels": 1,
+    "sha256": "6cc170decad7f8f12d0ddb317bdfa0a690a1ebcfaa41a17de51378c64a71263e"
+   },
+   "757060925": {
+    "bytes": 26274,
+    "frames": 154694,
+    "channels": 1,
+    "sha256": "f592d1d406076f6fef1fd55c334d529acacdc2a83fc101955a5804cb9dcca711"
+   },
+   "760786146": {
+    "bytes": 11672,
+    "frames": 64657,
+    "channels": 1,
+    "sha256": "4cfce8c020fe0d9dd869fb77ed9201d95c0e438930650a6a04caef4e1008f1f6"
+   },
+   "762508972": {
+    "bytes": 5256,
+    "frames": 30318,
+    "channels": 1,
+    "sha256": "2d01382a98ee920a05a3532d57ff78e0228b6663ca9f4a40f349262df372e09d"
+   },
+   "787183584": {
+    "bytes": 5198,
+    "frames": 30318,
+    "channels": 1,
+    "sha256": "38c55d609f61289b97e549fca5235989ded052038786cac33b0b09557c6f1831"
+   },
+   "956399926": {
+    "bytes": 8517,
+    "frames": 43181,
+    "channels": 1,
+    "sha256": "b31263a3d20e6329b539e63c42fe8b87c398751d3ddf986da85ee0b3dbf96088"
+   },
+   "1005599266": {
+    "bytes": 23135,
+    "frames": 125868,
+    "channels": 1,
+    "sha256": "937c22c7a7fee15920242c484be844eb7cd19006389ac0f54b82e99adf69f527"
+   },
+   "1013467600": {
+    "bytes": 12245,
+    "frames": 64657,
+    "channels": 1,
+    "sha256": "398aa96d13bedf3b13138164b8a5a5137a4eb1394065bd404461db9bdb4e2a11"
+   },
+   "1020662474": {
+    "bytes": 4253,
+    "frames": 21131,
+    "channels": 1,
+    "sha256": "16a455b978f3f734ba6af4347c5c17a2cc7459f0a0e16c2b6420f700cb3e3587"
+   },
+   "1046418597": {
+    "bytes": 4744,
+    "frames": 30318,
+    "channels": 1,
+    "sha256": "182e8ca5d643fb77a30e14e6b6b6686789a4d09a81c56d03115f4290effc59aa"
+   },
+   "1046541134": {
+    "bytes": 4025,
+    "frames": 27562,
+    "channels": 1,
+    "sha256": "c721a065631ad993939b544623591aa239127940464bf9b5e3d76cc328b56cf7"
+   },
+   "1052497875": {
+    "bytes": 11909,
+    "frames": 63370,
+    "channels": 1,
+    "sha256": "2e9dc532b1533ea170d200d976b9c19db127dceb36a2534f01cf41430479e43f"
+   }
+  }
+ },
+ "Kassadin": {
+  "bank": "Kassadin_Base_SFX",
+  "paths": [
+   "ASSETS/Sounds/Wwise2016/SFX/Characters/Kassadin/Skins/Base/Kassadin_Base_SFX_audio.bnk",
+   "ASSETS/Sounds/Wwise2016/SFX/Characters/Kassadin/Skins/Base/Kassadin_Base_SFX_events.bnk"
+  ],
+  "unresolved": {},
+  "sha256": "7f6d905189790cdf191f3d0228260c7d4632fff0e85ceec6057ccb86930a96b1",
+  "files": {
+   "22581268": {
+    "bytes": 16540,
+    "frames": 92664,
+    "channels": 1,
+    "sha256": "c12957ffb9a50db23c8d0f17e3613771ea118f508c2d778b52a03fc822d1dda3"
+   },
+   "57929593": {
+    "bytes": 19687,
+    "frames": 108984,
+    "channels": 1,
+    "sha256": "98580c5d07b9fcc7aaf409f445b1beceb0259a4f9b3cf98a6880ef8579aa2abc"
+   },
+   "82956982": {
+    "bytes": 13367,
+    "frames": 72030,
+    "channels": 1,
+    "sha256": "1b00e78c12cc5e47c420913c692c6f67584afb9747b0faa77f3d2c4183e00907"
+   },
+   "89725606": {
+    "bytes": 14600,
+    "frames": 77922,
+    "channels": 1,
+    "sha256": "d3def33a4a8bf9f37adac83c12f9f294e0ab3bf4a23b65b1df90fc0f6016e534"
+   },
+   "93535902": {
+    "bytes": 16466,
+    "frames": 93322,
+    "channels": 1,
+    "sha256": "731ea852886f16691493b663f0967b9d361685d5ba9f3a8a023b8384f0251122"
+   },
+   "120463673": {
+    "bytes": 11704,
+    "frames": 69186,
+    "channels": 1,
+    "sha256": "21ca6ae67e2ed04022fc368974f46b6f3967036b8fa353a7ba4eaaa735bafa30"
+   },
+   "183538856": {
+    "bytes": 8860,
+    "frames": 73259,
+    "channels": 1,
+    "sha256": "5341e76e1ea182b373d7510d47faea9088a0b1134e9a8806c85dbd27d9e88b1d"
+   },
+   "187763311": {
+    "bytes": 31570,
+    "frames": 176400,
+    "channels": 1,
+    "sha256": "3a0001a0d9948f4eb134a1249c80bea08066476442c02479041ef13d631cc7f2"
+   },
+   "231297024": {
+    "bytes": 31882,
+    "frames": 176400,
+    "channels": 1,
+    "sha256": "be14a0b5a2a7239fd101c0c549a4ef9cbe32fe2e173482e7dc4715db674faf56"
+   },
+   "287513080": {
+    "bytes": 18100,
+    "frames": 100260,
+    "channels": 1,
+    "sha256": "60a91c409e9b7680fb7e7edc830f44d0c0f4159380de2544588830d3fd0e57f5"
+   },
+   "316627007": {
+    "bytes": 14258,
+    "frames": 80512,
+    "channels": 1,
+    "sha256": "ad07de6b07ca4e0c9bd1947a8323934e0d5de9b057f9f46dd4f73b526b2035c2"
+   },
+   "368788084": {
+    "bytes": 14113,
+    "frames": 79168,
+    "channels": 1,
+    "sha256": "ead94ca5d802dc495171d5fd9910c6e241900d79d312c6c17dd84030e174f315"
+   },
+   "417338590": {
+    "bytes": 17440,
+    "frames": 97387,
+    "channels": 1,
+    "sha256": "a67396b0e4d4c8e6d95f1de1d41c9fdae8cde5999744636f8564fa1bd39f6f07"
+   },
+   "437617673": {
+    "bytes": 11834,
+    "frames": 69445,
+    "channels": 1,
+    "sha256": "683a38b3066adb5a4faa31781a8789a9c709ed64fd70308c55eb96cccd94f3a9"
+   },
+   "475555832": {
+    "bytes": 7704,
+    "frames": 68381,
+    "channels": 1,
+    "sha256": "ee5652d9083f7cc8d87a5d9619c4ca6eb2df66c9202b5c5f06df16a79fcafb4d"
+   },
+   "529135399": {
+    "bytes": 14431,
+    "frames": 81144,
+    "channels": 1,
+    "sha256": "a1efc2dd3a3ace1c94e0e95aa4852d2a63f0a501ef1d6081d8d2099a08209241"
+   },
+   "554367314": {
+    "bytes": 14495,
+    "frames": 79365,
+    "channels": 1,
+    "sha256": "a4cbf9ac8d055b1c49f1be53e18f02827dd9668f11ccab30fe9d0b68da2c0e9b"
+   },
+   "575535778": {
+    "bytes": 14771,
+    "frames": 80850,
+    "channels": 1,
+    "sha256": "742fa22782790ebdaa898db32304477c0b7d77bd104843fecd9b428999179aa9"
+   },
+   "646587089": {
+    "bytes": 11792,
+    "frames": 63510,
+    "channels": 1,
+    "sha256": "eb5c678c42e69838c28f01643a22b1a4fb9fa56ceeee010492f841a7f2c81c98"
+   },
+   "647418537": {
+    "bytes": 30572,
+    "frames": 176400,
+    "channels": 1,
+    "sha256": "ce6f81156c59f0d3c3547f0c7b78b671b9e8cc183270b5487c516fd8269e7ced"
+   },
+   "693018067": {
+    "bytes": 29781,
+    "frames": 174054,
+    "channels": 1,
+    "sha256": "0ee1608418d8fd4f6b95c075a8f612792a4194d77fea8182d2a693bdad055e25"
+   },
+   "757210083": {
+    "bytes": 14882,
+    "frames": 82420,
+    "channels": 1,
+    "sha256": "eec2b336ed82ef813e5836d1b2b07e299a33929d9b0a1ce35203f8c7f3243337"
+   },
+   "776067227": {
+    "bytes": 10103,
+    "frames": 50968,
+    "channels": 1,
+    "sha256": "025d9e4ab587faccd28de7f32a4eac41cdf85596d70297fbc0545ba4993e5d83"
+   },
+   "807425361": {
+    "bytes": 15060,
+    "frames": 82656,
+    "channels": 1,
+    "sha256": "e46b32d593db285289cdddfb997f4822158817e1765f4ae7b38a4befcb60db01"
+   },
+   "820062169": {
+    "bytes": 11633,
+    "frames": 75713,
+    "channels": 1,
+    "sha256": "b389a5c31248ce86b21027072dec475df945fb80c35d8259223a9f8e40623b86"
+   },
+   "891824491": {
+    "bytes": 17086,
+    "frames": 92631,
+    "channels": 1,
+    "sha256": "7cc39f81fbfba75421616821b176665ebf63b023db98fe42a33ae540fc35dc05"
+   },
+   "892041748": {
+    "bytes": 13904,
+    "frames": 83790,
+    "channels": 1,
+    "sha256": "d3f9117f5268738b2077934a2d02ad6476baae00e31bf545685b3d60cc8e820b"
+   },
+   "895632474": {
+    "bytes": 15625,
+    "frames": 85176,
+    "channels": 1,
+    "sha256": "8acb935a99a459dd595d3aef669e6d0417376ed0696e5dfe095fc51899a301f6"
+   },
+   "936726557": {
+    "bytes": 18005,
+    "frames": 98007,
+    "channels": 1,
+    "sha256": "2ee60edc8a83546ae27924306840cb5eb7d0925c0b5130e2ac5d520cb4135793"
+   },
+   "940682218": {
+    "bytes": 21219,
+    "frames": 119554,
+    "channels": 1,
+    "sha256": "8f6f07694dc8ddbe57f029cec740f1c68016f8278491569320f087d5f11f281d"
+   },
+   "995813327": {
+    "bytes": 14529,
+    "frames": 88200,
+    "channels": 1,
+    "sha256": "9b479d4cd37bbe8a8d919e7ec535a44f9aba67e09322f9caccb94539f6cd9bf3"
+   },
+   "1032762839": {
+    "bytes": 18789,
+    "frames": 107800,
+    "channels": 1,
+    "sha256": "85407beae0ede542e06b2df652d72876242155e3f97f4fa40b0bb6433eb9b89b"
+   },
+   "1047233134": {
+    "bytes": 14422,
+    "frames": 78450,
+    "channels": 1,
+    "sha256": "67aa05b047f48686f39dfc0b3a904a19c78f3804c75f4eb1bdf7af92b69465f7"
+   }
+  }
+ },
+ "Blitzcrank": {
+  "bank": "Blitzcrank_Base_SFX",
+  "paths": [
+   "ASSETS/Sounds/Wwise2016/SFX/Characters/Blitzcrank/Skins/Base/Blitzcrank_Base_SFX_audio.bnk",
+   "ASSETS/Sounds/Wwise2016/SFX/Characters/Blitzcrank/Skins/Base/Blitzcrank_Base_SFX_events.bnk"
+  ],
+  "unresolved": {},
+  "sha256": "a1f7d5b7940dcd2b55ed4d750b5093147e0572cbee25c0d2f4506e6ad1d8ad18",
+  "files": {
+   "78636442": {
+    "bytes": 18379,
+    "frames": 104668,
+    "channels": 1,
+    "sha256": "c65beeeb80c5575d840c70c1908a62fa5673b38021873a10352fbaa7fe42db69"
+   },
+   "163071370": {
+    "bytes": 8467,
+    "frames": 55124,
+    "channels": 1,
+    "sha256": "52342f91b715336ed3d2810de6d48b96ae757b09d1d8ea3ca92437206ff5ca3e"
+   },
+   "169350163": {
+    "bytes": 45551,
+    "frames": 231524,
+    "channels": 1,
+    "sha256": "da35106d5e814bbf953aa3d477945816303a617a0d5267d4261fa41f2432aaa3"
+   },
+   "255492812": {
+    "bytes": 6422,
+    "frames": 32661,
+    "channels": 1,
+    "sha256": "b9d9f5e5494ad77ebd3217c4cbee8e4178424b6e450396204612705c3c180606"
+   },
+   "333084087": {
+    "bytes": 17741,
+    "frames": 108412,
+    "channels": 1,
+    "sha256": "ac170356aee173f902e6e988a8c3cff2504164d5307c024fae24937049b26c8f"
+   },
+   "357757017": {
+    "bytes": 18828,
+    "frames": 143324,
+    "channels": 1,
+    "sha256": "f63ca06c7a1ffc91ed57345856b73aa2a20dfee83a54fbd1f33bbeb861d870fb"
+   },
+   "361365084": {
+    "bytes": 8042,
+    "frames": 55124,
+    "channels": 1,
+    "sha256": "8f629b9bb63be1daee6fba506656d0b25cbcc5346588ef2deb9b347e8317e6a8"
+   },
+   "399029776": {
+    "bytes": 4933,
+    "frames": 23887,
+    "channels": 1,
+    "sha256": "d71f27cdc46f92f4b7de07ca2a3dbb7eade112628c976f22de96d3b2badca3e9"
+   },
+   "448912050": {
+    "bytes": 19710,
+    "frames": 102945,
+    "channels": 1,
+    "sha256": "5723689db18004a1ec6c3af22a523a4f3100b4964fd332165117d958b2257129"
+   },
+   "491938012": {
+    "bytes": 14990,
+    "frames": 100534,
+    "channels": 1,
+    "sha256": "c7e3157ab289eceef8e67be6197bc8030fbb96476a1183c298ecaef854742bf7"
+   },
+   "525925341": {
+    "bytes": 5360,
+    "frames": 55124,
+    "channels": 1,
+    "sha256": "b649a2f250d44490ef6da66cb20c97bef76519c5b0dd8caf1bfb5ed3cef2ecc2"
+   },
+   "562221241": {
+    "bytes": 5622,
+    "frames": 29399,
+    "channels": 1,
+    "sha256": "e60ce676b59a1b10988cd3e3278b2cf4f1720522cdda7393d8ca5bf0a52f07ad"
+   },
+   "685692361": {
+    "bytes": 4840,
+    "frames": 26804,
+    "channels": 1,
+    "sha256": "f460a6fc204e4229624324e75cdfdc58abfd9c3b42387eab98180cbdd7e22526"
+   },
+   "699527213": {
+    "bytes": 19273,
+    "frames": 82687,
+    "channels": 2,
+    "sha256": "a65b2931a5a53b70fc1e271eb5ff18871931a6e58d7a37a10fb3f02b42a3420a"
+   },
+   "760940080": {
+    "bytes": 13980,
+    "frames": 83767,
+    "channels": 1,
+    "sha256": "d9cd86d957634c1402189b72c8ac44986b24a3297a489fc33be9c718ea989f2f"
+   },
+   "790371558": {
+    "bytes": 15310,
+    "frames": 88199,
+    "channels": 1,
+    "sha256": "8c1edf45378646810b5bb7055416ffc98b0b6ca6e40e71f69cb2c9f89633cbe5"
+   },
+   "803376522": {
+    "bytes": 12013,
+    "frames": 76554,
+    "channels": 1,
+    "sha256": "53ae5b3ac0cfe51dc6eb53e9540f4c300d916675ea1a8f15c2eda1e7584dae2d"
+   },
+   "1020508970": {
+    "bytes": 8891,
+    "frames": 55124,
+    "channels": 1,
+    "sha256": "c9b399386825bf0e5160dc05d935df5a99c82b19c97aaf2a52528cea5989aafe"
+   },
+   "1056931022": {
+    "bytes": 38738,
+    "frames": 226013,
+    "channels": 1,
+    "sha256": "49c11a7193c62fc9a1bbeec7ad5a261773b5ab9744049e2eacdc58731fdfd772"
+   }
+  }
+ },
+ "Veigar": {
+  "bank": "Veigar_Base_SFX",
+  "paths": [
+   "ASSETS/Sounds/Wwise2016/SFX/Characters/Veigar/Skins/Base/Veigar_Base_SFX_audio.bnk",
+   "ASSETS/Sounds/Wwise2016/SFX/Characters/Veigar/Skins/Base/Veigar_Base_SFX_events.bnk"
+  ],
+  "unresolved": {},
+  "sha256": "a870a106950994432b5cf3e2782c7cad813ea8a56021efd83f2d810d03dd6774",
+  "files": {
+   "38741250": {
+    "bytes": 14121,
+    "frames": 73703,
+    "channels": 1,
+    "sha256": "caeec41b077b4541bdeaaa35ec7bc81802d5cd6b2fd7db55d2d18955b3b02df2"
+   },
+   "51059730": {
+    "bytes": 11566,
+    "frames": 62826,
+    "channels": 1,
+    "sha256": "77d61c3123e64955319ff8acdcd02e4bebd67353238ce0ecd402f377717994b1"
+   },
+   "154813044": {
+    "bytes": 13780,
+    "frames": 69467,
+    "channels": 1,
+    "sha256": "18a378fb673ba3ae8068814dd5a3eb14c874baea5afd253863a2966371de756c"
+   },
+   "239843725": {
+    "bytes": 14393,
+    "frames": 77183,
+    "channels": 1,
+    "sha256": "310dc9463aac44a81a8c995f3802eaf25be8e6cbd8b3088b0ff278e2cfefaf1b"
+   },
+   "264508126": {
+    "bytes": 13510,
+    "frames": 67891,
+    "channels": 1,
+    "sha256": "aef3a5131383cbd47266f98f180e93f5ba386793c709049fcd89d96bac08fea0"
+   },
+   "302668892": {
+    "bytes": 10956,
+    "frames": 56103,
+    "channels": 1,
+    "sha256": "75a0ad5d3997427764c8799154ec4dc1e199cdfcb4bc93d4d7b773f38a95425b"
+   },
+   "421912231": {
+    "bytes": 18905,
+    "frames": 98520,
+    "channels": 1,
+    "sha256": "95c0e7b99a6feecc20eb5e82edc0ea94fb8820ed95453f0b10f62613a9bcbaef"
+   },
+   "482149243": {
+    "bytes": 20152,
+    "frames": 107716,
+    "channels": 1,
+    "sha256": "7d899f2d4871d98613736fe236a35378c3fd957c0df6df339cb2a643a127fe7d"
+   },
+   "504841607": {
+    "bytes": 33267,
+    "frames": 167037,
+    "channels": 1,
+    "sha256": "d114d11da2e9c534ba68b1d711f706df684630c63f722a9574466727d524466a"
+   },
+   "553416574": {
+    "bytes": 38730,
+    "frames": 208582,
+    "channels": 1,
+    "sha256": "dfab88147c5783c9cd94603e09e921f62ee24c112b269b006d6bb65814ed6cd5"
+   },
+   "589703976": {
+    "bytes": 30007,
+    "frames": 125013,
+    "channels": 1,
+    "sha256": "cf344d755437b7f54631a7760549ab46a74d2e783d333d0f8f7c6ea5144541fa"
+   },
+   "594660187": {
+    "bytes": 19600,
+    "frames": 99110,
+    "channels": 1,
+    "sha256": "c937b74c6aac567b7468233d8f256df35c9f7dcb0e895c2e80d415db8269837b"
+   },
+   "673008509": {
+    "bytes": 13011,
+    "frames": 68445,
+    "channels": 1,
+    "sha256": "a8dc16a1e4e032c7fd4c973d0092c12ded5a28cbc936cae3db2f17a42ed39a62"
+   },
+   "741506068": {
+    "bytes": 17393,
+    "frames": 90664,
+    "channels": 1,
+    "sha256": "ff7dd58e0c5352820ee73056c83abf75f26fc1bc72fa4cba816c9bf68c3fe260"
+   },
+   "786540554": {
+    "bytes": 11380,
+    "frames": 59943,
+    "channels": 1,
+    "sha256": "e88a30d4e010bb09c3558f903fdcdff8703e89b89ac70b41ad4dd4ca265b82de"
+   },
+   "793797834": {
+    "bytes": 38285,
+    "frames": 209046,
+    "channels": 1,
+    "sha256": "f142c3f22fe1d74ebccf8262129184a603a4802546177bf3674f50cc75e80fbb"
+   },
+   "848154997": {
+    "bytes": 8179,
+    "frames": 39246,
+    "channels": 1,
+    "sha256": "c89888542fe8faa5d1f5e7eb110e48952b1175c193e8e42d88bae8ecdfc0bd8d"
+   },
+   "912236945": {
+    "bytes": 14425,
+    "frames": 74173,
+    "channels": 1,
+    "sha256": "adda83e711b62adabc3d78801df660e487bbe94159f5b227378777982744f988"
+   },
+   "975455126": {
+    "bytes": 9652,
+    "frames": 51814,
+    "channels": 1,
+    "sha256": "f40e0e4e88f4b9d528460691fa58b6432301cefd7a6b8e94e3acaedf11d5f301"
+   }
+  }
  }
 }

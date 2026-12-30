@@ -62,7 +62,7 @@ def probe(browser, decoder, folder):
     for h in LIVE:
         page.add_script_tag(path=str(OUT/(h.lower()+'.js')))
     count=page.evaluate('bank.length')
-    assert count==489, (count,errors)
+    assert count==626, (count,errors)
     print('Chromium',browser.version, count,'native WEM streams',flush=True)
     stats=[]
     start=time.monotonic()

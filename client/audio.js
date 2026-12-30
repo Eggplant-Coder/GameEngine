@@ -4,24 +4,16 @@ const RiftSounds={
     "ahri-attack/429489127.wav"
   ],
   "ahri-charm": [
-    "ahri-charm/850666001.wav",
-    "ahri-charm/429728957.wav"
+    "ahri-charm/850666001.wav"
   ],
   "ahri-fox-fire": [
-    "ahri-fox-fire/600109118.wav",
-    "ahri-fox-fire/170548952.wav"
+    "ahri-fox-fire/600109118.wav"
   ],
   "ahri-orb": [
-    "ahri-orb/1064273841.wav",
-    "ahri-orb/334740066.wav"
-  ],
-  "ahri-passive": [
-    "ahri-passive/338455857.wav",
-    "ahri-passive/704313670.wav"
+    "ahri-orb/1064273841.wav"
   ],
   "ahri-spirit-rush": [
-    "ahri-spirit-rush/460339781.wav",
-    "ahri-spirit-rush/765120000.wav"
+    "ahri-spirit-rush/460339781.wav"
   ],
   "baron-basic": [
     "baron-basic/354923442.wav",
@@ -32,68 +24,48 @@ const RiftSounds={
     "garen-aa-206316614.wav"
   ],
   "garen-e": [
-    "garen-e-417478327.wav",
-    "garen-e-5845376.wav"
+    "garen-e-417478327.wav"
   ],
   "garen-q": [
-    "garen-q-536754521.wav",
-    "garen-q-642271584.wav"
+    "garen-q-536754521.wav"
   ],
   "garen-w": [
-    "garen-w-18282464.wav",
-    "garen-w-414355549.wav"
+    "garen-w-18282464.wav"
   ],
   "hawkshot-cast": [
-    "hawkshot-cast-1048576818.wav",
-    "hawkshot-cast-413100913.wav"
+    "hawkshot-cast-1048576818.wav"
   ],
   "leona-aa": [
     "leona-aa-689126522.wav",
     "leona-aa-162063785.wav"
   ],
   "leona-e": [
-    "leona-e-606727893.wav",
-    "leona-e-622933604.wav"
+    "leona-e-606727893.wav"
   ],
   "leona-q": [
-    "leona-q-149881516.wav",
-    "leona-q-256570934.wav"
+    "leona-q-149881516.wav"
   ],
   "leona-r": [
-    "leona-r-909451855.wav",
-    "leona-r-268813398.wav"
-  ],
-  "leona-sunlight": [
-    "leona-sunlight-836514570.wav",
-    "leona-sunlight-134510222.wav"
+    "leona-r-909451855.wav"
   ],
   "leona-w": [
-    "leona-w-354065775.wav",
-    "leona-w-557143967.wav"
+    "leona-w-354065775.wav"
   ],
   "lux-binding": [
-    "lux-binding-148709649.wav",
-    "lux-binding-393263512.wav"
+    "lux-binding-148709649.wav"
   ],
   "lux-e": [
-    "lux-e-297022039.wav",
-    "lux-e-979274182.wav"
-  ],
-  "lux-illumination": [
-    "lux-illumination-575879865.wav",
-    "lux-illumination-295508404.wav"
+    "lux-e-297022039.wav"
   ],
   "masteryi-aa": [
     "masteryi-aa-16380216.wav",
     "masteryi-aa-112126905.wav"
   ],
   "masteryi-e": [
-    "masteryi-e-289182248.wav",
-    "masteryi-e-418782952.wav"
+    "masteryi-e-289182248.wav"
   ],
   "masteryi-q": [
-    "masteryi-q-924931329.wav",
-    "masteryi-q-48797763.wav"
+    "masteryi-q-924931329.wav"
   ],
   "masteryi-r": [
     "masteryi-r-449771614.wav"

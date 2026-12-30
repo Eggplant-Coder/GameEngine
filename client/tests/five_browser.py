@@ -60,6 +60,10 @@ def controls(b,hd=False):
     assert p.locator('#lobby a').first.get_attribute('href').endswith('ready-five/index.html')
     p.evaluate("""()=>{
        window.seenPacks=new Set();
+       window.heardSkills=new Set();
+       RiftSpellAudio.observe(c=>{
+         if(c.op==='started'&&c.volume>0)heardSkills.add(c.hero.toLowerCase()+'.'+c.event)
+       });
        function read(){
          if(RiftTest.playing&&!RiftTest.loading){
            const target=RiftTest.ui?.hero?.key;
@@ -73,6 +77,7 @@ def controls(b,hd=False):
     }""")
     for slug,slot,hit in [('nasus','q','q_tar'),('amumu','q','q_tar'),('kassadin','q','q_tar'),
                           ('blitzcrank','q','q_mis_return'),('veigar','r','r_tar')]:
+        p.evaluate('heardSkills.clear()')
         row=p.locator('[data-champion="'+slug+'"]')
         who=int(row.get_attribute('data-seat'))
         row.click()
@@ -112,12 +117,16 @@ def controls(b,hd=False):
             details=p.evaluate("""()=>({seen:[...seenPacks],notice:document.querySelector('#notice').textContent,
              tick:RiftTest.frame?.tick,skill:RiftTest.frame?.me.ready,health:RiftTest.frame?.me.hp})""")
             raise RuntimeError(slug,target,details,errors) from exc
+        impact={'nasus':'NasusQAttack_OnHit','amumu':'BandageToss_hit','kassadin':'NullLance_OnHit',
+                'blitzcrank':'RocketGrabMissile_OnHit','veigar':'VeigarR_OnHit'}[slug]
+        p.wait_for_function('name=>heardSkills.has(name)',arg=slug+'.'+impact,timeout=2500)
         if slug=='amumu':
             p.keyboard.press('w')
             p.wait_for_function("seenPacks.has('w_despairpool_tar')")
             p.wait_for_function('RiftTest.frame.me.actions.cast[1]')
             p.keyboard.press('w')
             p.wait_for_function('!RiftTest.frame.areas.some(a=>a.kind===55)')
+            p.wait_for_function("heardSkills.has('amumu.AuraofDespair_OnBuffDeactivate')",timeout=2500)
         if slug=='veigar':
             p.keyboard.press('l')
             p.wait_for_function('RiftTest.frame.me.level===7')
