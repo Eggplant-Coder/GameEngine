@@ -1,5 +1,19 @@
 use crate::{state::*, *};
+
+// Capture the target before movement. A later seat must not chase a position
+// the earlier seat has already reached during this tick.
+#[derive(Clone, Copy)]
+pub(crate) struct Approach {
+    pub target: EntityId,
+    pub center: Point,
+    pub reach: f64,
+}
+
 impl World {
+    fn basic_reach(&self, u: &Unit, v: &Unit) -> f64 {
+        u.range + u.radius + v.radius + self.empower_range(u.seat)
+    }
+
     pub(crate) fn movement(&mut self) {
         let t = self.tick();
         // A small preference for the previous tangent prevents changing sides
@@ -14,6 +28,7 @@ impl World {
         // Resolve attack eligibility on the same positions for both teams.
         // Apply walks only after every seat chose its action for this tick.
         let mut goals = [None; SEATS];
+        let mut approaches = [None; SEATS];
         for (seat, goal) in goals.iter_mut().enumerate() {
             let hero = &self.s.heroes[seat];
             let id = hero.id;
@@ -46,7 +61,18 @@ impl World {
             *goal = match u.order {
                 Order::Idle => None,
                 Order::Move(p) => Some(p),
-                Order::Attack(target) => self.engage(id, target),
+                Order::Attack(target) => {
+                    let p = self.engage(id, target);
+                    if p.is_some() {
+                        let v = &self.s.units[target];
+                        approaches[seat] = Some(Approach {
+                            target,
+                            center: v.pos,
+                            reach: self.basic_reach(&self.s.units[id], v),
+                        });
+                    }
+                    p
+                }
                 Order::AttackMove(dest) => {
                     let pos = u.pos;
                     let pick = self
@@ -56,9 +82,7 @@ impl World {
                         .filter(|(_, v)| {
                             v.team == u.team.opp()
                                 && v.alive()
-                                && (pos - v.pos).len2()
-                                    <= (u.range + v.radius + u.radius + self.empower_range(u.seat))
-                                        .powi(2)
+                                && (pos - v.pos).len2() <= self.basic_reach(u, v).powi(2)
                                 && self.exposed(v)
                                 && self.visible(u.team, v)
                         })
@@ -113,15 +137,21 @@ impl World {
         }
         for (i, point) in goals.into_iter().enumerate() {
             if let Some(p) = point {
-                self.walk_with_heading(self.s.heroes[i].id, p, incoming[i])
+                self.walk_with_heading(self.s.heroes[i].id, p, incoming[i], approaches[i])
             }
         }
     }
     pub(crate) fn walk(&mut self, id: EntityId, p: Point) {
-        self.walk_with_heading(id, p, Point::ZERO);
+        self.walk_with_heading(id, p, Point::ZERO, None);
     }
 
-    fn walk_with_heading(&mut self, id: EntityId, p: Point, incoming: Point) {
+    fn walk_with_heading(
+        &mut self,
+        id: EntityId,
+        p: Point,
+        incoming: Point,
+        attack: Option<Approach>,
+    ) {
         let u = &mut self.s.units[id];
         if u.root > self.s.tick {
             return;
@@ -163,7 +193,9 @@ impl World {
         }
         if let Some(&point) = u.path.points.get(u.path.next) {
             let q = if u.kind == Kind::Hero {
-                self.steer_wave(id, point, step, incoming)
+                // Preserve intermediate navigation corners around terrain.
+                let approach = attack.filter(|_| u.path.next + 1 == u.path.points.len());
+                self.steer_wave(id, point, step, incoming, approach)
             } else {
                 u.pos.towards(point, step)
             };
@@ -203,7 +235,7 @@ impl World {
             self.s.units[id].order = Order::Idle;
             return None;
         };
-        let r = u.radius + v.radius + u.range + self.empower_range(u.seat);
+        let r = self.basic_reach(u, v);
         if (u.pos - v.pos).len2() > r * r {
             if u.ms > 0. {
                 let goal = if v.kind.structure() {

@@ -1,5 +1,87 @@
 use super::*;
 
+mod attack;
+
+// Top lane in match 3510402581. These two were Move orders, not attacks.
+#[test]
+fn darius_can_approach_an_occupied_edge_without_walking_through_the_wave() {
+    let (mut w, hero, pack) = caster_pack(
+        Team::Red,
+        &[
+            Point::new(-4536.688076772476, -5785.186431746496),
+            Point::new(-4539.6778041222315, -5713.761476817395),
+            Point::new(-4467.8259285409695, -5717.561161570177),
+        ],
+    );
+    let origin = Point::new(-4501.760196896084, -5665.032129346226);
+    let dest = Point::new(-4501.863246496766, -5773.915357345099);
+    position(&mut w, 6, origin);
+    w.break_travel(hero);
+    send(&mut w, 6, 1, CommandKind::Move(dest)).unwrap();
+    let mut previous = origin;
+    for _ in 0..sec(2) {
+        let budget = w.s.units[hero].moving_speed(w.tick()) * DT;
+        w.step_ticks(1).unwrap();
+        let u = &w.s.units[hero];
+        assert!(u.pos.distance(previous) <= budget + 1e-5);
+        assert!(rift().clear(previous, u.pos, u.path_radius, u.team));
+        for &id in &pack {
+            let other = &w.s.units[id];
+            assert!(u.pos.distance(other.pos) >= u.path_radius + other.path_radius - 0.01);
+        }
+        previous = u.pos;
+    }
+    assert!(previous.distance(dest) < 45., "{previous:?}");
+    w.step_ticks(15).unwrap();
+    assert!(w.s.units[hero].pos.distance(previous) < 0.1);
+    for &id in &pack {
+        w.s.units[id].hp = 0.;
+    }
+    w.step_ticks(15).unwrap();
+    assert_eq!(w.s.units[hero].pos, dest);
+}
+
+#[test]
+fn garen_waits_in_a_fully_closed_pocket_then_takes_the_opening() {
+    let (mut w, _, pack) = caster_pack(
+        Team::Red,
+        &[
+            Point::new(-4124.123095540831, -5960.749374345748),
+            Point::new(-4169.642042243495, -5867.268743689422),
+            Point::new(-4037.4506255052324, -5868.311869707601),
+        ],
+    );
+    for &id in &pack {
+        w.s.units[id].kind = Kind::Melee;
+    }
+    w.s.units[pack[0]].team = Team::Blue;
+    let origin = Point::new(-4103.745266019779, -5893.004044928606);
+    let dest = Point::new(-2902.367026539884, -6173.570829278316);
+    position(&mut w, 1, origin);
+    let hero = w.actor(1);
+    w.break_travel(hero);
+    send(&mut w, 1, 1, CommandKind::Move(dest)).unwrap();
+    w.step_ticks(8).unwrap();
+    assert!(w.s.units[hero].pos.distance(origin) < 0.1);
+    w.s.units[pack[0]].hp = 0.;
+    let mut previous = origin;
+    for _ in 0..sec(1) {
+        let budget = w.s.units[hero].moving_speed(w.tick()) * DT;
+        w.step_ticks(1).unwrap();
+        let u = &w.s.units[hero];
+        assert!(u.pos.distance(previous) <= budget + 1e-5);
+        for &id in &pack[1..] {
+            let other = &w.s.units[id];
+            assert!(u.pos.distance(other.pos) >= u.path_radius + other.path_radius - 0.01);
+        }
+        previous = u.pos;
+    }
+    assert!(
+        previous.distance(dest) < origin.distance(dest) - 150.,
+        "{previous:?}"
+    );
+}
+
 // Casters holding their firing positions. Use real path radii, no movement
 // script, so only the hero's movement and the contact solver can move them.
 fn caster_pack(team: Team, offsets: &[Point]) -> (World, EntityId, Vec<EntityId>) {
