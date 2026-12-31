@@ -260,7 +260,7 @@ impl World {
             }
         }
     }
-    fn alert_guards(&mut self, source: EntityId, target: EntityId, call_for_help: bool) {
+    fn alert_turrets(&mut self, source: EntityId, target: EntityId) {
         let Some(b) = &self.s.battle else { return };
         let Some(a) = self.s.units.get(source) else {
             return;
@@ -273,54 +273,29 @@ impl World {
         let hit = v.pos;
         let attacker = a.pos;
         let radius = a.radius;
-        let can_assist = call_for_help && self.visible(team, a);
-        for (id, opening) in b
-            .forts
-            .iter()
-            .map(|f| (f.id, false))
-            .chain(b.march.iter().map(|m| (m.id, m.wave == 1)))
-        {
+        for f in &b.forts {
+            let id = f.id;
             let u = &self.s.units[id];
-            if u.team != team || !u.alive() {
+            if u.team != team || !u.alive() || u.kind != Kind::Turret {
                 continue;
             }
-            let active = if u.kind == Kind::Turret {
-                if let Order::Attack(k) = u.order
-                    && self
-                        .s
-                        .units
-                        .get(k)
-                        .is_some_and(|p| p.kind == Kind::Hero && p.alive())
-                {
-                    continue;
-                }
-                u.pos.distance(hit) <= self.rules.lane.assist_range
-                    && u.pos.distance(attacker) <= u.range + u.radius + radius
-            } else {
-                if !can_assist
-                    || !u.kind.minion()
-                    || u.pos.distance(hit) > self.rules.lane.help_range
-                {
-                    continue;
-                }
-                if !opening
-                    && let Order::Attack(q) = u.order
-                    && self
-                        .s
-                        .units
-                        .get(q)
-                        .is_some_and(|v| v.kind == Kind::Turret && v.alive())
-                {
-                    continue;
-                }
-                u.pos.distance(attacker) <= self.rules.lane.aggro_range
-            };
-            if active {
+            if let Order::Attack(k) = u.order
+                && self
+                    .s
+                    .units
+                    .get(k)
+                    .is_some_and(|p| p.kind == Kind::Hero && p.alive())
+            {
+                continue;
+            }
+            if u.pos.distance(hit) <= self.rules.lane.assist_range
+                && u.pos.distance(attacker) <= u.range + u.radius + radius
+            {
                 self.s.units[id].order = Order::Attack(source)
             }
         }
     }
-    pub(crate) fn lane_event(&mut self, e: &Applied, credit: Option<u8>, call_for_help: bool) {
+    pub(crate) fn lane_event(&mut self, e: &Applied, credit: Option<u8>) {
         let Some(b) = self.s.battle.as_mut() else {
             return;
         };
@@ -346,7 +321,7 @@ impl World {
                 };
                 f.hot_until = t + sec(5);
             }
-            self.alert_guards(e.source, e.target, call_for_help);
+            self.alert_turrets(e.source, e.target);
             return;
         }
         if !v.kind.structure() {

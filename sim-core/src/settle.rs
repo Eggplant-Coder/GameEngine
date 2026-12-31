@@ -760,6 +760,7 @@ impl World {
                 }
             }
         }
+        let mut help_calls = Vec::new();
         for entry in &result.entries {
             if entry.loss + entry.absorbed > 0.
                 && let Some(i) = self.s.units[entry.target].seat
@@ -803,9 +804,18 @@ impl World {
                 }
             }
             if entry.loss > 0. {
-                let origin = entry.parent.is_none().then(|| &hits[entry.root as usize]);
-                self.damage_event(entry, origin)
+                if entry.parent.is_none()
+                    && self.s.battle.is_some()
+                    && self.s.units[entry.target].kind == Kind::Hero
+                    && self.calls_for_help(entry, &hits[entry.root as usize])
+                {
+                    help_calls.push((entry.source, entry.target));
+                }
+                self.damage_event(entry)
             }
+        }
+        if !help_calls.is_empty() {
+            self.alert_minions(&help_calls);
         }
         self.trace.extend(result.entries);
         Ok(procs)
@@ -921,7 +931,25 @@ impl World {
             self.finish_channel(seat as usize, false, true);
         }
     }
-    fn damage_event(&mut self, e: &Applied, origin: Option<&Impact>) {
+    fn calls_for_help(&self, e: &Applied, h: &Impact) -> bool {
+        let Some(a) = self.s.units.get(e.source) else {
+            return false;
+        };
+        let team = self.s.units[e.target].team;
+        a.kind == Kind::Hero
+            && a.team == team.opp()
+            && a.alive()
+            && (matches!(
+                h.tag,
+                AttackTag::Basic | AttackTag::Flurry | AttackTag::Echo
+            ) || h.skill.is_some_and(|k| {
+                self.rules.spell(k.champion, k.slot).is_some_and(|spell| {
+                    matches!(spell.aim(), Aim::Enemy | Aim::Any) || spell.on_hit()
+                })
+            }))
+            && self.visible(team, a)
+    }
+    fn damage_event(&mut self, e: &Applied) {
         if self.s.cfg.map == MapKind::Rift {
             self.break_travel(e.target);
             if let Some(a) = self.s.units.get(e.source)
@@ -983,17 +1011,7 @@ impl World {
                 elapsed_ms(t) + self.rules.items[&2055].ward_spec().regen_delay_ms;
         }
         self.jungle_event(e, credit);
-        let help = origin.is_some_and(|h| {
-            matches!(
-                h.tag,
-                AttackTag::Basic | AttackTag::Flurry | AttackTag::Echo
-            ) || h.skill.is_some_and(|k| {
-                self.rules.spell(k.champion, k.slot).is_some_and(|spell| {
-                    matches!(spell.aim(), Aim::Enemy | Aim::Any) || spell.on_hit()
-                })
-            })
-        });
-        self.lane_event(e, credit, help);
+        self.lane_event(e, credit);
         if e.lethal
             && let Some(seat) = self.s.units[e.target].seat
         {

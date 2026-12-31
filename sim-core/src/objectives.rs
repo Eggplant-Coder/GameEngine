@@ -478,6 +478,176 @@ fn lane_target_fixture() -> (World, EntityId, EntityId, EntityId) {
     w.rebuild_index();
     (w, a, b, hero)
 }
+
+#[test]
+fn chase_without_a_swing_rescans_for_a_higher_priority_wave() {
+    let (mut w, a, b, hero) = lane_target_fixture();
+    w.s.units[hero].pos = Point::new(390., 0.);
+    w.s.units[a].order = Order::Attack(hero);
+    w.s.units[a].attacks_at = w.tick() - 1;
+    let start = w.tick();
+    let period = at(1. / w.s.units[a].attack_speed);
+    for dt in 0..=period {
+        w.s.tick = start + dt;
+        let pos = w.s.units[a].pos;
+        w.s.units[hero].pos = pos + Point::new(390., 0.);
+        w.s.units[b].pos = pos + Point::new(305., 0.);
+        w.rebuild_index();
+        w.march();
+        if w.s.units[a].order == Order::Attack(b) {
+            return;
+        }
+    }
+    panic!("no re-evaluation during the entire chase");
+}
+
+#[test]
+fn river_pull_allows_continued_vision_then_breaks_when_out_of_range() {
+    let (mut w, a, b, other) = lane_target_fixture();
+    let hero = w.actor(7);
+    let river = Point::new(1., 1.).unit();
+    w.s.units[b].hp = 0.;
+    w.s.units[other].pos = Point::new(5000., -5000.);
+    let start = w.tick();
+    w.s.units[hero].revealed_until[0] = start + sec(4);
+    for i in 0..sec(2) {
+        w.s.tick = start + i;
+        let p = river * (300. + i as f64 * w.rules.lane.speed * DT);
+        w.s.units[hero].pos = p;
+        w.s.units[hero].previous = p;
+        w.rebuild_index();
+        w.march();
+        assert_eq!(w.s.units[a].order, Order::Attack(hero), "visible at {i}");
+    }
+    assert!(w.s.units[a].pos.dot(river) > w.rules.lane.aggro_range);
+    w.s.units[hero].pos = w.s.units[a].pos + river * 900.;
+    w.s.tick += 1;
+    w.rebuild_index();
+    assert!(w.visible(Team::Blue, &w.s.units[hero]));
+    w.march();
+    assert!(matches!(w.s.units[a].order, Order::Move(_)));
+}
+
+#[test]
+fn brush_removes_aggro_only_when_the_team_loses_sight() {
+    let (mut w, a, b, hero) = lane_target_fixture();
+    let ally = w.actor(0);
+    let nav = rift();
+    let (inside, outside) = (0..295 * 296)
+        .find_map(|i| {
+            let p = nav.center(i);
+            let q = p + Point::new(350., 0.);
+            (p.len() < 3000.
+                && nav.brush(p)
+                && !nav.brush(q)
+                && nav.walkable(p, 55., Team::Red)
+                && nav.walkable(q, 55., Team::Blue)
+                && nav.sight(p, q)
+                && !nav.sight(q, p))
+            .then_some((p, q))
+        })
+        .unwrap();
+    w.s.units[b].hp = 0.;
+    w.s.units[hero].pos = inside;
+    w.s.units[a].pos = outside;
+    w.s.units[ally].pos = inside;
+    w.s.units[a].order = Order::Attack(hero);
+    w.rebuild_index();
+    w.march();
+    assert_eq!(w.s.units[a].order, Order::Attack(hero));
+    w.s.units[ally].pos = outside;
+    w.s.tick += 1;
+    w.rebuild_index();
+    assert!(!w.visible(Team::Blue, &w.s.units[hero]));
+    w.march();
+    assert!(matches!(w.s.units[a].order, Order::Move(_)));
+}
+
+#[test]
+fn a_last_hit_does_not_outrank_an_enemy_minion_but_defending_a_hero_does() {
+    let (mut w, a, b, hero) = lane_target_fixture();
+    let ally = w.actor(0);
+    w.s.units[hero].order = Order::Attack(a);
+    w.s.units[hero].attacks_at = w.tick() + sec(1);
+    w.settle(vec![Impact::basic(hero, a, 25.)]).unwrap();
+    w.march();
+    assert_eq!(w.s.units[a].order, Order::Attack(b));
+    w.s.units[hero].order = Order::Attack(ally);
+    w.settle(vec![Impact::basic(hero, ally, 25.)]).unwrap();
+    assert_eq!(w.s.units[a].order, Order::Attack(hero));
+}
+
+#[test]
+fn simultaneous_help_calls_pick_the_nearest_attacker_per_minion() {
+    for swap in [false, true] {
+        for reverse in [false, true] {
+            let (mut w, a, _, hero) = lane_target_fixture();
+            let other = w.actor(7);
+            let ally = w.actor(0);
+            let (near, far) = if swap { (other, hero) } else { (hero, other) };
+            let second = w
+                .s
+                .units
+                .iter()
+                .find(|(_, u)| u.team == Team::Blue && u.kind == Kind::Melee && u.lane == Some(0))
+                .unwrap()
+                .0;
+            w.s.units[second].pos = Point::new(500., 0.);
+            w.s.units[near].pos = Point::new(120., 0.);
+            w.s.units[far].pos = Point::new(380., 0.);
+            w.rebuild_index();
+            let mut hits = vec![
+                Impact::basic(near, ally, 25.),
+                Impact::basic(far, ally, 25.),
+            ];
+            if reverse {
+                hits.reverse();
+            }
+            w.settle(hits).unwrap();
+            assert_eq!(w.s.units[a].order, Order::Attack(near));
+            assert_eq!(w.s.units[second].order, Order::Attack(far));
+        }
+    }
+}
+
+#[test]
+fn a_fight_past_a_waypoint_does_not_send_either_wave_backwards() {
+    for team in [Team::Blue, Team::Red] {
+        for lane in 0..3 {
+            let mut w = game();
+            w.s.tick = sec(120);
+            let battle = w.s.battle.as_mut().unwrap();
+            battle.waves = 3;
+            battle.next_wave_ms = elapsed_ms(w.s.tick);
+            w.map_upkeep();
+            let id =
+                w.s.units
+                    .iter()
+                    .find(|(_, u)| u.kind == Kind::Melee && u.lane == Some(lane) && u.team == team)
+                    .unwrap()
+                    .0;
+            let victim = w.actor(if team == Team::Blue { 5 } else { 0 });
+            let path = &rift().geo.paths[lane as usize];
+            let k = path.len() / 2;
+            let forward = (path[if team == Team::Blue { k + 1 } else { k - 1 }] - path[k]).unit();
+            let p = path[k] + forward * 250.;
+            let u = &mut w.s.units[id];
+            u.pos = p;
+            u.previous = p;
+            u.order = Order::Attack(victim);
+            w.s.units[victim].hp = 0.;
+            w.rebuild_index();
+            w.march();
+            let Order::Move(goal) = w.s.units[id].order else {
+                panic!("expected march")
+            };
+            assert!(
+                (goal - p).dot(forward) > 0.,
+                "{team:?} lane {lane} went back to {goal:?}"
+            );
+        }
+    }
+}
 #[test]
 fn lane_spacing_over_three_minutes() {
     let mut w = game();

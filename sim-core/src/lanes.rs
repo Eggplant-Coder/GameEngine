@@ -49,6 +49,43 @@ pub(crate) struct March {
     wp: usize,
     pub(crate) upgrade: u32,
 }
+impl March {
+    /// Nearest point on the remaining route, including both nexus approaches.
+    /// Rejoin at the next forward waypoint. This is never an aggro boundary.
+    fn rejoin(&self, team: Team, p: Point) -> usize {
+        let geo = &rift().geo;
+        let lane = self.lane as usize;
+        let path = &geo.paths[lane];
+        let waypoint = |j: usize| {
+            path[if team == Team::Blue {
+                j
+            } else {
+                path.len() - 1 - j
+            }]
+        };
+        let mut a = if self.wp == 0 {
+            geo.minion_spawns[team.side()][lane]
+        } else {
+            waypoint(self.wp - 1)
+        };
+        let mut best = (self.wp, f64::INFINITY);
+        for j in self.wp..=path.len() {
+            let b = if j == path.len() {
+                geo.minion_spawns[team.opp().side()][lane]
+            } else {
+                waypoint(j)
+            };
+            let segment = b - a;
+            let k = ((p - a).dot(segment) / segment.len2().max(f64::EPSILON)).clamp(0., 1.);
+            let d2 = (p - (a + segment * k)).len2();
+            if d2 < best.1 {
+                best = (j, d2);
+            }
+            a = b;
+        }
+        best.0
+    }
+}
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 struct Spawn {
     tick: u32,
@@ -72,6 +109,7 @@ impl Battle {
             .all(|q| q.lane < 3 && q.kind.minion() && q.team != Team::Neutral)
             && self.march.iter().all(|m| {
                 m.lane < 3
+                    && m.wp <= rift().geo.paths[m.lane as usize].len()
                     && units
                         .get(m.id)
                         .is_some_and(|u| u.kind.minion() && u.lane == Some(m.lane))
@@ -319,6 +357,44 @@ impl World {
         self.baron_aura();
         self.maintain_forts() || changed || camps_changed || pet_changed
     }
+    /// Resolve simultaneous calls at each minion, not by the order in which
+    /// the ledger processed the attackers. Turret retaliation is independent.
+    pub(crate) fn alert_minions(&mut self, calls: &[(EntityId, EntityId)]) {
+        let Some(b) = &self.s.battle else { return };
+        let cfg = &self.rules.lane;
+        for m in &b.march {
+            let u = &self.s.units[m.id];
+            if !u.alive() {
+                continue;
+            }
+            if m.wave != 1
+                && let Order::Attack(q) = u.order
+                && self
+                    .s
+                    .units
+                    .get(q)
+                    .is_some_and(|v| v.kind == Kind::Turret && v.alive())
+            {
+                continue;
+            }
+            let mut best = None;
+            for &(source, target) in calls {
+                let ally = &self.s.units[target];
+                if ally.team != u.team || (u.pos - ally.pos).len2() > cfg.help_range.powi(2) {
+                    continue;
+                }
+                let hero = &self.s.units[source];
+                let d2 = (u.pos - hero.pos).len2();
+                let key = (d2, u.order != Order::Attack(source), hero.serial);
+                if d2 <= cfg.aggro_range.powi(2) && best.is_none_or(|(prior, _)| key < prior) {
+                    best = Some((key, source));
+                }
+            }
+            if let Some((_, source)) = best {
+                self.s.units[m.id].order = Order::Attack(source);
+            }
+        }
+    }
     // Table in the PC Rift Minion page. Units without a distinct priority
     // (e.g. an exposed non-firing structure) retain proximity ordering.
     fn lane_priority(&self, observer: &Unit, candidate: &Unit) -> u8 {
@@ -388,10 +464,18 @@ impl World {
             } else {
                 None
             };
-            let scan = if pick.is_some() {
+            let scan = if let Some(k) = pick {
+                // Reconsider between swings. A chase can miss the ready edge
+                // entirely. In that case use the existing basic attack cycle
+                // for further checks, without expiring the target on a timer.
                 t == u.attacks_at
+                    || (t > u.attacks_at
+                        && self.s.units[k].kind == Kind::Hero
+                        && u.attack_speed > 0.
+                        && (t - u.attacks_at.max(m.born))
+                            .is_multiple_of(at(1. / u.attack_speed).max(at(u.windup)).max(1)))
             } else {
-                due(age, 100)
+                matches!(u.order, Order::Attack(_)) || due(age, 100)
             };
             if scan {
                 let current = pick.map(|v| &self.s.units[v]);
@@ -451,7 +535,12 @@ impl World {
                 continue;
             }
             let path = &rift().geo.paths[lane as usize];
-            let mut j = m.wp;
+            // A chase may cross several waypoints while marching is suspended.
+            let mut j = if matches!(u.order, Order::Attack(_)) {
+                m.rejoin(team, pos)
+            } else {
+                m.wp
+            };
             while j < path.len() {
                 let to = path[if team == Team::Blue {
                     j
