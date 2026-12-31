@@ -32,3 +32,30 @@ fn untrusted_content_cannot_crash_or_allocate_from_count() {
     assert_eq!(p.code, 0);
     assert!(p.section(BYTES).unwrap().len() > 60);
 }
+
+#[test]
+fn v3_has_one_native_layout_and_rejects_old_headers() {
+    let h = build(0, 71, 0, 0, &[]).unwrap();
+    assert_eq!(&h[..8], b"LSB3\x03\0\0\0");
+    let mut v2 = h;
+    v2[..8].copy_from_slice(b"LSB2\x02\0\x02\0");
+    assert!(decode(&v2).is_err());
+    let schema: serde_json::Value =
+        serde_json::from_slice(include_bytes!("../../protocol/schema.json")).unwrap();
+    let tables = &schema["sections"];
+    assert_eq!(tables["heroes"]["columns"].as_array().unwrap().len(), 33);
+    assert_eq!(
+        tables["self_state"]["columns"].as_array().unwrap().len(),
+        28
+    );
+    for old in ["seats", "teams", "units", "missiles", "areas"] {
+        assert!(tables[old].is_null());
+    }
+    let hdr = build(0, 3, 0, 0, &[(TASKS, &[0; 44]), (BYTES, &[1])]).unwrap();
+    let mut dupe = hdr.clone();
+    dupe[HEADER + 16..HEADER + 20].copy_from_slice(&TASKS.to_le_bytes());
+    assert!(decode(&dupe).is_err());
+    let mut overlap = hdr;
+    overlap[HEADER + 20..HEADER + 24].copy_from_slice(&32u32.to_le_bytes());
+    assert!(decode(&overlap).is_err());
+}

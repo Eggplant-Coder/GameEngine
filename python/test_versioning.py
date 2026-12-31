@@ -15,7 +15,7 @@ PLAY = ROOT / "play"
 class Release(unittest.TestCase):
     def test_manifest(self):
         m = json.loads((PLAY / 'version.json').read_bytes())
-        self.assertEqual(m["wire"], [2, 2])
+        self.assertEqual(m["wire"], [3, 0])
         self.assertEqual(m["wire"], list(VERSION))
         # An installed release can still use the previous, sealed table.
         with (PLAY/'rules.ldb').open('rb') as pack:

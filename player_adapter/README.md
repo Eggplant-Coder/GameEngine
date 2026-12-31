@@ -1,4 +1,4 @@
-# PlayerAdapter V2
+# PlayerAdapter A001 與 Trusted Observation
 
 `PlayerAdapter` 將本機 [Python Host](../python/rift.py) 的授權資料轉成玩家視角，並把操作與 2D 座標轉成 Rust 命令。先依 [Engine 建置說明](../README.md#從-git-建置) 打包，以下範例從 Engine 倉庫根目錄執行。
 
@@ -56,6 +56,44 @@ with Host.published(threads=4) as host:
 
 第一次讀取預設一次取得兩隊資料。`step` 預設預取 `ALL`，當刻的席位共用這份回覆。可改用 `BLUE` 或 `RED`，另一方等到實際讀取才補取。`NONE` 只回報狀態，下次觀測再取新資料。末幀仍可在釋放 World 前讀取。
 
+## 一次取得多局矩陣
+
+`Host()` 與 `Host.published()` 預設使用 12 條執行緒，手動指定的 `threads` 優先。`PlayerAdapter.observe_raw()` 支援單一 World 或固定順序的清單。即使只有一局，矩陣也保留第一個維度。下例以同一個批次讀取藍上、紅上和第一局紅方可見的非英雄單位。
+
+```python
+from player_adapter import PlayerAdapter, SelfF, HeroF
+from python.rift import Host
+
+with Host.published() as host:
+    adapter = PlayerAdapter(host, host.create(range(7001, 7033)))
+    obs = adapter.observe_raw()
+    assert obs.layout == "trusted_v1"
+    top_hp = obs.self_state[:, 1::5, SelfF.HP]      # [32, 2]
+    enemy_top = obs.heroes[0, 1, 6]                 # 紅方眼中的藍上
+    if enemy_top[HeroF.VISIBLE]:
+        print(enemy_top[HeroF.HP])
+    start, count = obs.units_start[0,1], obs.units_count[0,1]
+    red_visible = obs.units[start:start+count]       # [count, 12]
+    results = adapter.step([{} for _ in range(32)], ticks=4)
+    following = adapter.observe_raw()                # ALL 已預取，不再送請求
+    assert following.tick[0] == results[0]["tick"]
+```
+
+| 唯讀欄位 | 形狀 | 取用規則 |
+| --- | --- | --- |
+| `heroes` | `[W,2,10,33]` | 本隊五席在前，敵隊五席在後，各依下、上、野、中、輔排序。座標不鏡射。有效隊伍的 `current` 可由同隊或 `VISIBLE` 推得 |
+| `ally_r_ready` | `[W,2,5]` | 只公開隊友 R 是否可重施或就緒，本人用 `skills` |
+| `units`、`projectiles`、`areas` | `[U,12]`、`[J,7]`、`[A,4]` | 分別搭配 `*_start` 與 `*_count` 的 `[W,2]` 切片。存活非英雄才進 `units`。同一動態物件的附加欄位和數值共用列索引 |
+| `self_state`、`skills`、`inventory` | `[W,10,28]`、`[W,10,4,2]`、`[W,10,6,2]` | 絕對席位 0–9。等級、裝備、CD 秒數和本人倒數 |
+| `summoners`、`attack_target`、`attack_target_mask` | `[W,10,2,4]`、`[W,10,8]`、`[W,10]` | 攻擊優先取前搖鎖定目標，必須為當前可見且可指定的存活單位 |
+| `meta` | 依表而定 | 可信任程式用於選取、回放與計分。保留精確時間、XP、物件識別、命令收據與事件。不可直接傳給模型 |
+
+欄號可匯入 `SelfF`、`HeroF`、`UnitF`、`ProjectileF`、`AreaF`、`SkillF`、`ItemF`、`SummonerF`、`TargetF`。`CATEGORY_NAMES` 可查各分類，索引 0 代表未提供。隊伍為 1 友、2 敵、3 中立。`HeroF.DEAD` 與 `HeroF.RESPAWN_SECONDS` 保留為 0，不可視為存活訊號。`HAS_LAST_SEEN` 是歷史資料，無法用來指定目標。舊字典保持公開排序，新矩陣保留引擎原序。特徵、遮罩與標籤應一起重排，不沿用舊資料列號。
+
+先檢查 `valid`、`status`、`done` 和 `active_world_indices`。終局保留末幀，後續跳過時不會再送事件。部分失敗局保持原索引且標成無效。外部 Step、重置、交接及釋放會讓舊視圖失去送單資格。手上已取得的觀測仍然可讀。
+
+需要連續計分時使用 `ALL`，檢查 `event_valid[W,2]`、`dropped` 和 `overflow`。若要在 `BLUE`、`RED` 或 `NONE` 後呼叫 `observe_raw()`，Adapter 會補讀缺隊的狀態。補讀不補發事件。封包超限僅拆分讀取，已推進的局不能重送命令。相容視圖與二進位格式見 [協定](../protocol/README.md)。
+
 ## 從舊接口遷移
 
 如果將倉庫放在工作區的 `engine/` 下，並從工作區根目錄執行，請使用同一個套件前綴。
@@ -82,7 +120,7 @@ from engine.python.rift import Host
 
 Adapter 透過 Host 從 `play/player-data.json` 讀取 `selection_radius`。這張表與 Chrome 使用相同的來源資料，無須讀取前端 JS。近戰兵、遠程兵為 115，砲車 140，超級兵 145，防禦塔 130，英雄按角色設定。未設定的單位沿用觀測中的戰鬥半徑。這些距離以地圖單位計算，忽略選取高度。調整設定後須重新打包，開啟新 Host 才會讀到新資料。
 
-公開契約為 A001。建立 World 前可查詢 `PlayerAdapter.API_VERSION` 與 `PlayerAdapter.CAPABILITIES`。`Host.published()` 會檢查 LSB 2.2、執行檔與玩家資料表，並將配套資料保留至 Host 關閉。用 `host.release_version` 取得 R、A、B 整數，用 `host.rules_fingerprint` 取得規則指紋。既有的 `host.release(world)` 仍用來釋放對局。
+公開契約為 A001。建立 World 前可查詢 `PlayerAdapter.API_VERSION` 與 `PlayerAdapter.CAPABILITIES`。`Host.published()` 會檢查 LSB 3.0、執行檔與玩家資料表，並將配套資料保留至 Host 關閉。用 `host.release_version` 取得 R、A、B 整數，用 `host.rules_fingerprint` 取得規則指紋。既有的 `host.release(world)` 仍用來釋放對局。
 
 | op | 其他欄位 | 行為 |
 | --- | --- | --- |
@@ -155,4 +193,4 @@ print(bot["champion"], bot["items"], bot["current"])
 
 ### 資料與控制權
 
-只把相應角色的觀測字典傳給模型。`Host`、`World`、原始 `Batch` 和 Adapter 都由可信任的協調程式保管。若外部程式重置對局、推進遊戲或轉交控制權，送出下一組動作前請重新讀取觀測。
+模型可使用相應角色的公開字典，或由受信任程式按相同授權取出的特徵。`Host`、`World`、原始 `Batch` 和 Adapter 都由可信任的協調程式保管。若外部程式重置對局、推進遊戲或轉交控制權，送出下一組動作前請重新讀取觀測。

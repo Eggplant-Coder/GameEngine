@@ -1,4 +1,4 @@
-//! LSB2: one, bounded, little-endian message per host round trip.
+//! LSB3: one, bounded, little-endian message per host round trip.
 //! Local trusted coordinator on stdio. Seats cannot upload snapshots.
 use crate::{Scheduler, encode::*};
 #[path = "replay_file.rs"]
@@ -15,28 +15,11 @@ pub const HEADER: usize = 96;
 pub const MAX_BYTES: usize = 64 * 1024 * 1024;
 const MAX_WORLDS: usize = 256;
 const SCHEMA: &[u8] = include_bytes!("../../protocol/schema.json");
-const VERSION: [u8; 4] = [2, 0, 2, 0];
-pub const TASKS: u32 = 1;
-pub const CONFIG: u32 = 2;
-pub const COMMANDS: u32 = 3;
-pub const BYTES: u32 = 4;
-pub const RESULTS: u32 = 5;
-pub const SEATS_DATA: u32 = 6;
+const VERSION: [u8; 4] = [3, 0, 0, 0];
+include!(concat!(env!("OUT_DIR"), "/native_schema.rs"));
 pub(crate) fn stride(k: u32) -> usize {
     STRIDES[k as usize]
 }
-pub const TEAMS: u32 = 7;
-pub const UNITS: u32 = 8;
-pub const MISSILES: u32 = 9;
-pub const AREAS: u32 = 10;
-pub const EVENTS: u32 = 11;
-pub const GHOSTS: u32 = 12;
-pub const RECEIPTS: u32 = 13;
-pub const HASHES: u32 = 14;
-pub const HEALTH: u32 = 15;
-const STRIDES: [usize; 16] = [
-    0, 44, 24, 48, 1, 56, 320, 404, 244, 56, 24, 56, 24, 24, 32, 240,
-];
 pub(crate) fn code(r: Reject) -> u32 {
     match r {
         Reject::StaleWorld => 1,
@@ -86,7 +69,7 @@ pub struct Packet<'a> {
     pub code: u32,
     pub id: u64,
     pub count: usize,
-    sections: [Option<&'a [u8]>; 16],
+    sections: [Option<&'a [u8]>; TABLES],
 }
 impl Packet<'_> {
     pub fn section(&self, k: u32) -> Option<&[u8]> {
@@ -105,7 +88,7 @@ impl Packet<'_> {
     }
 }
 pub fn decode(b: &[u8]) -> Result<Packet<'_>, u32> {
-    if b.len() < HEADER || b.len() > MAX_BYTES + HEADER || &b[..4] != b"LSB2" {
+    if b.len() < HEADER || b.len() > MAX_BYTES + HEADER || &b[..4] != b"LSB3" {
         return Err(29);
     }
     if b[4..8] != VERSION {
@@ -124,7 +107,7 @@ pub fn decode(b: &[u8]) -> Result<Packet<'_>, u32> {
         return Err(29);
     }
     let mut offset = n * 16;
-    let mut sections = [None; 16];
+    let mut sections = [None; TABLES];
     for i in 0..n {
         let d = HEADER + i * 16;
         let k = u32_at(b, d) as usize;
@@ -157,6 +140,32 @@ pub fn decode(b: &[u8]) -> Result<Packet<'_>, u32> {
         sections,
     })
 }
+fn write_header(
+    out: &mut Vec<u8>,
+    op: u16,
+    id: u64,
+    count: usize,
+    status: u32,
+    bytes: usize,
+    n: usize,
+) {
+    out.extend(b"LSB3");
+    out.extend(VERSION);
+    out.extend(schema_hash());
+    out.extend(shared_rules().hash);
+    out.extend(id.to_le_bytes());
+    out.extend((bytes as u32).to_le_bytes());
+    out.extend((count as u32).to_le_bytes());
+    out.extend(op.to_le_bytes());
+    out.extend((n as u16).to_le_bytes());
+    out.extend(status.to_le_bytes());
+}
+#[path = "assemble.rs"]
+mod merge;
+use merge::assemble;
+#[cfg(test)]
+#[path = "merge_tests.rs"]
+mod merge_tests;
 pub fn build(
     op: u16,
     id: u64,
@@ -168,7 +177,7 @@ pub fn build(
         return Err(29);
     }
     let mut bytes = tables.len() * 16;
-    let mut seen = 0u32;
+    let mut seen = 0u64;
     for &(k, data) in tables {
         if k == 0
             || k as usize >= STRIDES.len()
@@ -184,16 +193,7 @@ pub fn build(
         seen |= 1 << k;
     }
     let mut out = Vec::with_capacity(HEADER + bytes);
-    out.extend(b"LSB2");
-    out.extend(VERSION);
-    out.extend(schema_hash());
-    out.extend(shared_rules().hash);
-    out.extend(id.to_le_bytes());
-    out.extend((bytes as u32).to_le_bytes());
-    out.extend((count as u32).to_le_bytes());
-    out.extend(op.to_le_bytes());
-    out.extend((tables.len() as u16).to_le_bytes());
-    out.extend(status.to_le_bytes());
+    write_header(&mut out, op, id, count, status, bytes, tables.len());
     let mut offset = tables.len() * 16;
     for &(k, data) in tables {
         let stride = STRIDES[k as usize];
@@ -385,6 +385,7 @@ pub struct Service {
     recordings: BTreeMap<Route, Vec<Input>>,
     pub stopped: bool,
     workers: usize,
+    reuse: Vec<u8>,
     live: Option<crate::live::Live>,
 }
 impl Service {
@@ -394,6 +395,7 @@ impl Service {
             recordings: BTreeMap::new(),
             stopped: false,
             workers: threads,
+            reuse: Vec::new(),
             live: None,
         })
     }
@@ -457,7 +459,8 @@ impl Service {
                 )
             })
             .collect();
-        let results: Vec<_> = self.scheduler.pool.install(|| {
+        let clock = Instant::now();
+        let mut results: Vec<_> = self.scheduler.pool.install(|| {
             jobs.into_par_iter()
                 .map(|(world, t, b, record)| {
                     if let Some(w) = world {
@@ -468,14 +471,21 @@ impl Service {
                 })
                 .collect()
         });
-        let mut all = Output::default();
-        for (mut v, task) in results.into_iter().zip(&tasks) {
+        let workers_ns = clock.elapsed().as_nanos() as u64;
+        for (v, task) in results.iter_mut().zip(&tasks) {
             if let Some(log) = self.recordings.get_mut(&task.key) {
                 log.append(&mut v.recorded)
             }
-            all.append(v)
         }
-        all.finish(p.op, p.id, p.count)
+        assemble(
+            &mut self.reuse,
+            &mut results,
+            p.op,
+            p.id,
+            workers_ns,
+            MAX_BYTES,
+        )?;
+        Ok(std::mem::take(&mut self.reuse))
     }
     fn handle(&mut self, p: &Packet<'_>) -> Result<Vec<u8>, u32> {
         let result = |key, tick| Output::result(key, tick, 0);
@@ -491,7 +501,7 @@ impl Service {
                 self.stopped = true;
                 return build(p.op, p.id, 0, 0, &[]);
             }
-            let meta = serde_json::json!({"pid":std::process::id(),"tick_ms":TICK_MS,"max_future_ticks":MAX_FUTURE,"workers":self.workers,"seats":SEATS,
+            let meta = serde_json::json!({"layout":"trusted_v1","pid":std::process::id(),"tick_ms":TICK_MS,"max_future_ticks":MAX_FUTURE,"workers":self.workers,"seats":SEATS,
                 "max_worlds":MAX_WORLDS,"rules_tables":1,"geometry_tables":1,"max_payload":MAX_BYTES,"max_commands":4096,
                 "map":rift().geo.version,"rules_bytes":PACK.len(),"roster":DEFAULT_ROSTER,"champions":Champion::ALL,"catalog_size":shared_rules().champions.len()});
             return wrap(&serde_json::to_vec(&meta).unwrap());
@@ -514,7 +524,7 @@ impl Service {
             let mut out = Output::default();
             for c in configs {
                 let key = host.create(c).map_err(code)?;
-                out.append(result(key, 0));
+                out.append_result(result(key, 0));
             }
             return out.finish(p.op, p.id, p.count);
         }
@@ -648,8 +658,12 @@ impl Service {
 }
 pub fn serve(threads: usize) -> io::Result<()> {
     let mut service = Service::new(threads).map_err(io::Error::other)?;
-    let mut input = io::BufReader::new(io::stdin().lock());
-    let mut output = io::BufWriter::with_capacity(128 * 1024, io::stdout().lock());
+    let input = io::BufReader::new(io::stdin().lock());
+    let output = io::BufWriter::with_capacity(128 * 1024, io::stdout().lock());
+    serve_io(&mut service, input, output)
+}
+
+fn serve_io(service: &mut Service, mut input: impl Read, mut output: impl Write) -> io::Result<()> {
     let mut data = vec![0; HEADER];
     while !service.stopped {
         data.resize(HEADER, 0);
@@ -677,7 +691,10 @@ pub fn serve(threads: usize) -> io::Result<()> {
         input.read_exact(&mut data[HEADER..])?;
         let reply = service.call(&data);
         output.write_all(&reply)?;
-        output.flush()?
+        output.flush()?;
+        if reply.capacity() > service.reuse.capacity() {
+            service.reuse = reply;
+        }
     }
     Ok(())
 }

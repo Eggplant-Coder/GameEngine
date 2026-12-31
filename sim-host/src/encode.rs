@@ -5,6 +5,8 @@ use sim_core::*;
 use std::time::Instant;
 const NA: u32 = u32::MAX;
 type Buffer = Vec<u8>;
+#[path = "matrix.rs"]
+mod matrix;
 fn words(b: &mut Buffer, n: impl IntoIterator<Item = u32>) {
     for v in n {
         b.extend(v.to_le_bytes())
@@ -123,29 +125,7 @@ fn actor(b: &mut Buffer, u: &HeroView, seat: u8, permit: Permit) {
             permit.epoch(),
         ],
     );
-    scalars(
-        b,
-        [
-            u.pos.x,
-            u.pos.y,
-            u.hp,
-            u.max_hp,
-            u.mana,
-            u.max_mana,
-            u.gold,
-            u.xp,
-            u.next_level_xp,
-            u.ad,
-            u.ap,
-            u.armor,
-            u.mr,
-            u.attack_speed,
-            u.ms,
-            u.range,
-            p.x,
-            p.y,
-        ],
-    );
+    scalars(b, [u.xp, u.next_level_xp, p.x, p.y]);
     b.extend(u.last_seq.to_le_bytes());
     words(
         b,
@@ -161,18 +141,27 @@ fn actor(b: &mut Buffer, u: &HeroView, seat: u8, permit: Permit) {
             u.e_next,
         ],
     );
-    scalars(b, [u.crit, u.bonus_ad]);
 }
-fn unit(b: &mut Buffer, u: &UnitView, range: u32) {
+fn unit(b: &mut Buffer, u: &UnitView, range: u32, inactive: bool, ordinal: usize) {
+    words(
+        b,
+        [u.id.slot, u.id.generation, u.team as u32, u.kind as u32],
+    );
+    let with_score = inactive || u.seat.is_some();
+    if with_score {
+        words(
+            b,
+            [
+                u.seat.map_or(NA, u32::from),
+                u.champion.map_or(NA, |v| v as u32),
+            ],
+        );
+    } else {
+        debug_assert!(u.champion.is_none() && u.score.is_none());
+    }
     words(
         b,
         [
-            u.id.slot,
-            u.id.generation,
-            u.team as u32,
-            u.kind as u32,
-            u.seat.map_or(NA, u32::from),
-            u.champion.map_or(NA, |v| v as u32),
             u.level as u32,
             u.monster.map_or(NA, |v| v as u32),
             u.lane.map_or(NA, u32::from),
@@ -202,28 +191,14 @@ fn unit(b: &mut Buffer, u: &UnitView, range: u32) {
             u32::from(u.empowered),
         ],
     );
-    scalars(
-        b,
-        [
-            u.pos.x,
-            u.pos.y,
-            u.hp,
-            u.max_hp,
-            u.mana,
-            u.max_mana,
-            u.radius,
-            u.moving.x,
-            u.moving.y,
-            e.shield,
-            e.magic_shield,
-            u.ad,
-            u.armor,
-            u.mr,
-            u.ms,
-            u.attack_speed,
-            u.range,
-        ],
-    );
+    if inactive {
+        scalars(b, [u.pos.x, u.pos.y, u.hp, u.max_hp, u.mana, u.max_mana]);
+    }
+    scalars(b, [u.radius, u.moving.x, u.moving.y]);
+    if inactive {
+        scalars(b, [e.shield, e.magic_shield]);
+    }
+    scalars(b, [u.ad, u.armor, u.mr, u.ms, u.attack_speed, u.range]);
     let s = u.score.unwrap_or_default();
     words(
         b,
@@ -233,15 +208,15 @@ fn unit(b: &mut Buffer, u: &UnitView, range: u32) {
             u32::from(u.spin),
             u32::from(u.dash),
             u.marked as u32,
-            s.kills,
-            s.deaths,
-            s.assists,
-            s.cs,
         ],
     );
-    words(b, s.items.map(u32::from));
+    if with_score {
+        words(b, [s.kills, s.deaths, s.assists, s.cs]);
+        words(b, s.items.map(u32::from));
+    }
+    words(b, [ordinal as u32]);
 }
-fn missile(b: &mut Buffer, p: &ProjectileView) {
+fn missile(b: &mut Buffer, p: &ProjectileView) -> u32 {
     let (kind, hero, slot) = match p.kind {
         ProjectileKind::Attack => (0, NA, NA),
         ProjectileKind::Volley => (1, 0, 1),
@@ -253,11 +228,12 @@ fn missile(b: &mut Buffer, p: &ProjectileView) {
     words(b, [p.team as u32, kind, hero, slot]);
     words(b, pair(p.owner));
     words(b, pair(p.target));
-    scalars(b, [p.pos.x, p.pos.y, p.dir.x, p.dir.y, p.speed, p.radius])
+    scalars(b, [p.radius]);
+    kind
 }
 #[derive(Default)]
 pub(crate) struct Output {
-    pub tables: [Buffer; 16],
+    pub tables: [Buffer; TABLES],
     pub recorded: Vec<Input>,
 }
 impl std::ops::Index<u32> for Output {
@@ -301,102 +277,172 @@ impl Output {
     pub fn failed(task: &Task, err: u32, index: usize) -> Self {
         let mut out = Self::result(task.key, task.tick, err);
         out[RESULTS][36..40].copy_from_slice(&(index as u32).to_le_bytes());
-        out[SEATS_DATA].resize(SEATS * stride(SEATS_DATA), 0);
-        out[TEAMS].resize(2 * stride(TEAMS), 0);
+        if task.mask != 0 {
+            out.fill_empty();
+        }
         out
+    }
+    pub fn fill_empty(&mut self) {
+        self.blank_team();
+        self.blank_team();
+    }
+    fn blank(&mut self, section: u32, n: usize) {
+        let b = &mut self[section];
+        b.resize(b.len() + stride(section) * n, 0);
+    }
+    fn blank_actor(&mut self) {
+        for (k, n) in [
+            (META_SEATS, 1),
+            (SELF_STATE, 1),
+            (SKILLS, 4),
+            (INVENTORY, 6),
+            (SUMMONERS, 2),
+            (ATTACK_TARGET, 1),
+            (ATTACK_TARGET_MASK, 1),
+        ] {
+            self.blank(k, n);
+        }
+    }
+    fn blank_team(&mut self) {
+        let pos = self[META_TEAMS].len();
+        self.blank(META_TEAMS, 1);
+        for (field, k) in [
+            (LIVE_START, UNIT_VALUES),
+            (SHOT_START, SHOT_VALUES),
+            (AREA_START, AREA_VALUES),
+            (INACTIVE_START, INACTIVE),
+        ] {
+            let value = self.count(k);
+            self[META_TEAMS][pos + field..pos + field + 4].copy_from_slice(&value.to_le_bytes());
+        }
+        self.blank(META_HEROES, SEATS);
+        self.blank(HEROES, SEATS);
+        self.blank(ALLY_R_READY, 5);
+        for _ in 0..5 {
+            self.blank_actor();
+        }
+    }
+    fn team(&mut self, world: &World, group: TeamFrame, team: usize, unit_start: u32) {
+        let f = group.shared;
+        let mut actors = [None; SEATS];
+        let mut indices = [0; SEATS];
+        let mut facing = [0.; 2 * SEATS];
+        let offsets = [
+            unit_start,
+            f.units.len() as u32,
+            self.count(SHOT_VALUES),
+            f.projectiles.len() as u32,
+            self.count(AREA_VALUES),
+            f.areas.len() as u32,
+            self.count(EVENTS),
+            f.events.len() as u32,
+            self.count(GHOSTS),
+            f.last_seen.len() as u32,
+        ];
+        let live_start = self.count(UNIT_VALUES);
+        let inactive_start = self.count(INACTIVE);
+        self[META_UNITS].reserve(f.units.len() * stride(META_UNITS));
+        self[UNIT_VALUES].reserve(f.units.len() * stride(UNIT_VALUES));
+        for (i, u) in f.units.iter().enumerate() {
+            if let Some(seat) = u.seat {
+                let seat = seat as usize;
+                actors[seat] = Some(u);
+                indices[seat] = i;
+                if let Some(d) = u.cast_pose.and_then(|p| p.facing) {
+                    facing[2 * seat] = d.x;
+                    facing[2 * seat + 1] = d.y;
+                }
+            }
+            if u.hp as f32 <= 0. {
+                // Only the compatibility API exposes inactive rows. These do
+                // not enter a live matrix and cannot be selected.
+                unit(&mut self[INACTIVE], u, group.range[i], true, i);
+            } else if u.seat.is_none() {
+                matrix::live(&mut self[UNIT_VALUES], u, team);
+                unit(&mut self[META_UNITS], u, group.range[i], false, i);
+            }
+        }
+        for j in 0..SEATS {
+            let seat = matrix::relative(j, team);
+            if let Some(u) = actors[seat].filter(|u| u.hp as f32 > 0.) {
+                let i = indices[seat];
+                unit(&mut self[META_HEROES], u, group.range[i], false, i);
+                words(&mut self[META_HEROES], [1]);
+            } else {
+                self.blank(META_HEROES, 1);
+            }
+        }
+        for seat in team * 5..team * 5 + 5 {
+            if let Some(u) = &group.actors[seat] {
+                actor(
+                    &mut self[META_SEATS],
+                    u,
+                    seat as u8,
+                    world.seat(seat as u8).unwrap(),
+                );
+                matrix::player(
+                    self,
+                    seat,
+                    actors[seat].expect("own seat in team frame"),
+                    u,
+                    &f,
+                );
+            } else {
+                self.blank_actor();
+            }
+        }
+        matrix::heroes(self, &f, team, &actors);
+        let segments = [
+            live_start,
+            self.count(UNIT_VALUES) - live_start,
+            inactive_start,
+            self.count(INACTIVE) - inactive_start,
+        ];
+        let team_row = &mut self[META_TEAMS];
+        words(team_row, offsets);
+        words(
+            team_row,
+            f.drakes.into_iter().flatten().chain(f.grubs).map(u32::from),
+        );
+        team_row.extend(f.first_event.to_le_bytes());
+        team_row.extend(f.next_event.to_le_bytes());
+        words(team_row, f.kills);
+        scalars(team_row, facing);
+        words(team_row, segments);
+        for p in &f.projectiles {
+            let kind = missile(&mut self[META_PROJECTILES], p);
+            matrix::projectile(&mut self[SHOT_VALUES], p, team, kind);
+        }
+        for a in &f.areas {
+            words(
+                &mut self[META_AREAS],
+                [a.team as u32, a.kind as u32, a.until],
+            );
+            matrix::area(&mut self[AREA_VALUES], a, team);
+        }
+        for e in &f.events {
+            event(&mut self[EVENTS], e)
+        }
+        for g in &f.last_seen {
+            words(&mut self[GHOSTS], [g.seat as u32, g.level as u32, g.tick]);
+            scalars(&mut self[GHOSTS], [g.pos.x, g.pos.y, g.hp]);
+        }
     }
     pub fn observations(&mut self, world: &World, task: &Task, advanced: u32, elapsed: u64) {
         let timer = Instant::now();
-        for team in 0..2 {
-            let group = world
-                .team_frame(
-                    if team == 0 { Team::Blue } else { Team::Red },
-                    task.mask,
-                    task.after[team],
-                )
-                .expect("validated seat mask");
-            for seat in team * 5..team * 5 + 5 {
-                if let Some(u) = group.as_ref().and_then(|g| g.actors[seat]) {
-                    actor(
-                        &mut self[SEATS_DATA],
-                        &u,
-                        seat as u8,
-                        world.seat(seat as u8).unwrap(),
-                    )
+        if task.mask != 0 {
+            let mut start = 0;
+            for (team, side) in [Team::Blue, Team::Red].into_iter().enumerate() {
+                if let Some(group) = world
+                    .team_frame(side, task.mask, task.after[team])
+                    .expect("validated seat mask")
+                {
+                    let count = group.shared.units.len() as u32;
+                    self.team(world, group, team, start);
+                    start += count;
                 } else {
-                    let bytes = self[SEATS_DATA].len();
-                    self[SEATS_DATA].resize(bytes + stride(SEATS_DATA), 0);
+                    self.blank_team();
                 }
-            }
-            if let Some(group) = group {
-                let f = group.shared;
-                let masks = group.range;
-                let offsets = [
-                    self.count(UNITS),
-                    f.units.len() as u32,
-                    self.count(MISSILES),
-                    f.projectiles.len() as u32,
-                    self.count(AREAS),
-                    f.areas.len() as u32,
-                    self.count(EVENTS),
-                    f.events.len() as u32,
-                    self.count(GHOSTS),
-                    f.last_seen.len() as u32,
-                ];
-                words(&mut self[TEAMS], offsets);
-                words(
-                    &mut self[TEAMS],
-                    f.drakes.into_iter().flatten().chain(f.grubs).map(u32::from),
-                );
-                self[TEAMS].extend(f.first_event.to_le_bytes());
-                self[TEAMS].extend(f.next_event.to_le_bytes());
-                words(&mut self[TEAMS], f.kills);
-                words(
-                    &mut self[TEAMS],
-                    f.tab
-                        .iter()
-                        .map(|row| row.champion.map_or(NA, |c| c as u32)),
-                );
-                for row in f.tab {
-                    for item in row.items {
-                        self[TEAMS].extend(item.to_le_bytes());
-                    }
-                }
-                self[TEAMS].extend(u32::from(f.ally_ultimate_ready).to_le_bytes());
-                // Only actors in this team's current frame contribute. Never
-                // copy the GUI clock, target handles or aim points into the cue.
-                let mut slots = [0u32; SEATS];
-                let mut facing = [0.; 2 * SEATS];
-                for (u, range) in f.units.iter().zip(masks) {
-                    if let (Some(seat), Some(pose)) = (u.seat, u.cast_pose) {
-                        let i = seat as usize;
-                        slots[i] = pose.slot as u32 + 1;
-                        if let Some(d) = pose.facing {
-                            facing[2 * i] = d.x;
-                            facing[2 * i + 1] = d.y;
-                        }
-                    }
-                    unit(&mut self[UNITS], u, range)
-                }
-                words(&mut self[TEAMS], slots);
-                scalars(&mut self[TEAMS], facing);
-                for p in &f.projectiles {
-                    missile(&mut self[MISSILES], p)
-                }
-                for a in &f.areas {
-                    words(&mut self[AREAS], [a.team as u32, a.kind as u32, a.until]);
-                    scalars(&mut self[AREAS], [a.center.x, a.center.y, a.radius])
-                }
-                for e in &f.events {
-                    event(&mut self[EVENTS], e)
-                }
-                for g in &f.last_seen {
-                    words(&mut self[GHOSTS], [g.seat as u32, g.level as u32, g.tick]);
-                    scalars(&mut self[GHOSTS], [g.pos.x, g.pos.y, g.hp])
-                }
-            } else {
-                let bytes = self[TEAMS].len();
-                self[TEAMS].resize(bytes + stride(TEAMS), 0);
             }
         }
         let key = world.route();
@@ -469,21 +515,8 @@ impl Output {
             b.extend(n.to_le_bytes())
         }
     }
-    /// Offsets are counts into the merged packet, not byte addresses or pool rows.
-    pub fn append(&mut self, mut single: Output) {
-        for team in single[TEAMS].chunks_exact_mut(stride(TEAMS)) {
-            for (i, kind) in [UNITS, MISSILES, AREAS, EVENTS, GHOSTS]
-                .into_iter()
-                .enumerate()
-            {
-                let p = i * 8;
-                let offset = self.count(kind) + u32_at(team, p);
-                team[p..p + 4].copy_from_slice(&offset.to_le_bytes());
-            }
-        }
-        for (a, b) in self.tables.iter_mut().zip(single.tables) {
-            a.extend(b)
-        }
+    pub fn append_result(&mut self, single: Output) {
+        self[RESULTS].extend_from_slice(&single[RESULTS]);
     }
     pub fn finish(&self, op: u16, id: u64, n: usize) -> Result<Vec<u8>, u32> {
         let tables = self

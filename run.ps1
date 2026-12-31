@@ -79,7 +79,7 @@ try {
     }
     if ($Task -eq 'release') {
         Invoke-EnginePython python/test_install.py
-        Invoke-EnginePython -m unittest player_adapter.test_player player_adapter.test_v2 python.test_versioning
+        Invoke-EnginePython -m unittest player_adapter.test_player player_adapter.test_v2 python.test_versioning python.test_trusted
         Invoke-EnginePython tools/test_versioning.py
         Invoke-EnginePython tools/versioning.py
     }

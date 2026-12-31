@@ -15,6 +15,11 @@ else:
 __all__ = ("PlayerAdapter", "NONE", "BLUE", "RED", "ALL")
 NONE, BLUE, RED, ALL = 0, 31, 992, _rift.ALL
 
+CATEGORY_NAMES = _rift.CATEGORY_NAMES
+for _enum in _rift.COLUMNS.values():
+    globals()[_enum.__name__] = _enum
+__all__ += ("CATEGORY_NAMES", *(_enum.__name__ for _enum in _rift.COLUMNS.values()))
+
 ROLES = ("bot", "top", "jungle", "mid", "support")
 
 
@@ -175,29 +180,40 @@ def _pick(units, team, point, selection, aim="Enemy", kinds=None):
     return target
 
 
-@dataclass(slots=True)
+@dataclass(frozen=True, slots=True)
 class _TeamView:
-    """One team's slices at one world boundary. Never retain a batch per finished game."""
-    tab: object
-    seats: object
-    units: object
-    shots: object
-    areas: object
-    ghosts: object
+    """Keep the batch and index. Legacy arrays remain lazy, even after a Step."""
+    batch: object
+    row: int
+    team: int
 
-    @classmethod
-    def from_batch(cls, batch, row, team, done):
-        start = team * 5
-        parts = (batch.teams[row, team], batch.seats[row, start:start + 5],
-                 batch.entities(row, start), batch.projectiles(row, start),
-                 batch.zones(row, start), batch.last_seen(row, start))
-        # Active worlds share zero-copy batch storage, replaced at the next boundary.
-        # Detach terminal slices so one early finish cannot pin the other N-1 worlds.
-        return cls(*(part.copy() for part in parts)) if done else cls(*parts)
+    @property
+    def tab(self):
+        return self.batch.teams[self.row,self.team]
+
+    @property
+    def seats(self):
+        return self.batch.seats[self.row,self.team*5:self.team*5+5]
+
+    @property
+    def units(self):
+        return self.batch.entities(self.row,self.team*5)
+
+    @property
+    def shots(self):
+        return self.batch.projectiles(self.row,self.team*5)
+
+    @property
+    def areas(self):
+        return self.batch.zones(self.row,self.team*5)
+
+    @property
+    def ghosts(self):
+        return self.batch.last_seen(self.row,self.team*5)
 
 
 def _stamp(world):
-    return world.route, world.tick, tuple(world.epoch)
+    return world.route, world.tick, tuple(world.epoch), world.revision, world.submitted
 
 
 def _done(world):
@@ -218,7 +234,7 @@ def _seat(i):
 class PlayerAdapter:
     """One trusted coordinator. Pass each player only the result of observe(seat=i)."""
     API_VERSION = 1
-    CAPABILITIES = frozenset({"observe_seat", "batch_step", "action_delay_ticks"})
+    CAPABILITIES = frozenset({"observe_seat", "batch_step", "action_delay_ticks", "observe_raw_trusted_v1"})
 
     def __init__(self, host, world, *, action_delay_ticks=1):
         self._single = not isinstance(world, list)
@@ -238,24 +254,90 @@ class PlayerAdapter:
         self._stamps = [None] * len(self._worlds)
         self._cache = [[None, None] for _ in self._worlds]
 
+        self._raw_batch = self._step_meta = None
+        self._failed = set()
+
     @property
     def action_delay_ticks(self):
         return self._delay
 
-    def _views(self, index):
-        stamp = _stamp(self._worlds[index])
+    def _views(self, index, *, click=False):
+        w = self._worlds[index]
+        self._host._check(w)
+        if w.checked_out:
+            raise _rift.EngineError('world is in foreground')
+        stamp = _stamp(w)
+        # Submit changes last_seq but only queues orders. On the same tick it
+        # cannot move anyone. Keep a click tied to the already observed frame.
+        if click and self._stamps[index] and self._stamps[index][:-1] == stamp[:-1]:
+            return self._cache[index]
         if self._stamps[index] != stamp:
             self._stamps[index] = stamp
             self._cache[index] = [None, None]
+            self._raw_batch = None
+            self._step_meta = None
+            self._failed.discard(index)
         return self._cache[index]
 
     def _store(self, batch, row, index):
         w = self._worlds[index]
         views = self._views(index)
-        mask = int(batch.results[row]["mask"])
-        for team, bits in enumerate((BLUE, RED)):
+        mask = int(batch.results[row]['mask'])
+        if _done(w) and len(batch.results) > 1:
+            batch, row = _rift.detached(batch, row), 0
+        for team,bits in enumerate((BLUE,RED)):
             if mask & bits:
-                views[team] = _TeamView.from_batch(batch, row, team, _done(w))
+                views[team] = _TeamView(batch,row,team)
+
+    def _store_step(self, batch, active):
+        self._raw_batch = self._step_meta = None
+        self._failed.clear()
+        for row,i in enumerate(active):
+            if batch.results[row]['status']:
+                self._cache[i] = [None, None]
+                self._failed.add(i)
+            else:
+                self._store(batch,row,i)
+        if (len(active) == len(self._worlds) and not self._failed
+                and (batch.results['mask']==ALL).all()):
+            self._raw_batch = batch
+        else:
+            self._step_meta = _rift.step_metadata(batch,active)
+
+    def _fill(self, missing, mask):
+        try:
+            batch = self._host.observe([self._worlds[i] for i in missing],mask=mask)
+        except _rift.ObservationOverflow:
+            # Only split a read, never a Step or Submit. No new time boundary.
+            if len(missing) < 2:
+                raise
+            half = len(missing)//2
+            self._fill(missing[:half],mask)
+            self._fill(missing[half:],mask)
+            return
+        for row,i in enumerate(missing):
+            self._store(batch,row,i)
+        if (len(missing)==len(self._worlds) and mask==ALL and self._step_meta is None
+                and not len(batch.events) and not self._failed):
+            self._raw_batch = batch
+
+    def observe_raw(self):
+        """One trusted, read-only, world-major snapshot. Never forward it to a policy."""
+        missing = []
+        mask = NONE
+        for i in range(len(self._worlds)):
+            views = self._views(i)
+            if i in self._failed:
+                continue
+            needed = (BLUE if views[0] is None else NONE) | (RED if views[1] is None else NONE)
+            if needed:
+                missing.append(i)
+                mask |= needed
+        if missing:
+            self._fill(missing,mask)
+        if self._raw_batch is None:
+            self._raw_batch = _rift.joined_snapshot(self._cache,self._step_meta,self._failed)
+        return self._raw_batch.raw
 
     def observe(self, *, seat):
         """Fetch missing teams once, then materialize only the requested player."""
@@ -263,10 +345,8 @@ class PlayerAdapter:
         missing = [i for i in range(len(self._worlds)) if self._views(i)[team] is None]
         if missing:
             mask = ALL if any(self._cache[i][1 - team] is None for i in missing) else (BLUE, RED)[team]
-            batch = self._host.observe([self._worlds[i] for i in missing], mask=mask)
-            for row, i in enumerate(missing):
-                self._store(batch, row, i)
-        obs = [self._read(w, self._cache[i][team], seat) for i, w in enumerate(self._worlds)]
+            self._fill(missing,mask)
+        obs = [self._read(w,self._cache[i][team],seat) for i,w in enumerate(self._worlds)]
         return obs[0] if self._single else obs
 
     @staticmethod
@@ -292,30 +372,35 @@ class PlayerAdapter:
         units = []
         actors = {}
         visible = {}
-        for u in view.units:
-            champion = _name("champions", u["champion"])
-            index = int(u["seat"])
+        # Convert the public columns in bulk. Scalar indexing of every NumPy
+        # record dominated legacy reads. Keep the original row only for HUD
+        # lookups and never cache mutable dictionaries shared between players.
+        rows = view.units
+        columns = ["champion", "seat", "id", "generation", "kind", "team", "monster", "level",
+                   "x", "y", "hp", "max_hp", "mana", "max_mana", "shield", "magic_shield"]
+        for i, values in enumerate(rows[columns].tolist()):
+            (hero, index, slot, generation, kind, team, monster, level,
+             x, y, hp, max_hp, mana, max_mana, shield, magic_shield) = values
+            champion = _name("champions", hero)
             if champion is not None:
-                actors[index] = u
-            if u["hp"] <= 0:
+                actors[index] = rows[i]
+            if hp <= 0:
                 continue
-            visible[int(u["id"]), int(u["generation"])] = u
-            unit = dict(_numbers(u, ("x", "y", "hp", "max_hp", "mana", "max_mana",
-                                     "shield", "magic_shield")),
-                        kind=_name("units", u["kind"]), team=side(u["team"]),
-                        champion=champion, monster=_name("monsters", u["monster"]),
-                        level=int(u["level"]))
-            unit["is_self"] = index == viewer
+            visible[slot, generation] = rows[i]
+            unit = dict(x=x, y=y, hp=hp, max_hp=max_hp, mana=mana, max_mana=max_mana,
+                        shield=shield, magic_shield=magic_shield,
+                        kind=_name("units", kind), team=side(team), champion=champion,
+                        monster=_name("monsters", monster), level=level, is_self=index == viewer)
             if champion is not None:
                 unit["items"] = items[index].tolist()
                 kit = self._kits[champion.lower().replace("_", "")]
                 unit["cast_pose"] = _cast_pose(tab, index, kit)
             units.append(unit)
-        shots = [dict(_numbers(p, ("x", "y", "dx", "dy", "speed")),
-                      kind=_name("projectiles", p["kind"]), team=side(p["team"]))
-                 for p in view.shots]
-        areas = [dict(_numbers(a, ("x", "y", "radius")), team=side(a["team"]))
-                 for a in view.areas]
+        shot_columns = ["x", "y", "dx", "dy", "speed", "kind", "team"]
+        shots = [dict(x=x, y=y, dx=dx, dy=dy, speed=speed, kind=_name("projectiles", kind), team=side(team))
+                 for x, y, dx, dy, speed, kind, team in view.shots[shot_columns].tolist()]
+        areas = [dict(x=x, y=y, radius=radius, team=side(team))
+                 for x, y, radius, team in view.areas[["x", "y", "radius", "team"]].tolist()]
         # Rows arrive sorted by arena slot. Sort on the exported values instead.
         for rows in (units, shots, areas):
             rows.sort(key=lambda row: tuple("" if v is None else str(v) if isinstance(v, dict) else v
@@ -392,7 +477,7 @@ class PlayerAdapter:
     def _orders(self, index, actions):
         if not isinstance(actions, dict):
             raise ValueError("Expected a dictionary keyed by seat")
-        views = self._views(index)
+        views = self._views(index, click=True)
         orders = []
         for seat, action in actions.items():
             order = self._resolve(views[_seat(seat) // 5], seat, action)
@@ -410,6 +495,9 @@ class PlayerAdapter:
         if not isinstance(rows, list) or len(rows) != len(self._worlds):
             raise ValueError("Expected one action dictionary per World, in the original order")
 
+        for i,w in enumerate(self._worlds):
+            if _done(w):
+                self._views(i)
         active = [i for i, w in enumerate(self._worlds) if not _done(w)]
         results = [_result(w, skipped=True) if _done(w) else None for w in self._worlds]
         if active:
@@ -423,10 +511,11 @@ class PlayerAdapter:
             except _rift.BatchError as exc:
                 # Other rows may already have advanced. Never retry them.
                 batch = exc.batch
+            self._store_step(batch, active)
             for row, i in enumerate(active):
                 result = batch.results[row]
                 status = int(result["status"])
-                if status == 0:
-                    self._store(batch, row, i)
                 results[i] = _result(self._worlds[i], advanced=int(result["advanced"]), status=status)
+        else:
+            self._store_step(None, [])
         return results[0] if self._single else results

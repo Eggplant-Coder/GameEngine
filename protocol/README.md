@@ -1,4 +1,26 @@
-# 本機控制介面 LSB2
+# 本機控制介面 LSB 3.0
+
+LSB 3.0 用於原生 `sim-host pipe` 與 Python。兩端預設使用 12 條工作執行緒，可明確指定。瀏覽器單局仍用原本的 Worker 和 WASM，前台多開與觀戰仍透過本機 Gateway 取得單一玩家畫面。完整觀測只交給受信任的本機協調器。
+
+## 3.0 數值矩陣與側表
+
+`schema.json` 的 `sections` 是實際傳輸欄位，`compatibility` 是只在 Python 使用的舊記錄型別。Rust 建置會產生標籤、欄號及欄距，Python 從同一檔建立 `dtype` 和列舉。`observe`、`step_ticks` 與 `submit` 每次只回一批。取用 `batch.raw` 或 [PlayerAdapter.observe_raw()](../player_adapter/README.md) 可直接讀取唯讀矩陣。
+
+| 原欄位 | 3.0 來源 |
+| --- | --- |
+| `results`、`events`、`receipts`、`ghosts` | 保持原有小端序、時間精度及順序。命令收據依結果中的 `command_count` 按局切片 |
+| `seats` | `self_state` 提供位置、戰鬥數值和金錢。`meta_seats` 保留精確 Tick、XP、序號、遮罩、計分與目標。`skills`、`inventory`、`summoners`、`attack_target` 及其有效位元另供直接切片 |
+| `teams` | `meta_teams` 的事件、龍、比分與區段，加上 `heroes` 還原的計分板、施法槽及 `ally_r_ready`。英雄矩陣採相對席位，舊表使用絕對席位 |
+| `units` | `unit_values` 與 `meta_units` 依列對應。英雄另由 `heroes` 與 `meta_heroes` 取得。`inactive` 只保存舊 API 需要的非存活例外列。由 `ordinal` 還原混合順序，保留同分點選優先權。非英雄無英雄裝備、KDA、CS、英雄編號或席位 |
+| `missiles`、`areas` | `shot_values`、`area_values` 各搭配同列的 `meta_projectiles`、`meta_areas`。保留來源、目標、投射物半徑與區域結束 Tick |
+
+`unit_start/count` 對應舊混合表，`live_start/count` 對應存活非英雄。數值列和側表共用同一組偏移。選取時使用完整 ID 與 Generation。舊 `batch.seats`、`batch.teams`、`batch.units`、`batch.missiles`、`batch.areas` 在首次讀取時才建立。
+
+Worker 依請求順序回收每局結果。協調執行緒算好起點後直接寫進最終 Buffer，管線送出成功才回收容量。`merge` 收錄 Worker、區間定位、容量準備、寫入的奈秒數以及目前容量、前次容量和超限旗標。`results.step_ns` 和 `encode_ns` 各自計算單一 World 的耗時，不能加總當整批牆鐘時間。
+
+`mask=0` 的整批只傳結果、收據和 `merge`。若已步進才發現回覆超過上限，Host 保留真實結果與收據並將觀測遮罩歸零。低階呼叫會收到帶有 `.batch` 的 `ObservationOverflow`，只可拆分唯讀 Observe。Adapter 自動拆讀，`event_valid` 標明未返回的事件流。若管線中途斷線，進度可能未確認，不能直接重送。協定、schema 或規則不匹配必須改用相符套件。
+
+## 歷史格式
 
 2.2 在 `champions` 依序新增 Nasus（10）、Amumu（11）、Kassadin（12）、Blitzcrank（13）、Veigar（14）。舊 ID、每局十席及表格寬度維持原樣。Host 和 Python 必須使用相同協定版本與 schema 摘要。
 
@@ -16,7 +38,7 @@
 - `World.command` 建立含當前 matchId、generation、控制權 epoch、應用 tick 和遞增 seq 的指令。可預排最多 3,600 刻，每局最多 4,096 筆等待中的指令。先檢查身分與時序，執行時再驗證技能、資源、距離和目標。收件成功後仍可能在執行刻度發出 `Rejected` 事件。
 - `transfer` 將舊席位令牌和它排隊中的操作撤銷。單局重置保留 matchId，更新 generation。分支與還原產生新的 matchId。請勿把某一局取得的 Python 指令物件拿給另一局。
 - `mask` 是十席觀測遮罩。個人欄位只包含有請求的席位，未請求的列清零。每一隊的可見單位、飛彈、區域、最後位置、事件各有自己的區段。共享資料中的攻擊範圍 `in_range` 是絕對席位位元遮罩。
-- 同一局的兩隊使用相同的 `(slot, generation)`。二進位欄位 `id` 代表 slot，任何關聯都必須比對完整的一對數字。重置或換局後丟棄舊參照。知道編號也不能指定視野外的敵人。原始觀測的欄位和排列可能透露槽位分配資訊，僅供可信任的控制程式使用。提供給模型時請另外過濾及排序。
+- 同一局的兩隊使用相同的 `(slot, generation)`。二進位欄位 `id` 代表 slot，任何關聯都必須比對完整的一對數字。重置或換局後丟棄舊參照。知道編號也不能指定視野外的敵人。原始觀測的欄位和排列可能透露槽位分配資訊，僅供可信任的控制程式使用。按玩家權限挑選特徵，保持數值、標籤與遮罩的列映射一致。
 - 可省略任一席位，也可只送未來指令。`mask` 只選擇回傳資料。Step 中排給截止刻度或更晚的正常延遲指令會被略過。獨立的 `submit` 仍嚴格驗證期限。單局指令入列失敗時該局整批都不提交，其他局照常。發生 `BatchError` 時先看 `exc.batch.results["status"]`，避免成功的局重複推進。
 - 事件先依視野過濾，再分配連續隊內序號。每隊保留最近 1,024 筆。每批 `first_event` 和 `next_event` 可檢查缺口。Python 端 `Batch.dropped` 回報落後太久而超過保留量的事件數。`observe` 不推進對局或消費 Python 的事件游標。
 - 每份回覆都持有自己的不可變 bytes。NumPy 的唯讀檢視可跨下一次呼叫保留。請在消費完畢後釋放舊 Batch 的參照，特別是長時間多開。
@@ -70,7 +92,7 @@ with Host.published(threads=1) as host:
 
 ### 隊伍觀測
 
-LSB2 2.2 的 `teams` 每列為 404 bytes。每隊的 `tab_champions` 包含十位英雄的類型，未見過的敵人使用 u32 最大值。`tab_items` 依絕對席位排列十組六格 u16 裝備編號，0 表示空格。Python 用 `batch.teams[row, seat // 5]["tab_items"].reshape(10, 6)` 讀取。WASM 與原生前台的對應欄位為 `frame.tab[i].items`。
+舊版相容視圖 `batch.teams` 仍是每列 404 bytes，由 3.0 數值與側表按需還原。每隊的 `tab_champions` 包含十位英雄的類型，未見過的敵人使用 u32 最大值。`tab_items` 依絕對席位排列十組六格 u16 裝備編號，0 表示空格。Python 用 `batch.teams[row, seat // 5]["tab_items"].reshape(10, 6)` 讀取。WASM 與原生前台的對應欄位為 `frame.tab[i].items`。
 
 每隊的 `cast_slot` 有 10 個 u32，按絕對席位排列。0 表示未見施法動作，1 至 4 對應 QWER。`cast_facing` 有 20 個 f32，每席一組 x、y 朝向，無方向或不可見時為零。這兩欄取自隊伍當前畫面中的 `cast_pose`，不帶時間。前端與 Adapter 共用 [abilities.json](../content/abilities.json) 的 `indicator` 顯示設定。
 
@@ -78,11 +100,11 @@ LSB2 2.2 的 `teams` 每列為 404 bytes。每隊的 `tab_champions` 包含十�
 
 `ally_ultimate_ready` 是 u32 遮罩，位元 i 表示己方席位 i 已學習 R 且冷卻完成，包含可再次施放的狀態。敵方位元固定為零。這個燈號不檢查魔力、控制效果或目標。前台只顯示隊友的燈號。可信任協調端若請求多席資料，須依觀看角色分開傳遞個人冷卻資訊。
 
-己方和可見敵人使用目前裝備。敵人離開視野時保留最後一次被己方看見的裝備，尚未看見時六格皆為 0。Rust 在每個 Tick 結束時更新，讀取觀測不改變紀錄。死亡只清除已知位置，重置對局才清除裝備記憶。
+己方和可見敵人使用目前裝備。敵人離開視野時保留最後一次被己方看見的裝備，尚未看見時六格皆為 0。Rust 在每個 Tick 結束時更新，讀取觀測不改變紀錄。迷霧中的死亡與復活均不更新或清除最後已知位置和裝備，重置對局才清除記憶。
 
 [機器可讀格式](schema.json) 列出操作碼、各欄順序、步幅、遮罩及列舉。均採小端序，沒有額外對齊填補。讀寫參考 [Rust 解碼](../sim-host/src/wire.rs)和[分隊編碼](../sim-host/src/encode.rs)。
 
-固定 96 bytes 標頭依序為 LSB2、兩個 u16 版本、32 bytes 格式 SHA-256、32 bytes 規則 SHA-256、u64 請求編號、u32 payload 長度、u32 局數、u16 操作、u16 區段數、u32 狀態。首包 hello 可用全零雜湊。上限 64 MiB。超過上限會回錯後關閉串流，避免依不可信長度配置。其他可界定大小的錯誤封包會回傳代碼。
+固定 96 bytes 標頭依序為 `LSB3`、兩個 u16 版本、32 bytes 格式 SHA-256、32 bytes 規則 SHA-256、u64 請求編號、u32 payload 長度、u32 局數、u16 操作、u16 區段數、u32 狀態。首包 hello 可用全零雜湊。上限 64 MiB。超過上限會回錯後關閉串流，避免依不可信長度配置。其他可界定大小的錯誤封包會回傳代碼。
 
 每個區段目錄占 16 bytes，為四個 u32，依序是類型、相對 payload 起點的 byte 位移、列數與每列 bytes。區段必須連續且不能重複。內容表中指向其他表的 start、count 則以列數計。不可用 0 表示未知實體，因為第一個英雄的 slot 就是 0。可選欄位使用 u32 最大值及 generation 0。
 
@@ -94,7 +116,7 @@ LSB2 2.2 的 `teams` 每列為 404 bytes。每隊的 `tab_champions` 包含十�
 - `LS13` 是受信任主機目前寫入的快照格式。72 bytes 標頭依序保存 magic、R（小端 u32）、32 bytes 規則指紋及 32 bytes 資料 SHA-256。本版保存效果的終止來源、獨立排程、執行階段及防重送所需的事件序號。載入時檢查格式、長度、規則、資料完整性和內部引用。校驗碼不能證明外部檔案來源。
 - `LRP3` 是原生回放。標頭保存 magic、R、規則指紋、A、B、摘要版本、截止 Tick、32 bytes 摘要。後接對局設定和帶時間的指令，數字為小端。從全新對局錄製，保留送出與預定執行時間。錄製中禁止轉交席位。
 - `.rift` V3 是離線 UI 的 JSON 操作紀錄。可用 `sim-host audit 1 FILE.rift` 驗證，或在選角畫面載入。新制回放須有相同 R 和規則指紋、支援的格式與摘要版本，並重現完整的指令時序、截止 Tick 和摘要。A、B 只供追蹤。
-- LSB 2.2 沿用 2.1 的欄位布局。傳送快照與回放時只傳 bytes，內層格式另行核對。R005 可讀取 LS12 與 LS13 快照，回放使用 ReplayDigest v2。兩者均需相同 R 與規則指紋。舊版樣本保留在各自的發行目錄。`host.digest(w)` 是同建置除錯用，`host.recording_digest(w)` 則取出錄製中對局的 ReplayDigest v2，會匯出目前的整份錄製，適合在檢查點使用。
+- LSB 3.0 的握手與觀測布局獨立於存檔格式演進。傳送快照與回放時只傳 bytes，內層格式另行核對。R006 可讀取 LS12 與 LS13 快照，回放使用 ReplayDigest v2。兩者均需相同 R 與規則指紋。舊版樣本保留在各自的發行目錄。`host.digest(w)` 是同建置除錯用，`host.recording_digest(w)` 則取出錄製中對局的 ReplayDigest v2，會匯出目前的整份錄製，適合在檢查點使用。
 
 ## 多席觀測與指令範例
 

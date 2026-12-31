@@ -37,7 +37,7 @@ fn main() -> io::Result<()> {
             std::env::args()
                 .nth(2)
                 .and_then(|v| v.parse().ok())
-                .unwrap_or(4),
+                .unwrap_or(12),
         ),
         Some("bench") => {
             let mut args = std::env::args().skip(2);
