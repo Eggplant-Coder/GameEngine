@@ -34,16 +34,20 @@ fn untrusted_content_cannot_crash_or_allocate_from_count() {
 }
 
 #[test]
-fn v3_has_one_native_layout_and_rejects_old_headers() {
+fn v4_has_one_native_layout_and_rejects_old_headers() {
     let h = build(0, 71, 0, 0, &[]).unwrap();
-    assert_eq!(&h[..8], b"LSB3\x03\0\0\0");
+    assert_eq!(&h[..8], b"LSB4\x04\0\0\0");
+    let mut v3 = h.clone();
+    v3[..8].copy_from_slice(b"LSB3\x03\0\0\0");
+    assert!(decode(&v3).is_err());
     let mut v2 = h;
     v2[..8].copy_from_slice(b"LSB2\x02\0\x02\0");
     assert!(decode(&v2).is_err());
     let schema: serde_json::Value =
         serde_json::from_slice(include_bytes!("../../protocol/schema.json")).unwrap();
     let tables = &schema["sections"];
-    assert_eq!(tables["heroes"]["columns"].as_array().unwrap().len(), 33);
+    assert_eq!(tables["heroes"]["columns"].as_array().unwrap().len(), 36);
+    assert_eq!(tables["kill_feed"]["stride"], 8);
     assert_eq!(
         tables["self_state"]["columns"].as_array().unwrap().len(),
         28

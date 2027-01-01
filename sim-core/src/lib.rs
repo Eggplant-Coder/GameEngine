@@ -13,6 +13,8 @@ mod lane_effects;
 mod lanes;
 #[cfg(test)]
 mod objectives;
+#[cfg(test)]
+mod observation_tests;
 pub use lanes::Summary;
 mod actions;
 mod bindings;

@@ -28,7 +28,7 @@ class RegisteredRoster(unittest.TestCase):
 
     def test_live_manifest_keeps_seats_and_picks_distinct(self):
         wire = load(ENG / 'protocol/schema.json')
-        self.assertEqual((wire['major'], wire['minor']), (3, 0))
+        self.assertEqual((wire['major'], wire['minor']), (4, 0))
         names = playable_keys(wire['champions'])
         self.assertEqual(names[10:15], ['nasus','amumu','kassadin','blitzcrank','veigar'])
         self.assertEqual(len(names),len(set(names)))

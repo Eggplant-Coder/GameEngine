@@ -39,4 +39,16 @@ class Decisions(unittest.TestCase):
         self.new['wire']=[3,0]
         check_change(self.first,self.new)
 
+    def test_raw_indices_and_public_metadata_are_part_of_the_api(self):
+        from versioning import raw_contract
+        fields=raw_contract()
+        self.assertIn('layout=trusted_v2',fields)
+        self.assertIn('HeroF.30=ASSISTS',fields)
+        self.assertIn('HeroF.35=AGE_SECONDS',fields)
+        self.assertIn('kill_feed.assist_mask=H[1]',fields)
+        self.first['api']['raw']=fields
+        self.new['api']['raw']=fields[:-1]
+        with self.assertRaises(ValueError):
+            check_change(self.first,self.new)
+
 if __name__=='__main__':unittest.main()

@@ -11,8 +11,8 @@ import player_adapter as pa
 
 
 def validate(tc, obs, n):
-    tc.assertEqual(obs.layout, 'trusted_v1')
-    for k, shape in dict(heroes=(n, 2, 10, 33), ally_r_ready=(n, 2, 5),
+    tc.assertEqual(obs.layout, 'trusted_v2')
+    for k, shape in dict(heroes=(n, 2, 10, 36), ally_r_ready=(n, 2, 5),
                          self_state=(n, 10, 28), skills=(n, 10, 4, 2),
                          inventory=(n, 10, 6, 2), summoners=(n, 10, 2, 4),
                          attack_target=(n, 10, 8), attack_target_mask=(n, 10)).items():
@@ -36,8 +36,10 @@ def validate(tc, obs, n):
         np.testing.assert_array_equal(start.ravel(), np.cumsum(count)-count.ravel())
         for v in (start, count, getattr(obs.meta, k)):
             tc.assertFalse(v.flags.writeable)
-    tc.assertFalse(obs.heroes[..., [28, 32]].any())
-    tc.assertFalse((obs.heroes[..., 29] * obs.heroes[..., 30]).any())
+    tc.assertFalse((obs.heroes[..., 34] * obs.heroes[..., 32]).any())
+    np.testing.assert_array_equal(obs.heroes[..., 32], obs.heroes[..., 33] > 0)
+    tc.assertEqual(obs.team_kills.shape, (n,2))
+    tc.assertTrue((obs.kill_feed_count<=10).all())
     tc.assertFalse(obs.attack_target[~obs.attack_target_mask].any())
     tc.assertFalse((obs.units[:, 10] == 1).any())
     for k, shape in dict(world=(n,), teams=(n, 2), seats=(n, 10), heroes=(n, 2, 10)).items():
@@ -58,8 +60,8 @@ class Trusted(unittest.TestCase):
         return ws, pa.PlayerAdapter(self.host, ws)
 
     def test_new_pipe_and_defaults(self):
-        self.assertEqual(api.VERSION, (3, 0))
-        self.assertIn('observe_raw_trusted_v1', pa.PlayerAdapter.CAPABILITIES)
+        self.assertEqual(api.VERSION, (4, 0))
+        self.assertIn('observe_raw_trusted_v2', pa.PlayerAdapter.CAPABILITIES)
         for f in (api.Host, api.Host.published):
             self.assertEqual(inspect.signature(f).parameters['threads'].default, 12)
         self.assertEqual(self.host.info['workers'], 12)
@@ -268,8 +270,8 @@ class Trusted(unittest.TestCase):
                 np.testing.assert_array_equal(b.raw.heroes[0,side,:5,pa.HeroF.TEAM], 1)
             self.assertFalse(b.seats.flags.writeable)
             self.assertFalse(b.units.flags.writeable)
-        self.assertEqual(pa.HeroF.DEAD, 28)
-        self.assertEqual(pa.HeroF.RESPAWN_SECONDS, 32)
+        self.assertEqual(pa.HeroF.DEAD, 32)
+        self.assertEqual(pa.HeroF.RESPAWN_SECONDS, 33)
         self.assertNotIn('CURRENT', pa.HeroF.__members__)
         self.assertFalse({'seats', 'teams', 'units', 'missiles', 'areas'} & api.SCHEMA['sections'].keys())
 
@@ -287,7 +289,7 @@ class Trusted(unittest.TestCase):
             w.command(0,'Move',point=(-7031,6964)), w.command(5,'Move',point=(5400,762))]])
         before = a.observe_raw()
         last = before.heroes[0,0,5]
-        self.assertTrue(last[pa.HeroF.HAS_LAST_SEEN])
+        self.assertGreater(last[pa.HeroF.AGE_SECONDS],0)
         self.assertFalse(before.meta.heroes[0,0,5]['present'])
         old_tick = int(before.meta.ghosts[before.meta.ghosts['seat']==5][0]['tick'])
         start = before.units_start[0,1]
@@ -300,8 +302,8 @@ class Trusted(unittest.TestCase):
             a.step({5:dict(op='Stop')} if not i else {},ticks=90)
             seen = a.observe_raw()
             current = seen.heroes[0,0,5]
-            np.testing.assert_array_equal(last[:31],current[:31])
-            self.assertAlmostEqual(float(current[31]),(w.tick-old_tick)*.033,places=4)
+            np.testing.assert_array_equal(last[:35],current[:35])
+            self.assertAlmostEqual(float(current[35]),(w.tick-old_tick)*.033,places=4)
             self.assertFalse(current[32])
             self.assertFalse(seen.meta.heroes[0,0,5]['present'])
             if seen.self_state[0,5,pa.SelfF.HP] <= 0:

@@ -42,6 +42,7 @@ fn direct_into_reused_packet_matches_reference() {
                     (SHOT_START, slow.count(SHOT_VALUES)),
                     (AREA_START, slow.count(AREA_VALUES)),
                     (EVENT_START, slow.count(EVENTS)),
+                    (DEATH_START, slow.count(META_DEATHS)),
                     (GHOST_START, slow.count(GHOSTS)),
                     (LIVE_START, slow.count(UNIT_VALUES)),
                     (INACTIVE_START, slow.count(INACTIVE)),

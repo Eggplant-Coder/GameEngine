@@ -500,21 +500,22 @@ fn true_grant_is_bound_to_one_team_generation_and_life() {
 }
 
 #[test]
-fn same_rules_ls12_prefix_imports_without_forgiving_a_wrong_r() {
+fn ls14_rejects_old_unrecoverable_observation_state_and_wrong_rules() {
     let w = World::new(Route::new(1, 1), Config::fixture(28)).unwrap();
-    let mut payload = w.snapshot().unwrap();
-    assert_eq!(&payload[0..4], b"LS13");
-    payload[..4].copy_from_slice(b"LS12");
-    payload.truncate(payload.len() - 8);
-    let digest = Sha256::digest(&payload[72..]);
-    payload[40..72].copy_from_slice(&digest);
-    assert_eq!(
-        w.hash(),
-        World::restore(w.route(), &payload).unwrap().hash()
-    );
-    payload[4..8].copy_from_slice(&version::R.saturating_sub(1).to_le_bytes());
+    let good = w.snapshot().unwrap();
+    assert_eq!(&good[..4], b"LS14");
+    for magic in [b"LS12", b"LS13"] {
+        let mut old = good.clone();
+        old[..4].copy_from_slice(magic);
+        assert!(matches!(
+            World::restore(w.route(), &old),
+            Err(Reject::WrongVersion)
+        ));
+    }
+    let mut wrong = good;
+    wrong[4..8].copy_from_slice(&version::R.saturating_sub(1).to_le_bytes());
     assert!(matches!(
-        World::restore(w.route(), &payload),
+        World::restore(w.route(), &wrong),
         Err(Reject::WrongVersion)
     ));
 }

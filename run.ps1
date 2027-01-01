@@ -58,6 +58,7 @@ try {
         Invoke-EnginePython tools/verify_content.py
         Invoke-EnginePython tools/test_skill_graphs.py
         Invoke-EngineTool node.exe reference/v3.mjs
+        Invoke-EngineTool node.exe reference/observation-v7.cjs
         Invoke-EngineTool node.exe reference/adapter-test.cjs
         Invoke-EngineTool node.exe --test reference/v2.test.cjs reference/v2-policy.test.cjs reference/evaluation.test.cjs reference/p34-bots.test.cjs client/tests/draft.test.cjs
         Invoke-EnginePython tools/test_p34.py
@@ -79,7 +80,7 @@ try {
     }
     if ($Task -eq 'release') {
         Invoke-EnginePython python/test_install.py
-        Invoke-EnginePython -m unittest player_adapter.test_player player_adapter.test_v2 python.test_versioning python.test_trusted
+        Invoke-EnginePython -m unittest player_adapter.test_player player_adapter.test_v2 python.test_versioning python.test_trusted python.test_observation_v7
         Invoke-EnginePython tools/test_versioning.py
         Invoke-EnginePython tools/versioning.py
     }
