@@ -95,15 +95,75 @@ const RiftHUD=(()=>{
      a.cost.per_second?'每秒 '+a.cost.per_second:val(cost);
    return `<b>${champs[i].skills[j]}　[${'QWER'[j]}]</b><small>${a.target==='Passive'?'被動':val(a.cd)+' 秒　·　'+mana+' 魔力'+(a.stats.range?'　·　射程 '+val(a.stats.range):'')}</small>${desc[i]?.[j]??''}<span class="sub">${a.name}</span>`
  };
+ function showTip(el,value){
+   const tip=$('tip');
+   if(!value){tip.hidden=true;return}
+   tip.innerHTML=value;tip.hidden=false;
+   const rect=el.getBoundingClientRect(),w=tip.offsetWidth,h=tip.offsetHeight;
+   const top=rect.top>=h+18?rect.top-h-10:rect.bottom+10;
+   tip.style.left=Math.max(8,Math.min(innerWidth-w-8,rect.left+(rect.width-w)/2))+'px';
+   tip.style.top=Math.max(8,Math.min(innerHeight-h-8,top))+'px'
+ }
  function tooltip(el,get){
-   el.onmouseenter=e=>{
-     const tip=$('tip');const v=get();if(!v)return;
-     tip.innerHTML=v;tip.hidden=false;
-     const rect=el.getBoundingClientRect();
-     tip.style.left=Math.min(innerWidth-315,Math.max(8,rect.x+rect.width*.5-150))+'px';
-     tip.style.top=(rect.top>tip.offsetHeight+18?rect.top-tip.offsetHeight-10:rect.bottom+10)+'px';
+   el.onmouseenter=()=>showTip(el,get());
+   el.onmouseleave=()=>{$('tip').hidden=true}
+ }
+ // Public TAB data only. Seats and the hero roster are independent.
+ const laneOrder=[1,2,3,0,4],boardOrder=[...laneOrder,...laneOrder.map(i=>i+5)];
+ const spellsFor=seat=>seat%5===2?['Smite','Flash']:['Flash','Heal'];
+ const spellNames={Flash:'閃現',Smite:'重擊',Heal:'治癒'};
+ const elements=['Infernal','Mountain','Ocean','Cloud','Hextech','Chemtech'];
+ const glyph={
+   kill:'M19 2h3v4L10 17l2 3-2 1-3-3-3 4-2-2 4-4-3-3 1-2 3 2z',
+   tower:'M3 3h4v3h3V3h4v3h3V3h4v7l-4 3-1 6 2 3H6l2-3-1-6-4-3zM9 11l3 4 3-4-3-2z',
+   Baron:'M1 3l6 4 1-5 4 5 4-5 1 5 6-4-3 10-4 2-4 8-4-8-4-2zM5 9l3 4 3-1zm14 0-6 3 3 1zM10 15l2 4 2-4z',
+   Grub:'M3 6l4-4 5 1 5-1 4 4-2 5 4 4-4 6-7 1-7-1-4-6 4-4zM9 7l3 4 3-4-3-2zm-5 8 3 4 3-4-3-2zm10 0 3 4 3-4-3-2z',
+   Herald:'M1 4l5 4 6-6 6 6 5-4-3 12-8 6-8-6zM5 12q7 9 14 0-7-8-14 0M10 12l2-3 2 3-2 3z',
+   dragon:'M1 2l7 4 4-4 4 4 7-4-3 10-3-3-1 5-4 8-4-8-1-5-3 3zM9 8l3 5 3-5-3-2z',
+   switch:'M2 7h13V3l7 6-7 5v-4H2zm20 10H9v4l-7-6 7-4v4h13z',
+   watch:'M1 12Q12-4 23 12 12 28 1 12M6 12a6 6 0 1 0 12 0 6 6 0 1 0-12 0M9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0',
+   0:'M3 3h14l-4 4H7v6l-4 4zm18 4v14H7l4-4h6v-6zM9 9h6v6H9z',
+   1:'M3 3h14l-4 4H7v6l-4 4zm18 4v14H7l2-2h10V9zM9 9h6v6H9z',
+   2:'M1 5l7 6L5 1q8 6 7 16l7-16-2 9 6-5-6 11-5 7-5-7z',
+   3:'M3 3h13l-4 4H7v5l-4 4zm18 5v13H8l4-4h5v-5zM2 20 20 2h3v3L5 23H2z',
+   4:'M1 5h8l3 4 3-4h8l-5 6-4-1 2 9-4 4-4-4 2-9-4 1zM9 2h6l-3 5z'
+ };
+ const mark=k=>`<svg aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="${glyph[k]}"/></svg>`;
+ const campData=new Map(RiftContent.jungle.monsters.map(m=>[m.kind,m]));
+ const firstSpawn=kind=>campData.get(kind==='dragon'?'Infernal':kind)?.initial;
+ const boardClock=ms=>ms>0?Math.floor(Math.ceil(ms/1000)/60)+':'+String(Math.ceil(ms/1000)%60).padStart(2,'0'):'';
+ const boardCounts=[['Baron','巴龍'],['Grub','虛空幼蟲'],['Herald','峽谷預示者'],['tower','摧毀防禦塔']];
+ const boardTimers=['Baron','Herald','Grub','dragon'];
+ const timerTitle=k=>k==='dragon'?'元素飛龍':objectives[k];
+ function dragonSlots(list){
+   const slots=[];
+   list.forEach((n,i)=>{
+     const type=elements[i];
+     for(let j=0;j<n&&slots.length<4;j++)slots.push(`<i class="${type}" title="${objectives[type]}">${mark('dragon')}</i>`)
+   });
+   return slots.join('')+'<i></i>'.repeat(4-slots.length)
+ }
+ function scoreHeader(ui,f){
+   const towers=[0,0],progress=ui.boardProgress;
+   for(const fort of ui.view.forts??[]){
+     if(fort.hp>0)continue;
+     const building=RiftContent.geometry.forts[fort.site];
+     if(building?.role.endsWith('-turret'))towers[building.team==='Blue'?1:0]++
+   }
+   const timers=boardTimers.map(k=>{
+     const due=progress.next[k]??firstSpawn(k)*1000;
+     const remain=boardClock(due-f.tick*tickMs);
+     const seen=f.units.some(u=>u.hp>0&&(k==='dragon'?elements.includes(u.monster):u.monster===k));
+     return `<div title="${timerTitle(k)}　${remain|| (seen?'已出現':'無公開倒數')}">${mark(k)}<span>${remain||(seen?'◆':'—')}</span></div>`
+   }).join('');
+   const side=t=>{
+     const stats={tower:towers[t],Grub:f.grubs?.[t],Herald:progress.Herald[t],Baron:progress.Baron[t]};
+     return `<div class="sb-totals side${t}">${boardCounts.map(([k,name])=>
+       `<span title="${name}">${mark(k)}${stats[k]??'—'}</span>`).join('')}</div>`
    };
-   el.onmouseleave=()=>{$('tip').hidden=true};
+   return `<div class="sb-timers" aria-label="野怪倒數">${timers}</div>
+     <div class="sb-drakes" title="元素飛龍">${dragonSlots(f.drakes?.[0]??[])}<b>${mark('dragon')}</b>${dragonSlots(f.drakes?.[1]??[])}</div>
+     <div class="sb-head">${side(0)}<div class="sb-kills" title="隊伍擊殺"><span class="side0">${ui.scores[0]}</span>${mark('kill')}<span class="side1">${ui.scores[1]}</span></div>${side(1)}</div>`
  }
  function statbar(id,value,max){
    const box=$(id);box.hidden=!max;if(!max)return;
@@ -137,8 +197,9 @@ const RiftHUD=(()=>{
      clearTimeout(this.recipeClick);
      this.seat=-1;this.f=null;this.selected=null;this.sale=-1;
      this.scores=[0,0];this.bySeat=Array(10).fill(null);this.prevShop='';
-     this.feed=[];this.rows=[];this.lastTick=-1;this.lastTarget=null;
-     $('notice').textContent='';$('status').textContent='';$('feed').replaceChildren();
+     this.boardNodes=null;this.boardProgress=null;this.oldNotices=[];
+     this.rows=[];this.lastTick=-1;this.lastTarget=null;
+     $('notice').textContent='';$('status').textContent='';html($('feed'),'');
      $('announcer').textContent='';$('tip').hidden=true;$('target').hidden=true;
      for(const id of ['shop','help','scoreboard','menu'])$(id).hidden=true
    }
@@ -184,7 +245,7 @@ const RiftHUD=(()=>{
      for(const side of [0,1]){
        const team=$(side?'redRoster':'blueRoster');
        team.innerHTML=`<div class="side">${side?'紅隊':'藍隊'}</div>`;
-       for(const slot of [1,2,3,0,4]){
+       for(const slot of laneOrder){
          const i=side*5+slot,h=this.lineup[i],row=document.createElement('button');
          row.className='row';row.dataset.seat=i;row.dataset.champion=h.key;
          row.innerHTML=`<img src="${h.skin}" alt=""><span><b>${h.cn}</b><small>${roles[slot]}</small></span><i>0${team.children.length}</i>`;
@@ -205,7 +266,7 @@ const RiftHUD=(()=>{
 
 bind(i){
      this.seat=i;this.ally=i<5?0:1;this.hero=this.lineup[i];this.jungle=i%5===2;
-     this.summoners=this.jungle?['Smite','Flash']:['Flash','Heal'];
+     this.summoners=spellsFor(i);
      $('portrait').firstElementChild.src=this.hero.skin;
      $('skills').replaceChildren();
      const icons=[...this.hero.icons,...this.summoners.map(k=>'Summoner'+k)];
@@ -250,28 +311,59 @@ bind(i){
      if(first||this.seat!==f.seat){
        if(this.seat!==f.seat)this.bind(f.seat);
        this.selected=null;this.bySeat.fill(null);this.lastTick=-1;this.lastTarget=null;
-       this.feed.length=0;$('feed').replaceChildren();
        this.hideTitle=0;$('announcer').textContent=''
      }
+     if(first||!this.boardProgress||f.dropped||f.tick<this.boardProgress.tick){
+       const start=k=>f.tick*tickMs<firstSpawn(k)*1000?[0,0]:[null,null];
+       this.boardProgress={Baron:start('Baron'),Herald:start('Herald'),next:{},last:-1};
+       this.oldNotices=[]
+     }
+     this.boardProgress.tick=f.tick;
      for(const u of f.units)if(u.seat!==null)this.bySeat[u.seat]=u;
-     for(const e of f.events){
-       if(e.kind==='Death'&&e.target?.slot<10){
-         // Per-world score arrives on every frame. Never infer it from event gaps.
-         if((f.tick-e.tick)*tickMs<834){
-           const el=document.createElement('div');
-           const killer=e.source?.slot<10?icon(this.lineup[e.source.slot].key):'';
-           el.innerHTML=killer+' ⚔ '+icon(this.lineup[e.target.slot].key);
-           $('feed').prepend(el);this.feed.push({el,until:e.tick*tickMs+5100})
-         }
+     // The World owns the bounded feed. A frame can contain the same notice
+     // as its predecessor; render the current list, never score a Death twice.
+     let feed='';
+     // Offline V6 frames predate the persistent feed and TAB projection.
+     if(!f.kill_feed){
+       this.oldNotices=this.oldNotices.filter(e=>(f.tick-e.tick)*tickMs<5100);
+       for(const e of f.events)if(e.kind==='Death'&&e.target?.slot<10&&(f.tick-e.tick)*tickMs<834)
+         this.oldNotices.unshift(e);
+       for(const e of this.oldNotices.slice(0,10)){
+         const killer=e.source?.slot<10?icon(this.lineup[e.source.slot].key):'';
+         feed+='<div>'+killer+' ⚔ '+icon(this.lineup[e.target.slot].key)+'</div>'
        }
+     }
+     for(let i=(f.kill_feed?.length??0)-1;i>=0;--i){
+       const k=f.kill_feed[i], killer=this.lineup[k.killer_seat],victim=this.lineup[k.victim_seat];
+       let assists='';
+       for(let seat=0;seat<this.lineup.length;seat++){
+         if(k.assist_mask&(1<<seat))assists+=icon(this.lineup[seat].key);
+       }
+       feed+='<div><span class="assist-icons">'+assists+'</span>'+icon(killer.key)+' ⚔ '+icon(victim.key)+'</div>';
+     }
+     html($('feed'),feed);
+     for(const e of f.events){
        if((f.tick-e.tick)*tickMs>417)continue;
        if(e.kind==='Death'&&e.target?.slot>=10&&e.target.slot<40){
          const site=RiftContent.geometry.forts[e.target.slot-10];
          this.announce((site.team===this.view.team?'我方':'敵方')+(site.role==='inhibitor'?'兵營':'防禦塔')+'已被摧毀',e.tick)
        }
        if(e.kind==='Objective'){
-         const name=objectives[RiftContent.jungle.monsters[e.value%100]?.kind]??'史詩野怪';
-         this.announce((Math.floor(e.value/100)===this.ally?'我方':'敵方')+'擊殺'+name,e.tick)
+         const mob=RiftContent.jungle.monsters[e.value%100],kind=mob?.kind;
+         const side=Math.floor(e.value/100),progress=this.boardProgress;
+         if(e.id!=null&&e.id<=progress.last)continue;
+         progress.last=e.id??progress.last;
+         if((kind==='Baron'||kind==='Herald')&&progress[kind][side]!=null)progress[kind][side]++;
+         if(mob?.respawn){
+           const timer=elements.includes(kind)||kind==='Elder'?'dragon':kind;
+           const count=f.drakes?.[side]?.reduce((n,k)=>n+k,0)??0;
+           // A release notification can precede its matching state by one sample.
+           const pending=(f.sampleTick??f.tick)<=e.tick?1:0;
+           const soul=timer==='dragon'&&(kind==='Elder'||count+pending>=4);
+           const delay=soul?campData.get('Elder').respawn:mob.respawn;
+           progress.next[timer]=e.tick*tickMs+1000*delay
+         }
+         this.announce((side===this.ally?'我方':'敵方')+'擊殺'+(objectives[kind]??'史詩野怪'),e.tick)
        }
        if(e.source?.slot===f.seat&&e.kind?.Rejected)this.notify(e.kind.Rejected);
        if(e.source?.slot===f.seat&&e.kind==='Level')this.announce('升級至 '+e.value+' 級',e.tick)
@@ -282,7 +374,6 @@ bind(i){
      const f=this.f;if(!f)return;
      if(now>this.hideNotice)txt($('notice'),'');
      if(f.tick*tickMs>=this.hideTitle)txt($('announcer'),'');
-     while(this.feed.length&&this.feed[0].until<=f.tick*tickMs)this.feed.shift().el.remove();
      // The map also follows free camera movement. DOM stats are discrete:
      // never defer a new sample or visibility change to a wall-clock timer.
      this.drawMap();
@@ -394,21 +485,76 @@ drawMap(){
    }
    board(){
      if(!this.f)return;
-     const f=this.f;const b=$('scoreboard');
-     b.hidden=false;
-     let s='';
-     for(let team=0;team<2;team++){
-       s+=`<h3 class="team${team}">${team===0?'藍隊':'紅隊'}　${this.scores[team]} 擊殺</h3>`;
-       for(const idx of [1,2,3,0,4]){
-         const i=idx+5*team,u=this.bySeat[i],isMe=i===this.seat;
-         const h=isMe?f.me:u?.score||null;
-         const shown=f.units.some(v=>v.seat===i);
-         const items=f.tab[i].items.map(v=>v?icon(v):'').join('');
-         s+=`<div class="scoreline ${isMe?'is-me':''}">${icon(this.lineup[i].key)}<b>${this.lineup[i].cn}　${u?.level||''}</b><span class="equipment">${items}</span><span>${h?([h.kills,h.deaths,h.assists].join(' / ')):shown?'視野內':'未顯示'}</span><small>${h?h.cs+' CS':roles[i%5]}</small>${isMe?'<small>目前席位</small>':'<button data-i="'+i+'">'+(this.readOnly?'觀看':'接手')+'</button>'}</div>`
+     const f=this.f,b=$('scoreboard'),seen=new Set(f.units.map(u=>u.seat));
+     const order=boardOrder;
+     if(b.hidden)$('tip').hidden=true;
+     const row=i=>{
+       const hero=this.lineup[i],role=i%5,team=i<5?0:1,mine=i===this.seat;
+       const u=this.bySeat[i],tab=f.tab[i],visible=seen.has(i)||team===this.ally;
+       // New frames already include the server-authorized last-known score.
+       // Only older recordings use the previous visible score as a fallback.
+       const h=f.scoreboard?.[i]??(mine?f.me:u?.score);
+       const level=f.scoreboard?h?.level:mine?f.me.level:u?.level;
+       const dead=f.scoreboard?h?.dead:mine?f.me.hp===0:seen.has(i)&&u?.hp===0;
+       const wait=h?.respawn_seconds??(mine?Math.ceil((f.me.respawn-f.tick)*tickMs/1000):0);
+       const known=visible||!!tab?.champion||!!level;
+       const kda=h?[h.kills,h.deaths,h.assists].join(' / '):'—';
+       const switchText=(this.readOnly?'觀看':'接手')+' '+hero.cn;
+       const button=mine?`<span class="sb-select" title="目前席位">${mark('watch')}</span>`:
+         `<button type="button" class="sb-select" data-i="${i}" aria-label="${switchText}" title="${switchText}">${mark(this.readOnly?'watch':'switch')}</button>`;
+       const summoners=spellsFor(i).map(s=>{
+         const ready=mine?f.me[s.toLowerCase()+'_ready']:0;
+         const cd=ready>f.tick?Math.ceil((ready-f.tick)*tickMs/1000):0;
+         return `<span title="${spellNames[s]}">${icon('Summoner'+s)}${cd?'<small>'+cd+'</small>':''}</span>`
+       }).join('');
+       const items=Array.from({length:6},(_,slot)=>{
+         const item=tab?.items[slot];
+         return item?`<span data-gear="${item}">${icon(item)}</span>`:'<span></span>'
+       }).join('');
+       const ready=!!(f.ally_ultimate_ready&(1<<i));
+       const ult=team===this.ally?`<i class="sb-ult ${ready?'ready':''}" title="${ready?'大絕已就緒':'大絕未就緒'}"></i>`:'';
+       const status=dead?`<span class="respawn-count">${wait>0?wait+'s':'×'}</span>`:
+         visible?'':'<span class="sb-fog" title="不在視野內">?</span>';
+       return `<div class="scoreline side${team}${mine?' is-me':''}${dead?' is-dead':''}${known?'':' unseen'}" data-seat-id="${i}">
+         ${button}<span class="sb-spells">${summoners}</span><span class="sb-role" title="${roles[role]}">${mark(role)}</span>
+         <img class="board-icon" src="${hero.skin}" alt="${hero.cn}" draggable="false">
+         <span class="sb-badges">${status}${ult}<b>${level||'–'}</b></span>
+         <span class="sb-cs" title="${h?h.cs+' CS':'尚無補兵資訊'}">${h?.cs??'–'}</span>
+         <span class="sb-kda" title="擊殺 / 死亡 / 助攻">${kda}</span>
+         <div class="sb-kit"><b>${hero.cn}</b><span class="equipment">${items}<span class="sb-ward" title="偵查守衛">${known?icon(3340):''}${mine&&f.me.wards!=null?'<small>'+f.me.wards+'</small>':''}</span></span></div>
+       </div>`
+     };
+     // Keep buttons and item hover targets stable across clock updates.
+     if(!this.boardNodes){
+       b.hidden=false;
+       const markup=order.map(row);
+       b.innerHTML='<div class="sb-top">'+scoreHeader(this,f)+'</div><div class="sb-rows">'+markup.join('')+'</div>';
+       const nodes=[...b.querySelectorAll('.scoreline')];
+       if(!nodes.length)return;
+       nodes.forEach((el,n)=>el._row=markup[n]);
+       this.boardNodes={header:b.firstElementChild,rows:nodes};
+       b.onclick=e=>{
+         const seat=e.target.closest('button[data-i]');
+         if(!seat)return;
+         b.hidden=true;$('tip').hidden=true;this.switch(+seat.dataset.i)
+       };
+       b.onmouseover=e=>{
+         const cell=e.target.closest('[data-gear]');
+         if(cell)showTip(cell,itemTip(cell.dataset.gear))
+       };
+       b.onmouseout=e=>{if(e.target.closest('[data-gear]'))$('tip').hidden=true}
+     }else{
+       b.hidden=false;
+       const {header,rows}=this.boardNodes;
+       html(header,scoreHeader(this,f));
+       for(const [n,i]of order.entries()){
+         const markup=row(i);
+         if(rows[n]._row===markup)continue;
+         if(rows[n].matches(':hover'))$('tip').hidden=true;
+         rows[n].outerHTML=markup;
+         rows[n]=b.lastElementChild.children[n];rows[n]._row=markup
        }
      }
-     html(b,s);
-     for(const el of b.querySelectorAll('[data-i]'))el.onclick=()=>{b.hidden=true;this.switch(+el.dataset.i)}
    }
    shop(){
      if(this.readOnly)return;

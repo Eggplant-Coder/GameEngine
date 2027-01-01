@@ -90,7 +90,9 @@ pub use navigation::{Rift, rift};
 pub use summons::PetKind;
 mod projectiles;
 mod proof;
+mod public;
 pub use proof::{TraceDigest, TraceLog};
+pub use public::{DeathCredit, FEED_CAPACITY, HeroHistory, KillNotice, RememberedCast, ScoreLine};
 mod replay;
 mod replay_digest;
 pub mod version {
@@ -99,7 +101,7 @@ pub mod version {
         *include_bytes!(concat!(env!("OUT_DIR"), "/rules.fingerprint"));
     pub const REPLAY: u32 = 3;
     pub const DIGEST: u32 = 2;
-    pub const SNAPSHOT: &[u8; 4] = b"LS13";
+    pub const SNAPSHOT: &[u8; 4] = b"LS14";
     pub const BINARY: &[u8; 4] = b"LRP3";
 }
 pub mod resolution;

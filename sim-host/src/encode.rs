@@ -231,7 +231,14 @@ fn missile(b: &mut Buffer, p: &ProjectileView) -> u32 {
     scalars(b, [p.radius]);
     kind
 }
-#[derive(Default)]
+impl Default for Output {
+    fn default() -> Self {
+        Self {
+            tables: std::array::from_fn(|_| Buffer::new()),
+            recorded: Vec::new(),
+        }
+    }
+}
 pub(crate) struct Output {
     pub tables: [Buffer; TABLES],
     pub recorded: Vec<Input>,
@@ -283,6 +290,9 @@ impl Output {
         out
     }
     pub fn fill_empty(&mut self) {
+        self.blank(TEAM_KILLS, 1);
+        self.blank(KILL_FEED, FEED_CAPACITY);
+        self.blank(KILL_FEED_COUNT, 1);
         self.blank_team();
         self.blank_team();
     }
@@ -307,6 +317,7 @@ impl Output {
         let pos = self[META_TEAMS].len();
         self.blank(META_TEAMS, 1);
         for (field, k) in [
+            (DEATH_START, META_DEATHS),
             (LIVE_START, UNIT_VALUES),
             (SHOT_START, SHOT_VALUES),
             (AREA_START, AREA_VALUES),
@@ -324,6 +335,17 @@ impl Output {
     }
     fn team(&mut self, world: &World, group: TeamFrame, team: usize, unit_start: u32) {
         let f = group.shared;
+        if self[TEAM_KILLS].is_empty() {
+            words(&mut self[TEAM_KILLS], f.kills);
+            self[KILL_FEED_COUNT].push(f.kill_feed.len() as u8);
+            for k in &f.kill_feed {
+                let buf = &mut self[KILL_FEED];
+                buf.extend([k.killer_seat, k.victim_seat]);
+                buf.extend(k.assist_mask.to_le_bytes());
+                buf.extend((k.age_seconds as f32).to_le_bytes());
+            }
+            self.blank(KILL_FEED, FEED_CAPACITY - f.kill_feed.len());
+        }
         let mut actors = [None; SEATS];
         let mut indices = [0; SEATS];
         let mut facing = [0.; 2 * SEATS];
@@ -398,6 +420,19 @@ impl Output {
             inactive_start,
             self.count(INACTIVE) - inactive_start,
         ];
+        let death_start = self.count(META_DEATHS);
+        for e in &f.events {
+            if let Some(c) = e.death {
+                let index = self.count(EVENTS);
+                let buf = &mut self[META_DEATHS];
+                buf.extend(index.to_le_bytes());
+                buf.extend(c.death_id.to_le_bytes());
+                buf.extend([c.killer_seat.unwrap_or(u8::MAX), c.victim_seat]);
+                buf.extend(c.assists.to_le_bytes());
+            }
+            event(&mut self[EVENTS], e);
+        }
+        let deaths = [death_start, self.count(META_DEATHS) - death_start];
         let team_row = &mut self[META_TEAMS];
         words(team_row, offsets);
         words(
@@ -406,7 +441,7 @@ impl Output {
         );
         team_row.extend(f.first_event.to_le_bytes());
         team_row.extend(f.next_event.to_le_bytes());
-        words(team_row, f.kills);
+        words(team_row, deaths);
         scalars(team_row, facing);
         words(team_row, segments);
         for p in &f.projectiles {
@@ -419,9 +454,6 @@ impl Output {
                 [a.team as u32, a.kind as u32, a.until],
             );
             matrix::area(&mut self[AREA_VALUES], a, team);
-        }
-        for e in &f.events {
-            event(&mut self[EVENTS], e)
         }
         for g in &f.last_seen {
             words(&mut self[GHOSTS], [g.seat as u32, g.level as u32, g.tick]);
@@ -543,6 +575,7 @@ fn channel_events_are_distinct_and_keep_slot_offsets() {
         event(
             &mut frame,
             &Event {
+                death: None,
                 id: 1,
                 tick: 0,
                 seq: None,

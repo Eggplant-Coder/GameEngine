@@ -1,4 +1,4 @@
-//! LSB3: one, bounded, little-endian message per host round trip.
+//! LSB4: one, bounded, little-endian message per host round trip.
 //! Local trusted coordinator on stdio. Seats cannot upload snapshots.
 use crate::{Scheduler, encode::*};
 #[path = "replay_file.rs"]
@@ -15,7 +15,7 @@ pub const HEADER: usize = 96;
 pub const MAX_BYTES: usize = 64 * 1024 * 1024;
 const MAX_WORLDS: usize = 256;
 const SCHEMA: &[u8] = include_bytes!("../../protocol/schema.json");
-const VERSION: [u8; 4] = [3, 0, 0, 0];
+const VERSION: [u8; 4] = [4, 0, 0, 0];
 include!(concat!(env!("OUT_DIR"), "/native_schema.rs"));
 pub(crate) fn stride(k: u32) -> usize {
     STRIDES[k as usize]
@@ -88,7 +88,7 @@ impl Packet<'_> {
     }
 }
 pub fn decode(b: &[u8]) -> Result<Packet<'_>, u32> {
-    if b.len() < HEADER || b.len() > MAX_BYTES + HEADER || &b[..4] != b"LSB3" {
+    if b.len() < HEADER || b.len() > MAX_BYTES + HEADER || &b[..4] != b"LSB4" {
         return Err(29);
     }
     if b[4..8] != VERSION {
@@ -149,7 +149,7 @@ fn write_header(
     bytes: usize,
     n: usize,
 ) {
-    out.extend(b"LSB3");
+    out.extend(b"LSB4");
     out.extend(VERSION);
     out.extend(schema_hash());
     out.extend(shared_rules().hash);
@@ -501,7 +501,7 @@ impl Service {
                 self.stopped = true;
                 return build(p.op, p.id, 0, 0, &[]);
             }
-            let meta = serde_json::json!({"layout":"trusted_v1","pid":std::process::id(),"tick_ms":TICK_MS,"max_future_ticks":MAX_FUTURE,"workers":self.workers,"seats":SEATS,
+            let meta = serde_json::json!({"layout":"trusted_v2","pid":std::process::id(),"tick_ms":TICK_MS,"max_future_ticks":MAX_FUTURE,"workers":self.workers,"seats":SEATS,
                 "max_worlds":MAX_WORLDS,"rules_tables":1,"geometry_tables":1,"max_payload":MAX_BYTES,"max_commands":4096,
                 "map":rift().geo.version,"rules_bytes":PACK.len(),"roster":DEFAULT_ROSTER,"champions":Champion::ALL,"catalog_size":shared_rules().champions.len()});
             return wrap(&serde_json::to_vec(&meta).unwrap());

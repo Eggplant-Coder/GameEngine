@@ -263,6 +263,7 @@ impl World {
                 self.s.last_seen[team.side()][i as usize] = None;
             }
             self.s.events[team.side()].push(Event {
+                death: None,
                 id: 0,
                 tick: self.s.tick,
                 seq: None,
@@ -540,7 +541,11 @@ impl World {
                 .map(|h| h.kills)
                 .sum()
         });
+        let (scoreboard, history) = self.known_scores(team, &mut tab, &units);
         Ok(Frame {
+            scoreboard,
+            history,
+            kill_feed: self.s.knowledge.feed(self.tick()),
             kills,
             ally_ultimate_ready: self.ally_ultimate_ready(team),
             route: self.key,
@@ -653,6 +658,7 @@ impl World {
             let result = self.apply(c);
             let source = Some(self.actor(c.seat));
             self.s.events[Team::of(c.seat).side()].push(Event {
+                death: None,
                 id: 0,
                 tick,
                 seq: Some(c.seq),
@@ -711,10 +717,13 @@ impl World {
         bytes: &[u8],
         rules: Arc<Rules>,
     ) -> Result<Self, Reject> {
+        if bytes.starts_with(b"LS13") || bytes.starts_with(b"LS12") {
+            return Err(Reject::WrongVersion);
+        }
         if key.generation == 0
             || bytes.len() < HEADER
             || bytes.len() as u64 > SNAP_LIMIT + HEADER as u64
-            || !(bytes.starts_with(MAGIC) || bytes.starts_with(b"LS12"))
+            || !bytes.starts_with(MAGIC)
         {
             return Err(Reject::InvalidSnapshot);
         }
@@ -724,31 +733,13 @@ impl World {
         if bytes[40..HEADER] != Sha256::digest(&bytes[HEADER..])[..] {
             return Err(Reject::InvalidSnapshot);
         }
-        // Same-R LS12 has the same prefix (including the original two
-        // ZoneKind discriminants), without the final sight source table.
-        let upgraded;
-        let payload = if bytes.starts_with(b"LS12") {
-            let mut buf = bytes[HEADER..].to_vec();
-            bincode::serialize_into(&mut buf, &crate::sight::Sources::default())
-                .map_err(|_| Reject::InvalidSnapshot)?;
-            upgraded = buf;
-            &upgraded[..]
-        } else {
-            &bytes[HEADER..]
-        };
+        let payload = &bytes[HEADER..];
         let s: State = bincode::DefaultOptions::new()
             .with_fixint_encoding()
             .with_limit(SNAP_LIMIT)
             .reject_trailing_bytes()
             .deserialize(payload)
             .map_err(|_| Reject::InvalidSnapshot)?;
-        if bytes.starts_with(b"LS12")
-            && s.zones
-                .iter()
-                .any(|z| matches!(z.kind, ZoneKind::Field(..)))
-        {
-            return Err(Reject::InvalidSnapshot);
-        }
         #[cfg(test)]
         if !rules.accepts_roster(&s.cfg.roster) {
             return Err(Reject::InvalidSnapshot);

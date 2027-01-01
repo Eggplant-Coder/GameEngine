@@ -660,11 +660,14 @@ impl World {
             )?;
         }
         self.s.event_serial = last;
+        let mut deaths = std::collections::VecDeque::new();
         // Fix event audiences before deaths change vision.
         for entry in &result.entries {
             self.emit(EventKind::Hit, entry.source, Some(entry.target), entry.loss);
-            if entry.lethal {
-                self.emit(EventKind::Death, entry.source, Some(entry.target), 0.)
+            if entry.lethal
+                && let Some(pending) = self.begin_death(entry)
+            {
+                deaths.push_back(pending)
             }
         }
         let mut stat_changes = 0u16;
@@ -811,9 +814,10 @@ impl World {
                 {
                     help_calls.push((entry.source, entry.target));
                 }
-                self.damage_event(entry)
+                self.damage_event(entry, &mut deaths)
             }
         }
+        debug_assert!(deaths.is_empty());
         if !help_calls.is_empty() {
             self.alert_minions(&help_calls);
         }
@@ -949,7 +953,11 @@ impl World {
             }))
             && self.visible(team, a)
     }
-    fn damage_event(&mut self, e: &Applied) {
+    fn damage_event(
+        &mut self,
+        e: &Applied,
+        deaths: &mut std::collections::VecDeque<crate::public::PendingDeath>,
+    ) {
         if self.s.cfg.map == MapKind::Rift {
             self.break_travel(e.target);
             if let Some(a) = self.s.units.get(e.source)
@@ -1063,7 +1071,9 @@ impl World {
                 self.s.effects.potions[v as usize] = None;
                 u.swing = None;
                 u.order = Order::Idle;
-                self.score_champion(v as usize);
+                let (killer, assists) = self.score_champion(v as usize);
+                let pending = deaths.pop_front().expect("lethal hero entry");
+                self.finish_death(pending, e, killer, assists);
             }
         }
         if e.lethal

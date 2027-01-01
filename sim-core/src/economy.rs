@@ -376,7 +376,7 @@ impl World {
 }
 
 impl World {
-    pub(crate) fn score_champion(&mut self, v: usize) {
+    pub(crate) fn score_champion(&mut self, v: usize) -> (Option<u8>, u16) {
         let t = self.tick();
         let h = &self.s.heroes[v];
         let r = &self.rules.general;
@@ -451,5 +451,6 @@ impl World {
                 (1. + delta.signum() as f64 * (delta.abs() - 1).max(0) as f64 * 0.20).max(0.40);
             self.grant(i, gold, base_xp * scale);
         }
+        (killer, assists as u16)
     }
 }

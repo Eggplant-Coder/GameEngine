@@ -1,4 +1,4 @@
-# PlayerAdapter A001 與 Trusted Observation
+# PlayerAdapter A002 與 Trusted Observation
 
 `PlayerAdapter` 將本機 [Python Host](../python/rift.py) 的授權資料轉成玩家視角，並把操作與 2D 座標轉成 Rust 命令。先依 [Engine 建置說明](../README.md#從-git-建置) 打包，以下範例從 Engine 倉庫根目錄執行。
 
@@ -67,7 +67,7 @@ from python.rift import Host
 with Host.published() as host:
     adapter = PlayerAdapter(host, host.create(range(7001, 7033)))
     obs = adapter.observe_raw()
-    assert obs.layout == "trusted_v1"
+    assert obs.layout == "trusted_v2"
     top_hp = obs.self_state[:, 1::5, SelfF.HP]      # [32, 2]
     enemy_top = obs.heroes[0, 1, 6]                 # 紅方眼中的藍上
     if enemy_top[HeroF.VISIBLE]:
@@ -81,18 +81,35 @@ with Host.published() as host:
 
 | 唯讀欄位 | 形狀 | 取用規則 |
 | --- | --- | --- |
-| `heroes` | `[W,2,10,33]` | 本隊五席在前，敵隊五席在後，各依下、上、野、中、輔排序。座標不鏡射。有效隊伍的 `current` 可由同隊或 `VISIBLE` 推得 |
+| `heroes` | `[W,2,10,36]` | 本隊五席在前，敵隊五席在後，各依下、上、野、中、輔排序。座標不鏡射。有效隊伍的 `current` 可由同隊或 `VISIBLE` 推得 |
 | `ally_r_ready` | `[W,2,5]` | 只公開隊友 R 是否可重施或就緒，本人用 `skills` |
 | `units`、`projectiles`、`areas` | `[U,12]`、`[J,7]`、`[A,4]` | 分別搭配 `*_start` 與 `*_count` 的 `[W,2]` 切片。存活非英雄才進 `units`。同一動態物件的附加欄位和數值共用列索引 |
 | `self_state`、`skills`、`inventory` | `[W,10,28]`、`[W,10,4,2]`、`[W,10,6,2]` | 絕對席位 0–9。等級、裝備、CD 秒數和本人倒數 |
 | `summoners`、`attack_target`、`attack_target_mask` | `[W,10,2,4]`、`[W,10,8]`、`[W,10]` | 攻擊優先取前搖鎖定目標，必須為當前可見且可指定的存活單位 |
 | `meta` | 依表而定 | 可信任程式用於選取、回放與計分。保留精確時間、XP、物件識別、命令收據與事件。不可直接傳給模型 |
 
-欄號可匯入 `SelfF`、`HeroF`、`UnitF`、`ProjectileF`、`AreaF`、`SkillF`、`ItemF`、`SummonerF`、`TargetF`。`CATEGORY_NAMES` 可查各分類，索引 0 代表未提供。隊伍為 1 友、2 敵、3 中立。`HeroF.DEAD` 與 `HeroF.RESPAWN_SECONDS` 保留為 0，不可視為存活訊號。`HAS_LAST_SEEN` 是歷史資料，無法用來指定目標。舊字典保持公開排序，新矩陣保留引擎原序。特徵、遮罩與標籤應一起重排，不沿用舊資料列號。
+欄號可匯入 `SelfF`、`HeroF`、`UnitF`、`ProjectileF`、`AreaF`、`SkillF`、`ItemF`、`SummonerF`、`TargetF`。`CATEGORY_NAMES` 可查各分類，索引 0 代表未提供。隊伍為 1 友、2 敵、3 中立。敵方 `VISIBLE=0` 且 `AGE_SECONDS>=0` 才有歷史。從未看見時年齡為 −1，隱藏的歷史資料不能用來指定目標。舊字典保持公開排序，新矩陣保留引擎原序。特徵、遮罩與標籤應一起重排，不沿用舊資料列號。
 
 先檢查 `valid`、`status`、`done` 和 `active_world_indices`。終局保留末幀，後續跳過時不會再送事件。部分失敗局保持原索引且標成無效。外部 Step、重置、交接及釋放會讓舊視圖失去送單資格。手上已取得的觀測仍然可讀。
 
 需要連續計分時使用 `ALL`，檢查 `event_valid[W,2]`、`dropped` 和 `overflow`。若要在 `BLUE`、`RED` 或 `NONE` 後呼叫 `observe_raw()`，Adapter 會補讀缺隊的狀態。補讀不補發事件。封包超限僅拆分讀取，已推進的局不能重送命令。相容視圖與二進位格式見 [協定](../protocol/README.md)。
+
+## V7 公開資訊與遷移
+
+A002 使用 `trusted_v2` 和 `observe_raw_trusted_v2`，只搭配 LSB 4.0。讀取前核對能力與布局，禁止把舊 33 欄張量直接補零或換標籤。原始操作、Self 及非英雄物件的欄序不變。
+
+| HeroF | 意義 |
+| --- | --- |
+| 0–27 | 最後可見畫面，包含裝備和施法。不可見時不作為即時目標或施法訊號 |
+| 28–31 | `KILLS, DEATHS, ASSISTS, CS`。公開人頭即時更新已知 KDA，不帶出霧中的 CS、裝備或位置 |
+| 32–33 | `DEAD, RESPAWN_SECONDS`。已知死亡及向上取整的倒數。倒數到期不會刷新歷史位置 |
+| 34–35 | `VISIBLE, AGE_SECONDS`。年齡只反映畫面，不因公告刷新。己方年齡固定為 0，死亡時可見旗標為 0 |
+
+`obs.team_kills[w]` 固定為藍、紅比分，`obs.winner[w]` 沿用結果碼。`obs.kill_feed[w, :obs.kill_feed_count[w]]` 是同一局共用的近期公告。每筆有 `killer_seat`、`victim_seat`、`assist_mask` 和 `age_seconds`，座位從 0 起算。第 s 位為 1 代表絕對席位 s 得到助攻。對齊英雄列時先解出各席，再用 `(s + 5 * side) % 10` 轉換。
+
+`observe(seat=i)` 的 `team_kills` 為己方、敵方。`kill_feed` 直接提供相對的 `killer_row`、`victim_row`、`assist_rows` 及 `age_seconds`。`scoreboard` 每列另含等級、KDA、CS、可見性、畫面年齡和已知死亡倒數。即使敵方助攻者未現身，也只更新其已知助攻數。隱藏的普通野怪處決不向敵方更新。目擊的處決與史詩野怪處決會顯示死亡與倒數，無擊殺者就不增加隊伍比分或寫入人頭公告。
+
+公告保留 5 秒，最多 10 筆，同一筆會跨次觀測出現。一次性計分讀取 `obs.meta.deaths` 對應的事件，不能用公告列數累加。[傳輸格式](../protocol/README.md) 說明去重與缺口處理。
 
 ## 從舊接口遷移
 
@@ -120,7 +137,7 @@ from engine.python.rift import Host
 
 Adapter 透過 Host 從 `play/player-data.json` 讀取 `selection_radius`。這張表與 Chrome 使用相同的來源資料，無須讀取前端 JS。近戰兵、遠程兵為 115，砲車 140，超級兵 145，防禦塔 130，英雄按角色設定。未設定的單位沿用觀測中的戰鬥半徑。這些距離以地圖單位計算，忽略選取高度。調整設定後須重新打包，開啟新 Host 才會讀到新資料。
 
-公開契約為 A001。建立 World 前可查詢 `PlayerAdapter.API_VERSION` 與 `PlayerAdapter.CAPABILITIES`。`Host.published()` 會檢查 LSB 3.0、執行檔與玩家資料表，並將配套資料保留至 Host 關閉。用 `host.release_version` 取得 R、A、B 整數，用 `host.rules_fingerprint` 取得規則指紋。既有的 `host.release(world)` 仍用來釋放對局。
+公開契約為 A002。建立 World 前可查詢 `PlayerAdapter.API_VERSION` 與 `PlayerAdapter.CAPABILITIES`。`Host.published()` 會檢查 LSB 4.0、執行檔與玩家資料表，並將配套資料保留至 Host 關閉。用 `host.release_version` 取得 R、A、B 整數，用 `host.rules_fingerprint` 取得規則指紋。既有的 `host.release(world)` 仍用來釋放對局。
 
 | op | 其他欄位 | 行為 |
 | --- | --- | --- |
@@ -154,11 +171,11 @@ Adapter 透過 Host 從 `play/player-data.json` 讀取 `selection_radius`。這�
 
 `attack_target.source` 為 `windup` 時代表普攻正在前搖，為 `order` 時代表有指定攻擊指令，可能仍在追擊或等待下一次普攻。前搖優先。AttackMove 在兩次普攻之間可能沒有鎖定目標。這項資料不能用來直接指定目標。
 
-`obs["last_seen"]` 列出離開視野的敵人，保存當時的 x、y、hp、level、champion 及 `age_seconds`。Rust 每 33 ms 更新一次記憶，可能記下兩次觀測之間的接觸。舊位置不參與選取。
+`obs["last_seen"]` 列出離開視野的敵人，保留位置、生命與上限、資源與上限、護盾、等級、裝備、英雄、最後可見施法提示及 `age_seconds`。Rust 每 33 ms 更新一次記憶，可能記下兩次觀測之間的接觸。舊位置不參與選取。
 
 ### 當前畫面的施法與飛行物
 
-每個可見英雄的 `cast_pose` 表示這次取樣看見的施法動作，沒有動作時為 `None`。它不含開始刻度、結束刻度、進度、指定目標或游標位置。英雄消失時，`last_seen` 不保留施法動作。一般普攻不會新增施法提示。
+每個可見英雄的 `cast_pose` 表示這次取樣看見的施法動作，沒有動作時為 `None`。它不含開始刻度、結束刻度、進度、指定目標或游標位置。英雄消失時，`last_seen` 的 `last_cast_pose` 保存當時姿勢，不會視為當前施法。一般普攻不會新增施法提示。
 
 ```json
 {"slot":"E","indicator":{"shape":"cone","direction":[-0.8,0.6],"radius":535,"angle_deg":50}}

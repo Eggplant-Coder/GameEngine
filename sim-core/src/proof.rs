@@ -66,8 +66,11 @@ impl TraceLog {
         for (i, stream) in world.s.events.iter().enumerate() {
             let first = stream.log.len() - lengths[i] as usize;
             for e in stream.log.range(first..) {
-                bincode::serialize_into(&mut self.buffer, e)
-                    .map_err(|_| Reject::InvalidSnapshot)?;
+                bincode::serialize_into(
+                    &mut self.buffer,
+                    &(e.id, e.tick, e.seq, e.kind, e.source, e.target, e.value),
+                )
+                .map_err(|_| Reject::InvalidSnapshot)?;
             }
         }
         self.digest.update(&self.buffer);

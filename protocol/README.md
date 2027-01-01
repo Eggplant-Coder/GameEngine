@@ -1,16 +1,16 @@
-# 本機控制介面 LSB 3.0
+# 本機控制介面 LSB 4.0
 
-LSB 3.0 用於原生 `sim-host pipe` 與 Python。兩端預設使用 12 條工作執行緒，可明確指定。瀏覽器單局仍用原本的 Worker 和 WASM，前台多開與觀戰仍透過本機 Gateway 取得單一玩家畫面。完整觀測只交給受信任的本機協調器。
+LSB 4.0 用於原生 `sim-host pipe` 與 Python。兩端預設使用 12 條工作執行緒，可明確指定。瀏覽器單局仍用原本的 Worker 和 WASM，前台多開與觀戰仍透過本機 Gateway 取得單一玩家畫面。完整觀測只交給受信任的本機協調器。
 
-## 3.0 數值矩陣與側表
+## 4.0 數值矩陣與側表
 
 `schema.json` 的 `sections` 是實際傳輸欄位，`compatibility` 是只在 Python 使用的舊記錄型別。Rust 建置會產生標籤、欄號及欄距，Python 從同一檔建立 `dtype` 和列舉。`observe`、`step_ticks` 與 `submit` 每次只回一批。取用 `batch.raw` 或 [PlayerAdapter.observe_raw()](../player_adapter/README.md) 可直接讀取唯讀矩陣。
 
-| 原欄位 | 3.0 來源 |
+| 原欄位 | 4.0 來源 |
 | --- | --- |
 | `results`、`events`、`receipts`、`ghosts` | 保持原有小端序、時間精度及順序。命令收據依結果中的 `command_count` 按局切片 |
 | `seats` | `self_state` 提供位置、戰鬥數值和金錢。`meta_seats` 保留精確 Tick、XP、序號、遮罩、計分與目標。`skills`、`inventory`、`summoners`、`attack_target` 及其有效位元另供直接切片 |
-| `teams` | `meta_teams` 的事件、龍、比分與區段，加上 `heroes` 還原的計分板、施法槽及 `ally_r_ready`。英雄矩陣採相對席位，舊表使用絕對席位 |
+| `teams` | `meta_teams` 的事件、龍與區段，加上每局一份的 `team_kills`，加上 `heroes` 還原的計分板、施法槽及 `ally_r_ready`。英雄矩陣採相對席位，舊表使用絕對席位 |
 | `units` | `unit_values` 與 `meta_units` 依列對應。英雄另由 `heroes` 與 `meta_heroes` 取得。`inactive` 只保存舊 API 需要的非存活例外列。由 `ordinal` 還原混合順序，保留同分點選優先權。非英雄無英雄裝備、KDA、CS、英雄編號或席位 |
 | `missiles`、`areas` | `shot_values`、`area_values` 各搭配同列的 `meta_projectiles`、`meta_areas`。保留來源、目標、投射物半徑與區域結束 Tick |
 
@@ -19,6 +19,14 @@ LSB 3.0 用於原生 `sim-host pipe` 與 Python。兩端預設使用 12 條工�
 Worker 依請求順序回收每局結果。協調執行緒算好起點後直接寫進最終 Buffer，管線送出成功才回收容量。`merge` 收錄 Worker、區間定位、容量準備、寫入的奈秒數以及目前容量、前次容量和超限旗標。`results.step_ns` 和 `encode_ns` 各自計算單一 World 的耗時，不能加總當整批牆鐘時間。
 
 `mask=0` 的整批只傳結果、收據和 `merge`。若已步進才發現回覆超過上限，Host 保留真實結果與收據並將觀測遮罩歸零。低階呼叫會收到帶有 `.batch` 的 `ObservationOverflow`，只可拆分唯讀 Observe。Adapter 自動拆讀，`event_valid` 標明未返回的事件流。若管線中途斷線，進度可能未確認，不能直接重送。協定、schema 或規則不匹配必須改用相符套件。
+
+## World Shared 和死亡事件
+
+每個有觀測的 World 僅編碼一次 `team_kills`（兩個 u32）、`kill_feed_count`（u8）與 `kill_feed`（十個小端序 `<BBHf` 記錄）。Tick 與勝方沿用 results。公告只保留五秒內最近十次計分。單隊請求能看到相同公開公告，`NONE` 不傳觀測。
+
+`events` 保持 56 bytes 和原始致命來源。`meta_teams.death_start/death_count` 指向 `meta_deaths` 稀疏表，Python 用 `raw.meta.deaths`。每筆 `<IQBBH` 包含本批全局 `event_row`、本局 `death_id`、擊殺席、死亡席、助攻遮罩。無英雄擊殺時，擊殺席為 255。兩隊可能各收到同一死亡，計分以對局實例與 `death_id` 為鍵，並先檢查 `event_valid`、`status`、`dropped` 和 `overflow`。不得把識別碼當作玩家特徵。世界重置或分支必須分開處理。
+
+Death 的死亡前視野、事件順序及 ReplayDigest v2 投影保持不變。LS14 增加結算歸屬、已知死亡、完整畫面和公開人頭窗口。舊 R006 的 .rift 與 LRP3 用原操作和指紋重播，重新建構公開記憶。新舊 LSB 與 HeroF 布局不混搭。
 
 ## 歷史格式
 
@@ -92,7 +100,7 @@ with Host.published(threads=1) as host:
 
 ### 隊伍觀測
 
-舊版相容視圖 `batch.teams` 仍是每列 404 bytes，由 3.0 數值與側表按需還原。每隊的 `tab_champions` 包含十位英雄的類型，未見過的敵人使用 u32 最大值。`tab_items` 依絕對席位排列十組六格 u16 裝備編號，0 表示空格。Python 用 `batch.teams[row, seat // 5]["tab_items"].reshape(10, 6)` 讀取。WASM 與原生前台的對應欄位為 `frame.tab[i].items`。
+舊版相容視圖 `batch.teams` 仍是每列 404 bytes，由 4.0 數值與側表按需還原。每隊的 `tab_champions` 包含十位英雄的類型，未見過的敵人使用 u32 最大值。`tab_items` 依絕對席位排列十組六格 u16 裝備編號，0 表示空格。Python 用 `batch.teams[row, seat // 5]["tab_items"].reshape(10, 6)` 讀取。WASM 與原生前台的對應欄位為 `frame.tab[i].items`。
 
 每隊的 `cast_slot` 有 10 個 u32，按絕對席位排列。0 表示未見施法動作，1 至 4 對應 QWER。`cast_facing` 有 20 個 f32，每席一組 x、y 朝向，無方向或不可見時為零。這兩欄取自隊伍當前畫面中的 `cast_pose`，不帶時間。前端與 Adapter 共用 [abilities.json](../content/abilities.json) 的 `indicator` 顯示設定。
 
@@ -104,7 +112,7 @@ with Host.published(threads=1) as host:
 
 [機器可讀格式](schema.json) 列出操作碼、各欄順序、步幅、遮罩及列舉。均採小端序，沒有額外對齊填補。讀寫參考 [Rust 解碼](../sim-host/src/wire.rs)和[分隊編碼](../sim-host/src/encode.rs)。
 
-固定 96 bytes 標頭依序為 `LSB3`、兩個 u16 版本、32 bytes 格式 SHA-256、32 bytes 規則 SHA-256、u64 請求編號、u32 payload 長度、u32 局數、u16 操作、u16 區段數、u32 狀態。首包 hello 可用全零雜湊。上限 64 MiB。超過上限會回錯後關閉串流，避免依不可信長度配置。其他可界定大小的錯誤封包會回傳代碼。
+固定 96 bytes 標頭依序為 `LSB4`、兩個 u16 版本、32 bytes 格式 SHA-256、32 bytes 規則 SHA-256、u64 請求編號、u32 payload 長度、u32 局數、u16 操作、u16 區段數、u32 狀態。首包 hello 可用全零雜湊。上限 64 MiB。超過上限會回錯後關閉串流，避免依不可信長度配置。其他可界定大小的錯誤封包會回傳代碼。
 
 每個區段目錄占 16 bytes，為四個 u32，依序是類型、相對 payload 起點的 byte 位移、列數與每列 bytes。區段必須連續且不能重複。內容表中指向其他表的 start、count 則以列數計。不可用 0 表示未知實體，因為第一個英雄的 slot 就是 0。可選欄位使用 u32 最大值及 generation 0。
 
@@ -113,10 +121,10 @@ with Host.published(threads=1) as host:
 ## 存檔與版本
 
 - LDB17 是打包內容，收錄扁平技能規則、選填的首跳時間及區域跳數上限，支援未知普攻彈速、非魔力資源和射程成長。檔頭保留四位元組 `LDB\0` 及獨立的 u32 版本號。Rust 建置會驗證 JSON 並產生唯讀表。內容輸入、地形或核心規則更動後，舊雜湊可能失效。
-- `LS13` 是受信任主機目前寫入的快照格式。72 bytes 標頭依序保存 magic、R（小端 u32）、32 bytes 規則指紋及 32 bytes 資料 SHA-256。本版保存效果的終止來源、獨立排程、執行階段及防重送所需的事件序號。載入時檢查格式、長度、規則、資料完整性和內部引用。校驗碼不能證明外部檔案來源。
+- `LS14` 是受信任主機目前寫入的快照格式。72 bytes 標頭依序保存 magic、R（小端 u32）、32 bytes 規則指紋及 32 bytes 資料 SHA-256。本版保存效果的終止來源、獨立排程、執行階段及防重送所需的事件序號。載入時檢查格式、長度、規則、資料完整性和內部引用。校驗碼不能證明外部檔案來源。
 - `LRP3` 是原生回放。標頭保存 magic、R、規則指紋、A、B、摘要版本、截止 Tick、32 bytes 摘要。後接對局設定和帶時間的指令，數字為小端。從全新對局錄製，保留送出與預定執行時間。錄製中禁止轉交席位。
 - `.rift` V3 是離線 UI 的 JSON 操作紀錄。可用 `sim-host audit 1 FILE.rift` 驗證，或在選角畫面載入。新制回放須有相同 R 和規則指紋、支援的格式與摘要版本，並重現完整的指令時序、截止 Tick 和摘要。A、B 只供追蹤。
-- LSB 3.0 的握手與觀測布局獨立於存檔格式演進。傳送快照與回放時只傳 bytes，內層格式另行核對。R006 可讀取 LS12 與 LS13 快照，回放使用 ReplayDigest v2。兩者均需相同 R 與規則指紋。舊版樣本保留在各自的發行目錄。`host.digest(w)` 是同建置除錯用，`host.recording_digest(w)` 則取出錄製中對局的 ReplayDigest v2，會匯出目前的整份錄製，適合在檢查點使用。
+- LSB 4.0 的握手與觀測布局獨立於存檔格式演進。傳送快照與回放時只傳 bytes，內層格式另行核對。新套件只讀取 LS14，LS12 和 LS13 交由舊版配套讀取，回放使用 ReplayDigest v2。兩者均需相同 R 與規則指紋。舊版樣本保留在各自的發行目錄。`host.digest(w)` 是同建置除錯用，`host.recording_digest(w)` 則取出錄製中對局的 ReplayDigest v2，會匯出目前的整份錄製，適合在檢查點使用。
 
 ## 多席觀測與指令範例
 

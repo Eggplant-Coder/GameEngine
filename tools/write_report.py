@@ -2,6 +2,7 @@
 import json, subprocess,sys
 from statistics import median
 import numpy as np
+from storage import GB, HEADROOM, LIMIT
 from check_acceptance import read,REPORT,ENG
 
 def sec(tick):
@@ -41,7 +42,7 @@ def main():
     line(f"- {machine['os']}，{machine['cpu']}，{machine['physical']} 實體核心、{machine['logical']} 邏輯處理器，{machine['memory']/2**30:.1f} GiB RAM。原生執行 Windows x64。")
     line(f"- 瀏覽器量測採 Chrome 無頭模式，獨立暫存設定檔，WebGL 2，1920 × 1080，DPR 1。渲染器為 {native['graphics']['gpu']}。依遊戲鏡頭採俯角 56°、垂直 FOV 40°、距離 2,306，瞄準高度固定 0。")
     line(f"- 資料包 LDB4，{data['champions']} 名英雄、{data['abilities']} 筆被動與技能、{data['items']} 件裝備和材料、22 種野怪或形態，{data['sources']} 組英文 PC 召喚峽谷 Wiki 頁面修訂。Web-LOL 的 `{manifest['map']}` 是地圖素材版本。")
-    line(f"- 專案邏輯檔案大小 {doc['storage_bytes']/1e9:.3f} GB，包括建置產物、快取和測試紀錄。在 15 GB 上限中保留 1 GB 後，仍可用 {doc['available_after_reserve']/1e9:.3f} GB。")
+    line(f"- 專案邏輯檔案大小 {doc['storage_bytes']/1e9:.3f} GB，包括建置產物、快取和測試紀錄。在 {LIMIT/GB:g} GB 上限中保留 {HEADROOM/GB:g} GB 後，仍可用 {doc['available_after_reserve']/1e9:.3f} GB。")
     line()
     line('## 完整對局與回放')
     table(['樣本','按主堡結束','藍 / 紅勝','最短 / 中位 / 最長','指令數','逐刻命中數','跨平台檢查點','復原後核對刻度'],

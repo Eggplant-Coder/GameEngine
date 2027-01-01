@@ -514,6 +514,7 @@ pub(crate) struct State {
     pub epoch: [u32; SEATS],
     pub last_seq: [Option<u64>; SEATS],
     pub events: [EventStream; 2],
+    pub knowledge: crate::public::Knowledge,
     pub last_seen: [[Option<LastSeen>; SEATS]; 2],
     // One opposing team per hero. Equipment knowledge survives death, unlike position.
     pub enemy_inventory: [Option<[u16; 6]>; SEATS],
@@ -530,7 +531,6 @@ pub(crate) struct State {
     pub first_blood: bool,
     pub winner: Option<Team>,
     pub paused: bool,
-    // LS13 appends sparse, subject-scoped vision to the LS12 state.
     pub sight_sources: crate::sight::Sources,
 }
 impl State {
@@ -557,6 +557,7 @@ impl State {
             epoch: [1; SEATS],
             last_seq: [None; SEATS],
             events: Default::default(),
+            knowledge: Default::default(),
             last_seen: Default::default(),
             enemy_inventory: Default::default(),
             shots: Default::default(),

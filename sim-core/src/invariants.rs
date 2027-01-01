@@ -250,6 +250,9 @@ impl State {
         }) {
             return false;
         }
+        if !self.knowledge.valid(self, r) {
+            return false;
+        }
         if self.events.iter().any(|e| {
             e.log.len() > 1024
                 || e.next == 0

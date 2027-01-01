@@ -598,6 +598,7 @@ impl World {
             j.objective_kills += 1;
             for stream in &mut self.s.events {
                 stream.push(Event {
+                    death: None,
                     id: 0,
                     tick: t,
                     kind: EventKind::Objective,

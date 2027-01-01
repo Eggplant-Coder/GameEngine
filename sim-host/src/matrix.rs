@@ -65,12 +65,9 @@ pub(super) fn area(b: &mut Buffer, a: &AreaView, viewer: usize) {
 }
 
 type Hero = [f32; HeroF::LEN];
-fn cue(row: &mut Hero, u: &UnitView) {
+fn cue(row: &mut Hero, c: Champion, slot: Slot, facing: Option<Point>) {
     use HeroF::*;
-    let (Some(c), Some(pose)) = (u.champion, u.cast_pose) else {
-        return;
-    };
-    let slot = pose.slot as usize + 1;
+    let slot = slot as usize + 1;
     row[CAST_SLOT] = slot as f32;
     // Spell 0 in a kit is the passive. The public cue never contains the aim
     // point, target ID, windup start, remaining ticks or completion time.
@@ -83,7 +80,7 @@ fn cue(row: &mut Hero, u: &UnitView) {
             .copied()
             .unwrap_or_default() as f32
     };
-    match (spell.indicator.as_deref(), pose.facing) {
+    match (spell.indicator.as_deref(), facing) {
         (Some("ring"), _) => {
             row[INDICATOR] = 1.;
             row[RADIUS] = stat("radius");
@@ -119,6 +116,15 @@ pub(super) fn heroes(
     for (seat, tab) in frame.tab.iter().enumerate() {
         let j = relative(seat, viewer);
         let row = &mut rows[j];
+        let score = frame.scoreboard[seat];
+        row[KILLS] = score.kills as f32;
+        row[DEATHS] = score.deaths as f32;
+        row[ASSISTS] = score.assists as f32;
+        row[CS] = score.cs as f32;
+        row[DEAD] = u8::from(score.dead) as f32;
+        row[RESPAWN_SECONDS] = score.respawn_seconds as f32;
+        row[LEVEL] = score.level as f32;
+        row[AGE_SECONDS] = if j < 5 { 0. } else { -1. };
         row[TEAM] = if j < 5 { 1. } else { 2. };
         row[CHAMPION] = tab.champion.map_or(0., |c| (c as u32 + 1) as f32);
         row[ITEM_0..=ITEM_5].copy_from_slice(&tab.items.map(f32::from));
@@ -128,20 +134,31 @@ pub(super) fn heroes(
         if let Some(u) = actors[seat].filter(|u| u.hp as f32 > 0.) {
             row[..UnitF::LEN].copy_from_slice(&unit_fields(u, viewer));
             row[VISIBLE] = 1.;
-            cue(row, u);
+            row[AGE_SECONDS] = 0.;
+            if let (Some(c), Some(p)) = (u.champion, u.cast_pose) {
+                cue(row, c, p.slot, p.facing);
+            }
         }
     }
-    for g in &frame.last_seen {
+    // Only team-authorized snapshots. Historical casts must never enter
+    // the live actor/target lookup or the legacy current cast_slot projection.
+    for g in &frame.history {
         let j = relative(g.seat as usize, viewer);
         let row = &mut rows[j];
-        if j >= 5 && row[VISIBLE] == 0. {
-            row[HAS_LAST_SEEN] = 1.;
-            row[X] = g.pos.x as f32;
-            row[Y] = g.pos.y as f32;
-            row[HP] = g.hp as f32;
-            row[LEVEL] = g.level as f32;
-            row[AGE_SECONDS] = seconds(frame.tick.saturating_sub(g.tick));
+        debug_assert!(j >= 5 && row[VISIBLE] == 0.);
+        row[X] = g.pos.x as f32;
+        row[Y] = g.pos.y as f32;
+        row[HP] = g.hp as f32;
+        row[MAX_HP] = g.max_hp as f32;
+        row[MANA] = g.mana as f32;
+        row[MAX_MANA] = g.max_mana as f32;
+        row[SHIELD] = g.shield as f32;
+        row[MAGIC_SHIELD] = g.magic_shield as f32;
+        row[KIND] = (Kind::Hero as u32 + 1) as f32;
+        if let (Some(c), Some(p)) = (frame.tab[g.seat as usize].champion, g.cast) {
+            cue(row, c, p.slot, p.facing);
         }
+        row[AGE_SECONDS] = seconds(frame.tick.saturating_sub(g.tick));
     }
     for row in rows {
         floats(&mut out[HEROES], row)

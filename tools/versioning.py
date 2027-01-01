@@ -49,6 +49,22 @@ def check_contract(old,new):
         raise ValueError('LSB schema changed without a wire version change')
 
 
+def raw_contract():
+    """Guard ordinal and byte layout changes independently of method names."""
+    from python.rift import SCHEMA
+    contract=['layout='+SCHEMA['layout']]
+    for key, table in SCHEMA['sections'].items():
+        if 'columns' in table:
+            contract.extend(f"{table['enum']}.{i}={name}" for i,name in enumerate(table['columns']))
+        if 'columns' in table or key in ('team_kills','kill_feed','kill_feed_count','meta_deaths'):
+            shape=table.get('dims',table.get('world_dims',[]))
+            contract.append(f"{key}={shape}/{table['stride']}:" + ','.join(f[0] for f in table['fields']))
+            contract.extend(f"{key}.{name}={dtype}[{n}]" for name,dtype,n in table['fields'])
+    contract.extend(['HeroF.AGE_SECONDS.unknown=-1','HeroF.RESPAWN_SECONDS=ceil_seconds',
+                     'kill_feed.absolute_seats','kill_feed.ttl_ms=5000'])
+    return sorted(contract)
+
+
 def contract(host):
     from player_adapter import PlayerAdapter
     w=host.create([183])[0]
@@ -68,7 +84,7 @@ def contract(host):
         if isinstance(ob.get(key),list) and ob[key] and isinstance(ob[key][0],dict):
             collect(key+'[]',ob[key][0])
     return dict(methods=[name+str(inspect.signature(getattr(PlayerAdapter,name)))
-                         for name in ('__init__','observe','step')],
+                         for name in ('__init__','observe','observe_raw','step')],raw=raw_contract(),
                 fields=sorted(fields),capabilities=sorted(PlayerAdapter.CAPABILITIES))
 
 

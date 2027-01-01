@@ -433,9 +433,11 @@ impl World {
     }
 
     pub(crate) fn record_sight(&mut self) {
+        self.s.knowledge.prune(self.s.tick, &self.s.heroes);
         for team in [Team::Blue, Team::Red] {
             let side = team.side();
-            for (seat, h) in self.s.heroes.iter().enumerate() {
+            for seat in 0..SEATS {
+                let h = &self.s.heroes[seat];
                 let u = &self.s.units[h.id];
                 if u.team != team && self.visible(team, u) {
                     self.s.enemy_inventory[seat] = Some(h.items);
@@ -446,6 +448,7 @@ impl World {
                         level: h.level,
                         tick: self.s.tick,
                     });
+                    self.remember_enemy(seat);
                 }
             }
         }

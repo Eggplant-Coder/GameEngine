@@ -6,7 +6,7 @@ fn main() {
     let path = "../protocol/schema.json";
     println!("cargo:rerun-if-changed={path}");
     let spec: Value = serde_json::from_slice(&fs::read(path).unwrap()).unwrap();
-    assert_eq!(spec["major"], 3);
+    assert_eq!(spec["major"], 4);
     assert_eq!(spec["minor"], 0);
     let tables = spec["sections"].as_object().unwrap();
     let mut out = String::new();

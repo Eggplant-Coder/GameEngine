@@ -364,6 +364,7 @@ impl World {
                 self.s.winner = Some(team);
                 for stream in &mut self.s.events {
                     stream.push(Event {
+                        death: None,
                         id: 0,
                         tick: t,
                         kind: EventKind::Victory,

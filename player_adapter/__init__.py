@@ -233,8 +233,8 @@ def _seat(i):
 
 class PlayerAdapter:
     """One trusted coordinator. Pass each player only the result of observe(seat=i)."""
-    API_VERSION = 1
-    CAPABILITIES = frozenset({"observe_seat", "batch_step", "action_delay_ticks", "observe_raw_trusted_v1"})
+    API_VERSION = 2
+    CAPABILITIES = frozenset({"observe_seat", "batch_step", "action_delay_ticks", "observe_raw_trusted_v2"})
 
     def __init__(self, host, world, *, action_delay_ticks=1):
         self._single = not isinstance(world, list)
@@ -350,15 +350,49 @@ class PlayerAdapter:
         return obs[0] if self._single else obs
 
     @staticmethod
-    def _scoreboard(actors, items, champions, viewer, ultimate_ready):
+    def _scoreboard(actors, items, champions, viewer, ultimate_ready, heroes):
         board = {"ally": {}, "enemy": {}}
         for i, champion in enumerate(champions):
             ally = i // 5 == viewer // 5
-            row = dict(champion=champion, items=items[i].tolist(), current=i in actors)
+            h = heroes[(i + 5*(viewer//5)) % 10]
+            row = dict(champion=champion, items=items[i].tolist(), current=i in actors,
+                       kills=int(h[HeroF.KILLS]), deaths=int(h[HeroF.DEATHS]), assists=int(h[HeroF.ASSISTS]),
+                       cs=int(h[HeroF.CS]), level=int(h[HeroF.LEVEL]), dead=bool(h[HeroF.DEAD]),
+                       respawn_seconds=int(h[HeroF.RESPAWN_SECONDS]), visible=bool(h[HeroF.VISIBLE]),
+                       age_seconds=float(h[HeroF.AGE_SECONDS]))
             if ally and i != viewer:
                 row["ultimate_ready"] = bool(ultimate_ready & (1 << i))
             board["ally" if ally else "enemy"][ROLES[i % 5]] = row
         return board
+
+    @staticmethod
+    def _notices(raw, world, side):
+        """Translate fixed seats once to relative HeroF rows, including each assist."""
+        def relative(seat):
+            return (seat+5*side) % 10
+        return [dict(killer_row=relative(k), victim_row=relative(v),
+                     assist_rows=sorted(relative(i) for i in range(10) if mask & (1<<i)),
+                     age_seconds=age)
+                for k,v,mask,age in raw.kill_feed[world,:raw.kill_feed_count[world]].tolist()]
+
+    @staticmethod
+    def _history(heroes):
+        for h in heroes[5:]:
+            if h[HeroF.VISIBLE] or h[HeroF.AGE_SECONDS]<0:
+                continue
+            row = {k.name.lower():float(h[k]) for k in (
+                HeroF.X,HeroF.Y,HeroF.HP,HeroF.MAX_HP,HeroF.MANA,HeroF.MAX_MANA,
+                HeroF.SHIELD,HeroF.MAGIC_SHIELD,HeroF.AGE_SECONDS)}
+            row.update(level=int(h[HeroF.LEVEL]),champion=CATEGORY_NAMES["champions"][int(h[HeroF.CHAMPION])],
+                       items=[int(v) for v in h[HeroF.ITEM_0:HeroF.ITEM_5+1]])
+            # A frozen cue must never appear as a live spell or enter _pick.
+            if h[HeroF.CAST_SLOT]:
+                name=CATEGORY_NAMES["indicators"][int(h[HeroF.INDICATOR])]
+                row["last_cast_pose"]=dict(slot="QWER"[int(h[HeroF.CAST_SLOT])-1],indicator=name,
+                    direction=h[HeroF.DIR_X:HeroF.DIR_Y+1].tolist(),
+                    radius=float(h[HeroF.RADIUS]),inner_radius=float(h[HeroF.INNER_RADIUS]),
+                    angle_deg=float(h[HeroF.ANGLE_DEG]),length=float(h[HeroF.LENGTH]),width=float(h[HeroF.WIDTH]))
+            yield row
 
     def _read(self, world, view, viewer):
         def side(team):
@@ -406,15 +440,14 @@ class PlayerAdapter:
             rows.sort(key=lambda row: tuple("" if v is None else str(v) if isinstance(v, dict) else v
                                            for v in row.values()))
 
-        ghosts = [
-            dict(_numbers(g, ("x", "y", "hp")), level=int(g["level"]),
-                 champion=champions[int(g["seat"])],
-                 age_seconds=(tick - int(g["tick"])) * tick_ms / 1000)
-            for g in view.ghosts
-        ]
+        raw = view.batch.raw
+        heroes = raw.heroes[view.row,view.team]
+        ghosts = list(self._history(heroes))
         ghosts.sort(key=lambda g: (g["age_seconds"], g["x"], g["y"], g["champion"] or ""))
         return dict(tick=tick, units=units, projectiles=shots, areas=areas,
-                    scoreboard=self._scoreboard(actors, items, champions, viewer, ultimate_ready),
+                    team_kills=raw.team_kills[view.row, [view.team,1-view.team]].tolist(),
+                    kill_feed=self._notices(raw,view.row,view.team),
+                    scoreboard=self._scoreboard(actors, items, champions, viewer, ultimate_ready,heroes),
                     me=_hud(view.seats[viewer % 5], actors[viewer], visible, tick, viewer, tick_ms),
                     winner=None if world.winner is None else side(int(world.winner == "Red")),
                     truncated=world.truncated, last_seen=ghosts)

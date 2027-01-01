@@ -4,18 +4,18 @@
 
 [執行架構](#1-執行架構) · [操作與選敵](#2-操作與選敵) · [對練時序](#3-對練時序) · [觀測與權限](#4-觀測與權限) · [程式位置](#5-程式位置)
 
-本文對應 LSB 3.0、LDB17、LS13 和 [PlayerAdapter A001](../player_adapter/README.md)。瀏覽器、原生主機與玩家介面都在本倉庫內。
+本文對應 LSB 4.0、LDB17、LS14 和 [PlayerAdapter A002](../player_adapter/README.md)。瀏覽器、原生主機與玩家介面都在本倉庫內。
 
 ## 1. 執行架構
 
-![三條執行路徑，瀏覽器單局使用 WASM，原生前台經本機 Gateway，Python 對練經 LSB 3.0 管線](diagrams/runtime.svg)
+![三條執行路徑，瀏覽器單局使用 WASM，原生前台經本機 Gateway，Python 對練經 LSB 4.0 管線](diagrams/runtime.svg)
 
 | 入口 | 誰持有並推進 World | 指令與觀測如何往返 |
 | --- | --- | --- |
 | [瀏覽器單局](../啟動峽谷對戰.cmd) | 每個遊戲頁面的專用 Worker 執行一個 `sim-web` WASM 實例。進場建立一局，重新開局時關閉舊局 | 主執行緒以 `postMessage` 非同步送指令。Worker 透過 WASM 線性記憶體同步讀寫 JSON，並推送玩家畫面 |
 | [原生即時前台](../前台對戰與20場背景.cmd) | `sim-host.exe` 把前台 World 交給獨立執行緒。其他 World 由批次排程器推進 | Chrome 經本機 WebSocket 與 Python Gateway 溝通。Gateway 透過 TCP 傳送逐行 JSON 給 Rust 前台 |
 | [原生觀戰](../觀戰32場.cmd) | 原生主機的批次排程器繼續推進各局 | Python 透過 `Host.render()` 讀選定對局與席位的畫面資料，再透過 Gateway 傳給 Chrome。觀戰不接管英雄 |
-| Python 單席、全隊或雙方對練 | `Host.published()` 啟動一個原生子程序。每個種子建立一個 World。呼叫步進 API 才推進遊戲時間 | Python 在本機 stdin/stdout 管線送出 LSB 3.0 二進位請求，Rust 平行編碼各局後回傳一個批次。Python 可直接取用矩陣或按席位還原字典 |
+| Python 單席、全隊或雙方對練 | `Host.published()` 啟動一個原生子程序。每個種子建立一個 World。呼叫步進 API 才推進遊戲時間 | Python 在本機 stdin/stdout 管線送出 LSB 4.0 二進位請求，Rust 平行編碼各局後回傳一個批次。Python 可直接取用矩陣或按席位還原字典 |
 
 ### 真人與模型能否進入同一局？
 
@@ -73,7 +73,7 @@
 
 協調程式可以先讀藍方或紅方。第一個讀取會取得當前 Batch，第二個讀取重用它。完成一步後，下一輪可以直接讀取這次步進的回覆。一般玩家只取得經過過濾的字典或特徵。受信任的協調程式可使用 `observe_raw()`，直接讀兩份隊伍視野和十份個人資料。
 
-Rust 的 [矩陣編碼](../sim-host/src/matrix.rs) 在各局工作執行緒內完成。[組包](../sim-host/src/assemble.rs) 依原 World 順序計算偏移，寫入單一可重用的回覆。Python 每次讀取保留獨立 bytes，舊觀測不會因為下一次步進而改寫。終局保留原索引，遇到部分失敗時依局檢查狀態與事件缺口。詳見 [LSB 3.0](../protocol/README.md)。
+Rust 的 [矩陣編碼](../sim-host/src/matrix.rs) 在各局工作執行緒內完成。[組包](../sim-host/src/assemble.rs) 依原 World 順序計算偏移，寫入單一可重用的回覆。Python 每次讀取保留獨立 bytes，舊觀測不會因為下一次步進而改寫。終局保留原索引，遇到部分失敗時依局檢查狀態與事件缺口。詳見 [LSB 4.0](../protocol/README.md)。
 
 ### 一局、兩份觀測、一次步進
 
@@ -111,7 +111,8 @@ Rust 更新完狀態後，讀取觀測不會推進時鐘。管理端可以要求
 | 資料 | Rust 保存或判定 | 交到玩家或模型手上 |
 | --- | --- | --- |
 | 現在的位置 | 全圖所有物件與兩隊的視野 | GUI 收到全隊可見資料，主畫面再依鏡頭裁切。Adapter 提供己方視野內的 2D 世界座標 |
-| 最後已知位置 | 每 Tick 記住敵方英雄最後可見的位置、等級、血量與刻度 | `last_seen` 另列經過秒數。舊位置不會成為點擊候選 |
+| 最後已知位置 | 每 Tick 以當前視野保存完整英雄公開畫面與刻度 | `last_seen` 另列經過秒數。舊位置不會成為點擊候選 |
+| 公開人頭 | [計分](../sim-core/src/economy.rs) 只結算一次，[觀測記憶](../sim-core/src/public.rs) 同步已知 KDA，保留原致命傷害來源 | 每局一份雙方比分及最近 5 秒的十筆擊殺。敵方死亡倒數按資訊授權更新，與地圖視野分開 |
 | TAB 裝備 | 記住敵人最後可見的六格物品。死亡保留，重置對局清除 | GUI 與 `scoreboard` 共用同一份紀錄。未看過時六格都是 0，迷霧中購物不會更新敵方紀錄 |
 | 冷卻 | 個人資料與己方大絕就緒遮罩分開 | 自己有剩餘秒數，其他四個隊友只顯示 `ultimate_ready`。敵人沒有此訊號 |
 | 動作與飛行物 | GUI 依可見英雄的施法姿勢播放動畫，Rust 依隊伍視野篩選飛行物 | Adapter 的 `units[].cast_pose` 只含當下技能與公開範圍，不含進度。飛行物在 `projectiles`，地面效果在 `areas` |
@@ -188,7 +189,7 @@ flowchart TD
 | 滑鼠、3D 畫面與 HUD | [app.js](../client/app.js) → [view.js](../client/view.js) 的 `hit`、`ground`、`render` → [interpolate.js](../client/interpolate.js)、[hud.js](../client/hud.js) |
 | 瀏覽器單局 | [worker.js](../client/worker.js) → [core.js](../client/core.js) → [sim-web](../sim-web/src/lib.rs) → [JSON 請求](../sim-core/src/api.rs) |
 | 原生前台和觀戰 | [live.js](../client/live.js) → [gateway.py](../python/gateway.py) → [即時執行緒](../sim-host/src/live.rs) 或 [觀戰轉送](../python/multiplay.py) |
-| Python 主機與通訊 | [rift.py](../python/rift.py) → [wire.rs](../sim-host/src/wire.rs) → [對局管理](../sim-core/src/host.rs)。參閱 [LSB 3.0 介面](../protocol/README.md) |
+| Python 主機與通訊 | [rift.py](../python/rift.py) → [wire.rs](../sim-host/src/wire.rs) → [對局管理](../sim-core/src/host.rs)。參閱 [LSB 4.0 介面](../protocol/README.md) |
 | 玩家輸入輸出 | [player_adapter/__init__.py](../player_adapter/__init__.py)。查 `_read`、`_hud`、`_pick`、`_resolve` 和 `PlayerAdapter.step` |
 
 [回到引擎首頁](../README.md) · [遊戲數值設定](../content/README.md)

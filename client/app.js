@@ -482,7 +482,10 @@ function inputs(){
      }
    });
    window.addEventListener('pointerup',e=>{if(e.button===2)held=false;if(e.button===1)drag=null;if(!e.button)miniDrag=false});
-   window.addEventListener('blur',()=>{drag=null;held=false;miniDrag=false;leaveViewport();setAim('')});
+   const closeBoard=()=>{
+     if(!$('scoreboard').hidden){$('scoreboard').hidden=true;$('tip').hidden=true}
+   };
+   window.addEventListener('blur',()=>{drag=null;held=false;miniDrag=false;leaveViewport();setAim('');closeBoard()});
    view.world.onpointerdown=e=>{
      e.preventDefault();cursor(e);
      if(!playing||paused||!game)return;
@@ -604,7 +607,7 @@ function inputs(){
      else if('1234567DF'.split('').includes(label))issue(label)
    });
    document.addEventListener('keyup',e=>{
-      if(e.key==='Tab')$('scoreboard').hidden=true;
+      if(e.key==='Tab')closeBoard();
       if(e.code==='KeyQ'&&viCharge){viCharge=false;issue('Q')}
       if(e.key==='Shift'&&aim)setAim('')
    });

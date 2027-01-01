@@ -1,7 +1,7 @@
 {
  "name": "Rift local pipe",
  "entity_identity": "world_slot_generation",
- "major": 3,
+ "major": 4,
  "minor": 0,
  "header": "<4sHH32s32sQIIHHI",
  "max_bytes": 67108864,
@@ -667,7 +667,7 @@
   },
   "meta_teams": {
    "id": 7,
-   "format": "<IIIIIIIIII12I2IQQ2I20fIIII",
+   "format": "<IIIIIIIIII12I2IQQII20fIIII",
    "fields": [
     [
      "unit_start",
@@ -740,9 +740,14 @@
      1
     ],
     [
-     "kills",
+     "death_start",
      "I",
-     2
+     1
+    ],
+    [
+     "death_count",
+     "I",
+     1
     ],
     [
      "cast_facing",
@@ -1452,15 +1457,15 @@
   },
   "heroes": {
    "id": 21,
-   "format": "<33f",
+   "format": "<36f",
    "fields": [
     [
      "values",
      "f",
-     33
+     36
     ]
    ],
-   "stride": 132,
+   "stride": 144,
    "enum": "HeroF",
    "columns": [
     "X",
@@ -1491,11 +1496,14 @@
     "ANGLE_DEG",
     "LENGTH",
     "WIDTH",
+    "KILLS",
+    "DEATHS",
+    "ASSISTS",
+    "CS",
     "DEAD",
+    "RESPAWN_SECONDS",
     "VISIBLE",
-    "HAS_LAST_SEEN",
-    "AGE_SECONDS",
-    "RESPAWN_SECONDS"
+    "AGE_SECONDS"
    ],
    "dims": [
     2,
@@ -2194,6 +2202,94 @@
     2,
     5
    ]
+  },
+  "team_kills": {
+   "id": 30,
+   "format": "<2I",
+   "fields": [
+    [
+     "values",
+     "I",
+     2
+    ]
+   ],
+   "stride": 8,
+   "world_dims": []
+  },
+  "kill_feed": {
+   "id": 31,
+   "format": "<BBHf",
+   "fields": [
+    [
+     "killer_seat",
+     "B",
+     1
+    ],
+    [
+     "victim_seat",
+     "B",
+     1
+    ],
+    [
+     "assist_mask",
+     "H",
+     1
+    ],
+    [
+     "age_seconds",
+     "f",
+     1
+    ]
+   ],
+   "stride": 8,
+   "world_dims": [
+    10
+   ]
+  },
+  "kill_feed_count": {
+   "id": 32,
+   "format": "<B",
+   "fields": [
+    [
+     "value",
+     "B",
+     1
+    ]
+   ],
+   "stride": 1,
+   "world_dims": []
+  },
+  "meta_deaths": {
+   "id": 33,
+   "format": "<IQBBH",
+   "fields": [
+    [
+     "event_row",
+     "I",
+     1
+    ],
+    [
+     "death_id",
+     "Q",
+     1
+    ],
+    [
+     "killer_seat",
+     "B",
+     1
+    ],
+    [
+     "victim_seat",
+     "B",
+     1
+    ],
+    [
+     "assist_mask",
+     "H",
+     1
+    ]
+   ],
+   "stride": 16
   }
  },
  "peak_labels": [
@@ -2224,7 +2320,7 @@
   "blue_events",
   "red_events"
  ],
- "layout": "trusted_v1",
+ "layout": "trusted_v2",
  "summoners": [
   "Flash",
   "Heal",

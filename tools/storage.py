@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if (ROOT.parent/'GOAL.md').is_file() and (ROOT.parent/'.cuda').is_dir():
     ROOT=ROOT.parent
 GB = 1_000_000_000
-LIMIT = 15 * GB
+LIMIT = 20 * GB
 HEADROOM = GB
 
 

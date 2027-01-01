@@ -33,10 +33,12 @@ CATEGORY_NAMES = MappingProxyType({
 })
 ALL = (1<<10)-1
 FIXED = {name: tuple(spec['dims']) for name,spec in SECTIONS.items() if spec.get('dims')}
+WORLD = {name: tuple(spec['world_dims']) for name,spec in SECTIONS.items() if 'world_dims' in spec}
+FIXED.update(WORLD)
 FIXED.update(meta_teams=(2,), meta_seats=(10,), meta_heroes=(2,10))
 LENGTHS = {name: int(np.prod(shape)) for name,shape in FIXED.items()}
 DYNAMIC = dict(live=('unit_values','meta_units'), shot=('shot_values','meta_projectiles'),
-               area=('area_values','meta_areas'), event=('events',), ghost=('ghosts',),
+               area=('area_values','meta_areas'), event=('events',), death=('meta_deaths',), ghost=('ghosts',),
                inactive=('inactive',))
 VARIABLE = tuple(key for section in DYNAMIC.values() for key in section)
 PERMITTED = set(FIXED) | set(VARIABLE) | {'merge','results','receipts'}
@@ -166,7 +168,45 @@ def checked_tables(n, sections):
             np.count_nonzero(s['meta_heroes']['present']) or
             ((team['unit_start'] != _prefix(mixed)) & (mixed!=0)).any()):
         raise ValueError('invalid compatibility index')
+    _validate_public(s)
     return s
+
+
+def _validate_public(s):
+    count = s['kill_feed_count']['value']
+    cap = LENGTHS['kill_feed']
+    if (count > cap).any() or ((count != 0) & (s['results']['mask'] == 0)).any():
+        raise ValueError('invalid public feed count')
+    for world in np.flatnonzero(count):
+        start = world*cap
+        prev = 5.
+        for killer,victim,mask,age in s['kill_feed'][start:start+int(count[world])].tolist():
+            if not 0 <= age <= prev or age >= 5. or not _credit_valid(killer,victim,mask):
+                raise ValueError('invalid public kill')
+            prev = age
+    records = s['meta_deaths']
+    if not len(records):
+        return
+    teams = s['meta_teams']
+    owner = np.repeat(np.arange(len(teams)), teams['death_count'].astype(np.intp))
+    last = -1
+    for (index,death_id,killer,victim,mask),t in zip(records.tolist(),owner,strict=True):
+        begin = int(teams['event_start'][t])
+        if (not begin <= index < begin+int(teams['event_count'][t]) or index <= last
+                or s['events'][index]['kind'] != DEATH_CODE or not death_id or victim >= 10
+                or (killer != 255 and not _credit_valid(killer,victim,mask))
+                or (killer == 255 and mask & ~(31 << (5*(1-victim//5))))):
+            raise ValueError('invalid hero death in team event stream')
+        last = index
+
+
+DEATH_CODE = SCHEMA['events'].index('Death')
+
+
+def _credit_valid(killer, victim, mask):
+    if killer >= 10 or victim >= 10 or killer//5 == victim//5:
+        return False
+    return mask & ~((31 << (5*(killer//5))) & ~(1<<killer)) == 0
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -182,12 +222,17 @@ class Metadata:
     inactive: np.ndarray
     events: np.ndarray
     receipts: np.ndarray
+    deaths: np.ndarray
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
 class Observation:
     layout: str
     meta: Metadata
+    winner: np.ndarray
+    team_kills: np.ndarray
+    kill_feed: np.ndarray
+    kill_feed_count: np.ndarray
     self_state: np.ndarray
     skills: np.ndarray
     inventory: np.ndarray
@@ -222,7 +267,7 @@ def observation(s, active, event_valid, dropped, overflow):
     meta = Metadata(world, s['meta_seats'].reshape(n,10), teams,
                     s['meta_heroes'].reshape(n,2,10), s['meta_units'],
                     s['meta_projectiles'], s['meta_areas'], s['ghosts'],
-                    s['inactive'], s['events'], s['receipts'])
+                    s['inactive'], s['events'], s['receipts'], s['meta_deaths'])
     def fixed(name):
         return s[name]['values'].reshape(n, *FIXED[name], -1)
     def flags(name):
@@ -231,7 +276,9 @@ def observation(s, active, event_valid, dropped, overflow):
         return (s[name]['values'], readonly(teams[prefix+'_start'].astype(np.int64)),
                 readonly(teams[prefix+'_count'].astype(np.int64)))
     return Observation(
-        SCHEMA['layout'], meta, fixed('self_state'), fixed('skills'), fixed('inventory'),
+        SCHEMA['layout'], meta, world['winner'], s['team_kills']['values'],
+        s['kill_feed'].reshape(n,*WORLD['kill_feed']), s['kill_feed_count']['value'],
+        fixed('self_state'), fixed('skills'), fixed('inventory'),
         fixed('summoners'), fixed('attack_target'), flags('attack_target_mask'),
         fixed('heroes'), flags('ally_r_ready'), *packed('unit_values','live'),
         *packed('shot_values','shot'), *packed('area_values','area'), world['tick'],
@@ -313,7 +360,8 @@ class Projections:
             target['tab_champions'] = h[:,:,cols.CHAMPION].astype(np.uint32) - np.uint32(1)
             target['tab_champions'][mask == 0] = 0
             target['tab_items'] = h[:,:,cols.ITEM_0:cols.ITEM_5+1].reshape(n,60)
-            target['cast_slot'] = h[:,:,cols.CAST_SLOT]
+            target['cast_slot'] = h[:,:,cols.CAST_SLOT] * h[:,:,cols.VISIBLE]
+            target['kills'][mask!=0] = s['team_kills']['values'][mask!=0]
             target['ally_ultimate_ready'] = ready[:,side] @ (1<<np.arange(side*5, side*5+5))
         return readonly(out)
 
@@ -429,6 +477,7 @@ def compose(views, *, active, results=None, event_valid=None, receipts=None,
     cursor['unit'] = 0
     for i,teams in enumerate(views):
         world['mask'][i] = 0
+        copied_world = False
         for side,ref in enumerate(teams):
             index = 2*i + side
             dst = s['meta_teams'][index]
@@ -443,10 +492,16 @@ def compose(views, *, active, results=None, event_valid=None, receipts=None,
                 world['mask'][i] |= int(batch.results[row]['mask']) & (31<<(5*side))
                 parts = batch._sections
                 for k,qty in LENGTHS.items():
+                    if k in WORLD:
+                        if not copied_world:
+                            s[k][i*qty:(i+1)*qty] = parts[k][row*qty:(row+1)*qty]
+                        continue
                     width = qty//2
                     start = (2*row+side)*width
                     s[k][index*width:(index+1)*width] = parts[k][start:start+width]
+                copied_world = True
                 if not event_valid[i, side]:
+                    dst['death_count'] = 0
                     dst['event_count'] = 0
                     dst['first_event'] = dst['next_event']
                 for segment,keys in DYNAMIC.items():
@@ -454,7 +509,12 @@ def compose(views, *, active, results=None, event_valid=None, receipts=None,
                     if count:
                         start = int(dst[segment+'_start'])
                         for k in keys:
-                            chunks[k].append(parts[k][start:start+count])
+                            chunk = parts[k][start:start+count]
+                            if k == 'meta_deaths':
+                                chunk = chunk.copy()
+                                chunk['event_row'] -= dst['event_start']
+                                chunk['event_row'] += cursor['event']
+                            chunks[k].append(chunk)
             for segment in cursor:
                 dst[segment+'_start'] = cursor[segment]
                 cursor[segment] += int(dst[segment+'_count'])
@@ -556,7 +616,7 @@ class Host:
                     or manifest['wire_schema_hash']!=STAMP.hex()
                     or any(type(release[k]) is not int or release[k]<=0 for k in ('r','a','b'))
                     or manifest['version']!='R{r:03d}.A{a:03d}.B{b:04d}'.format(**release)
-                    or release['a']!=1 or data['schema']!=1 or data['tick_ms']!=self.tick_ms
+                    or release['a']!=2 or data['schema']!=1 or data['tick_ms']!=self.tick_ms
                     or data['rules_fingerprint']!=manifest['rules_fingerprint']
                     or len(bytes.fromhex(data['rules_fingerprint']))!=32
                     or [c['key'] for c in data['champions']]!=keys
@@ -628,7 +688,7 @@ class Host:
             size+=len(data)
         if size>LIMIT:raise EngineError("Capacity")
         stamp=STAMP if op!='hello' else bytes(32)
-        header=HEADER.pack(b'LSB3',*VERSION,stamp,self.rules,self._id,size,count,OPS[op],len(table),0)
+        header=HEADER.pack(b'LSB4',*VERSION,stamp,self.rules,self._id,size,count,OPS[op],len(table),0)
         packet=b''.join([header,*table,*sections.values()])
         proc=self._proc
         proc.stdin.write(packet)
@@ -642,7 +702,7 @@ class Host:
         read=perf_counter_ns()
         self.last_transport_ns=read-start
         self.bytes_received+=len(raw)+len(data)
-        if magic != b'LSB3' or (major,minor) != VERSION:
+        if magic != b'LSB4' or (major,minor) != VERSION:
             raise EngineError(f"Expected LSB {VERSION[0]}.{VERSION[1]}, received {magic!r} {major}.{minor}. "
                               "Use the matching Python package and sim-host executable.")
         if len(data)!=n or ident!=self._id or operation!=OPS[op]:

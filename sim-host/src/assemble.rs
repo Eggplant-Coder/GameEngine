@@ -26,10 +26,15 @@ pub(super) fn assemble(
             (SHOT_START, count(SHOT_VALUES)),
             (AREA_START, count(AREA_VALUES)),
             (EVENT_START, count(EVENTS)),
+            (DEATH_START, count(META_DEATHS)),
             (GHOST_START, count(GHOSTS)),
             (LIVE_START, count(UNIT_VALUES)),
             (INACTIVE_START, count(INACTIVE)),
         ];
+        for record in row[META_DEATHS].chunks_exact_mut(stride(META_DEATHS)) {
+            let event = u32_at(record, 0) + count(EVENTS);
+            record[..4].copy_from_slice(&event.to_le_bytes());
+        }
         for team in row[META_TEAMS].chunks_exact_mut(stride(META_TEAMS)) {
             mixed += u32_at(team, UNIT_START + 4);
             for (p, base) in offsets {

@@ -1,4 +1,7 @@
-use crate::{Champion, DEFAULT_ROSTER, Roster, SEATS, TEAM_SIZE};
+use crate::{
+    Champion, DEFAULT_ROSTER, DeathCredit, HeroHistory, KillNotice, Roster, SEATS, ScoreLine,
+    TEAM_SIZE,
+};
 use serde::{Deserialize, Serialize};
 use std::ops::{Add, Mul, Sub};
 
@@ -9,6 +12,30 @@ pub struct ScoreView {
     pub assists: u32,
     pub cs: u32,
     pub items: [u16; 6],
+}
+fn serialize_credit<S: serde::Serializer>(
+    v: &Option<DeathCredit>,
+    s: S,
+) -> Result<S::Ok, S::Error> {
+    if !s.is_human_readable() {
+        return v.serialize(s);
+    }
+    #[derive(Serialize)]
+    struct PublicDeath {
+        killer_seat: Option<u8>,
+        victim_seat: u8,
+        assist_mask: u16,
+    }
+    v.map(|c| PublicDeath {
+        killer_seat: c.killer_seat,
+        victim_seat: c.victim_seat,
+        assist_mask: if c.killer_seat.is_some() {
+            c.assists
+        } else {
+            0
+        },
+    })
+    .serialize(s)
 }
 pub const HALF: f64 = 7425.;
 
@@ -329,6 +356,10 @@ pub enum EventKind {
 }
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Event {
+    // The admin wire has a sparse death table. Public frames use kill_feed
+    // and never expose global damage ordinals or hidden entity handles.
+    #[serde(default, serialize_with = "serialize_credit")]
+    pub death: Option<DeathCredit>,
     pub id: u64,
     pub tick: u32,
     pub seq: Option<u64>,
@@ -344,6 +375,9 @@ pub struct TabInventory {
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Frame {
+    pub scoreboard: [ScoreLine; SEATS],
+    pub history: Vec<HeroHistory>,
+    pub kill_feed: Vec<KillNotice>,
     pub kills: [u32; 2],
     /// Absolute seat bits for this team's learned, cooldown-ready ultimates only.
     pub ally_ultimate_ready: u16,
