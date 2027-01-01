@@ -60,7 +60,8 @@ class Support(unittest.TestCase):
             self.assertIn(name, ops[operation]['world'])
         self.assertIn('amumu.W.field', ops['CreateArea']['world'])
         self.assertIn('nasus.R.aura', ops['CreateArea']['world'])
-        self.assertNotIn('soraka.Q.rejuvenation_return', ops['SendProjectile']['world'])
+        self.assertIn('soraka.Q.rejuvenation_return', ops['SendProjectile']['world'])
+        self.assertFalse(self.report['entries']['soraka.Q']['contract'])
 
     def test_ignored_tests_and_old_console_text_are_not_evidence(self):
         output = ('test spells_test::v3_support::support_inventory ... ok\n'

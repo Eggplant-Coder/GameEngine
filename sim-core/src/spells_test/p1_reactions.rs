@@ -104,7 +104,12 @@ fn one_return_can_be_copied_to_an_ally_without_granting_the_caster_an_early_disc
     let another = at_pos(&mut w, 8, 400., 0.);
     w.s.units[ally].hp -= 500.;
     aim(&mut w, 0, Slot::Q, 390., 0.);
-    go(&mut w, ms(1500));
+    for _ in 0..ms(1500) {
+        go(&mut w, 1);
+        if w.s.heroes[0].runtime.returning.is_some() {
+            break;
+        }
+    }
     assert!(w.s.units[victim].hp > 0. && w.s.units[another].hp > 0.);
     let pending = w.s.heroes[0].runtime.returning.unwrap();
     assert!(w.s.heroes[0].runtime.rejuvenation.is_none());
@@ -260,9 +265,13 @@ fn one_valid_return_grants_twelve_pulses_then_stops_even_after_restore() {
     let id = w.actor(0);
     at_pos(&mut w, 5, 390., 0.);
     aim(&mut w, 0, Slot::Q, 390., 0.);
-    go(&mut w, ms(1500));
-    let pending = w.s.heroes[0].runtime.returning.unwrap();
-    w.finish_return(pending, false);
+    for _ in 0..ms(1500) {
+        go(&mut w, 1);
+        if w.s.heroes[0].runtime.rejuvenation.is_some() {
+            break;
+        }
+    }
+    assert!(w.s.heroes[0].runtime.rejuvenation.is_some());
     w.s.units[id].hp -= 300.;
     // Compare with the same unit without the effect, to remove native regeneration.
     let mut base =

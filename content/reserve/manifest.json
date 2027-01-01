@@ -10,8 +10,8 @@
     "jax": "賈克斯"
   },
   "notes": {
-    "malphite.W": "原稿缺少錐形角度和距離。",
-    "soraka.Q": "回程飛行速度與視野半徑待核，分段治療權重為原稿近似值。",
+    "malphite.W": "CommunityDragon 16.24 的 ThunderClapSplashRange 為 400，錐形角度仍待核。正式組合尚未開放。",
+    "soraka.Q": "CommunityDragon 16.24 的 SorakaQReturnMissile 為固定速度 1400。視野半徑仍待核，分段治療權重為原稿近似值。",
     "gragas.Q": "原稿未提供視野半徑。只能在落地後重施。",
     "gragas.E": "次要擊退的距離未提供。",
     "gragas.R": "原稿未提供爆炸視野半徑。",

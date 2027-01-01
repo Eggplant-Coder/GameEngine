@@ -228,6 +228,70 @@ fn accelerating_execute_tracks_health_at_impact_and_resumes_in_flight() {
 }
 
 #[test]
+fn starcall_interception_stops_the_real_return_without_healing() {
+    use crate::intercept::{Barrier, Center};
+    let mut w = super::v3_scenarios::scene(Champion::Soraka);
+    at_pos(&mut w, 5, 700., 0.);
+    let blocker = at_pos(&mut w, 6, 600., 500.);
+    w.register_barrier(Barrier {
+        owner: blocker,
+        owner_life: w.s.units[blocker].life,
+        center: Center::Fixed(Point::new(350., 0.)),
+        radius: 65.,
+        start: 0,
+        until: 100,
+        remaining: 1,
+        only: None,
+    })
+    .unwrap();
+    aim(&mut w, 0, Slot::Q, 700., 0.);
+    go(&mut w, ms(1250));
+    assert!(w.s.heroes[0].runtime.returning.is_some());
+    let mut copy = restored(&w);
+    for game in [&mut w, &mut copy] {
+        go(game, ms(650));
+        assert!(game.s.heroes[0].runtime.returning.is_none());
+        assert!(game.s.heroes[0].runtime.rejuvenation.is_none());
+        assert!(game.s.magic.flights.is_empty());
+    }
+    assert_eq!(w.hash(), copy.hash());
+}
+
+#[test]
+fn starcall_returns_at_its_own_speed_in_the_partial_fixture() {
+    // This isolates travel only. Full admission still requires ground vision.
+    let mut w = super::v3_scenarios::scene(Champion::Soraka);
+    at_pos(&mut w, 5, 770., 0.);
+    aim(&mut w, 0, Slot::Q, 770., 0.);
+    for _ in 0..50 {
+        go(&mut w, 1);
+        if w.s.heroes[0].runtime.returning.is_some() {
+            break;
+        }
+    }
+    assert_eq!(w.s.shots.iter().filter(|s| s.speed == 1400.).count(), 1);
+    let mut copy = restored(&w);
+    let mut ticks = 0;
+    while w.s.heroes[0].runtime.rejuvenation.is_none() && ticks < 25 {
+        go(&mut w, 1);
+        go(&mut copy, 1);
+        assert_eq!(w.hash(), copy.hash());
+        ticks += 1;
+    }
+    assert!(w.s.heroes[0].runtime.rejuvenation.is_some());
+    assert!((16..=17).contains(&ticks));
+}
+
+#[test]
+fn splash_length_does_not_supply_a_missing_angle() {
+    let w = full(&[(0, Champion::Malphite)]);
+    let d = w.rules.spell(Champion::Malphite, Slot::W).unwrap();
+    assert_eq!(d.value("cone_range", 1), Some(400.));
+    assert!(d.value("cone_angle", 1).is_none());
+    assert!(!d.valid("malphite", 2));
+}
+
+#[test]
 fn blitzcrank_hook_distinguishes_body_tip_and_large_targets() {
     for (x, y, radius, expected) in [
         (700., 125., 60., true),

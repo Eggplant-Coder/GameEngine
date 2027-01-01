@@ -73,11 +73,11 @@
 |---|---|---:|---|
 | malphite.P | contract | 2/3 | check_custom 尚無護盾重置與物防成長的被動組合。 · `size` 體型上限、物防來源排除與碰撞尚無對局驗證。 |
 | malphite.Q | plan | 4/4 | 正式指定飛行物規格未接納 CastTarget 與顯式速度的組合。 |
-| malphite.W | plan、selector (cone, cone_damage) | 3/6 | `cone_window` · `cone` 缺少錐形角度及距離，首擊通過不能證明後續錐傷。 · `cone_damage` |
+| malphite.W | plan、selector (cone, cone_damage) | 3/6 | `cone_window` · `cone` 已查到長度 400，角度未提供，首擊覆蓋不代表後續錐傷。 · `cone_damage` |
 | malphite.E | contract | 3/3 | Circle 的正式入口要求 Ground 與中心暈眩分支，這招是自身圓形傷害及降攻速。 |
 | malphite.R | plan | 3/3 | 有速度和距離的單次位移與現有可重施位移的條件不同。 |
 | soraka.P | selector (salvation_speed) | 1/1 | — |
-| soraka.Q | incomplete、plan | 4/6 | `travel` 缺少視野半徑，場景只保留落點查詢。 · `rejuvenation_return` 回程彈速度未提供，缺少攔截到回復的完整案例。 · `rejuvenation` · `rejuvenation_heal` 獨立回程事件後實測 12 跳。權重沿用原稿近似值。 |
+| soraka.Q | incomplete、plan | 6/6 | `travel` 缺少視野半徑，場景只保留落點查詢。 · `rejuvenation_heal` 實際回程抵達後驗證 12 跳。權重沿用原稿近似值。 |
 | soraka.W | contract | 2/2 | 生命扣費、治療與複製在隔離單局驗證。待補正式友方治療契約與完整回程飛行。 |
 | soraka.E | contract | 5/5 | Instant 地面區域未涵蓋沉默區與結束定身的組合。 |
 | soraka.R | contract | 1/1 | Custom 未登錄全圖低血量增幅治療。 |
@@ -259,7 +259,7 @@
 | `IssueAttackOrder` | SpellSystem | 0 | 1 | 0 | 1 | 0 | 0 |
 | `Lockout` | EffectSystem | 1 | 0 | 0 | 1 | 1 | 1 |
 | `Mark` | EffectSystem | 4 | 5 | 0 | 8 | 4 | 4 |
-| `ModifyStat` | EffectSystem | 37 | 22 | 20 | 70 | 57 | 57 |
+| `ModifyStat` | EffectSystem | 37 | 22 | 20 | 71 | 57 | 57 |
 | `NativeAction` | ProjectileSystem, AreaSystem, MovementSystem | 6 | 0 | 0 | 6 | 6 | 6 |
 | `PlaceWard` | VisionSystem | 0 | 0 | 1 | 1 | 1 | 1 |
 | `PreventDamage` | DamageSystem | 0 | 1 | 0 | 1 | 0 | 0 |
@@ -270,7 +270,7 @@
 | `ResourceRegen` | EffectSystem | 0 | 0 | 2 | 2 | 2 | 2 |
 | `RestartCooldown` | SpellSystem | 0 | 1 | 0 | 1 | 0 | 0 |
 | `RestoreMana` | SpellSystem | 4 | 1 | 0 | 5 | 4 | 4 |
-| `SendProjectile` | ProjectileSystem | 19 | 7 | 0 | 24 | 19 | 19 |
+| `SendProjectile` | ProjectileSystem | 19 | 7 | 0 | 25 | 19 | 19 |
 | `Shield` | EffectSystem | 6 | 1 | 5 | 12 | 11 | 11 |
 | `SmiteUpgrade` | EffectSystem | 0 | 0 | 1 | 1 | 1 | 1 |
 | `UpdateCounter` | EffectSystem, ItemSystem | 11 | 9 | 5 | 18 | 16 | 16 |
@@ -343,7 +343,7 @@
 | `OnCampKill` | SpellSystem | 0 | 0 | 1 | 1 | 1 | 1 |
 | `OnCast` | SpellSystem | 6 | 7 | 2 | 14 | 8 | 8 |
 | `OnCenterHit` | AreaSystem | 1 | 0 | 0 | 1 | 1 | 1 |
-| `OnChampionHit` | DamageSystem | 0 | 1 | 1 | 1 | 1 | 1 |
+| `OnChampionHit` | DamageSystem | 0 | 1 | 1 | 2 | 1 | 1 |
 | `OnChannel` | SpellSystem | 2 | 1 | 0 | 3 | 2 | 2 |
 | `OnChannelComplete` | SpellSystem | 0 | 1 | 0 | 1 | 0 | 0 |
 | `OnChargedHit` | SpellSystem | 0 | 0 | 1 | 1 | 1 | 1 |
@@ -390,7 +390,7 @@
 | `OnRecast` | SpellSystem | 2 | 2 | 0 | 4 | 2 | 2 |
 | `OnRegenPulse` | EffectSystem | 1 | 0 | 3 | 4 | 4 | 4 |
 | `OnRelease` | SpellSystem | 61 | 29 | 0 | 81 | 61 | 61 |
-| `OnReturnHit` | ProjectileSystem | 1 | 1 | 0 | 1 | 1 | 1 |
+| `OnReturnHit` | ProjectileSystem | 1 | 1 | 0 | 2 | 1 | 1 |
 | `OnShieldPass` | ProjectileSystem | 1 | 0 | 0 | 1 | 1 | 1 |
 | `OnSiphon` | EffectSystem | 1 | 0 | 0 | 1 | 1 | 1 |
 | `OnSmite` | SpellSystem | 0 | 0 | 1 | 1 | 1 | 1 |

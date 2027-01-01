@@ -155,12 +155,19 @@ impl World {
         else {
             return None;
         };
-        if !matches!(
-            (p.interception, f.returning),
-            (InterceptPass::Both, _)
-                | (InterceptPass::Outbound, false)
-                | (InterceptPass::Returning, true)
-        ) {
+        // A separately launched return projectile has its own producer.
+        // f.returning only denotes the second leg of a single flight.
+        let interceptable = if let Some(path) = &p.return_path {
+            path.interceptable
+        } else {
+            matches!(
+                (p.interception, f.returning),
+                (InterceptPass::Both, _)
+                    | (InterceptPass::Outbound, false)
+                    | (InterceptPass::Returning, true)
+            )
+        };
+        if !interceptable {
             return None;
         }
         let tick = self.tick();

@@ -57,7 +57,7 @@
 | 五位共同預驗包 | 25 個技能欄位、78 條規則、88 個操作，全部有具名證據。正式可選名錄仍有 10 位 |
 | 全部候選 | 單欄通過數從 P3.3 開始時的 9/60 增至首批 24/60，本輪為 25/60。具有單局正例的欄位為 54/60 |
 | 正式名錄回歸 | 50/50 正式技能、36/36 裝備及夥伴規則。原生 Host 與 WASM 對照 144 筆請求一致 |
-| 自動化測試 | 746 項 Rust 測試含另跑的 2 項長測、14 項支援矩陣測試、8 項技能圖測試及 3 項預驗工具測試通過。Rust 格式與 Clippy 檢查通過 |
+| 自動化測試 | 749 項 Rust 測試含另跑的 2 項長測、14 項支援矩陣測試、8 項技能圖測試及 3 項預驗工具測試通過。Rust 格式與 Clippy 檢查通過 |
 
 本輪五位預驗包規則指紋為 `d92b0ca9f2b45af6382226ed8762b37e17d148c6edc371e17e892c3452c6d5ef`。首批四位結果保留在 `reports/preview-nasus-amumu-kassadin-blitzcrank.json`。兩份預驗包與正式包各自驗證回放，不能互換。
 
@@ -74,8 +74,8 @@
 
 | 英雄 | 已確認或已實作 | 仍會影響結果的缺口 |
 |---|---|---|
-| 墨菲特 | [技能數據](https://raw.communitydragon.org/16.24/game/data/characters/malphite/malphite.bin.json)的 `Obduracy.ThunderClapSplashRange` 列出 W 濺射距離 400，本次未變更該英雄設定 | [W 說明](https://wiki.leagueoflegends.com/en-us/Malphite)缺可核實的錐角，尚需驗證後續命中及護甲體型上限 |
-| 索拉卡 | [技能數據](https://raw.communitydragon.org/16.24/game/data/characters/soraka/soraka.bin.json)的 `SorakaQReturnMissile` 速度為 1,400。本次未變更該英雄設定或回程機制 | [Q 說明](https://wiki.leagueoflegends.com/en-us/Soraka)無法確認視野半徑及每跳精確權重。施法選取欄位 325 不做視野半徑使用 |
+| 墨菲特 | [技能數據](https://raw.communitydragon.org/16.24/game/data/characters/malphite/malphite.bin.json)的 `Obduracy.ThunderClapSplashRange` 確認 W 濺射距離 400，已加入候選設定和缺值測試 | [W 說明](https://wiki.leagueoflegends.com/en-us/Malphite)缺可核實的錐角，尚需驗證後續命中及護甲體型上限 |
+| 索拉卡 | [技能數據](https://raw.communitydragon.org/16.24/game/data/characters/soraka/soraka.bin.json)的 `SorakaQReturnMissile` 速度為 1,400。局部測試改走實際回程飛行，驗證受攔截後不回血、正常抵達後 12 跳恢復及中途讀檔 | [Q 說明](https://wiki.leagueoflegends.com/en-us/Soraka)無法確認視野半徑及每跳精確權重。施法選取欄位 325 不做視野半徑使用 |
 | 崔絲塔娜 | [W 說明](https://wiki.leagueoflegends.com/en-us/Template%3AData_Tristana/Rocket_Jump)提供參考速度，並提及距離差異 | [技能數據](https://raw.communitydragon.org/16.24/game/data/characters/tristana/tristana.bin.json)未釐清跳躍距離與地形的完整函式，另缺擊殺重置及炸彈交互驗收 |
 | 古拉格斯 | [技能數據](https://raw.communitydragon.org/16.24/game/data/characters/gragas/gragas.bin.json)可核對 R 擊退距離 900。[技能說明](https://wiki.leagueoflegends.com/en-us/Gragas)提及 Q、R 視野 | Q、R 的視野半徑與 R 視野起算點、E 次要目標推距、R 擊退速度仍待確認。保留玩家對草內外差異的紀錄 |
 | 趙信 | [技能說明](https://wiki.leagueoflegends.com/en-us/Xin_Zhao)及[技能數據](https://raw.communitydragon.org/16.24/game/data/characters/xinzhao/xinzhao.bin.json)可核對 W 四段間隔及 R 最遠 700、750 ms | R 速度曲線與 W 暴露自身的判定半徑不明，仍需區分普通攻擊與命中計數 |

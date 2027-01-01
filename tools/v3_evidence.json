@@ -784,7 +784,7 @@
     "note": "正式指定飛行物規格未接納 CastTarget 與顯式速度的組合。"
   },
   "malphite.W": {
-    "signature": "37bddebb2e1fd4a3cc191a4e75bdefdd4a2df5c49cde8a14bab55665aa893459",
+    "signature": "e38411992783de24aebfd71254ce4eaec7fecd823ec90dc3e712b6275e2f0e2d",
     "world": {
       "spells_test::v3_scenarios::personal_shield_not_ally_shield_controls_armor": [
         "bonus_armor"
@@ -795,8 +795,11 @@
       ]
     },
     "gaps": {
-      "cone": "缺少錐形角度及距離，首擊通過不能證明後續錐傷。"
-    }
+      "cone": "已查到長度 400，角度未提供，首擊覆蓋不代表後續錐傷。"
+    },
+    "checks": [
+      "spells_test::p33::splash_length_does_not_supply_a_missing_angle"
+    ]
   },
   "malphite.E": {
     "signature": "d4d229e715ab0914962fd7ff6e26bcff47fbe48e989ade1e8266a9c6cbad9df6",
@@ -969,7 +972,7 @@
     }
   },
   "soraka.Q": {
-    "signature": "f4e7a0c3ad18415527cda12c104cfc70d9cd2ca1c15b29a3431455e7867eabd5",
+    "signature": "84ed81a7b25e278f87762eefac369780abc3a1126fd945c1696ccbf0c6ebcdc2",
     "world": {
       "spells_test::v3_scenarios::fixed_time_delays_and_distance_scaled_travel_have_distinct_anchors": [
         "travel/QueryArea",
@@ -978,12 +981,18 @@
       ],
       "spells_test::p1_reactions::one_valid_return_grants_twelve_pulses_then_stops_even_after_restore": [
         "rejuvenation_heal"
+      ],
+      "spells_test::p33::starcall_returns_at_its_own_speed_in_the_partial_fixture": [
+        "rejuvenation_return",
+        "rejuvenation"
+      ],
+      "spells_test::p33::starcall_interception_stops_the_real_return_without_healing": [
+        "rejuvenation_return"
       ]
     },
     "gaps": {
       "travel": "缺少視野半徑，場景只保留落點查詢。",
-      "rejuvenation_return": "回程彈速度未提供，缺少攔截到回復的完整案例。",
-      "rejuvenation_heal": "獨立回程事件後實測 12 跳。權重沿用原稿近似值。"
+      "rejuvenation_heal": "實際回程抵達後驗證 12 跳。權重沿用原稿近似值。"
     }
   },
   "soraka.W": {

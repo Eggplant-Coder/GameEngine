@@ -109,7 +109,7 @@
         "cast": 0,
         "cost": [30,35,40,45,50],
         "cd": [10,9.5,9,8.5,8],
-        "stats": {"range_bonus":[50]},
+        "stats": {"range_bonus":[50],"cone_range":[400]},
         "effects": [
           {
             "key": "bonus_armor",
@@ -354,6 +354,7 @@
               {
                 "SendProjectile": {
                   "trajectory": "Homing",
+                  "speed": 1400,
                   "return_path": {"effect":"rejuvenation","once_per_cast":true,"interceptable":true}
                 }
               }
