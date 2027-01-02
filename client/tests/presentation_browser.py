@@ -161,7 +161,10 @@ def watch_check(browser):
       const paint=t=>{paintOnce(t*ms);events.push(...v.frame.events.map(e=>e.id));
         check(ui.f.tick===v.frame.tick,'HUD diverged from world');};
       check(v.motion.buffer===8,'watch buffer');
-      w.start(7001,null,{map:'Fixture'});
+      // The release and impact ticks below depend on Ashe firing at Ezreal.
+      const roster=w.description.roster.slice();
+      roster[0]='Ashe';roster[5]='Ezreal';
+      w.start(7001,null,{map:'Fixture',roster});
       w.submit(0,{Move:{x:-225,y:-440}});
       w.submit(5,{Move:{x:225,y:-440}});
       w.run(228);
@@ -256,7 +259,7 @@ def play_check(browser):
     state = page.evaluate("clickState")
     assert state["sent"] == state["received"] and state["marker"] in ("move","attack"), state
     page.wait_for_function("RiftTest.stats.receipts.length>0")
-    assert page.evaluate("RiftTest.view.motion.buffer===1.25 && !RiftTest.stats.receipts[0].error")
+    assert page.evaluate("RiftTest.view.motion.buffer===1.1 && !RiftTest.stats.receipts[0].error")
     page.evaluate("RiftTest.pause(true)")
     page.wait_for_function("RiftTest.paused && RiftTest.view.motion.frozen")
     page.evaluate("""async () => {
@@ -295,9 +298,11 @@ def play_check(browser):
       RiftTest.start(tape);
     }""")
     page.wait_for_function("RiftTest.view.frame?.tick>=3")
+    assert page.evaluate("RiftTest.view.motion.buffer===1.25")
     for speed in [2,4,8,16,0.5,1,2,4]:
         page.locator("#toggleSpeed").click()
         assert page.evaluate("RiftTest.view.motion.speed") == speed
+        assert page.evaluate("RiftTest.view.motion.buffer") == max(1,speed*1.25)
     page.wait_for_function("RiftTest.stats.final?.verified && RiftTest.view.frame.tick===RiftTest.stats.final.tick")
     final = page.evaluate("""() => {
       const cues=replayCues, v=RiftTest.view;
@@ -343,7 +348,7 @@ def native_check(browser):
                 samples:m.samples.length,received:RiftTest.stats.receipts.length}
             }""")
             print("Native",mode,results,flush=True)
-            assert results["buffer"]==(8 if watch else 1.25) and results["synced"], results
+            assert results["buffer"]==(8 if watch else 1.1) and results["synced"], results
             assert not errors and not run.error, (errors,run.error)
             page.close()
 

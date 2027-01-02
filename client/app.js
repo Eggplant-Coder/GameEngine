@@ -324,7 +324,8 @@
    practice=canPractice&&!tape&&(practiceRequested===true||practiceOnly);
    if(practicePanel)practicePanel.hidden=!practice;
    $('saveTape').hidden=practice;
-   ui.reset();LocalSound.reset();view.motion.speed=1;view.motion.buffer=1.25;
+   ui.reset();LocalSound.reset();view.motion.speed=1;
+   view.motion.buffer=tape?RiftMotion.replayBuffer(1):RiftMotion.playBuffer;
    game=null;playing=false;finished=false;paused=false;readOnly=!!tape;viCharge=false;held=false;setAim('');lastMove=null;
    stats.frames.length=stats.inputs.length=stats.ticks.length=stats.receipts.length=stats.applied.length=0;stats.lost=0;stats.firstFrame=0;stats.final=null;
    $('result').textContent='';$('continue').hidden=false;
@@ -529,7 +530,7 @@ function inputs(){
    };
    $('toggleSpeed').onclick=()=>{
       const speeds=[1,2,4,8,16,.5];const i=speeds.indexOf(parseFloat($('toggleSpeed').textContent));
-      const speed=speeds[(i+1)%speeds.length];view.motion.setSpeed(speed,performance.now(),Math.max(1,speed*1.25));$('toggleSpeed').textContent=speed+'×';tell({op:'speed',value:speed})
+      const speed=speeds[(i+1)%speeds.length];view.motion.setSpeed(speed,performance.now(),RiftMotion.replayBuffer(speed));$('toggleSpeed').textContent=speed+'×';tell({op:'speed',value:speed})
    };
    $('restart').onclick=()=>{if(practice)startMatch(null,matchSeed,true);else{draft(nextSeed());startMatch()}};
    $('shuffle').hidden=fixedTeams;

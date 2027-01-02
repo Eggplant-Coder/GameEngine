@@ -1,9 +1,11 @@
 // One display clock per view. Inputs and command receipts use the latest
 // authoritative frame. Rendering consumes only the delayed, read-only slice.
 globalThis.RiftMotion=class {
+  static playBuffer=1.1;
+  static replayBuffer(speed){return Math.max(1,speed*1.25)}
   constructor(tickMs){
     if(!(tickMs>0))throw Error('Missing simulation clock');
-    this.speed=1;this.step=tickMs;this.buffer=1.25;
+    this.speed=1;this.step=tickMs;this.buffer=RiftMotion.playBuffer;
     this.samples=[];this.pending=[];this.reset()
   }
   reset(){
@@ -85,7 +87,14 @@ globalThis.RiftMotion=class {
   time(now,{paused=false,ended=false}={}){
     const end=this.samples.at(-1);
     if(!end)return null;
-    if(this.frozen&&!paused)this.epoch=now-(this.last+this.buffer)*this.step/this.speed;
+    if(this.frozen&&!paused){
+      // The local worker republishes tick zero when it starts its clock.
+      // Anchor to that sample, not the loading screen or the next paint.
+      // An ordinary resume already has buffered time to preserve.
+      const first=this.samples[0];
+      const opening=this.last===0&&first.tick===0&&first!==this.previousSample;
+      this.epoch=opening?first.time:now-(this.last+this.buffer)*this.step/this.speed;
+    }
     this.frozen=paused;
     const previous=this.last,ideal=(now-this.epoch)*this.speed/this.step-this.buffer;
     // The native watch stream may have no separate end notification.

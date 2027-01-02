@@ -23,22 +23,61 @@ function watch(){
 const at=(m,t,opt)=>m.time(t*step,opt).frame;
 const events=f=>f.events.map(e=>e.id);
 
+test('opening unpause keeps a full interpolation buffer from the second tick zero',()=>{
+  for(const fps of [60,144,240]){
+    const m=new RiftMotion(step),start=1000;
+    m.add(frame(0),0,true);
+    m.time(10,{paused:true});
+    m.time(start-1,{paused:true});
+    // The worker republishes tick zero when its clock starts. The next
+    // browser paint can fall anywhere between two simulation ticks.
+    m.add(frame(0),start);
+    let received=0;
+    for(let i=0;i<fps*2;i++){
+      const elapsed=3+i*1000/fps;
+      while((received+1)*step<=elapsed){
+        received++;
+        m.add(frame(received),start+received*step)
+      }
+      const f=m.time(start+elapsed).frame;
+      const expected=Math.max(0,elapsed/step-1.1);
+      assert.ok(Math.abs(f.me.pos.x-expected)<1e-8,`${fps} FPS, paint ${i}`);
+      assert.equal(f.units[0].pos.x,f.me.pos.x);
+    }
+  }
+});
+
+test('late first paint uses the unpause timestamp and keeps queued events',()=>{
+  const m=new RiftMotion(step);
+  m.add(frame(0),0,true);
+  at(m,1,{paused:true});
+  m.add(frame(0),10*step);
+  m.add(frame(1,{events:[event(1,1)]}),11*step);
+  m.add(frame(2),12*step);
+  const first=at(m,12);
+  assert.ok(Math.abs(first.tick-.9)<1e-8);
+  assert.deepEqual(events(first),[]);
+  assert.deepEqual(events(at(m,12.09)),[]);
+  assert.deepEqual(events(at(m,12.11)),[1]);
+  assert.deepEqual(events(at(m,12.5)),[]);
+});
+
 test('play keeps fractional time, discrete HP and camera position at 60/144 FPS',()=>{
   for(const fps of [60,144]){
     const m=new RiftMotion(step);
-    assert.equal(m.buffer,1.25);
+    assert.equal(m.buffer,1.1);
     for(let t=94;t<=100;t++){
       const f=frame(t);
       f.me.hp=t===100?50:100;
       m.add(f,t*step);
     }
     const a=at(m,100);
-    assert.equal(a.tick,98.75);
-    assert.equal(a.me.pos.x,98.75);
-    assert.equal(a.units[0].pos.x,98.75);
+    assert.equal(a.tick,98.9);
+    assert.equal(a.me.pos.x,98.9);
+    assert.equal(a.units[0].pos.x,98.9);
     assert.equal(a.me.hp,100);
     const b=m.time(100*step+1000/fps).frame;
-    assert.ok(Math.abs(b.tick-98.75-1000/fps/step)<1e-6);
+    assert.ok(Math.abs(b.tick-98.9-1000/fps/step)<1e-6);
     assert.equal(b.me.pos.x,b.tick);
     assert.equal(b.me.hp,100);
     assert.equal(at(m,104).me.hp,50);
