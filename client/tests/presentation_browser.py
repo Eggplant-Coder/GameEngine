@@ -127,6 +127,44 @@ def benchmark(browser, scale=1):
     page.close()
 
 
+def frame_limit_check(browser):
+    """Feed high-refresh callbacks to the real Client loop, counting rendered frames."""
+    page=browser.new_page(viewport={"width":1280,"height":720})
+    errors=[]
+    page.on('pageerror',lambda e:errors.append(str(e)))
+    page.add_init_script("""(()=>{
+      const raf=window.requestAnimationFrame.bind(window);
+      window.requestAnimationFrame=fn=>{
+        if(fn.name!=='animate'||!window.manual)return raf(fn);
+        window.drawNext=fn;
+        return 0;
+      };
+    })()""")
+    page.goto((ENGINE/'峽谷對戰.html').as_uri()+'?measure=1&seed=7001&teams=fixed')
+    page.wait_for_function('window.RiftTest?.ready',timeout=60000)
+    page.locator('#practiceStart').click()
+    page.wait_for_function('RiftTest.view.frame?.tick>6&&!RiftTest.loading')
+    page.evaluate('RiftTest.pause(true)')
+    page.wait_for_function('RiftTest.view.motion.frozen')
+    page.evaluate('window.manual=true')
+    page.wait_for_function('!!window.drawNext')
+    counts=page.evaluate("""()=>{
+      const counts={},v=RiftTest.view;
+      let origin=performance.now()+1000;
+      for(const hz of [30,60,75,120,144,165,240]){
+        const before=v.frameNo;
+        for(let i=0;i<hz;i++)drawNext(Math.round((origin+i*1000/hz)*10)/10);
+        counts[hz]=v.frameNo-before;
+        origin+=2000;
+      }
+      return counts
+    }""")
+    print('Display Hz to rendered frames in one second',counts,flush=True)
+    assert all(count==min(60,int(hz)) for hz,count in counts.items()),counts
+    assert not errors,errors
+    page.close()
+
+
 def watch_check(browser):
     """Use real WASM frames over the spectator entry with deterministic message/paint timing."""
     page = browser.new_page(viewport={"width":1280, "height":720}, device_scale_factor=1)
@@ -187,7 +225,7 @@ def watch_check(browser):
             check(!v.frame.projectiles.length,'arrow before release');
           }
           if(t===244){
-            paint(246.75);check(!events.includes(release.id),'early shot');
+            paint(246.4);check(!events.includes(release.id),'early shot');
             paint(247);check(events.includes(release.id),'missing release');
           }
           if(t===248){
@@ -201,30 +239,31 @@ def watch_check(browser):
         }
         performance.now=()=>252*ms;
         w.run(4);
-        const next=w.delta(0);send(next);paint(252.99);
+        // Leave at least one 60 Hz paint interval between adjacent probes.
+        const next=w.delta(0);send(next);paint(252.4);
         check(!events.includes(hit.id),'early hit');
         paint(253);
         check(v.effects.filter(fx=>fx.kind==='damage').length===1,'hit not presented once');
         check(cue.filter(([i,t])=>i===hit.id&&t===245).length===1,'hit not synchronized');
-        send(next,false,true);paint(253);
+        send(next,false,true);paint(254);
         const frozen=v.frame.tick;
-        paint(390);check(v.frame.tick===frozen,'pause advanced combat');
+        paint(389);check(v.frame.tick===frozen,'pause advanced combat');
         performance.now=()=>390*ms;
         send(next);paint(390);
         ui.selected=5;
-        paint(392.99);
+        paint(392.4);
         const oldHP=document.querySelector('#target small')?.textContent;
         paint(393);
         check(ui.f.units.find(u=>u.seat===5).hp<enemy.hp,'discrete HP sample missing');
         check(oldHP&&oldHP!==document.querySelector('#target small')?.textContent,'DOM HP one frame behind');
         check(lastMapTick===v.frame.tick,'minimap one frame behind');
         const lost={...next,tick:256,events:[],units:next.units.filter(u=>u.seat!==5)};
-        performance.now=()=>393.1*ms;
-        send(lost);paint(393.1);
+        performance.now=()=>393.8*ms;
+        send(lost);paint(393.8);
         check(document.querySelector('#target').hidden&&!v.actors.has(5),'hidden enemy still selected');
         check(events.filter(i=>i===release.id).length===1,'duplicate release');
         check(events.filter(i=>i===hit.id).length===1,'duplicate hit');
-        send({...shotFrame,route:{...shotFrame.route,generation:2}},true);paint(394);
+        send({...shotFrame,route:{...shotFrame.route,generation:2}},true);paint(395);
         check(!v.effects.length&&!v.triggers.size&&!v.fallen.length,'old match leaked into next one');
         // A native spectator frame can carry the end flag without a
         // separate Worker "end" message, right before resubscription.
@@ -390,6 +429,7 @@ def scenes(browser, width, height, script="presentation_scenes.js"):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--opening", action="store_true")
+    parser.add_argument("--frame-limit", action="store_true")
     parser.add_argument("--hidpi", action="store_true", help="Opening and benchmark at 1920x1080 CSS, 2x display scale")
     parser.add_argument("--bench", action="store_true")
     parser.add_argument("--watch", action="store_true")
@@ -405,6 +445,8 @@ if __name__ == "__main__":
         try:
             if args.opening:
                 opening_check(chrome,scale=2 if args.hidpi else 1)
+            if args.frame_limit:
+                frame_limit_check(chrome)
             if args.bench:
                 benchmark(chrome,scale=2 if args.hidpi else 1)
             if args.watch:

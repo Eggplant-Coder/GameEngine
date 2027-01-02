@@ -19,6 +19,8 @@
  let viCharge=false,aim='',drag=null,miniDrag=false,held=false,timer=-1,latest=0,previous=null,entered=0;
  let fov=40,counter=0,stamp=performance.now(),fps=0,frames=0,baseTick=0,lastSample=0,tickHz=0;
  let last=performance.now(),lastMove=null,waiting=false;
+ const frameMs=1000/60,paintTolerance=.2;
+ let nextPaint=0;
  let socket;
  const stats={started:start,loaded:0,errors:[],frames:[],ticks:[],receipts:[],applied:[],inputs:[],lost:0,firstFrame:0,gameClock:null};
  const decode=s=>Uint8Array.fromBase64?Uint8Array.fromBase64(s):Uint8Array.from(atob(s),c=>c.charCodeAt(0));
@@ -187,6 +189,8 @@
    if(game&&f.seat!==game.seat)setAim('');
    game=f;
    if(first){
+     // Present the paused opening snapshot before the loading cover lifts.
+     if(loading)nextPaint=0;
      counter=0;stamp=now;$('perf').textContent='';latest=f.tick;lastSample=now;baseTick=f.tick;view.sceneReset();
      ui.reset();ui.readOnly=readOnly;ui.bind(f.seat);LocalSound.reset();
      if(!stats.firstFrame)stats.firstFrame=now-entered
@@ -614,6 +618,10 @@ function inputs(){
    });
  }
  function animate(now){
+    // Keep the 60 Hz deadline across fractional refresh ratios (e.g. 144 Hz).
+    // Allow for rAF timestamp rounding, and discard missed slots after a stall.
+    if(now+paintTolerance<nextPaint){requestAnimationFrame(animate);return}
+    nextPaint=(now+paintTolerance-nextPaint>=frameMs?now:nextPaint)+frameMs;
     const dt=Math.max(0,Math.min(.09,(now-last)*.001));last=now;
     if(playing&&game){
       if(!view.locked&&pointer.inViewport&&!drag&&!miniDrag&&!paused){
@@ -634,9 +642,10 @@ function inputs(){
         LocalSound.frame(f,view.focus,paused,view.motion.speed,view.arenaFX?.cues)
       }
       if(instrumentation){const r=view.renderer.info.render;stats.frames.push([now,performance.now(),game.tick,r.calls,r.triangles,view.actors.size,view.focus.x,view.focus.y])}
-      if(!readOnly&&now-stamp>700){
+      if(!counter)stamp=now;
+      if(!readOnly&&now-stamp>=1000-paintTolerance){
         fps=Math.round(counter*1000/(now-stamp));counter=0;stamp=now;
-        $('perf').textContent=fps+' FPS'+(tickHz>0?'　'+Math.round(tickHz)+' Hz':'');
+        $('perf').textContent=fps+' FPS'+(tickHz>0?'　'+Math.round(tickHz)+' Tick/s':'');
       }
       counter++
     }else if(viewReady&&!loading)view.lobby(now,dt);
