@@ -11,6 +11,8 @@ SPRITES = {
     'cone': '2ea7f1973438645c',
     'shaft': '2f8389a9b89868cb',
     'tip': '9f78d7056cf52b08',
+    'globalBase': 'a08e3d1c5f526272',
+    'globalTip': '907ba073f9941a36',
 }
 
 
@@ -18,7 +20,7 @@ def targeters():
     load_names(REFERENCE)
     for field in ('mScriptName mSpell mClientData mTargeterDefinitions mLineWidth castRange castRadius '
                   'castRangeDisplayOverride castConeAngle lineWidth overrideBaseRange overrideRadius '
-                  'hideWithLineIndicator useGlobalLineIndicator mPerLevelValues spellNames').split():
+                  'hideWithLineIndicator useGlobalLineIndicator arrowSize mPerLevelValues spellNames').split():
         binfile.hashfile_binfields.hashes[binfile.compute_binhash(field)]=field
     for kind in ('Range','Aoe','Cone','Line','Minimap'):
         name='TargeterDefinition'+kind
@@ -59,6 +61,8 @@ def targeters():
                 spec['line']=value(line.get('lineWidth')) or s.get('mLineWidth')
                 spec['fan']=len(types['Line'])>1
                 spec['global']=line.get('useGlobalLineIndicator')
+                if spec['global']:
+                    spec['arrowSize']=line.get('arrowSize') or 500
             if 'Aoe' in types:
                 spec['radii']=[value(d.get('overrideRadius')) or value(s.get('castRadius')) for d in types['Aoe']]
             if 'Cone' in types:

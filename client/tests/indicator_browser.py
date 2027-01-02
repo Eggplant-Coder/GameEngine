@@ -84,6 +84,38 @@ def check(browser,write=False):
     page.locator('#mini').click(button='right')
     page.keyboard.up('w')
     assert count()==1 and not page.evaluate('RiftTest.stats.inputs.some(x=>x.kind.Move)')
+    for hero,width in [('ashe',260),('ezreal',320)]:
+        if hero=='ezreal':
+            seat(8)
+        assert page.evaluate('RiftTest.ui.hero.key')==hero
+        for _ in range(5):
+            page.keyboard.press('l')
+        page.wait_for_function('RiftTest.ui.f.me.level>=6')
+        learn('r')
+        page.evaluate("""()=>{
+          const v=RiftTest.view;
+          v.locked=false;v.focus={x:v.frame.me.pos.x+660,y:v.frame.me.pos.y};
+        }""")
+        page.wait_for_timeout(150)
+        page.mouse.move(720,665)
+        page.keyboard.down('r')
+        for mode,x,y,n in [('near',720,665,1),('far',1120,640,2),(None,735,605,1)]:
+            page.mouse.move(x,y)
+            page.wait_for_function('n=>RiftTest.view.indicators.used===n',arg=n)
+            assert page.evaluate("""([n,width])=>{
+              const v=RiftTest.view,fx=v.indicators;
+              const pieces=fx.group.children.filter(p=>p.visible);
+              return pieces.length===n && fx.minimap?.aiming &&
+                pieces.every((p,i)=>p.scale.x===width && p.scale.y===500 &&
+                  p.material===fx.materials[i===n-1?'globalTip':'globalBase']);
+            }""",[n,width])
+            if write and mode:
+                page.screenshot(path=str(Path(__file__).with_name(f'aim-{hero}-r-{mode}.jpg')),
+                                clip=dict(x=360,y=315,width=1190 if n==2 else 490,height=435),quality=95)
+        page.mouse.click(735,605,button='right')
+        page.keyboard.up('r')
+        page.wait_for_function('RiftTest.view.indicators.used===0')
+        assert count()==1
     seat(6)
     learn('q')
     page.mouse.move(504,720)
@@ -91,15 +123,31 @@ def check(browser,write=False):
     page.wait_for_function('RiftTest.frame.me.charge_start!=null')
     page.wait_for_function('RiftTest.view.indicators.used===2')
     assert count()==2
+    charge=page.evaluate('RiftTest.frame.me.charge_start')
     start=page.evaluate('RiftTest.view.indicators.group.children[0].scale.y')
+    page.mouse.click(1370,540,button='right')
+    page.wait_for_function('RiftTest.frame.me.pos.x>60')
+    assert page.evaluate('RiftTest.frame.me.charge_start')==charge
+    page.locator('#mini').click(button='right')
+    page.wait_for_function('RiftTest.stats.inputs.filter(e=>e.kind.Move).length>=2')
+    page.mouse.move(504,720)
     page.wait_for_function('x=>RiftTest.view.indicators.group.children[0].scale.y>x+150',arg=start)
+    assert page.evaluate('RiftTest.frame.me.charge_start')==charge and count()==2
     page.keyboard.up('q')
     page.wait_for_function('RiftTest.frame.me.charge_start==null')
     assert count()==3
+    assert page.evaluate('RiftTest.stats.inputs.at(-1).kind.Cast.point.x < 0')
     # Check all kits without granting or issuing any abilities.
     tested=page.evaluate("""()=>{
       const v=RiftTest.view,fx=v.indicators,origin=v.frame.me.pos;
       let total=0;
+      for(const distance of [0,500,501,1250]){
+        fx.clear();
+        fx.globalLine(origin,{x:origin.x+distance,y:origin.y},0,RiftTargeters['ezreal.R']);
+        const far=distance>500,tip=fx.group.children[fx.used-1];
+        if(fx.used!==(far?2:1)||Math.abs(tip.position.x-origin.x-250-(far?distance:0))>.01)
+          throw Error('Global arrow position at '+distance);
+      }
       for(const kit of RiftContent.abilities){
         for(const [i,spell] of kit.spells.slice(1).entries()){
           const key=kit.key+'.'+'QWER'[i];
@@ -130,7 +178,7 @@ def check(browser,write=False):
         page.keyboard.up('Shift')
         page.wait_for_function('!RiftTest.view.indicators.used')
     assert not errors,errors
-    print('60 spell previews, hover, key release, cancellation, minimap and Vi charge OK')
+    print('60 spell previews, Ashe/Ezreal global arrows, hover, release, cancellation, minimap and Vi charge OK')
     page.close()
 
 

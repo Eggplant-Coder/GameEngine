@@ -4,9 +4,11 @@
 
 [原版截圖和實測對照](aim-compare.jpg)　·　[阿璃 Q](aim-ahri.jpg)　·　[達瑞斯 E](aim-cone.jpg)　·　[拉克絲 E](aim-lux.jpg)　·　[艾希 W](aim-ashe.jpg)
 
-按住已學會的 Q、W、E 或 R 瞄準，放開施放。右鍵或 Esc 取消。菲艾 Q 在按下時開始蓄力，取消後不送出拳指令，已開始的蓄力由對局規則處理。滑鼠移到技能圖示可查看射程。Ctrl 加技能鍵升級，Shift 加技能鍵保留左鍵確認模式。
+按住已學會的 Q、W、E 或 R 瞄準，放開施放。右鍵或 Esc 取消一般瞄準。菲艾 Q 在按下時開始蓄力，右鍵點擊場地或小地圖仍可移動，放開 Q 才出拳。按住超過 4 秒會自動取消並進入冷卻。滑鼠移到技能圖示可查看射程。Ctrl 加技能鍵升級，Shift 加技能鍵保留左鍵確認模式。
 
-`pack_indicators.py` 從本機 Global.wad.client 匯出五張共用貼圖，並讀取 15 位英雄的技能顯示資料。顯示半徑和寬度不改變命中判定。直線、扇形與圓形使用共用素材，個別技能的特殊外觀可能有差異。無範圍的自身增益不額外畫圈。
+`pack_indicators.py` 從本機 Global.wad.client 匯出七張共用貼圖，並讀取 15 位英雄的技能顯示資料。顯示半徑和寬度不改變命中判定。直線、扇形與圓形使用共用素材，個別技能的特殊外觀可能有差異。無範圍的自身增益不額外畫圈。
+
+全圖直線技能依 `useGlobalLineIndicator` 選用獨立的起點和目標箭頭。游標距離不超過 500 單位時只在角色腳下畫目標箭頭。超過時，在角色腳下畫起點箭頭，從游標位置再向前畫目標箭頭。實測圖見艾希 R [近](aim-ashe-r-near.jpg)／[遠](aim-ashe-r-far.jpg) 和伊澤瑞爾 R [近](aim-ezreal-r-near.jpg)／[遠](aim-ezreal-r-far.jpg)。
 
 從 engine 執行 `.\.venv\Scripts\python.exe -B -X utf8 client/tests/indicator_browser.py`，加入 `--write` 可更新練習場截圖。HUD、Tab 和技能指示器測試共用 `DISPLAY_SIZES`，固定使用 1920×1080、2560×1440、3840×2160。
 

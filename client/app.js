@@ -442,8 +442,12 @@
  }
  function order(e,repeat=false){
    if(!active())return;
-   cursor(e);setAim('');
-   const unit=view.hit(pointer.x,pointer.y,'enemy');
+   cursor(e);
+   // Vi can move while charging. Keep the keyup release armed and avoid
+   // issuing a blocked basic attack when the movement click hits an enemy.
+   const charging=aimMode==='charge';
+   if(!charging)setAim('');
+   const unit=charging?null:view.hit(pointer.x,pointer.y,'enemy');
    if(unit&&!repeat){
       action({Attack:unit.id});marker(unit.pos,true);ui.selected=RiftView.entityKey(unit.id);held=false;return
    }
@@ -463,7 +467,7 @@ function inputs(){
      hoverSpell='';if(!aim)view.aim=null
    });
    document.addEventListener('pointerdown',e=>{
-     if(e.button===2&&aim&&'QWER'.includes(aim)){
+     if(e.button===2&&aimMode!=='charge'&&aim&&'QWER'.includes(aim)){
        e.preventDefault();e.stopPropagation();hoverSpell='';setAim('')
      }
    },true);
@@ -501,7 +505,7 @@ function inputs(){
      if(!playing||paused||!game)return;
      if(e.button===1){drag={x:e.clientX,y:e.clientY};view.locked=false;return}
      if(e.button===2){
-       if(aim){setAim('');return}
+       if(aim&&aimMode!=='charge'){setAim('');return}
        held=true;timer=performance.now();order(e);return
      }
      if(e.button===0){

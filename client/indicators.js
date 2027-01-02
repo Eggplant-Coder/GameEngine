@@ -53,6 +53,18 @@ globalThis.RiftIndicators=class {
     this.draw('shaft',origin,angle,body/2,2*radius,body);
     this.draw('tip',origin,angle,length-head/2,2*radius,head)
   }
+  globalLine(origin,point,angle,def){
+    // Global indicators use two independent arrows, never a stretched shaft.
+    // The far arrow starts at the cursor, rather than ending there.
+    const size=def.arrowSize,width=2*def.line;
+    const distance=Math.min(def.length,Math.hypot(point.x-origin.x,point.y-origin.y));
+    let tip=origin;
+    if(distance>size){
+      this.draw('globalBase',origin,angle,size/2,width,size);
+      tip={x:origin.x+distance*Math.cos(angle),y:origin.y+distance*Math.sin(angle)}
+    }
+    this.draw('globalTip',tip,angle,size/2,width,size)
+  }
   cone(origin,angle,length,half){
     let geo=this.cones.get(half);
     if(!geo){
@@ -101,6 +113,7 @@ globalThis.RiftIndicators=class {
       return
     }
     if(skill.target!=='Direction')return;
+    if(def.global)return this.globalLine(a,b,angle,def);
     const half=(def.half??val('angle')/2)*Math.PI/180;
     let length=def.length||range;
     if(skill.charge&&charging){
@@ -119,6 +132,6 @@ globalThis.RiftIndicators=class {
         this.line(start,angle+2*half*mid/(n-1),length,def.line)
       }
     }else if(half)this.cone(a,angle,length,half);
-    else if(def.line)this.line(a,angle,def.global?3500:length,def.line)
+    else if(def.line)this.line(a,angle,length,def.line)
   }
 };
