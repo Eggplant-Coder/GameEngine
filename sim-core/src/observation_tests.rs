@@ -37,7 +37,7 @@ fn tower_credit_is_distinct_from_source_and_hidden_assists_update_only_score() {
         hit(&mut w, from, 5, 12.);
     }
     let before = w.observe(7).unwrap();
-    assert_eq!(before.tab[4].champion, None);
+    assert_eq!(before.tab[4].champion, Some(Champion::Leona));
     hit(&mut w, turret, 5, 5000.);
     w.step_ticks(4).unwrap();
     let (blue, red) = (w.observe(0).unwrap(), w.observe(7).unwrap());

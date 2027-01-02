@@ -36,7 +36,16 @@ def same_world(old, new, ws, p, counts):
     # enemies. Score and the new feed are checked against the actual ledger.
     for key in SHARED:
         assert getattr(old,key).tobytes() == getattr(new,key).tobytes(), (key,ws[0].tick)
-    assert old.teams.tobytes()==new.teams.tobytes()
+    expected_teams = old.teams.copy()
+    if p.API_VERSION >= 3:
+        # A003 publishes the draft at tick zero. Each V6 team's own half
+        # gives the independent reference for previously unknown enemies.
+        for side in (0, 1):
+            enemy = slice(5, 10) if side == 0 else slice(0, 5)
+            expected = expected_teams[:, side]['tab_champions'][:, enemy]
+            other = old.teams[:, 1-side]['tab_champions'][:, enemy]
+            np.copyto(expected, other, where=expected == np.iinfo(np.uint32).max)
+    assert expected_teams.tobytes()==new.teams.tobytes()
     for k in old.results.dtype.names:
         if k not in ('step_ns','encode_ns'):
             assert np.array_equal(old.results[k],new.results[k]), k

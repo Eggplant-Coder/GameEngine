@@ -60,7 +60,7 @@ def raw_contract():
             shape=table.get('dims',table.get('world_dims',[]))
             contract.append(f"{key}={shape}/{table['stride']}:" + ','.join(f[0] for f in table['fields']))
             contract.extend(f"{key}.{name}={dtype}[{n}]" for name,dtype,n in table['fields'])
-    contract.extend(['HeroF.AGE_SECONDS.unknown=-1','HeroF.RESPAWN_SECONDS=ceil_seconds',
+    contract.extend(['HeroF.CHAMPION=public_roster','HeroF.AGE_SECONDS.unknown=-1','HeroF.RESPAWN_SECONDS=ceil_seconds',
                      'kill_feed.absolute_seats','kill_feed.ttl_ms=5000'])
     return sorted(contract)
 

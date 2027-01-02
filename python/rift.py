@@ -49,6 +49,7 @@ EMPTY = {k: np.frombuffer(b'', dtype=t) for k,t in TYPES.items()}
 
 
 VERSION=(SCHEMA['major'],SCHEMA['minor'])
+PLAYER_API_VERSION = 3
 STAMP=hashlib.sha256(SCHEMA_BYTES).digest()
 HEADER=struct.Struct(SCHEMA['header'])
 DIR=struct.Struct('<4I')
@@ -616,7 +617,7 @@ class Host:
                     or manifest['wire_schema_hash']!=STAMP.hex()
                     or any(type(release[k]) is not int or release[k]<=0 for k in ('r','a','b'))
                     or manifest['version']!='R{r:03d}.A{a:03d}.B{b:04d}'.format(**release)
-                    or release['a']!=2 or data['schema']!=1 or data['tick_ms']!=self.tick_ms
+                    or release['a']!=PLAYER_API_VERSION or data['schema']!=1 or data['tick_ms']!=self.tick_ms
                     or data['rules_fingerprint']!=manifest['rules_fingerprint']
                     or len(bytes.fromhex(data['rules_fingerprint']))!=32
                     or [c['key'] for c in data['champions']]!=keys

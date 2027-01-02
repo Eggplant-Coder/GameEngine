@@ -325,10 +325,7 @@ impl World {
             }
             let r = &self.s.knowledge.enemies[i];
             if let Some(old) = r.history {
-                tab[i] = TabInventory {
-                    champion: Some(h.champion),
-                    items: r.items,
-                };
+                tab[i].items = r.items;
                 history.push(old);
             }
             r.line(h, self.tick())

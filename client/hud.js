@@ -497,7 +497,7 @@ drawMap(){
        const level=f.scoreboard?h?.level:mine?f.me.level:u?.level;
        const dead=f.scoreboard?h?.dead:mine?f.me.hp===0:seen.has(i)&&u?.hp===0;
        const wait=h?.respawn_seconds??(mine?Math.ceil((f.me.respawn-f.tick)*tickMs/1000):0);
-       const known=visible||!!tab?.champion||!!level;
+       const known=visible||!!level||(!f.scoreboard&&!!tab?.champion);
        const kda=h?[h.kills,h.deaths,h.assists].join(' / '):'—';
        const switchText=(this.readOnly?'觀看':'接手')+' '+hero.cn;
        const button=mine?`<span class="sb-select" title="目前席位">${mark('watch')}</span>`:

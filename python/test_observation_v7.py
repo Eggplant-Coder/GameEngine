@@ -26,7 +26,7 @@ class PublicObservations(unittest.TestCase):
 
     def test_contract_and_r006_recording(self):
         h = self.h
-        self.assertEqual((api.VERSION,pa.PlayerAdapter.API_VERSION), ((4,0),2))
+        self.assertEqual((api.VERSION,pa.PlayerAdapter.API_VERSION), ((4,0),3))
         self.assertIn("observe_raw_trusted_v2",pa.PlayerAdapter.CAPABILITIES)
         self.assertNotIn("observe_raw_trusted_v1",pa.PlayerAdapter.CAPABILITIES)
         self.assertEqual(h.info['layout'],'trusted_v2')
@@ -191,6 +191,41 @@ class PublicObservations(unittest.TestCase):
         a.step({0:dict(op='RightClick',point=old[:2].tolist())},ticks=25)
         self.assertEqual(a.observe_raw().meta.seats[0,0]['order'],2)
         np.testing.assert_array_equal(old[:28],a.observe_raw().heroes[0,0,6,:28])
+
+    def test_opening_lineup_is_public_without_creating_vision(self):
+        picks = [
+            'Nasus', 'Amumu', 'Veigar', 'Ahri', 'Lux',
+            'Ezreal', 'Garen', 'Vi', 'Kassadin', 'Blitzcrank']
+        world = self.h.create(42, roster=picks)[0]
+        adapter = pa.PlayerAdapter(self.h, world)
+        raw = adapter.observe_raw()
+        self.assertEqual(raw.heroes.shape, (1, 2, 10, 36))
+        for viewer, side in ((1, 0), (6, 1)):
+            obs = adapter.observe(seat=viewer)
+            self.assertEqual(obs['tick'], 0)
+            self.assertEqual(obs['last_seen'], [])
+            for j, row in enumerate(raw.heroes[0, side]):
+                expected = picks[(j + 5 * side) % 10]
+                team = 'ally' if j < 5 else 'enemy'
+                board = obs['scoreboard'][team][pa.ROLES[j % 5]]
+                self.assertEqual(pa.CATEGORY_NAMES['champions'][int(row[pa.HeroF.CHAMPION])], expected)
+                self.assertEqual(board['champion'], expected)
+                self.assertEqual(row[pa.HeroF.TEAM], 1 if j < 5 else 2)
+                if j >= 5:
+                    self.assertFalse(raw.meta.heroes[0, side, j]['present'])
+                    hidden = np.zeros(36, dtype=row.dtype)
+                    hidden[pa.HeroF.CHAMPION] = row[pa.HeroF.CHAMPION]
+                    hidden[pa.HeroF.TEAM] = 2
+                    hidden[pa.HeroF.AGE_SECONDS] = -1
+                    np.testing.assert_array_equal(row, hidden)
+                    self.assertFalse(board['visible'] or board['current'])
+                    self.assertEqual(board['items'], [0] * 6)
+                    self.assertFalse(any(u['champion'] == expected for u in obs['units']))
+        # Only the opposing player's view supplies these coordinates.
+        enemy = adapter.observe(seat=6)['me']
+        adapter.step({1: {'op': 'RightClick', 'point': [enemy['x'], enemy['y']]}})
+        self.assertIsNone(adapter.observe(seat=1)['me']['attack_target'])
+        self.assertEqual(self.h.observe([world], mask=1 << 1).seats[0, 1]['order'], 2)
 
     def test_unseen_and_full_last_visible_row(self):
         h=self.h

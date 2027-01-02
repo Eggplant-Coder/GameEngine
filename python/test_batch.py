@@ -17,15 +17,15 @@ class BatchTests(unittest.TestCase):
         self.assertEqual(len(ids),10)
         world=h.create(7001)[0]
         frame=h.observe([world])
-        # The opposing five may be hidden. Read each team's own half.
-        def lineup(batch):
-            return [int(batch.teams[0,i//5]['tab_champions'][i]) for i in range(10)]
-        self.assertEqual(lineup(frame),ids)
+        def check_lineup(batch, expected):
+            for team in batch.teams[0]:
+                self.assertEqual(team['tab_champions'].tolist(), expected)
+        check_lineup(frame, ids)
         picks=[registry[-1]]*10
         h.reset(world,7002,roster=picks)
         after=h.observe([world])
         self.assertEqual(after.seats.shape,(1,10))
-        self.assertEqual(lineup(after),[len(registry)-1]*10)
+        check_lineup(after, [len(registry)-1]*10)
         for bad in [ids[:-1],ids+[0],[len(registry)]+ids[1:]]:
             with self.assertRaises(ValueError):
                 h.create(7003,roster=bad)

@@ -415,19 +415,15 @@ impl World {
         let me = self.hero_view(seat)?;
         let team = Team::of(seat);
         let u = &self.s.units[me.id];
-        // Start with the opposing roster's last observed equipment. The visible
-        // rows below supply live data for allies and currently revealed enemies.
-        let mut tab = [TabInventory::default(); SEATS];
-        for (i, row) in tab.iter_mut().enumerate() {
-            if Team::of(i as u8) != team
-                && let Some(items) = self.s.enemy_inventory[i]
-            {
-                *row = TabInventory {
-                    champion: Some(self.s.heroes[i].champion),
-                    items,
-                };
-            }
-        }
+        // The loading screen discloses the lineup. Enemy equipment is team knowledge.
+        let mut tab = std::array::from_fn(|i| TabInventory {
+            champion: Some(self.s.heroes[i].champion),
+            items: if Team::of(i as u8) == team {
+                self.s.heroes[i].items
+            } else {
+                self.s.enemy_inventory[i].unwrap_or_default()
+            },
+        });
         let mut units = Vec::with_capacity(self.s.units.len());
         for (id, v) in self.s.units.iter() {
             if !self.visible(team, v) {
@@ -435,10 +431,7 @@ impl World {
             }
             let h = v.seat.map(|s| {
                 let hero = &self.s.heroes[s as usize];
-                tab[s as usize] = TabInventory {
-                    champion: Some(hero.champion),
-                    items: hero.items,
-                };
+                tab[s as usize].items = hero.items;
                 hero
             });
             let vulnerable =

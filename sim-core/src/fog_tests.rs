@@ -293,7 +293,11 @@ fn tab_remembers_a_single_visible_tick_without_observer_reads() {
     let mut w = start();
     send(&mut w, 5, 1, CommandKind::Buy(1036)).unwrap();
     w.step_ticks(1).unwrap();
-    assert_eq!(w.observe(0).unwrap().tab[5], TabInventory::default());
+    let unseen = TabInventory {
+        champion: Some(Champion::Ezreal),
+        items: [0; 6],
+    };
+    assert_eq!(w.observe(0).unwrap().tab[5], unseen);
     assert_eq!(w.observe(9).unwrap().tab[5].items[0], 1036);
     position(&mut w, 0, Point::ZERO);
     position(&mut w, 5, Point::new(100., 0.));
@@ -316,7 +320,7 @@ fn tab_remembers_a_single_visible_tick_without_observer_reads() {
     w.step_ticks(1).unwrap();
     assert_eq!(w.observe(0).unwrap().tab[5].items, [0; 6]);
     w.reset(Config::rift(586)).unwrap();
-    assert_eq!(w.observe(0).unwrap().tab[5], TabInventory::default());
+    assert_eq!(w.observe(0).unwrap().tab[5], unseen);
 }
 
 #[test]

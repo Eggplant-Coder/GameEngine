@@ -233,7 +233,7 @@ def _seat(i):
 
 class PlayerAdapter:
     """One trusted coordinator. Pass each player only the result of observe(seat=i)."""
-    API_VERSION = 2
+    API_VERSION = _rift.PLAYER_API_VERSION
     CAPABILITIES = frozenset({"observe_seat", "batch_step", "action_delay_ticks", "observe_raw_trusted_v2"})
 
     def __init__(self, host, world, *, action_delay_ticks=1):

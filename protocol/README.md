@@ -100,7 +100,7 @@ with Host.published(threads=1) as host:
 
 ### 隊伍觀測
 
-舊版相容視圖 `batch.teams` 仍是每列 404 bytes，由 4.0 數值與側表按需還原。每隊的 `tab_champions` 包含十位英雄的類型，未見過的敵人使用 u32 最大值。`tab_items` 依絕對席位排列十組六格 u16 裝備編號，0 表示空格。Python 用 `batch.teams[row, seat // 5]["tab_items"].reshape(10, 6)` 讀取。WASM 與原生前台的對應欄位為 `frame.tab[i].items`。
+舊版相容視圖 `batch.teams` 仍是每列 404 bytes，由 4.0 數值與側表按需還原。每隊的 `tab_champions` 從 Tick 0 起依絕對席位公開十位英雄的類型。身分來自本局陣容，視野與歷史畫面仍由各隊獨立判定。`tab_items` 依絕對席位排列十組六格 u16 裝備編號，0 表示空格。Python 用 `batch.teams[row, seat // 5]["tab_items"].reshape(10, 6)` 讀取。WASM 與原生前台的對應欄位為 `frame.tab[i].items`。
 
 每隊的 `cast_slot` 有 10 個 u32，按絕對席位排列。0 表示未見施法動作，1 至 4 對應 QWER。`cast_facing` 有 20 個 f32，每席一組 x、y 朝向，無方向或不可見時為零。這兩欄取自隊伍當前畫面中的 `cast_pose`，不帶時間。前端與 Adapter 共用 [abilities.json](../content/abilities.json) 的 `indicator` 顯示設定。
 

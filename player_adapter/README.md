@@ -1,4 +1,4 @@
-# PlayerAdapter A002 與 Trusted Observation
+# PlayerAdapter A003 與 Trusted Observation
 
 `PlayerAdapter` 將本機 [Python Host](../python/rift.py) 的授權資料轉成玩家視角，並把操作與 2D 座標轉成 Rust 命令。先依 [Engine 建置說明](../README.md#從-git-建置) 打包，以下範例從 Engine 倉庫根目錄執行。
 
@@ -96,11 +96,11 @@ with Host.published() as host:
 
 ## V7 公開資訊與遷移
 
-A002 使用 `trusted_v2` 和 `observe_raw_trusted_v2`，只搭配 LSB 4.0。讀取前核對能力與布局，禁止把舊 33 欄張量直接補零或換標籤。原始操作、Self 及非英雄物件的欄序不變。
+A003 使用 `trusted_v2` 和 `observe_raw_trusted_v2`，只搭配 LSB 4.0。讀取前核對能力與布局，禁止把舊 33 欄張量直接補零或換標籤。原始操作、Self 及非英雄物件的欄序不變。
 
 | HeroF | 意義 |
 | --- | --- |
-| 0–27 | 最後可見畫面，包含裝備和施法。不可見時不作為即時目標或施法訊號 |
+| 0–27 | `CHAMPION`、`TEAM` 從 Tick 0 公開。角色分路由相對列索引對 5 取餘數決定，順序為 bot、top、jungle、mid、support。`observe(seat=...)` 的 `scoreboard[ally/enemy][role].champion` 提供相同陣容。位置、生命、魔力、裝備和施法依視野或最後可見畫面提供。開局得知身分不建立 Last Seen 或點擊目標。 |
 | 28–31 | `KILLS, DEATHS, ASSISTS, CS`。公開人頭即時更新已知 KDA，不帶出霧中的 CS、裝備或位置 |
 | 32–33 | `DEAD, RESPAWN_SECONDS`。已知死亡及向上取整的倒數。倒數到期不會刷新歷史位置 |
 | 34–35 | `VISIBLE, AGE_SECONDS`。年齡只反映畫面，不因公告刷新。己方年齡固定為 0，死亡時可見旗標為 0 |
@@ -137,7 +137,7 @@ from engine.python.rift import Host
 
 Adapter 透過 Host 從 `play/player-data.json` 讀取 `selection_radius`。這張表與 Chrome 使用相同的來源資料，無須讀取前端 JS。近戰兵、遠程兵為 115，砲車 140，超級兵 145，防禦塔 130，英雄按角色設定。未設定的單位沿用觀測中的戰鬥半徑。這些距離以地圖單位計算，忽略選取高度。調整設定後須重新打包，開啟新 Host 才會讀到新資料。
 
-公開契約為 A002。建立 World 前可查詢 `PlayerAdapter.API_VERSION` 與 `PlayerAdapter.CAPABILITIES`。`Host.published()` 會檢查 LSB 4.0、執行檔與玩家資料表，並將配套資料保留至 Host 關閉。用 `host.release_version` 取得 R、A、B 整數，用 `host.rules_fingerprint` 取得規則指紋。既有的 `host.release(world)` 仍用來釋放對局。
+公開契約為 A003。建立 World 前可查詢 `PlayerAdapter.API_VERSION` 與 `PlayerAdapter.CAPABILITIES`。`Host.published()` 會檢查 LSB 4.0、執行檔與玩家資料表，並將配套資料保留至 Host 關閉。用 `host.release_version` 取得 R、A、B 整數，用 `host.rules_fingerprint` 取得規則指紋。既有的 `host.release(world)` 仍用來釋放對局。
 
 | op | 其他欄位 | 行為 |
 | --- | --- | --- |

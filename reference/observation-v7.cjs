@@ -43,6 +43,18 @@ console.log('V7 TAB, assist portraits, expiry and stale client cache isolation p
 require('../client/core.js');
 const game = new WasmRift(fs.readFileSync('target/wasm32-unknown-unknown/release/sim_web.wasm'));
 game.start(42,null,{record:true});
+const opening = [game.observe(1), game.observe(6)];
+const draft = opening[0].tab.map(row => row.champion);
+assert.ok(draft.length === 10 && draft.every(name => name != null));
+assert.deepEqual(opening[1].tab.map(row => row.champion), draft);
+for (const [side, frame] of opening.entries()) {
+  assert.equal(frame.tick, 0);
+  assert.equal(frame.last_seen.length, 0);
+  assert.equal(frame.units.some(u => u.seat != null && Math.floor(u.seat / 5) !== side), false);
+}
+hud.frame(opening[0],true);
+hud.board();
+assert.equal((get('scoreboard').match(/\bunseen" data-seat-id=/g)||[]).length,5);
 const submit = (i,kind) => assert.equal(game.submit(i,kind),null);
 submit(0,{Move:{x:-300,y:300}});
 submit(5,{Move:{x:300,y:-300}});
