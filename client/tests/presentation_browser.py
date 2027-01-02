@@ -5,6 +5,7 @@ from pathlib import Path
 import sys
 
 ENGINE = Path(__file__).resolve().parents[2]
+DISPLAY_SIZES = ((1920,1080),(2560,1440),(3840,2160))
 sys.path.insert(0, str(ENGINE / "tools"))
 from browser import launch, sync_playwright
 
@@ -457,9 +458,7 @@ if __name__ == "__main__":
                 native_check(chrome)
             if args.embedded:
                 embedded_check(chrome)
-            sizes = [(1920, 1080)]
-            if args.high_res:
-                sizes.extend([(2560, 1440), (3840, 2160)])
+            sizes = DISPLAY_SIZES if args.high_res else DISPLAY_SIZES[:1]
             for width, height in sizes:
                 if args.scenes or (args.high_res and not args.p3 and width != 1920):
                     scenes(chrome, width, height)

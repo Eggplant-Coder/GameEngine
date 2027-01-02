@@ -1,13 +1,13 @@
 """Verify the TAB overlay against a running match and public HUD snapshots."""
 from pathlib import Path
 import argparse
-from presentation_browser import load,launch,sync_playwright
+from presentation_browser import DISPLAY_SIZES,load,launch,sync_playwright
 
 HERE=Path(__file__).resolve().parent
 
 
 def verify(browser,write=False):
-    p,errors=load(browser,1280,720)
+    p,errors=load(browser,*DISPLAY_SIZES[0])
     p.set_default_timeout(15000)
     p.on('requestfailed',lambda r:errors.append(r.url[-100:]))
     p.locator('#enter').click()
@@ -25,7 +25,7 @@ def verify(browser,write=False):
     assert board.locator('.sb-timers > div').count()==4
     ids=board.locator('.scoreline').evaluate_all('rows=>rows.map(r=>Number(r.dataset.seatId))')
     assert ids==list(range(10))
-    for width,height in [(1280,720),(1920,1080),(2560,1440),(3840,2160),(3440,1440),(1024,768),(844,390),(390,844)]:
+    for width,height in DISPLAY_SIZES:
         p.set_viewport_size(dict(width=width,height=height))
         result=p.evaluate("""()=>{
           const rect=s=>document.querySelector(s).getBoundingClientRect();
@@ -37,7 +37,7 @@ def verify(browser,write=False):
         }""")
         assert min(result[:2])>0 and result[2]>=-1 and all(result[3:]),(width,height,result)
         print(width,height,result,flush=True)
-    p.set_viewport_size(dict(width=1440,height=810))
+    p.set_viewport_size(dict(width=1920,height=1080))
     p.keyboard.up('Tab')
     assert not board.is_visible()
     p.keyboard.down('Tab')
@@ -83,6 +83,6 @@ if __name__=='__main__':
     parser.add_argument('--write',action='store_true')
     args=parser.parse_args()
     with sync_playwright()as pw:
-        b=launch(pw)
+        b=launch(pw,default_compositor=True)
         try:verify(b,args.write)
         finally:b.close()

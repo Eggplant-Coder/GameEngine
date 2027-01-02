@@ -306,6 +306,7 @@ const RiftView=(()=>{
     this.fallen.length=0;this.actors.clear();this.before.clear();this.triggers.clear();this.shown.clear();
     this.spins.clear();this.wingUntil.clear();this.hitAt.clear();this.cues.clear();this.garenSpin?.reset();
     this.fx?.reset();this.arenaFX?.clear();
+    this.indicators?.clear();
     this.motion.reset();this.frame=null;this.effects.length=0;this.projectiles.length=0;this.fog.reset();
     for(const v of this.forts)v.hp=1;
     this.records.length=0;this.hover=null;this.world.classList.remove('can-attack');
@@ -1106,6 +1107,8 @@ const RiftView=(()=>{
     this.fx?.draw(slice);
     this.arenaFX?.draw(f,this.fx?.drawn);
     this.shadows.instanceMatrix.needsUpdate=true;
+    this.indicators?.clear();
+    if(this.aim&&f.me.hp>0)this.aim(this,pointer);
     this.renderer.render(this.scene,this.camera);
     const rightClick=this.updateHover(pointer,canOrder);
     for(const area of f.areas){
@@ -1151,7 +1154,6 @@ const RiftView=(()=>{
       }
       this.drawBar(rec,now)
     }
-    if(this.aim&&f.me.hp>0)this.aim(this,pointer);
     this.particles(now,wallNow);
     return slice
   }

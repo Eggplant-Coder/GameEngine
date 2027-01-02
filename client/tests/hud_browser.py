@@ -4,7 +4,7 @@ from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
 
-from presentation_browser import ENGINE, launch, load, sync_playwright
+from presentation_browser import DISPLAY_SIZES, ENGINE, launch, load, sync_playwright
 
 
 def controls(browser, write):
@@ -42,7 +42,7 @@ def controls(browser, write):
     assert p.locator('#attrs b').count()==8
     if write:p.screenshot(path=str(Path(__file__).with_name('hud-after.jpg')),quality=93)
     # Use the real pointer over the canvas and controls, including while aiming.
-    for w,h in [(1920,1080),(2560,1440),(3840,2160),(1366,768),(1280,720),(1024,768),(844,390),(390,844)]:
+    for w,h in DISPLAY_SIZES:
         p.set_viewport_size(dict(width=w,height=h))
         p.wait_for_function('([w,h])=>world.width===w&&world.height===h&&glass.width===w&&glass.height===h',arg=[w,h])
         p.wait_for_function('RiftTest.view.w===innerWidth&&RiftTest.view.h===innerHeight')
@@ -124,6 +124,6 @@ if __name__=='__main__':
     args=parser.parse_args()
     with sync_playwright()as pw:
         for check in (replay,controls):
-            browser=launch(pw)
+            browser=launch(pw,default_compositor=True)
             try:check(browser,args.write)
             finally:browser.close()

@@ -534,6 +534,16 @@ drawMap(){
        c.strokeStyle=f.seat===u.seat?'#fff7bb':u.team===v.team?'#4bdaf4':'#ff6868';c.lineWidth=5;c.stroke();
        c.clip();const img=this.portraits[this.lineup[u.seat].index];if(img.naturalWidth)c.drawImage(img,x-r,y-r,2*r,2*r);c.restore()
      }
+     const indicator=v.indicators?.minimap;
+     if(indicator){
+       const a=f.me.pos,r=indicator.range*n/14850,x=q(a.x),y=q(a.y);
+       c.save();c.strokeStyle='#77ffff';c.lineWidth=2;c.beginPath();
+       if(indicator.range<21000)c.arc(x,y,r,0,Math.PI*2);
+       if(indicator.aiming){
+         c.moveTo(x,y);c.lineTo(x+r*Math.cos(indicator.angle),y+r*Math.sin(indicator.angle))
+       }
+       c.stroke();c.restore()
+     }
      // Fixed width in world units. Only height follows the camera footprint.
      const {camera,focus}=v,eye=camera.position;
      const distance=Math.hypot(eye.x-focus.x,eye.y,eye.z-focus.y);

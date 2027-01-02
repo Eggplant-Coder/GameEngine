@@ -16,7 +16,7 @@
  const practicePanel=$('practiceTools');
  let practice=false,canPractice=false;
  let game=null,view,ui,worker,chosen=0,prepared=false,viewReady=false,playing=false,readOnly=false,paused=false,finished=false;
- let viCharge=false,aim='',drag=null,miniDrag=false,held=false,timer=-1,latest=0,previous=null,entered=0;
+ let aim='',aimMode='',hoverSpell='',drag=null,miniDrag=false,held=false,timer=-1,latest=0,previous=null,entered=0;
  let fov=40,counter=0,stamp=performance.now(),fps=0,frames=0,baseTick=0,lastSample=0,tickHz=0;
  let last=performance.now(),lastMove=null,waiting=false;
  const frameMs=1000/60,paintTolerance=.2;
@@ -186,7 +186,11 @@
    globalThis.renderTeamPlan?.(m.plan??null);
    const now=performance.now();paused=m.paused??paused;
    const first=m.initial||!game||f.route.match_id!==game.route.match_id||f.route.generation!==game.route.generation||f.seat!==game.seat||f.tick<game.tick;
-   if(game&&f.seat!==game.seat)setAim('');
+   if(first||paused||m.ended||!f.me.hp){
+     hoverSpell='';if(view.aim)setAim('')
+   }else if(aimMode==='charge'&&game?.me.charge_start!=null&&f.me.charge_start==null){
+     setAim('')
+   }
    game=f;
    if(first){
      // Present the paused opening snapshot before the loading cover lifts.
@@ -330,7 +334,7 @@
    $('saveTape').hidden=practice;
    ui.reset();LocalSound.reset();view.motion.speed=1;
    view.motion.buffer=tape?RiftMotion.replayBuffer(1):RiftMotion.playBuffer;
-   game=null;playing=false;finished=false;paused=false;readOnly=!!tape;viCharge=false;held=false;setAim('');lastMove=null;
+   game=null;playing=false;finished=false;paused=false;readOnly=!!tape;hoverSpell='';held=false;setAim('');lastMove=null;
    stats.frames.length=stats.inputs.length=stats.ticks.length=stats.receipts.length=stats.applied.length=0;stats.lost=0;stats.firstFrame=0;stats.final=null;
    $('result').textContent='';$('continue').hidden=false;
    $('playback').hidden=!tape;$('toggleSpeed').textContent='1×';
@@ -374,6 +378,11 @@
      if(aim==='T')ui.notify('左鍵點擊場地或小地圖瞬移　·　右鍵取消',2500);
    }else tell({op:'practice',seat:game.seat,action})
  }
+ function spellTarget(skill,p){
+   const kind=skill.target,kinds=skill.target_kinds??[];
+   return view.hit(pointer.x,pointer.y,kind==='Ally'?'ally':kind==='Enemy'?'enemy':'any',kinds)
+     ?? (kind==='Ally'?view.forgivenAlly(p,kinds,skill.stats?.forgiveness_radius?.[0]):null)
+ }
  function issue(label){
    if(!active())return;
    const p=locationAtPointer(),n='QWER'.indexOf(label);
@@ -385,8 +394,7 @@
      let target=null;
      if(kind==='Enemy'||kind==='Ally'||kind==='Any'){
        const kinds=skill.target_kinds??[];
-       const u=view.hit(pointer.x,pointer.y,kind==='Ally'?'ally':kind==='Enemy'?'enemy':'any',kinds)
-         ?? (kind==='Ally'?view.forgivenAlly(p,kinds,skill.stats?.forgiveness_radius?.[0]):null);
+       const u=spellTarget(skill,p);
        if(!u&&(kind!=='Ally'||!kinds.includes('Hero'))){ui.notify('InvalidTarget');return}
        target=u?u.id:game.me.id;
      }
@@ -403,50 +411,34 @@
      }else action({[what]:p})
    }
  }
- function setAim(label){
-    aim=label;view.world.classList.toggle('attack',!!label);
+ function setAim(label,mode='click'){
+    if(aim)ui.keys?.['QWER'.indexOf(aim)]?.el.classList.remove('aiming');
+    aim=label;aimMode=label?mode:'';
+    if(label){
+      held=false;
+      ui.keys?.['QWER'.indexOf(label)]?.el.classList.add('aiming')
+    }
+    view.world.classList.toggle('attack',!!label);
     if(practicePanel)$('practiceTeleport').setAttribute('aria-pressed',String(aim==='T'));
-    view.aim=label?previewAim:null
+    view.aim=aim||hoverSpell?previewAim:null
+ }
+ function confirmAim(){
+   if(aimMode==='click'||aimMode==='shift'){issue(aim);setAim('')}
  }
  function previewAim(v){
-   const m=v.frame?.me;if(!m)return;
-   const a=m.pos,b=locationAtPointer(),index='QWER'.indexOf(aim);
-   const paint='#63e4f4cc';
-   if(aim==='T'){v.ring(b,65,paint,2,'#31dded40');return}
-   if(index===-1){const ability=ui.summoners[aim==='D'?0:1]?.toLowerCase();const radius=aim==='A'?m.range:aim==='4'?RiftContent.jungle.ward_range:RiftContent.jungle[ability+'_range'];if(radius)v.ring(a,radius,paint,1.4,'#24bac415');return}
-   const d=ui.hero.kit[index],cfg=d.stats;
-   const rank=m.rank[index]||1;
-   const val=k=>{const arr=cfg[k];return arr?arr[Math.min(rank-1,arr.length-1)]:0};
-   const range=val('range')||(val('angle')?val('radius'):0);
-   const radius=d.effects.find(e=>e.basic_effects[0].CreateArea)?.basic_effects[0].CreateArea.radius??d.effects.find(e=>e.triggers.includes('OnProjectileArrival')&&e.target==='Ground')?.basic_effects[0].Vision?.radius??val('radius');
-   if(range>0&&range<4500)v.ring(a,range,paint,1.15);
-   if(d.target==='SelfCast'&&radius)v.ring(a,radius,paint,2,'#31dded29');
-   if(d.target==='Ground'&&radius){
-     const k=range?Math.min(1,range/Math.max(.001,Math.hypot(a.x-b.x,a.y-b.y))):1;
-     const center={x:a.x+(b.x-a.x)*k,y:a.y+(b.y-a.y)*k};
-     v.ring(center,radius,paint,2,'#31dded29');
-     if(d.indicator==='ring'&&val('inner'))v.ring(center,val('inner'),paint,1.6)
+   const m=v.frame?.me;
+   if(!m||!active()||!$('shop').hidden||!$('help').hidden||!$('scoreboard').hidden)return;
+   const a=m.pos,b=locationAtPointer(),label=aim||hoverSpell,index='QWER'.indexOf(label);
+   if(aim==='T'){v.ring(b,65,'#63e4f4cc',2,'#31dded40');return}
+   if(index===-1){
+     const ability=ui.summoners[aim==='D'?0:1]?.toLowerCase();
+     const radius=aim==='A'?m.range:aim==='4'?RiftContent.jungle.ward_range:RiftContent.jungle[ability+'_range'];
+     if(radius)v.ring(a,radius,'#63e4f4cc',1.4,'#24bac415');
+     return
    }
-   if(d.target==='Direction'){
-     const c=v.ctx,angle=Math.atan2(b.y-a.y,b.x-a.x),half=val('angle')*Math.PI/360;
-     const length=Math.min(3500,Math.max(80,range)),width=Math.max(6,val('width')*.5||radius);
-     let count=0;
-     const vertex=(forward,side)=>{
-        const x=clamp(a.x+Math.cos(angle)*forward-Math.sin(angle)*side);
-        const y=clamp(a.y+Math.sin(angle)*forward+Math.cos(angle)*side);
-        v.overlayVertex(count++,x,y)
-     };
-     c.save();
-     if(half){
-       const origin=val('origin');vertex(origin,0);
-       for(let i=0;i<=28;i++){const u=-half+i*half/14;vertex(origin+length*Math.cos(u),length*Math.sin(u))}
-     }else{
-       vertex(0,-width);
-       for(let j=1;j<=12;j++)vertex(j*length/12,-width);
-       for(let j=12;j>=0;j--)vertex(j*length/12,width)
-     }
-     v.overlayPolygon(count,paint,2,'#37e5f32c');c.restore()
-   }
+   const skill=ui.hero.kit[index],key=ui.hero.key+'.'+label;
+   const target=aim&&['Enemy','Ally','Any'].includes(skill.target)?spellTarget(skill,b):null;
+   v.indicators.preview(key,skill,m.rank[index]||1,a,b,target,!!aim,aimMode==='charge')
  }
  function order(e,repeat=false){
    if(!active())return;
@@ -462,11 +454,24 @@
  }
 
 function inputs(){
+   $('skills').addEventListener('pointerover',e=>{
+     const key=e.target.closest('.ability')?.getAttribute('aria-label');
+     hoverSpell=key&&'QWER'.includes(key)&&active()?key:'';
+     view.aim=aim||hoverSpell?previewAim:null
+   });
+   $('skills').addEventListener('pointerleave',()=>{
+     hoverSpell='';if(!aim)view.aim=null
+   });
+   document.addEventListener('pointerdown',e=>{
+     if(e.button===2&&aim&&'QWER'.includes(aim)){
+       e.preventDefault();e.stopPropagation();hoverSpell='';setAim('')
+     }
+   },true);
    window.addEventListener('resize',()=>view.resize());
    view.world.addEventListener('pointerenter',cursor);
    view.world.addEventListener('pointerleave',()=>{pointer.onWorld=false});
    document.documentElement.addEventListener('pointerleave',leaveViewport);
-   window.addEventListener('pointercancel',()=>{drag=null;held=miniDrag=false;leaveViewport()});
+   window.addEventListener('pointercancel',()=>{drag=null;held=miniDrag=false;hoverSpell='';leaveViewport();setAim('')});
    document.addEventListener('contextmenu',e=>e.preventDefault());
    // During play, keyboard input belongs to the game or the shop search.
    // Delegation also covers buttons rebuilt on seat and inventory changes.
@@ -490,7 +495,7 @@ function inputs(){
    const closeBoard=()=>{
      if(!$('scoreboard').hidden){$('scoreboard').hidden=true;$('tip').hidden=true}
    };
-   window.addEventListener('blur',()=>{drag=null;held=false;miniDrag=false;leaveViewport();setAim('');closeBoard()});
+   window.addEventListener('blur',()=>{drag=null;held=false;miniDrag=false;hoverSpell='';leaveViewport();setAim('');closeBoard()});
    view.world.onpointerdown=e=>{
      e.preventDefault();cursor(e);
      if(!playing||paused||!game)return;
@@ -500,7 +505,7 @@ function inputs(){
        held=true;timer=performance.now();order(e);return
      }
      if(e.button===0){
-       if(aim){issue(aim);setAim('');return}
+       if(aim){confirmAim();return}
        ui.selected=RiftView.entityKey(view.hit(e.clientX,e.clientY)?.id)??null
      }
    };
@@ -508,7 +513,7 @@ function inputs(){
      e.preventDefault();cursor(e);const p=ui.mapPos(e);
      if(aim==='T'&&e.button===2){setAim('');return}
      if(e.button===2&&!readOnly){action({Move:p});marker(p)}
-     else if(!e.button&&aim){issue(aim);setAim('')}
+     else if(!e.button&&aim)confirmAim()
      else if(!e.button){view.locked=false;view.focus=p;miniDrag=true}
    };
    $('audio').onclick=()=>LocalSound.toggle($('audio'));
@@ -590,7 +595,7 @@ function inputs(){
        e.preventDefault();$('pickDebug').click();return
      }
      const label=e.code.startsWith('Digit')?e.code[5]:e.code.replace(/^Key/,'');
-     if(!paused&&label==='P'){e.preventDefault();ui.shop();return}
+     if(!paused&&label==='P'){e.preventDefault();setAim('');ui.shop();return}
      if(!game||paused||!$('help').hidden||!$('shop').hidden)return;
      if(label==='Y'){view.locked=!view.locked;return}
      if(!active())return;
@@ -601,9 +606,18 @@ function inputs(){
      if('QWER'.split('').includes(label)){
        e.preventDefault();
        if(e.ctrlKey){action({Learn:label});return}
-       if(e.shiftKey){setAim(label);return}
-       if(ui.hero.key==='vi'&&label==='Q'&&game.me.rank[0]&&game.me.actions.cast[0])viCharge=true;
-       issue(label);setAim('');return
+       if(e.shiftKey){setAim(label,'shift');return}
+       const n='QWER'.indexOf(label),skill=ui.hero.kit[n];
+       if(!game.me.hp)return;
+       if(!game.me.rank[n]||skill.target==='Passive'){issue(label);return}
+       if(skill.charge){
+         if(game.me.charge_start==null){
+           if(!game.me.actions.cast[n]){issue(label);return}
+           issue(label)
+         }
+         setAim(label,'charge')
+       }else setAim(label,'release');
+       return
      }
      if(e.ctrlKey)return;
      if(label==='A'){setAim('A');return}
@@ -613,8 +627,12 @@ function inputs(){
    });
    document.addEventListener('keyup',e=>{
       if(e.key==='Tab')closeBoard();
-      if(e.code==='KeyQ'&&viCharge){viCharge=false;issue('Q')}
-      if(e.key==='Shift'&&aim)setAim('')
+      if(aim&&e.code==='Key'+aim&&(aimMode==='release'||aimMode==='charge')){
+        const slot=aim;
+        setAim('');
+        if(active()&&game.me.hp>0&&$('help').hidden&&$('shop').hidden&&$('scoreboard').hidden)issue(slot)
+      }
+      if(e.key==='Shift'&&aimMode==='shift')setAim('')
    });
  }
  function animate(now){
@@ -651,6 +669,17 @@ function inputs(){
     }else if(viewReady&&!loading)view.lobby(now,dt);
     requestAnimationFrame(animate)
  }
+ async function loadIndicators(){
+    await Promise.all(['assets/indicators','indicators'].map(name=>new Promise((ok,fail)=>{
+      const script=document.createElement('script');
+      script.src='./client/'+name+'.js';
+      script.onload=()=>{script.remove();ok()};
+      script.onerror=()=>{script.remove();fail(Error('無法載入 '+name))};
+      document.head.append(script)
+    })));
+    view.indicators=new RiftIndicators(view);
+    await view.indicators.load()
+ }
  async function boot(){
     if(practiceOnly)chosen=RiftRuntime.startSeat;
     view=new RiftView();ui=new RiftHUD.HUD(view,action,switchSeat);ui.arm=setAim;
@@ -672,7 +701,7 @@ function inputs(){
       // Include the practice controls so their first paint cannot stall departure.
       if(practicePanel&&!live)practicePanel.hidden=false;
       ui.bind(chosen);hud.hidden=false;
-      await Promise.all([kernel,LocalSound.prepare(),view.load(show,ui.lineup[chosen].key+'-base')])
+      await Promise.all([kernel,LocalSound.prepare(),loadIndicators(),view.load(show,ui.lineup[chosen].key+'-base')])
     }finally{
       if(practicePanel)practicePanel.hidden=true;
       hud.hidden=true;hud.inert=false;hud.style.zIndex=''

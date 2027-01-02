@@ -1,5 +1,15 @@
 # Client 播放時間與測試
 
+## 技能指示器
+
+[原版截圖和實測對照](aim-compare.jpg)　·　[阿璃 Q](aim-ahri.jpg)　·　[達瑞斯 E](aim-cone.jpg)　·　[拉克絲 E](aim-lux.jpg)　·　[艾希 W](aim-ashe.jpg)
+
+按住已學會的 Q、W、E 或 R 瞄準，放開施放。右鍵或 Esc 取消。菲艾 Q 在按下時開始蓄力，取消後不送出拳指令，已開始的蓄力由對局規則處理。滑鼠移到技能圖示可查看射程。Ctrl 加技能鍵升級，Shift 加技能鍵保留左鍵確認模式。
+
+`pack_indicators.py` 從本機 Global.wad.client 匯出五張共用貼圖，並讀取 15 位英雄的技能顯示資料。顯示半徑和寬度不改變命中判定。直線、扇形與圓形使用共用素材，個別技能的特殊外觀可能有差異。無範圍的自身增益不額外畫圈。
+
+從 engine 執行 `.\.venv\Scripts\python.exe -B -X utf8 client/tests/indicator_browser.py`，加入 `--write` 可更新練習場截圖。HUD、Tab 和技能指示器測試共用 `DISPLAY_SIZES`，固定使用 1920×1080、2560×1440、3840×2160。
+
 在 Engine 目錄執行 `node --test client/tests/turret-bar.test.cjs` 可驗證外塔分隔線與血量顯示。執行 `.\.venv\Scripts\python.exe -B client/tests/hud_browser.py` 可測試 HUD、回城、隊伍擊殺與復活倒數。
 
 一般遊玩以 1.1 Tick 為播放緩衝目標。封包送達時間波動超過既有餘量時，顯示時鐘逐步增加最多半個 Tick 的緩衝，送達穩定後逐步釋放。用 `node reference/interpolation.cjs` 檢查延遲封包下的 60 與 144 FPS 播放。時間測量工具為 `buffer_60hz.py` 與 `path_buffer_60hz.py`。
