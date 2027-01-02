@@ -21,7 +21,7 @@ globalThis.RosterScenes=(()=>{
     const label=champ+'.'+slot;
     const a=angle??(label==='Darius.R'?Math.PI+.77:cleave?.87:i===6?.54:Math.PI*.25),dx=-Math.cos(a),dy=Math.sin(a);
     const A={x:-385-dx*d*.5,y:201-dy*d*.5},B={x:A.x+dx*d,y:A.y+dy*d};
-    const roster=w.description.roster.slice();
+    const roster=rows.map(([hero])=>hero);
     // Use the same recipient as the official Illumination demonstration.
     if(label==='Lux.P')[roster[2],roster[6]]=[roster[6],roster[2]];
     w.start(7923,null,{practice:true,map:'Rift',roster});

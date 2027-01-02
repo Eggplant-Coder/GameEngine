@@ -1,5 +1,9 @@
 # Client 播放時間與測試
 
+在 Engine 目錄執行 `node --test client/tests/turret-bar.test.cjs` 可驗證外塔分隔線與血量顯示。執行 `.\.venv\Scripts\python.exe -B client/tests/hud_browser.py` 可測試 HUD、回城、隊伍擊殺與復活倒數。
+
+一般遊玩以 1.1 Tick 為播放緩衝目標。封包送達時間波動超過既有餘量時，顯示時鐘逐步增加最多半個 Tick 的緩衝，送達穩定後逐步釋放。用 `node reference/interpolation.cjs` 檢查延遲封包下的 60 與 144 FPS 播放。時間測量工具為 `buffer_60hz.py` 與 `path_buffer_60hz.py`。
+
 [15 位英雄的普攻與尾兵](world/index.html#attacks)　·　[防禦塔與河道實測](world/index.html)　·　[音效來源、判定與重測方式](WORLD.md)
 
 [虛空幼蟲與攻塔小蟲](world/index.html#grub)　·　[76 件物品與 3 個飾品](world/items.png)

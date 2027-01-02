@@ -7,6 +7,9 @@ const RiftView=(()=>{
  const isStructure=u=>RiftContent.unit_groups[u.kind]==='Structure';
  const key=id=>id==null?undefined:id.generation===1?id.slot:id.slot+":"+id.generation;
  const ground=(x,y)=>Ridge.grid.heightAt({x,y});
+ // The bar is linear in HP. Zero marks destruction, not an interior divider.
+ const plateLimits=RiftContent.lane.plate_fractions.filter(f=>f>0&&f<1);
+ const plated=RiftContent.geometry.forts.map(f=>['outer-turret','inner-turret','inhibitor-turret'].includes(f.role));
  const kits=new Map(RiftContent.abilities.map(kit=>[kit.key,kit.spells]));
  const picks=RiftContent.selection;
  const heroPicks=new Map(RiftContent.champions.map(c=>[c.key,{
@@ -97,7 +100,12 @@ const RiftView=(()=>{
     this.ray=new T.Raycaster();this.ndc=new T.Vector2();this.vec=new T.Vector3();
     this.fog=new FloorFog();
     this.projectiles=[];this.actors=new Map();this.fallen=[];this.effects=[];this.triggers=new Map();
-    this.records=[];this.shown=new Map();this.forts=Array.from({length:30},(_,site)=>({site,hp:1}));
+    this.records=[];this.shown=new Map();
+    this.forts=RiftContent.geometry.forts.map((_,site)=>({site,hp:1}));
+    // Inline the HUD sprite so file:// replays can export the canvas.
+    // UI.wad.client 48feab81bbd58efc, atlas region (6,256) 192x34.
+    this.turretFrame=new Image();
+    this.turretFrame.src='data:image/png;base64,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';
     this.motion=new RiftMotion(tickMs);this.frame=null;this.before=new Map();this.focus={x:0,y:0};
     this.target={x:0,y:0};this.locked=true;this.hover=null;this.frameNo=0;this.pickDebug=false;
     this.wingUntil=new Map();this.spins=new Map();this.hitAt=new Map();this.cues=new Map();
@@ -676,6 +684,33 @@ const RiftView=(()=>{
     this.overlayPolygon(circle.length,stroke,width,fill)
   }
   marker(p,attack=false){this.effects.push({kind:attack?'attack':'move',p,start:performance.now()})}
+  drawTurretBar(rec){
+    const {u,x,y,base}=rec,c=this.ctx;
+    const p=this.project(x,y,base+425);
+    // Measured in the 720p lane footage and the 2160p practice capture.
+    const w=Math.round(Math.max(108,178+(this.h-720)*308/1440)),h=Math.round(w*61/486);
+    const left=Math.round(p.x-w/2),top=Math.round(p.y-h*.39);
+    if(top+h<0||top>this.h||left+w<0||left>this.w)return;
+    if(this.turretFrame.naturalWidth)c.drawImage(this.turretFrame,left,top,w,h);
+    // Inner bevel of the 192 x 34 frame. Keep dividers inside the well.
+    const inset=Math.round(w*11/192),width=w-2*inset;
+    const bx=left+inset,by=top+Math.round(h*7/34),bh=Math.round(h*24/61);
+    const ally=u.team===this.team,shade=c.createLinearGradient(0,by,0,by+bh);
+    shade.addColorStop(0,ally?'#284d6c':'#833a35');
+    shade.addColorStop(.06,ally?'#4c98d8':'#ce756b');
+    shade.addColorStop(.19,ally?'#4d9adb':'#c86f65');
+    shade.addColorStop(.23,ally?'#3c7aaa':'#ad3c31');
+    shade.addColorStop(.85,ally?'#31628b':'#942418');
+    shade.addColorStop(1,ally?'#31628b':'#942418');
+    const fill=Math.max(0,Math.min(1,u.hp/u.max_hp));
+    c.fillStyle=shade;c.fillRect(bx,by,Math.round(width*fill),bh);
+    if(!plated[u.site])return;
+    c.fillStyle='#020914cc';
+    const cut=Math.max(1,Math.round(w/137));
+    for(const limit of plateLimits){
+      c.fillRect(bx+Math.round(width*limit-cut/2),by,cut,bh)
+    }
+  }
   drawBar(rec,now){
     const {u,p,r}=rec,hero=u.kind==='Hero',me=u.seat===this.frame.seat,fort=isStructure(u);
     const lift=hero&&(this.fx?.roster?.lift(key(u.id),this.frame.tick)||this.fx?.extra?.lift(key(u.id),this.frame.tick));
@@ -683,6 +718,7 @@ const RiftView=(()=>{
     const barHeight=lift?238+lift:this.arenaFX&&u.monster==='Grub'?320:0;
     const top=barHeight?this.project(rec.x,rec.y,rec.base+barHeight).y:rec.top;
     if(u.hp<=0)return;
+    if(u.kind==='Turret')return this.drawTurretBar(rec);
     if(RiftContent.unit_groups[u.kind]==='Summon'&&u.hp>=u.max_hp&&this.hover!==u)return;
     const c=this.ctx,big=hero||fort||u.kind==='Monster'&&u.max_hp>1800;
     const epic=this.arenaFX&&u.kind==='Monster'&&(RiftWorld.herald(u)||RiftWorld.dragon(u));

@@ -660,9 +660,12 @@ function inputs(){
     const hud=$('hud');
     try{
       hud.inert=true;hud.style.zIndex='-1';
+      // Include the practice controls so their first paint cannot stall departure.
+      if(practicePanel&&!live)practicePanel.hidden=false;
       ui.bind(chosen);hud.hidden=false;
       await Promise.all([kernel,LocalSound.prepare(),view.load(show,ui.lineup[chosen].key+'-base')])
     }finally{
+      if(practicePanel)practicePanel.hidden=true;
       hud.hidden=true;hud.inert=false;hud.style.zIndex=''
     }
     prepared=true;viewReady=true;stats.loaded=performance.now()-start;

@@ -12,11 +12,13 @@ globalThis.RiftMotion=class {
     this.samples.length=this.pending.length=0;
     this.last=-1;this.cursor=0;this.skipped=0;this.frozen=false;this.rebased=true;
     this.previousSample=null;
+    this.jitterMs=0;
     this.attackSamples=new WeakMap();
   }
   setSpeed(speed,now,buffer=this.buffer){
     if(!(speed>0)||buffer<0)return;
     this.speed=speed;this.buffer=buffer;
+    this.jitterMs=0;
     if(this.last>=0)this.epoch=now-(this.last+buffer)*this.step/speed;
   }
   add(frame,now,initial=false){
@@ -32,7 +34,16 @@ globalThis.RiftMotion=class {
     }
     const measurement=now-t*step/this.speed;
     if(!prev){this.epoch=measurement;this.last=t}
-    else if(t!==prev.tick&&!this.frozen)this.epoch=Math.min(this.epoch+.016,measurement);
+    else if(t!==prev.tick&&!this.frozen){
+      this.epoch=Math.min(this.epoch+.016,measurement);
+      if(this.speed===1&&this.buffer===RiftMotion.playBuffer){
+        // The base buffer already covers a tick plus a fraction of delivery jitter.
+        // Smooth any additional margin so a late packet cannot move the clock abruptly.
+        const excess=measurement-this.epoch-(this.buffer-1)*step;
+        this.jitterMs=Math.max(0,Math.min(step/2,this.jitterMs+step*.025,
+          Math.max(this.jitterMs-.016,excess)));
+      }
+    }
 
     const byId=new Map(),since=new Map();
     for(const u of frame.units){
@@ -88,6 +99,7 @@ globalThis.RiftMotion=class {
     const end=this.samples.at(-1);
     if(!end)return null;
     if(this.frozen&&!paused){
+      this.jitterMs=0;
       // The local worker republishes tick zero when it starts its clock.
       // Anchor to that sample, not the loading screen or the next paint.
       // An ordinary resume already has buffered time to preserve.
@@ -96,7 +108,7 @@ globalThis.RiftMotion=class {
       this.epoch=opening?first.time:now-(this.last+this.buffer)*this.step/this.speed;
     }
     this.frozen=paused;
-    const previous=this.last,ideal=(now-this.epoch)*this.speed/this.step-this.buffer;
+    const previous=this.last,ideal=(now-this.epoch-this.jitterMs)*this.speed/this.step-this.buffer;
     // The native watch stream may have no separate end notification.
     const terminal=ended||end.frame.winner||end.frame.truncated;
     const tick=terminal?end.tick:paused?previous:

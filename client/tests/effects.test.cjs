@@ -8,11 +8,12 @@ function offline(key){
 }
 globalThis.RiftContent=offline('data');
 require('../core.js');
+require('./roster_scenes.js');
 require('../effects.js');
 const w=new WasmRift(Buffer.from(offline('runtime').wasm,'base64'));
 const {shotProfile,FlightHistory,areaSpell}=RiftEffects;
 function cast(seat,slot){
-  w.start(7001,null,{map:'Fixture'});
+  w.start(7001,null,{map:'Fixture',roster:RosterScenes.rows.map(([hero])=>hero)});
   w.submit(seat,{Learn:slot});w.run(1);
   const before=w.delta(seat);
   w.submit(seat,{Cast:{slot,point:{x:0,y:before.me.pos.y},target:null}});

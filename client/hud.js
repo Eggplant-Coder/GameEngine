@@ -86,6 +86,21 @@ const RiftHUD=(()=>{
    return ms>0?(ms<1000?(ms/1000).toFixed(1):Math.ceil(ms/1000)):''
  };
  const slots='123567';
+ // Base costs, per-second toggles and per-stack costs come from the live kit.
+ function resourceCost(cost,rank,stacks){
+   if(cost.per_second)return cost.per_second+'/秒';
+   const values=cost.mana??cost;
+   let amount=values[Math.min(values.length-1,Math.max(0,rank-1))]??0;
+   if(cost.by_stack){
+     const table=cost.by_stack.cost_by_stack;
+     amount=(cost.by_stack.replaces_base_cost?0:amount)+table[Math.min(stacks,table.length-1)]
+   }
+   return amount||''
+ }
+ const attributes=[
+   ['物理攻擊','ad',1218],['魔法攻擊','ap',1290],['物理防禦','armor',1338],['魔法防禦','mr',1698],
+   ['攻擊速度','attack_speed',1362],['攻擊距離','range'],['暴擊率','crit'],['移動速度','ms',1722]
+ ];
  const itemTip=id=>{const v=gear.get(+id);return v?`<b>${v.cn}</b><small>${v.name}　·　${v.cost} 金</small>${statsText(v)}<span class="sub">${details[v.id]||''}</span>`:''};
  const abilityTip=(i,j,rank=1)=>{
    const a=champs[i].kit[j];let k=rank-1;
@@ -100,7 +115,9 @@ const RiftHUD=(()=>{
    if(!value){tip.hidden=true;return}
    tip.innerHTML=value;tip.hidden=false;
    const rect=el.getBoundingClientRect(),w=tip.offsetWidth,h=tip.offsetHeight;
-   const top=rect.top>=h+18?rect.top-h-10:rect.bottom+10;
+   const level=el.querySelector('.plus:not([hidden])')?.getBoundingClientRect();
+   const anchor=level?level.top-level.height*.8:rect.top;
+   const top=anchor>=h+18?anchor-h-10:rect.bottom+10;
    tip.style.left=Math.max(8,Math.min(innerWidth-w-8,rect.left+(rect.width-w)/2))+'px';
    tip.style.top=Math.max(8,Math.min(innerHeight-h-8,top))+'px'
  }
@@ -114,6 +131,8 @@ const RiftHUD=(()=>{
  const spellNames={Flash:'閃現',Smite:'重擊',Heal:'治癒'};
  const elements=['Infernal','Mountain','Ocean','Cloud','Hextech','Chemtech'];
  const glyph={
+   range:'M11 1h2v3a8 8 0 0 1 7 7h3v2h-3a8 8 0 0 1-7 7v3h-2v-3a8 8 0 0 1-7-7H1v-2h3a8 8 0 0 1 7-7zm1 5a6 6 0 1 0 0 12 6 6 0 1 0 0-12m0 3 3 3-3 3-3-3z',
+   crit:'M1 2l11 7-1-7 5 8 4-5 2 16H4l5-4-8-4 8 1z',
    kill:'M19 2h3v4L10 17l2 3-2 1-3-3-3 4-2-2 4-4-3-3 1-2 3 2z',
    tower:'M3 3h4v3h3V3h4v3h3V3h4v7l-4 3-1 6 2 3H6l2-3-1-6-4-3zM9 11l3 4 3-4-3-2z',
    Baron:'M1 3l6 4 1-5 4 5 4-5 1 5 6-4-3 10-4 2-4 8-4-8-4-2zM5 9l3 4 3-1zm14 0-6 3 3 1zM10 15l2 4 2-4z',
@@ -189,6 +208,20 @@ const RiftHUD=(()=>{
      this.map=new Image();this.map.src='./client/assets/maps/rift-minimap.webp';
      this.mapCanvas=$('mini');this.mapCtx=this.mapCanvas.getContext('2d');
      this.mapCanvas.width=this.mapCanvas.height=540;
+     $('ourScore').nextElementSibling.textContent='vs';
+     const passive=document.createElement('div');
+     passive.id='passive';
+     $('skills').before(passive);
+     const recall=document.createElement('button');
+     recall.id='recall';recall.type='button';recall.title='回城 (B)';
+     recall.setAttribute('aria-label',recall.title);
+     recall.innerHTML=`<img src="${url('Recall')}" alt="" draggable="false"><i>B</i>`;
+     recall.onclick=()=>this.send('Recall');
+     $('items').after(recall);
+     $('attrs').innerHTML=attributes.map(([label,key,x])=>
+       `<div title="${label}" aria-label="${label}"><i class="stat-${key}"${x?' style="--sx:-'+x/20+'em"':''}>${x?'':mark(key)}</i><b></b></div>`
+     ).join('');
+     this.statValues=[...$('attrs').querySelectorAll('b')];
      $('gold').onclick=()=>this.shop();$('sell').onclick=()=>{if(this.sale>=0)this.send({Sell:this.sale})};
      $('search').oninput=()=>this.refreshShop();
      this.reset()
@@ -268,18 +301,25 @@ bind(i){
      this.seat=i;this.ally=i<5?0:1;this.hero=this.lineup[i];this.jungle=RiftContent.seat_roles[i%5]==='jungle';
      this.summoners=spellsFor(i);
      $('portrait').firstElementChild.src=this.hero.skin;
+     const passive=RiftContent.abilities[this.hero.index].spells[0];
+     $('passive').innerHTML=`<img src="${url(this.hero.passiveIcon)}" alt="${passive.name}" draggable="false">`;
+     tooltip($('passive'),()=>`<b>${this.hero.cn} · 被動</b><small>${passive.name}</small>`);
      $('skills').replaceChildren();
      const icons=[...this.hero.icons,...this.summoners.map(k=>'Summoner'+k)];
      this.keys=icons.map((ico,j)=>{
        const el=document.createElement('button');const label='QWERDF'[j];
        el.className='ability'+(j>3?' summoner':'');el.setAttribute('aria-label',label);
-       el.innerHTML=icon(ico)+`<i>${label}</i><strong></strong><div class="lvl"></div><div class="plus" hidden>+</div>`;
+       el.innerHTML=icon(ico)+`<i>${label}</i><small class="cost"></small><strong></strong><div class="lvl"></div><div class="plus" hidden></div>`;
        const plus=el.querySelector('.plus');
-       plus.onclick=e=>{e.stopPropagation();this.send({Learn:label})};
+       plus.title='升級 '+label+' (Ctrl + '+label+')';
+       plus.onclick=e=>{
+         e.stopPropagation();
+         if(!this.readOnly&&this.f?.me.actions.learn[j])this.send({Learn:label})
+       };
        el.onclick=e=>{if(j<4&&e.ctrlKey)this.send({Learn:label});else this.arm?.(label)};
        tooltip(el,()=>j<4?abilityTip(this.hero.index,j,this.f?.me.rank[j]||1):({Flash:'<b>閃現</b><br>朝游標瞬移，最遠 400。',Heal:'<b>治癒</b><br>治療自己和附近一名友軍。',Smite:'<b>重擊</b><br>指定野怪或小兵，對目標造成真實傷害。'})[this.summoners[j-4]]);
        $('skills').append(el);
-       return {el,plus,cd:el.querySelector('strong'),rank:el.querySelector('.lvl')}
+       return {el,plus,cd:el.querySelector('strong'),cost:el.querySelector('.cost'),rank:el.querySelector('.lvl')}
      });
      $('items').replaceChildren();
      this.bag=Array.from({length:7},(_,j)=>{
@@ -291,8 +331,10 @@ bind(i){
      });
      $('party').replaceChildren();
      this.mates=[];
-     for(let n=this.ally*5;n<this.ally*5+5;n++)if(n!==i){
-       const el=document.createElement('button');el.title=this.lineup[n].cn;el.innerHTML=icon(this.lineup[n].key)+'<i></i><span></span>';
+     for(const role of laneOrder){
+       const n=this.ally*5+role;if(n===i)continue;
+       const el=document.createElement('button');el.title=this.lineup[n].cn;el.dataset.seatId=n;
+       el.innerHTML=icon(this.lineup[n].key)+'<i class="ally-hp"></i><i class="ally-mana"></i><b class="ally-timer"></b><span></span>';
        el.onclick=()=>{const u=this.bySeat[n];if(!u)return;this.view.locked=false;this.view.focus={...u.pos}};
        $('party').append(el);this.mates.push({el,seat:n})
      }
@@ -339,7 +381,8 @@ bind(i){
        for(let seat=0;seat<this.lineup.length;seat++){
          if(k.assist_mask&(1<<seat))assists+=icon(this.lineup[seat].key);
        }
-       feed+='<div><span class="assist-icons">'+assists+'</span>'+icon(killer.key)+' ⚔ '+icon(victim.key)+'</div>';
+       const side=Math.floor(k.killer_seat/5)===Math.floor(f.seat/5)?'ally':'enemy';
+       feed+='<div class="'+side+'"><span class="assist-icons">'+assists+'</span>'+icon(killer.key)+mark('kill')+icon(victim.key)+'</div>';
      }
      html($('feed'),feed);
      for(const e of f.events){
@@ -381,20 +424,36 @@ bind(i){
      const tick=Math.floor(f.tick);
      if(!force&&this.lastTick===tick&&this.lastTarget===this.selected&&!f.events.length)return;
      this.lastTick=tick;this.lastTarget=this.selected;
-     const h=f.me,t=f.tick;
+     const h=f.me,t=f.tick,score=f.scoreboard?.[f.seat]??h;
      statbar('hp',h.hp,h.max_hp);statbar('mana',h.mana,h.max_mana);
-     txt($('portrait').lastElementChild,h.level);
-     txt($('clock'),clock(t));txt($('kda'),h.kills+' / '+h.deaths+' / '+h.assists);
-     txt($('cs'),h.cs);txt($('gold'),'◈  '+Math.floor(h.gold)+'    P');
+     txt($('portrait').lastElementChild,score.level);
+     const xp=h.next_level_xp?Math.min(1,h.xp/h.next_level_xp):1;
+     $('portrait').style.setProperty('--xp',(xp*360).toFixed(1)+'deg');
+     $('portrait').title=h.next_level_xp?'經驗值 '+Math.floor(h.xp)+' / '+h.next_level_xp:'等級已滿';
+     txt($('clock'),clock(t));txt($('kda'),score.kills+' / '+score.deaths+' / '+score.assists);
+     txt($('cs'),score.cs);txt($('gold'),Math.floor(h.gold));
      txt($('ourScore'),this.scores[this.ally]);txt($('enemyScore'),this.scores[1-this.ally]);
-     html($('attrs'),[['物攻',h.ad],['物防',h.armor],['魔攻',h.ap],['魔防',h.mr],['攻速',h.attack_speed.toFixed(2)],['跑速',h.ms]].map(([label,val])=>`<div>${label}<b>${typeof val==='number'?Math.round(val):val}</b></div>`).join(''));
+     attributes.forEach(([,key],i)=>txt(this.statValues[i],key==='attack_speed'?h[key].toFixed(2):
+       key==='crit'?Math.round(h.crit*100)+'%':Math.round(h[key])));
+     $('recall').disabled=this.readOnly||!h.hp;
+     $('recall').classList.toggle('channeling',h.recall_until>t);
+     const points=!this.readOnly&&h.skill_points&&h.actions.learn.some(Boolean)?h.skill_points:0;
+     $('skills').dataset.points=points?'技能升級  +'+points:'';
+     $('status').classList.toggle('above-level',!!points);
      const buffs=[];
      for(let j=0;j<6;j++){
        const el=this.keys[j];
        const lvl=h.rank[j];
        el.el.classList.toggle('unlearned',j<4&&!lvl);
-       el.plus.hidden=j>3||!h.actions.learn[j]||this.readOnly;
-       if(j<4)html(el.rank,'<span></span>'.repeat(lvl));
+       el.plus.hidden=j>3||!points;
+       if(j<4){
+         const disabled=String(!h.actions.learn[j]);
+         if(el.plus.getAttribute('aria-disabled')!==disabled)el.plus.setAttribute('aria-disabled',disabled);
+         const cap=j===3?3:5;
+         html(el.rank,'<span class="lit"></span>'.repeat(lvl)+'<span></span>'.repeat(Math.max(0,cap-lvl)));
+         const recast=j===3&&h.recasts>0&&h.recast_until>t;
+         txt(el.cost,recast?'':resourceCost(this.hero.kit[j].cost,lvl,h.stacks))
+       }
        const ready=j<4?h.ready[j]:h[this.summoners[j-4].toLowerCase()+'_ready'];
        txt(el.cd,j<4&&h.actions.cast[j]?'':seconds(ready,t));
      }
@@ -419,17 +478,24 @@ bind(i){
      if(this.jungle)buffs.push('重擊  × '+h.smites+'　夥伴 '+h.treats+' / '+companionLimit);
      if(self)for(const [id,label] of [['blue','藍'],['red','紅'],['baron','巴龍'],['elder','遠古巨龍']])if(self.effects[id]>t)buffs.push(label+' '+Math.ceil((self.effects[id]-t)*tickMs/1000));
      txt($('status'),buffs.join('　 '));
-     $('death').hidden=h.hp>0;
-     if(!h.hp)txt($('death'),h.respawn>t?'復活倒數　'+Math.ceil((h.respawn-t)*tickMs/1000):'已陣亡');
+     $('death').hidden=!(score.dead??(h.hp<=0));
+     if(!$('death').hidden){
+       const left=score.respawn_seconds??Math.ceil((h.respawn-t)*tickMs/1000);
+       txt($('death'),left>0?'復活倒數　'+left:'已陣亡')
+     }
      $('lock').classList.toggle('active',this.view.locked);
      for(const a of this.mates){
-       const u=this.bySeat[a.seat];if(!u)continue;
-       const ready=!!(f.ally_ultimate_ready&(1<<a.seat));
+       const u=this.bySeat[a.seat],row=f.scoreboard?.[a.seat];
+       const dead=row?.dead??(u?.hp===0);
+       const ready=!dead&&!!(f.ally_ultimate_ready&(1<<a.seat));
        a.el.classList.toggle('ult-ready',ready);
-       a.el.title=this.lineup[a.seat].cn+(ready?' · 大絕已就緒':' · 大絕未就緒');
-       a.el.children[1].style.width=Math.round(100*u.hp/u.max_hp)+'%';
-       a.el.firstElementChild.style.filter=u.hp===0?'grayscale(1)':'';
-       txt(a.el.lastElementChild,u.level);
+       a.el.classList.toggle('dead',dead);
+       const timer=dead&&row?.respawn_seconds?row.respawn_seconds+'s':'';
+       a.el.title=this.lineup[a.seat].cn+' · '+(dead?'陣亡 '+timer:ready?'大絕已就緒':'大絕未就緒');
+       a.el.style.setProperty('--health',!dead&&u?.max_hp?Math.round(100*u.hp/u.max_hp)+'%':'0%');
+       a.el.style.setProperty('--resource',!dead&&u?.max_mana?Math.round(100*u.mana/u.max_mana)+'%':'0%');
+       txt(a.el.querySelector('.ally-timer'),timer);
+       txt(a.el.lastElementChild,row?.level||u?.level||'–');
      }
      const target=this.selected!==null?this.view.shown.get(this.selected):null;
      $('target').hidden=!target||target.hp<=0;

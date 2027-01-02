@@ -28,13 +28,14 @@ def opening_check(browser, scale=1):
     errors=[]
     page.on("pageerror",lambda e: errors.append(str(e)))
     page.add_init_script("""(() => {
-      const probe=window.bootCheck={prepared:false,interactive:false};
+      const probe=window.bootCheck={prepared:false,practice:false,interactive:false};
       const observe=new MutationObserver(()=>{
         const hud=document.querySelector('#hud');
         if(!hud || hud.hidden || window.RiftTest?.ready)return;
         const skills=hud.querySelectorAll('#skills .ability');
         if(!skills.length)return;
         probe.prepared=true;
+        if(!hud.querySelector('#practiceTools').hidden)probe.practice=true;
         const rect=skills[0].getBoundingClientRect();
         const top=document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2);
         if(!hud.inert||hud.contains(top)||parseInt(getComputedStyle(hud).zIndex)>=0)probe.interactive=true;
@@ -46,9 +47,9 @@ def opening_check(browser, scale=1):
     page.wait_for_function("window.RiftTest?.ready || !document.querySelector('#error').hidden",timeout=60000)
     boot=page.evaluate("""()=>{
       const h=document.querySelector('#hud');
-      return {...doneBoot(),hidden:h.hidden,restored:!h.inert&&!h.style.zIndex,ready:RiftTest.ready};
+      return {...doneBoot(),hidden:h.hidden,restored:!h.inert&&!h.style.zIndex&&h.querySelector('#practiceTools').hidden,ready:RiftTest.ready};
     }""")
-    assert boot==dict(prepared=True,interactive=False,hidden=True,restored=True,ready=True),boot
+    assert boot==dict(prepared=True,practice=True,interactive=False,hidden=True,restored=True,ready=True),boot
     page.locator('#enter').click()
     page.wait_for_function("RiftTest.view.frame?.tick>=186")
     result=page.evaluate("""()=>{

@@ -12,7 +12,7 @@ function probe(Motion,fps){
     const t=1000*i/fps+2;
     while(n<clock.length&&clock[n]<=t+6){b.add(frame(n),clock[n]);n++}
     const result=b.time(t);
-    pos.push(b.position(frame(n-1).units[0],result).x);
+    pos.push(result.frame ? result.frame.units[0].pos.x : b.position(frame(n-1).units[0],result).x);
  }
  const moved=pos.map((v,i)=>i>0?(v-pos[i-1])/stride:0).slice(25);
  return {minimum:Math.min(...moved),maximum:Math.max(...moved),error:Math.sqrt(moved.reduce((s,v)=>s+(v-1)**2,0)/moved.length),lag:(frames-1)*stride-pos.at(-1)};

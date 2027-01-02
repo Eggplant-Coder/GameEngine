@@ -13,6 +13,11 @@
     while(count--){
       const at=Math.max(0,cursor++-settings.pre)*1000/(settings.fps*ms);
       active.feed(at);
+      if(cursor===1&&settings.slug.endsWith('-tower')){
+        const v=RiftTest.view,fort=v.shown.get(active.result.unit);
+        if(v.turretFrame.naturalWidth!==192||!(fort?.hp>0&&fort.hp<=fort.max_hp*.30))
+          throw Error(settings.slug+' expected the final plate and the native HUD frame')
+      }
       const span=settings.slug==='grub'&&at>=380?960:settings.span;
       if(images)frames.push(WorldReview.picture(1024,576,span).split(',')[1]);
       if(poster==null&&at>=settings.poster)poster=WorldReview.picture(1024,576,settings.span,'image/webp').split(',')[1]

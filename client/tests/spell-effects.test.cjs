@@ -88,7 +88,8 @@ test('a loaded champion does not give Q and E bindings to the rest of its kit',(
 function battle(seat,slot){
   const w=new WasmRift(Buffer.from(offline('runtime').wasm,'base64'));
   const opponent=(seat+5)%10,y=(seat%5-2)*220;
-  w.start(7001,null,{map:'Fixture'});
+  require('./roster_scenes.js');
+  w.start(7001,null,{map:'Fixture',roster:RosterScenes.rows.map(([hero])=>hero)});
   w.submit(seat,{Learn:slot});
   w.submit(seat,{Move:{x:-310,y}});w.submit(opponent,{Move:{x:310,y}});
   w.run(228);
