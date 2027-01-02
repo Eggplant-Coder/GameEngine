@@ -287,7 +287,7 @@ fn caster_detour_survives_restore_and_does_not_override_a_new_order() {
 // the three casters used to cause 82 reversals in the next 120 ticks.
 #[test]
 fn darius_crosses_live_top_lane_wave() {
-    let mut w = World::new(Route::new(1, 1), Config::rift(7001)).unwrap();
+    let mut w = World::new(Route::new(1, 1), Config::combat_rift(7001)).unwrap();
     let id = w.actor(6);
     assert_eq!(w.s.heroes[6].champion, Champion::Darius);
     let start = Point::new(-4400., -5850.);

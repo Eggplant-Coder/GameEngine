@@ -12,8 +12,25 @@ class PublicObservations(unittest.TestCase):
     def setUp(self):
         self.h = self.enterContext(api.Host.published(2))
 
+    def test_seat_owns_role_and_summoners_even_with_ten_identical_picks(self):
+        world = self.h.create(7001, roster=['Veigar'] * 10)[0]
+        player = pa.PlayerAdapter(self.h, world)
+        raw = player.observe_raw()
+        roles = ('top', 'jungle', 'mid', 'bot', 'support')
+        for seat in range(10):
+            obs = player.observe(seat=seat)
+            self.assertEqual(tuple(obs['scoreboard']['ally']), roles)
+            self.assertEqual(obs['me']['champion'], 'Veigar')
+            expected = ('Smite', 'Flash') if seat in (1, 6) else ('Flash', 'Heal')
+            self.assertEqual(tuple(v['name'] for v in obs['me']['summoners'].values()), expected)
+            self.assertEqual(tuple(pa.CATEGORY_NAMES['summoners'][int(v)]
+                                   for v in raw.summoners[0, seat, :, pa.SummonerF.NAME]), expected)
+        player.step({seat: {'op': 'Buy', 'item': 1101} for seat in range(10)})
+        for seat in range(10):
+            self.assertEqual(1101 in player.observe(seat=seat)['me']['items'], seat in (1, 6))
+
     def tower(self, n=1):
-        ws = self.h.create(range(42,42+n))
+        ws = self.h.create(range(42,42+n), roster=['Ashe','Garen','MasterYi','Ahri','Leona','Ezreal','Darius','Vi','Lux','Morgana'])
         for w in ws:
             self.h.record(w)
         b = self.h.step_ticks(ws,485,[[w.command(0,"Move",point=(-300,300)),
@@ -26,15 +43,16 @@ class PublicObservations(unittest.TestCase):
 
     def test_contract_and_r006_recording(self):
         h = self.h
-        self.assertEqual((api.VERSION,pa.PlayerAdapter.API_VERSION), ((4,0),3))
+        self.assertEqual((api.VERSION,pa.PlayerAdapter.API_VERSION), ((5,0),3))
         self.assertIn("observe_raw_trusted_v2",pa.PlayerAdapter.CAPABILITIES)
         self.assertNotIn("observe_raw_trusted_v1",pa.PlayerAdapter.CAPABILITIES)
         self.assertEqual(h.info['layout'],'trusted_v2')
         self.assertEqual([f.name for f in pa.HeroF][28:],
             "KILLS DEATHS ASSISTS CS DEAD RESPAWN_SECONDS VISIBLE AGE_SECONDS".split())
         src = api.ROOT/'releases/R006.A001.B0007'
-        world = h.replay((src/'sample.lrp').read_bytes())
-        self.assertEqual(world.tick,json.loads((src/'sample.rift').read_bytes())['until'])
+        with self.assertRaises(api.EngineError):
+            h.replay((src/'sample.lrp').read_bytes())
+        world = h.create(42)[0]
         snap = h.snapshot(world)
         self.assertEqual(snap[:4],b'LS14')
         for magic in [b'LS12',b'LS13']:
@@ -80,8 +98,8 @@ class PublicObservations(unittest.TestCase):
             k=o['kill_feed'][0]
             self.assertEqual((k['killer_row'],k['victim_row'],k['assist_rows']),(who,dead,[]))
             self.assertNotIn('death_id',json.dumps(o))
-        self.assertTrue(blue['scoreboard']['enemy']['bot']['dead'])
-        self.assertEqual(blue['scoreboard']['enemy']['bot']['respawn_seconds'],10)
+        self.assertTrue(blue['scoreboard']['enemy']['top']['dead'])
+        self.assertEqual(blue['scoreboard']['enemy']['top']['respawn_seconds'],10)
         self.assertEqual(h._id,ipc)
         restored=h.restore(h.snapshot(ws[0]))
         replayed=h.replay(h.tape(ws[0]))
@@ -168,7 +186,7 @@ class PublicObservations(unittest.TestCase):
 
     def test_cast_is_remembered_but_cannot_reappear_as_live_or_clickable(self):
         h=self.h
-        w=h.create(42)[0]
+        w=h.create(42, roster=['Ashe','Garen','MasterYi','Ahri','Leona','Ezreal','Darius','Vi','Lux','Morgana'])[0]
         a=pa.PlayerAdapter(h,w)
         h.step_ticks([w],h.ticks_for_ms(18750),[[
             w.command(0,'Move',point=(-530,400)),w.command(6,'Move',point=(450,-440)),
@@ -229,7 +247,7 @@ class PublicObservations(unittest.TestCase):
 
     def test_unseen_and_full_last_visible_row(self):
         h=self.h
-        w=h.create(42)[0]
+        w=h.create(42, roster=['Ashe','Garen','MasterYi','Ahri','Leona','Ezreal','Darius','Vi','Lux','Morgana'])[0]
         a=pa.PlayerAdapter(h,w)
         self.assertEqual(a.observe_raw().heroes[0,0,5,35],-1)
         h.step_ticks([w],485,[[w.command(0,'Move',point=(-300,300)),w.command(5,'Move',point=(300,-300))]])
@@ -246,7 +264,7 @@ class PublicObservations(unittest.TestCase):
         after=a.observe_raw().heroes[0,0,5]
         np.testing.assert_array_equal(frozen[:32],after[:32])
         self.assertAlmostEqual(float(after[35]-frozen[35]),.363,places=5)
-        board=a.observe(seat=1)['scoreboard']['enemy']['bot']
+        board=a.observe(seat=1)['scoreboard']['enemy']['top']
         self.assertFalse(board['visible'])
         self.assertFalse(board['current'])
         self.assertEqual(board['cs'],int(after[31]))

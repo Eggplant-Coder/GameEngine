@@ -60,7 +60,7 @@ class Trusted(unittest.TestCase):
         return ws, pa.PlayerAdapter(self.host, ws)
 
     def test_new_pipe_and_defaults(self):
-        self.assertEqual(api.VERSION, (4, 0))
+        self.assertEqual(api.VERSION, (5, 0))
         self.assertIn('observe_raw_trusted_v2', pa.PlayerAdapter.CAPABILITIES)
         for f in (api.Host, api.Host.published):
             self.assertEqual(inspect.signature(f).parameters['threads'].default, 12)

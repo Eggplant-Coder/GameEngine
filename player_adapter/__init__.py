@@ -20,11 +20,11 @@ for _enum in _rift.COLUMNS.values():
     globals()[_enum.__name__] = _enum
 __all__ += ("CATEGORY_NAMES", *(_enum.__name__ for _enum in _rift.COLUMNS.values()))
 
-ROLES = ("bot", "top", "jungle", "mid", "support")
+ROLES = tuple(_rift.SCHEMA["seat_roles"])
 
 
 def _summoners(seat):
-    return ("Smite", "Flash") if seat in (2, 7) else ("Flash", "Heal")
+    return ("Smite", "Flash") if ROLES[seat % len(ROLES)] == "jungle" else ("Flash", "Heal")
 
 
 def _attack_target(seat, actor, visible):
@@ -75,7 +75,7 @@ def _hud(seat, actor, visible, tick, index, tick_ms):
         summoners={key: dict(name=name, cooldown=remaining(seat[name.lower() + "_ready"]))
                    for key, name in zip("DF", _summoners(index))},
     )
-    if index in (2, 7):
+    if ROLES[index % len(ROLES)] == "jungle":
         hud["summoners"]["D"]["charges"] = int(seat["smites"])
     return hud
 

@@ -590,7 +590,7 @@ impl World {
                     ) <= h.mana
                 })
         });
-        let jungle = matches!(i, 2 | 7);
+        let jungle = crate::seat_role(i) == crate::Role::Jungle;
         Actions {
             locomotion: !self.blocked(i, parameters::Action::Move, true)
                 && (free

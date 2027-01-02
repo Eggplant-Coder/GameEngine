@@ -2,6 +2,19 @@ use crate::{combat::Impact, *};
 fn game() -> World {
     World::new(Route::new(5, 1), Config::rift(738)).unwrap()
 }
+#[test]
+fn jungle_purchase_is_bound_to_seats_one_and_six() {
+    let mut w = game();
+    for seat in 0..SEATS {
+        let jungler = [1, 6].contains(&seat);
+        assert_eq!(w.trade(seat, Some(1101), 0).is_ok(), jungler);
+        let ally = w.actor(seat as u8);
+        assert_eq!(
+            w.summoner(seat, CommandKind::Smite(ally)) == Err(Reject::Unavailable),
+            !jungler
+        );
+    }
+}
 fn target(w: &World, k: MonsterKind) -> EntityId {
     w.s.units
         .iter()
@@ -78,11 +91,11 @@ fn contemporaneous_smites_and_respawn() {
             .0;
     let p = w.s.units[dragon].pos;
     w.s.units[dragon].hp = 800.;
-    for i in [2, 7] {
+    for i in [1, 6] {
         place(&mut w, i, p + Point::new(90., 0.))
     }
     let mut copy = w.clone();
-    for (a, order) in [(&mut w, [2, 7]), (&mut copy, [7, 2])] {
+    for (a, order) in [(&mut w, [1, 6]), (&mut copy, [6, 1])] {
         for i in order {
             act(a, i, 1, CommandKind::Smite(dragon))
         }
@@ -90,8 +103,8 @@ fn contemporaneous_smites_and_respawn() {
         let b = a.s.battle.as_ref().unwrap();
         assert_eq!(b.jungle.drakes.iter().flatten().sum::<u8>(), 1);
         assert!(
-            a.s.heroes[2].buffs.smite_ready > a.tick()
-                && a.s.heroes[7].buffs.smite_ready > a.tick()
+            a.s.heroes[1].buffs.smite_ready > a.tick()
+                && a.s.heroes[6].buffs.smite_ready > a.tick()
         );
         assert!(!a.s.units[dragon].alive());
     }
@@ -365,7 +378,7 @@ fn exact_smite_tie_is_not_fixed_to_a_team_or_player_slot() {
         .unwrap()
         .0;
     let p = base.s.units[dragon].pos;
-    for i in [2, 7] {
+    for i in [1, 6] {
         place(&mut base, i, p + Point::new(110., 0.));
     }
     for hp in [300., 800.] {
@@ -377,7 +390,7 @@ fn exact_smite_tie_is_not_fixed_to_a_team_or_player_slot() {
             let mut b = World::restore(Route::new(7, 2), &a.snapshot().unwrap()).unwrap();
             b.s.units.reverse_rows();
             b.rebuild_index();
-            for (w, order) in [(&mut a, [2, 7]), (&mut b, [7, 2])] {
+            for (w, order) in [(&mut a, [1, 6]), (&mut b, [6, 1])] {
                 for i in order {
                     act(w, i, 1, CommandKind::Smite(dragon))
                 }
@@ -391,8 +404,8 @@ fn exact_smite_tie_is_not_fixed_to_a_team_or_player_slot() {
                 );
                 assert!(!w.s.units[dragon].alive());
                 assert!(
-                    w.s.heroes[2].buffs.smite_ready > w.tick()
-                        && w.s.heroes[7].buffs.smite_ready > w.tick()
+                    w.s.heroes[1].buffs.smite_ready > w.tick()
+                        && w.s.heroes[6].buffs.smite_ready > w.tick()
                 );
             }
             assert_eq!(a.hash(), b.hash());

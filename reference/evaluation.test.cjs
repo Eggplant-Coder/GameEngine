@@ -73,14 +73,14 @@ test('visible level and stats cross the JS boundary, private commands, IDs and c
   let seen;
   const adapter=new PlayerSeats(config,'Blue',1,()=>({decide:obs=>{seen=obs;return {op:'Hold'}}}));
   adapter.update(w.team('Blue',1));
-  const u=seen.units.find(v=>v.champion==='Ezreal');
+  const u=seen.units.find(v=>v.champion==='Darius');
   assert.equal(u.level,2);
   assert.ok(u.attackSpeed>0&&u.mr>0&&u.ms>0);
   assert.equal(u.items.length,6);
   for(const k of ['seat','id','generation','rank','ready','can','target','order','cast_pose'])assert.ok(!(k in u),k);
   w.check({op:'practice',route:w.route,seat:5,action:{Teleport:{x:4900,y:-5200}}});
   adapter.update(w.team('Blue',1));
-  assert.ok(!seen.units.some(v=>v.champion==='Ezreal'));
+  assert.ok(!seen.units.some(v=>v.champion==='Darius'));
 });
 test('P3.4 3510402581 ticks 33200/33204: retreat clears both inhibitor towers without reversing',()=>{
   const towers=[[-3774,3729],[-2377,2613]].map(([x,y])=>({

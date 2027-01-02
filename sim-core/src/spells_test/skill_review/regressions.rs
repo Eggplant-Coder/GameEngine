@@ -61,7 +61,7 @@ fn garen_e_haste_still_applies_when_spin_ends() {
 #[test]
 // G4
 fn garen_r_yi_vanish_during_cast_cancels_without_cooldown() {
-    let mut cfg = Config::fixture(27);
+    let mut cfg = Config::combat_fixture(27);
     cfg.roster[5] = Champion::MasterYi;
     let mut w = game_with_config(cfg);
     let g = at_pos(&mut w, 1, 0., 0.);

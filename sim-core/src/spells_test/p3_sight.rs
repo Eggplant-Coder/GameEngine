@@ -109,7 +109,7 @@ fn interrupted_and_intercepted_bandages_never_grant_sight() {
 #[test]
 fn stationary_brush_monster_and_neighbor_have_distinct_visibility() {
     let (inside, outside) = brush_edge();
-    let mut cfg = Config::rift(234);
+    let mut cfg = Config::combat_rift(234);
     cfg.roster[0] = Champion::Amumu;
     let mut w = super::p3_candidates::scenario(cfg);
     at_pos(&mut w, 0, outside.x, outside.y);
@@ -160,7 +160,7 @@ fn walls_block_only_los_and_do_not_combine_with_unrelated_standard_sight() {
             .then_some((a, b))
         })
         .unwrap();
-    let mut w = World::new(Route::new(1, 1), Config::rift(818)).unwrap();
+    let mut w = World::new(Route::new(1, 1), Config::combat_rift(818)).unwrap();
     let a = at_pos(&mut w, 0, left.x, left.y);
     let b = at_pos(&mut w, 5, right.x, right.y);
     w.s.units[b].stealth_at = Some(0);
@@ -204,7 +204,7 @@ pub(super) fn brush_edge() -> (Point, Point) {
 
 #[test]
 fn rift_query_baseline() {
-    let mut w = World::new(Route::new(1, 1), Config::rift(822)).unwrap();
+    let mut w = World::new(Route::new(1, 1), Config::combat_rift(822)).unwrap();
     let (inside, outside) = brush_edge();
     at_pos(&mut w, 0, outside.x, outside.y);
     at_pos(&mut w, 5, inside.x, inside.y);
@@ -299,7 +299,7 @@ fn bandage_reveals_only_its_nonstealthed_target_and_only_while_following() {
 #[test]
 fn unmodified_rift_brush_blocks_only_incoming_sight() {
     let (inside, outside) = brush_edge();
-    let mut w = World::new(Route::new(1, 1), Config::rift(781)).unwrap();
+    let mut w = World::new(Route::new(1, 1), Config::combat_rift(781)).unwrap();
     let red = at_pos(&mut w, 5, inside.x, inside.y);
     let blue = at_pos(&mut w, 0, outside.x, outside.y);
     assert!(!w.visible(Team::Blue, &w.s.units[red]));
@@ -473,7 +473,7 @@ fn ordinary_reveal_outlives_a_true_mark_without_leaking_last_seen_or_events() {
 
 #[test]
 fn true_grant_is_bound_to_one_team_generation_and_life() {
-    let mut w = World::new(Route::new(1, 1), Config::fixture(123)).unwrap();
+    let mut w = World::new(Route::new(1, 1), Config::combat_fixture(123)).unwrap();
     let mut v = state::Unit::blank(Kind::Monster, Team::Neutral, Point::ZERO, 1111);
     v.hp = 300.;
     v.max_hp = 300.;
@@ -501,7 +501,7 @@ fn true_grant_is_bound_to_one_team_generation_and_life() {
 
 #[test]
 fn ls14_rejects_old_unrecoverable_observation_state_and_wrong_rules() {
-    let w = World::new(Route::new(1, 1), Config::fixture(28)).unwrap();
+    let w = World::new(Route::new(1, 1), Config::combat_fixture(28)).unwrap();
     let good = w.snapshot().unwrap();
     assert_eq!(&good[..4], b"LS14");
     for magic in [b"LS12", b"LS13"] {
@@ -593,7 +593,7 @@ fn field_modes_are_local_to_one_source_and_survive_restore() {
         ("LineOfSight", "TrueSight", true, inside, true),
         ("RadiusOnly", "TrueSight", true, outside, true),
     ] {
-        let mut cfg = Config::rift(491);
+        let mut cfg = Config::combat_rift(491);
         cfg.roster[0] = Champion::Nasus;
         let mut w = super::p3_candidates::scenario(cfg);
         let def = std::sync::Arc::get_mut(&mut w.rules)

@@ -24,7 +24,7 @@ def verify(browser,write=False):
     assert board.locator('.sb-drakes i').count()==8
     assert board.locator('.sb-timers > div').count()==4
     ids=board.locator('.scoreline').evaluate_all('rows=>rows.map(r=>Number(r.dataset.seatId))')
-    assert ids==[1,2,3,0,4,6,7,8,5,9]
+    assert ids==list(range(10))
     for width,height in [(1280,720),(1920,1080),(2560,1440),(3840,2160),(3440,1440),(1024,768),(844,390),(390,844)]:
         p.set_viewport_size(dict(width=width,height=height))
         result=p.evaluate("""()=>{

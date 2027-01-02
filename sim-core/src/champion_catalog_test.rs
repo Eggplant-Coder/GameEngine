@@ -27,7 +27,7 @@ fn fifteen_playable_champions_keep_ten_seats_and_the_original_wire_ids() {
     let mut cfg = Config::rift(3510402581);
     assert_eq!(cfg.roster, DEFAULT_ROSTER);
     assert_eq!(SEATS, 10);
-    for (seat, original) in DEFAULT_ROSTER.iter().enumerate() {
+    for (seat, original) in Champion::ALL[..SEATS].iter().enumerate() {
         assert_eq!(Champion::from_id(seat as u8), Some(*original));
     }
     let reserve: Vec<Kit> =
@@ -159,7 +159,7 @@ fn request(session: &mut Session, input: Value) -> Value {
 #[test]
 fn describe_has_a_separate_playable_registry_and_fixed_default_roster() {
     let expected = json!([
-        "Ashe", "Garen", "MasterYi", "Ahri", "Leona", "Ezreal", "Darius", "Vi", "Lux", "Morgana"
+        "Garen", "MasterYi", "Ahri", "Ashe", "Leona", "Darius", "Vi", "Lux", "Ezreal", "Morgana"
     ]);
     let mut session = Session::default();
     let desc = request(&mut session, json!({"op":"describe"}));

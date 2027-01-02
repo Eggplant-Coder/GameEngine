@@ -689,7 +689,7 @@ class Host:
             size+=len(data)
         if size>LIMIT:raise EngineError("Capacity")
         stamp=STAMP if op!='hello' else bytes(32)
-        header=HEADER.pack(b'LSB4',*VERSION,stamp,self.rules,self._id,size,count,OPS[op],len(table),0)
+        header=HEADER.pack(b'LSB5',*VERSION,stamp,self.rules,self._id,size,count,OPS[op],len(table),0)
         packet=b''.join([header,*table,*sections.values()])
         proc=self._proc
         proc.stdin.write(packet)
@@ -703,7 +703,7 @@ class Host:
         read=perf_counter_ns()
         self.last_transport_ns=read-start
         self.bytes_received+=len(raw)+len(data)
-        if magic != b'LSB4' or (major,minor) != VERSION:
+        if magic != b'LSB5' or (major,minor) != VERSION:
             raise EngineError(f"Expected LSB {VERSION[0]}.{VERSION[1]}, received {magic!r} {major}.{minor}. "
                               "Use the matching Python package and sim-host executable.")
         if len(data)!=n or ident!=self._id or operation!=OPS[op]:

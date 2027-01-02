@@ -1,7 +1,7 @@
 // Presentation metadata for the five registered kits. Both clients use the same game tables.
 globalThis.RiftFive=(()=>{
   const heroes=RiftReadyRoster,data=RiftContent;
-  const line=['Ashe','Nasus','Amumu','Kassadin','Blitzcrank','Ezreal','Garen','Vi','Veigar','Leona'];
+  const line=['Nasus','Amumu','Kassadin','Ashe','Blitzcrank','Garen','Vi','Veigar','Ezreal','Leona'];
   const hints={
     Nasus:['強化下一次普攻，擊殺可永久增加傷害。','點選敵方英雄，使其移動和攻擊逐漸變慢。','在落點留下火焰，傷害範圍內敵人並降低物防。','體型增大，持續傷害附近敵人。'],
     Amumu:['擲出繃帶，命中敵人時將自己拉過去。','切換哭泣光環。開啟時消耗魔力並持續造成傷害。','攻擊周圍的敵人。受到普攻會縮短冷卻。','束縛附近的敵人並施加詛咒。'],

@@ -291,7 +291,9 @@ impl World {
         let (item, change, kind) = if let Some(number) = buy {
             let item = r.items.get(&number).ok_or(Reject::UnknownItem)?;
             let price = item.consume(r, &mut items);
-            if item.number("jungle") > 0. && (!matches!(i, 2 | 7) || hero.gear.jungle != 0) {
+            if item.number("jungle") > 0.
+                && (crate::seat_role(i) != crate::Role::Jungle || hero.gear.jungle != 0)
+            {
                 return Err(Reject::Unavailable);
             }
             if number == 2055 && items.iter().filter(|&&n| n == number).count() >= 2 {

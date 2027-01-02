@@ -4,7 +4,7 @@ use super::*;
 use crate::candidate::full_world;
 
 pub(super) fn full(seats: &[(u8, Champion)]) -> World {
-    let mut cfg = Config::fixture(41);
+    let mut cfg = Config::combat_fixture(41);
     for &(seat, c) in seats {
         cfg.roster[seat as usize] = c;
     }
@@ -75,7 +75,7 @@ fn event_horizon_on_formation_only_stuns_the_stationary_edge_target() {
 #[test]
 fn reject_maps_that_silently_replace_the_requested_roster() {
     for map in [MapKind::Teamfight, MapKind::Barrage] {
-        let mut cfg = Config::rift(41);
+        let mut cfg = Config::combat_rift(41);
         cfg.roster[1] = Champion::Nasus;
         cfg.map = map;
         assert!(matches!(full_world(cfg), Err(Reject::InvalidConfig)));
@@ -151,7 +151,7 @@ fn full_kit_field_and_form_baseline_uses_the_unmodified_program() {
 
 #[test]
 fn rift_from_spawn_to_contact_uses_normal_seat_commands() {
-    let mut cfg = Config::rift(41);
+    let mut cfg = Config::combat_rift(41);
     cfg.roster[3] = Champion::Nasus;
     cfg.roster[8] = Champion::Amumu;
     let mut w = scenario(cfg);

@@ -8,6 +8,9 @@ from . import NONE, PlayerAdapter, _pick, _rift
 Host, SCHEMA = _rift.Host, _rift.SCHEMA
 
 
+COMBAT_ROSTER = ['Ashe','Garen','MasterYi','Ahri','Leona','Ezreal','Darius','Vi','Lux','Morgana']
+
+
 class PlayerTests(unittest.TestCase):
     def assert_public(self, obs):
         def check_keys(obj):
@@ -27,14 +30,14 @@ class PlayerTests(unittest.TestCase):
         stack.callback(cls.host.release, cls.w)
 
     def setUp(self):
-        self.host.reset(self.w, 42)
+        self.host.reset(self.w, 42, roster=COMBAT_ROSTER)
         self.player = PlayerAdapter(self.host, self.w)
 
     def test_visible_cast_then_projectiles_and_active_zones(self):
         h, w = self.host, self.w
         for caster, skill in [(0, "W"), (8, "Q"), (8, "W"), (8, "E")]:
             with self.subTest(caster=caster, skill=skill):
-                h.reset(w, 42)
+                h.reset(w, 42, roster=COMBAT_ROSTER)
                 h.step_ticks([w], self.host.ticks_for_ms(18750), [[w.command(0, "Move", point=(-350, 250)),
                                          w.command(8, "Move", point=(350, -250)),
                                          w.command(caster, "Learn", slot=skill)]])
@@ -125,7 +128,7 @@ class PlayerTests(unittest.TestCase):
         lux = next(u for u in self.player.observe(seat=0)["units"] if u["champion"] == "Lux")
         beam = lux["cast_pose"]["indicator"]
         self.assertEqual((beam["shape"], beam["length"], beam["width"]), ("line", 3400, 200))
-        raw = next(u for u in h.render(w, 0)["units"] if u["seat"] == 8)
+        raw = next(u for u in h.render(w, 0)["units"] if u["seat"] == 7)
         for value, axis in zip(beam["direction"], ("x", "y")):
             self.assertAlmostEqual(value, raw["cast_pose"]["facing"][axis])
 
@@ -140,12 +143,12 @@ class PlayerTests(unittest.TestCase):
             self.assertTrue(all(not r["current"] and r["items"] == [0] * 6 for r in board["enemy"].values()))
             self.assert_public(obs)
         team.step({5: {"op": "Buy", "item": 1055}})
-        self.assertEqual(team.observe(seat=0)["scoreboard"]["enemy"]["bot"]["items"], [0] * 6)
-        self.assertEqual(team.observe(seat=5)["scoreboard"]["ally"]["bot"]["items"][0], 1055)
+        self.assertEqual(team.observe(seat=0)["scoreboard"]["enemy"]["top"]["items"], [0] * 6)
+        self.assertEqual(team.observe(seat=5)["scoreboard"]["ally"]["top"]["items"][0], 1055)
         h.step_ticks([w], self.host.ticks_for_ms(16000), [[w.command(0, "Move", point=(-300, 300)),
                                 w.command(5, "Move", point=(300, -300))]])
         for obs in (solo.observe(seat=0), team.observe(seat=0)):
-            bot = obs["scoreboard"]["enemy"]["bot"]
+            bot = obs["scoreboard"]["enemy"]["top"]
             self.assertTrue(bot["current"])
             self.assertEqual(bot["champion"], "Ezreal")
             self.assertEqual(bot["items"], [1055, 0, 0, 0, 0, 0])
@@ -155,24 +158,24 @@ class PlayerTests(unittest.TestCase):
             unit["items"][0] = 998
         h.step_ticks([w], self.host.ticks_for_ms(10000), [[w.command(5, "Recall")]])
         h.step_ticks([w], 1, [[w.command(5, "Sell", slot=0)]])
-        self.assertEqual(team.observe(seat=5)["scoreboard"]["ally"]["bot"]["items"], [0] * 6)
+        self.assertEqual(team.observe(seat=5)["scoreboard"]["ally"]["top"]["items"], [0] * 6)
         # New readers have no client history. They must see the same TAB from Rust.
         fresh = PlayerAdapter(h, w)
-        self.assertEqual(fresh.observe(seat=5)["scoreboard"]["ally"]["bot"]["items"], [0] * 6)
+        self.assertEqual(fresh.observe(seat=5)["scoreboard"]["ally"]["top"]["items"], [0] * 6)
         for obs in (solo.observe(seat=0), team.observe(seat=0), fresh.observe(seat=0),
                     PlayerAdapter(h, w).observe(seat=4)):
-            cached = obs["scoreboard"]["enemy"]["bot"]
+            cached = obs["scoreboard"]["enemy"]["top"]
             self.assertEqual(cached["champion"], "Ezreal")
             self.assertFalse(cached["current"])
             self.assertEqual(cached["items"][0], 1055)
             self.assertNotIn("Ezreal", [u["champion"] for u in obs["units"]])
         h.step_ticks([w], self.host.ticks_for_ms(22667), [[w.command(5, "Move", point=(300, -300))]])
-        refreshed = team.observe(seat=0)["scoreboard"]["enemy"]["bot"]
+        refreshed = team.observe(seat=0)["scoreboard"]["enemy"]["top"]
         self.assertTrue(refreshed["current"])
         self.assertEqual(refreshed["items"], [0] * 6)
-        h.reset(w, 42)
+        h.reset(w, 42, roster=COMBAT_ROSTER)
         for obs in (solo.observe(seat=0), team.observe(seat=0)):
-            self.assertEqual(obs["scoreboard"]["enemy"]["bot"]["items"], [0] * 6)
+            self.assertEqual(obs["scoreboard"]["enemy"]["top"]["items"], [0] * 6)
 
 
     def test_separate_reads_reuse_one_batch_and_require_fresh_views(self):
@@ -251,14 +254,15 @@ class PlayerTests(unittest.TestCase):
 
 
     def test_jungle_keep_world_coordinates(self):
+        self.host.reset(self.w, 42)
         match = self.player
-        blue, red = match.observe(seat=2), match.observe(seat=7)
+        blue, red = match.observe(seat=1), match.observe(seat=6)
         self.assertEqual((blue["me"]["champion"], red["me"]["champion"]), ("Master_Yi", "Vi"))
         self.assertGreater(red["me"]["x"], 0)
-        match.step({2: {"op": "Hold"}, 7: {"op": "Move", "point": [800, -400]}})
-        raw = self.host.observe([self.w], mask=128).seats[0, 7]
+        match.step({1: {"op": "Hold"} , 6: {"op": "Move", "point": [800, -400]}})
+        raw = self.host.observe([self.w], mask=64).seats[0, 6]
         self.assertEqual((raw["order_x"], raw["order_y"]), (800, -400))
-        self.assertEqual(self.w.seq, [0] * 7 + [1, 0, 0])
+        self.assertEqual(self.w.seq, [0] * 6 + [1, 0, 0, 0])
 
     def test_observation_and_clock(self):
         p = self.player
@@ -292,14 +296,14 @@ class PlayerTests(unittest.TestCase):
         self.assertAlmostEqual(p.observe(seat=0)["me"]["recall_seconds"], recall - 4 * .033)
         p.step({0: {"op": "Stop"}})
         self.assertEqual(p.observe(seat=0)["me"]["recall_seconds"], 0)
-        self.host.reset(self.w, 42)
+        self.host.reset(self.w, 42, roster=COMBAT_ROSTER)
         move = self.w.command(0, "Move", point=[-450, 450])
         self.host.step_ticks([self.w], self.host.ticks_for_ms(60000), [[move]])
         raw = self.host.step_ticks([self.w], self.host.ticks_for_ms(1000)).seats[0, 0]
         self.assertGreater(raw["xp"], 0)
         self.assertAlmostEqual(p.observe(seat=0)["me"]["xp_percent"],
                                100 * float(raw["xp"]) / float(raw["next_level_xp"]))
-        self.host.reset(self.w, 42)
+        self.host.reset(self.w, 42, roster=COMBAT_ROSTER)
         move = self.w.command(0, "Move", point=[7000, -7000])
         self.host.step_ticks([self.w], self.host.ticks_for_ms(25000), [[move]])
         dead = p.observe(seat=0)["me"]
@@ -311,13 +315,13 @@ class PlayerTests(unittest.TestCase):
 
     def test_ultimate_ready_is_the_only_shared_cooldown_signal(self):
         p = self.player
-        self.assertFalse(p.observe(seat=1)["scoreboard"]["ally"]["bot"]["ultimate_ready"])
+        self.assertFalse(p.observe(seat=1)["scoreboard"]["ally"]["top"]["ultimate_ready"])
         self.host.reset(self.w, 42, map_name="Teamfight")
         before = p.observe(seat=1)
         self.assertTrue(before["scoreboard"]["ally"]["bot"]["ultimate_ready"])
         # This scene casts Ashe R at tick 31. Only her own HUD gets the timer.
         self.host.step_ticks([self.w], self.host.ticks_for_ms(1000) + 1)
-        own = self.player.observe(seat=0)["me"]
+        own = self.player.observe(seat=3)["me"]
         self.assertAlmostEqual(own["cooldowns"][3], (self.host.ticks_for_ms(60000) - 1) * .033)
         after = p.observe(seat=1)
         self.assertIs(after["scoreboard"]["ally"]["bot"]["ultimate_ready"], False)
@@ -360,13 +364,13 @@ class PlayerTests(unittest.TestCase):
 
     def test_partial_team_one_step_and_no_foreign_inputs(self):
         for base in (0, 5):
-            self.host.reset(self.w, 42)
+            self.host.reset(self.w, 42, roster=COMBAT_ROSTER)
             p = self.player
             obs = p.observe(seat=base)
-            self.assertEqual(list(obs["scoreboard"]["ally"]), ["bot", "top", "jungle", "mid", "support"])
+            self.assertEqual(list(obs["scoreboard"]["ally"]), ["top", "jungle", "mid", "bot", "support"])
             self.assertEqual(obs["me"]["champion"], "Ashe" if base == 0 else "Ezreal")
             self.assertEqual(sum(u["is_self"] for u in obs["units"]), 1)
-            self.assertEqual(p.observe(seat=base+2)["me"]["summoners"]["D"]["name"], "Smite")
+            self.assertEqual(p.observe(seat=base+1)["me"]["summoners"]["D"]["name"], "Smite")
             for invalid in ({"enemy": {"op": "Hold"}}, {10: {"op": "Stop"}},
                             {base: {"op": "Stop"}, base+4: {"op": "Attack", "target": [5, 1]}},
                             {base: [{"op": "Learn", "slot": "Q"}, {"op": "Q", "point": [0, 0]}]}):
@@ -374,12 +378,12 @@ class PlayerTests(unittest.TestCase):
                     p.step(invalid)
                 self.assertEqual(self.w.seq, [0] * 10)
             row = p.step({base: {"op": "Learn", "slot": "W"},
-                          base+2: {"op": "F", "point": [0, 0]},
+                          base+1: {"op": "F", "point": [0, 0]},
                           base+4: {"op": "Recall"}})
             self.assertEqual(row["tick"], 4)
-            self.assertEqual(self.w.seq, [int(i in (base, base+2, base+4)) for i in range(10)])
+            self.assertEqual(self.w.seq, [int(i in (base, base+1, base+4)) for i in range(10)])
             self.assertEqual(p.observe(seat=base)["me"]["ranks"][1], 1)
-            jungle = p.observe(seat=base+2)["me"]
+            jungle = p.observe(seat=base+1)["me"]
             self.assertGreater(jungle["summoners"]["F"]["cooldown"], 0)
             self.assertGreater(p.observe(seat=base+4)["me"]["recall_seconds"], 0)
             self.assertEqual(p.step({})["tick"], 8)
@@ -414,7 +418,7 @@ class PlayerTests(unittest.TestCase):
         click = p.observe(seat=0)
         self.assertIsNone(click["me"]["attack_target"])
         self.assertEqual(self.host.observe([self.w], mask=1).seats[0, 0]["order"], 2)
-        self.host.reset(self.w, 42)
+        self.host.reset(self.w, 42, roster=COMBAT_ROSTER)
         self.assertEqual(p.observe(seat=0)["last_seen"], [])
 
     def test_attack_move_reports_visible_windup_without_handles(self):
@@ -434,7 +438,7 @@ class PlayerTests(unittest.TestCase):
     def test_hidden_spawns_do_not_change_player_rows(self):
         self.host.step_ticks([self.w], self.host.ticks_for_ms(36000), mask=1)
         baseline = self.player.observe(seat=0)
-        self.host.reset(self.w, 42)
+        self.host.reset(self.w, 42, roster=COMBAT_ROSTER)
         red = self.host.observe([self.w], mask=32).seats[0, 5]
         ward = self.w.command(5, "Ward", point=(red["x"], red["y"]))
         b = self.host.step_ticks([self.w], self.host.ticks_for_ms(36000), [[ward]])
@@ -481,16 +485,16 @@ class PlayerTests(unittest.TestCase):
             with self.subTest(op=op):
                 self.host.reset(self.w, 42)
                 p = self.player
-                cmds = [self.w.command(2, "Move", point=(-310, 310)),
-                        self.w.command(2, "Learn", slot="Q")]
-                self.host.step_ticks([self.w], self.host.ticks_for_ms(51500), [cmds], mask=4)
-                obs = p.observe(seat=2)
+                cmds = [self.w.command(1, "Move", point=(-310, 310)),
+                        self.w.command(1, "Learn", slot="Q")]
+                self.host.step_ticks([self.w], self.host.ticks_for_ms(51500), [cmds], mask=2)
+                obs = p.observe(seat=1)
                 v = max((u for u in obs["units"] if u["kind"] == "Melee" and u["team"] == "enemy"),
                         key=lambda u: u["y"])
                 miss = {"op": op, "point": [v["x"], v["y"] + 116]}
-                self.assertEqual(p._resolve(p._cache[0][0], 2, miss), {"op": "Hold"})
-                p.step({2: {"op": op, "point": [v["x"], v["y"] + 90]}})
-                result = p.observe(seat=2)
+                self.assertEqual(p._resolve(p._cache[0][0], 1, miss), {"op": "Hold"})
+                p.step({1: {"op": op, "point": [v["x"], v["y"] + 90]}})
+                result = p.observe(seat=1)
                 if op == "Q":
                     self.assertGreater(result["me"]["cooldowns"][0], 0)
                 else:
@@ -561,7 +565,7 @@ class PlayerTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 p.step({0: action})
         self.assertEqual(self.w.tick, 0)
-        self.host.reset(self.w, 42)
+        self.host.reset(self.w, 42, roster=COMBAT_ROSTER)
         with self.assertRaises(RuntimeError):
             p.step({0: {"op": "RightClick", "point": [0, 0]}})
         p.observe(seat=0)

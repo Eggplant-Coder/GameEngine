@@ -46,8 +46,14 @@ fn ten_distinct_seats_and_local_clock() {
         assert_eq!(w.step_ticks(7).unwrap(), 7);
         assert_eq!(w.tick(), 15);
     }
-    assert!((a.observe(0).unwrap().me.pos.x - start.x - 325.0 * 3.0 * DT).abs() < 1e-6);
-    assert!((b.observe(0).unwrap().me.pos.x - start.x - 325.0 * 15.0 * DT).abs() < 1e-6);
+    assert!(
+        (a.observe(0).unwrap().me.pos.x - start.x - a.observe(0).unwrap().me.ms * 3.0 * DT).abs()
+            < 1e-6
+    );
+    assert!(
+        (b.observe(0).unwrap().me.pos.x - start.x - a.observe(0).unwrap().me.ms * 15.0 * DT).abs()
+            < 1e-6
+    );
     for i in 1..10 {
         assert_eq!(a.observe(i).unwrap().me, b.observe(i).unwrap().me);
     }
@@ -134,7 +140,12 @@ fn observation_is_pure_and_hidden_orders_stay_hidden() {
 
 #[test]
 fn checkpoint_includes_future_commands_and_replay() {
-    let mut a = World::new(Route::new(1, 1), Config::fixture(21)).unwrap();
+    let mut a = World::new(Route::new(1, 1), {
+        let mut cfg = Config::fixture(21);
+        cfg.roster[0] = Champion::Ashe;
+        cfg
+    })
+    .unwrap();
     let start = a.observe(0).unwrap().me;
     send(&mut a, 0, 1, 2, Buy(1036)).unwrap();
     send(&mut a, 0, 2, 3, Learn(Slot::W)).unwrap();

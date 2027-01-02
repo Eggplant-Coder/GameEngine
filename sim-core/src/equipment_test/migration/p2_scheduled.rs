@@ -211,7 +211,7 @@ fn independent_deliveries_do_not_refresh_each_other() {
 
 #[test]
 fn elder_execute_is_locked_once_and_reads_current_health_and_protection() {
-    let mut w = World::new(Route::new(1, 1), Config::rift(91)).unwrap();
+    let mut w = World::new(Route::new(1, 1), Config::combat_rift(91)).unwrap();
     let (a, b) = (w.actor(1), w.actor(5));
     for (id, x) in [(a, -300.), (b, 0.)] {
         let u = &mut w.s.units[id];
@@ -253,7 +253,7 @@ fn elder_execute_is_locked_once_and_reads_current_health_and_protection() {
 
 #[test]
 fn one_damage_event_can_launch_elder_and_echo_on_the_same_deadline() {
-    let mut w = World::new(Route::new(1, 1), Config::rift(92)).unwrap();
+    let mut w = World::new(Route::new(1, 1), Config::combat_rift(92)).unwrap();
     let (owner, primary, secondary) = (w.actor(1), w.actor(5), w.actor(6));
     equip(&mut w, 1, &[6655]);
     w.s.heroes[1].buffs.elder = sec(20);

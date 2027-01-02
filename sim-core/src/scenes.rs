@@ -65,20 +65,13 @@ impl World {
             let opposite = (seat + 5) % 10;
             let foe = self.actor(opposite);
             let dir = if seat < 5 { 1. } else { -1. };
-            let other = self.actor(if seat < 5 { 7 } else { 2 });
+            let other = self.actor(if seat < 5 { 6 } else { 1 });
             let order = match event {
                 0 => {
-                    let slot = match seat {
-                        0 => Slot::W,
-                        1 => Slot::E,
-                        2 => Slot::E,
-                        3 => Slot::Q,
-                        4 => Slot::W,
-                        5 => Slot::Q,
-                        6 => Slot::Q,
-                        7 => Slot::Q,
-                        8 => Slot::Q,
-                        _ => Slot::W,
+                    let slot = match self.s.cfg.roster[seat as usize] {
+                        Champion::Garen | Champion::MasterYi => Slot::E,
+                        Champion::Ashe | Champion::Leona | Champion::Morgana => Slot::W,
+                        _ => Slot::Q,
                     };
                     CommandKind::Cast {
                         slot,
@@ -86,7 +79,7 @@ impl World {
                         target: None,
                     }
                 }
-                450 if seat == 7 => CommandKind::Cast {
+                450 if self.s.cfg.roster[seat as usize] == Champion::Vi => CommandKind::Cast {
                     slot: Slot::Q,
                     point: Point::new(-470., 470.),
                     target: None,

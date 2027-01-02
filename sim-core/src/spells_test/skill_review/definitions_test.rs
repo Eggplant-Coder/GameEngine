@@ -170,7 +170,7 @@ fn offset_shadows_apply_once_inside_overlap_and_survive_restore() {
 
 #[test]
 fn two_different_morganas_keep_their_own_damage() {
-    let mut cfg = Config::fixture(27);
+    let mut cfg = Config::combat_fixture(27);
     cfg.roster[8] = Champion::Morgana;
     let mut w = game_with_config(cfg);
     let a = at_pos(&mut w, 9, -300., 0.);

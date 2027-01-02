@@ -126,9 +126,9 @@ Windows 本機 5v5 模擬器。Rust 負責對局規則，瀏覽器以 Three.js �
 
 [PlayerAdapter](player_adapter/README.md) 提供單局與多局的玩家視角、2D 座標選取及延遲操作。從倉庫根目錄使用 `from player_adapter import PlayerAdapter` 和 `from python.rift import Host`。已打包的原生主機與資料表放在 `play/`。
 
-[Host](python/rift.py) 管理原生程序，預設 12 條工作執行緒，可用 `threads` 覆寫。每個 World 獨立推進。原生 LSB 4.0 支援 [PlayerAdapter 的批次矩陣](player_adapter/README.md)，Chrome 單局仍使用 Worker 與 WASM。`host.tick_ms` 為 33，`world.tick` 是下一個待執行的 Tick。`step_ticks` 每次推進 1～3,600 Tick，`observe` 只讀取狀態。範例推進 4 Tick，共 132 ms。詳見[席位、指令與觀測格式](protocol/README.md)。
+[Host](python/rift.py) 管理原生程序，預設 12 條工作執行緒，可用 `threads` 覆寫。每個 World 獨立推進。原生 LSB 5.0 支援 [PlayerAdapter 的批次矩陣](player_adapter/README.md)，Chrome 單局仍使用 Worker 與 WASM。`host.tick_ms` 為 33，`world.tick` 是下一個待執行的 Tick。`step_ticks` 每次推進 1～3,600 Tick，`observe` 只讀取狀態。範例推進 4 Tick，共 132 ms。詳見[席位、指令與觀測格式](protocol/README.md)。
 
-從 `python/` 目錄執行下例。席位 0 至 4 是藍隊，5 至 9 是紅隊。各隊依序為下路、上路、打野、中路、輔助。
+從 `python/` 目錄執行下例。席位 0 至 4 是藍隊，5 至 9 是紅隊。各隊依序為上路、打野、中路、下路、輔助。R007 起，上路為 0、5，打野為 1、6。R006 及更早的回放按規則版本拒絕載入。英雄類型編號與席位編號獨立。
 
 ```python
 from rift import Host

@@ -1,6 +1,6 @@
 use crate::{state::*, *};
 fn start() -> World {
-    World::new(Route::new(1, 1), Config::rift(585)).unwrap()
+    World::new(Route::new(1, 1), Config::combat_rift(585)).unwrap()
 }
 fn position(w: &mut World, i: u8, p: Point) {
     let id = w.actor(i);
@@ -319,7 +319,7 @@ fn tab_remembers_a_single_visible_tick_without_observer_reads() {
     position(&mut w, 5, Point::new(100., 0.));
     w.step_ticks(1).unwrap();
     assert_eq!(w.observe(0).unwrap().tab[5].items, [0; 6]);
-    w.reset(Config::rift(586)).unwrap();
+    w.reset(Config::combat_rift(586)).unwrap();
     assert_eq!(w.observe(0).unwrap().tab[5], unseen);
 }
 

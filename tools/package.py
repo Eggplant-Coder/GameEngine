@@ -249,6 +249,7 @@ def main():
         if len(candidates)!=1:raise RuntimeError('Use tools/release.py to select matching unit groups')
         groups=candidates[0]
     tables['unit_groups']=load(groups)
+    tables['seat_roles']=load(ENG/'protocol/schema.json')['seat_roles']
     names=load(ENG/'protocol/schema.json')['champions']
     tables['champions'],tables['abilities']=playable_tables(tables['champions'],tables['abilities'],names)
     graphs=load(groups.with_name('skill_graphs.json'))

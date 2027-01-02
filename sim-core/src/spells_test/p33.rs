@@ -91,7 +91,7 @@ fn amumu_loses_tracking_but_finishes_at_the_last_known_endpoint() {
 #[test]
 fn kassadin_has_minion_collision_immunity_and_blink_obeys_root() {
     for c in [Champion::Kassadin, Champion::Nasus] {
-        let mut cfg = Config::rift(31);
+        let mut cfg = Config::combat_rift(31);
         cfg.roster[0] = c;
         let mut w = super::p3_candidates::scenario(cfg);
         let pos = rift().reachable(Point::ZERO, 70., Team::Blue);

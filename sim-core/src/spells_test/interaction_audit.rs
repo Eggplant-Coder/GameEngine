@@ -13,7 +13,7 @@ const ORDERS: [[usize; 3]; 6] = [
 ];
 
 fn encounter(order: [usize; 3], shield_tick: u32) -> World {
-    let mut cfg = Config::fixture(27);
+    let mut cfg = Config::combat_fixture(27);
     cfg.roster[0] = Champion::Darius;
     cfg.roster[1] = Champion::Morgana;
     let mut w = game_with_config(cfg);
@@ -128,7 +128,7 @@ fn crossing_shield_and_damage_projectiles() {
     // T2: W reaches the victim before, exactly with, or after Q inside one tick.
     // The target remains stationary. Read actual projectile geometry before the step.
     for distance in [580., 585., 605.] {
-        let mut cfg = Config::fixture(27);
+        let mut cfg = Config::combat_fixture(27);
         cfg.roster[3] = Champion::Lux;
         let mut w = game_with_config(cfg);
         let v = at_pos(&mut w, 0, 0., 0.);
@@ -165,7 +165,7 @@ fn crossing_shield_and_damage_projectiles() {
 
 #[test]
 fn overlapping_roots_preserve_longer_control() {
-    let mut cfg = Config::fixture(27);
+    let mut cfg = Config::combat_fixture(27);
     cfg.roster[0] = Champion::Lux;
     let mut w = game_with_config(cfg);
     at_pos(&mut w, 0, 0., 0.);
@@ -279,7 +279,7 @@ fn two_lethal_contacts_credit_one_death_and_one_kill() {
 
 #[test]
 fn bleed_and_item_refresh_keep_cadence_and_respect_life() {
-    let mut cfg = Config::fixture(27);
+    let mut cfg = Config::combat_fixture(27);
     cfg.roster[5] = Champion::Darius;
     let mut w = game_with_config(cfg);
     let (a, b, v) = (w.actor(5), w.actor(6), w.actor(0));

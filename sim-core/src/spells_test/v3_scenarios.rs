@@ -38,7 +38,7 @@ pub(super) fn scene(champ: Champion) -> World {
         k.index_spells().unwrap();
         rules.install_partial(champ, k.spells.map(Some));
     }
-    let mut cfg = Config::fixture(41);
+    let mut cfg = Config::combat_fixture(41);
     cfg.roster[0] = champ;
     let state = state::State::fixture(cfg, &rules);
     let mut w = World::from_state(Route::new(1, 1), state, std::sync::Arc::new(rules));

@@ -52,7 +52,7 @@ def check_contract(old,new):
 def raw_contract():
     """Guard ordinal and byte layout changes independently of method names."""
     from python.rift import SCHEMA
-    contract=['layout='+SCHEMA['layout']]
+    contract=['layout='+SCHEMA['layout'], 'seat_roles='+','.join(SCHEMA['seat_roles'])]
     for key, table in SCHEMA['sections'].items():
         if 'columns' in table:
             contract.extend(f"{table['enum']}.{i}={name}" for i,name in enumerate(table['columns']))

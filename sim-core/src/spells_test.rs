@@ -3,7 +3,7 @@ use crate::{
     *,
 };
 fn game() -> World {
-    game_with_config(Config::fixture(27))
+    game_with_config(Config::combat_fixture(27))
 }
 fn game_with_config(cfg: Config) -> World {
     let mut w = World::new(Route::new(1, 1), cfg).unwrap();

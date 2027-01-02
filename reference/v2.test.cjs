@@ -10,7 +10,7 @@ const bots=require('../rule_based_ai/controller');
 const run=require('./v2-parity.cjs'),gold=require('./v2-golden.json');
 const wasm=Buffer.from(RiftRuntime.wasm,'base64');
 const create=(team,mask,seed)=>bots.create(RiftContent,team,mask,seed);
-const roleNames=['bot','top','jungle','mid','support'];
+const roleNames=['top','jungle','mid','bot','support'];
 test('role belongs to the seat, strategy to the champion and board to one team in one match',()=>{
   const sim=new WasmRift(wasm);
   sim.start(1,null);
@@ -25,7 +25,7 @@ test('role belongs to the seat, strategy to the champion and board to one team i
     actor.actions.learn.fill(false);
   }
   side.update(f);other.update(f);red.update(enemy);
-  const mid=side.players.get(3),sup=side.players.get(4);
+  const mid=side.players.get(2),sup=side.players.get(4);
   assert.equal(sup.role,'support');
   assert.equal(sup.lane,2);
   assert.equal(mid.lane,1);
@@ -33,8 +33,8 @@ test('role belongs to the seat, strategy to the champion and board to one team i
   assert.equal(mid.strategy,sup.strategy);
   assert.equal(mid.teamPlan,sup.teamPlan);
   assert.equal(mid.teamPlan.seed,0);
-  assert.notEqual(mid.teamPlan,other.players.get(3).teamPlan);
-  assert.notEqual(mid.teamPlan,red.players.get(8).teamPlan);
+  assert.notEqual(mid.teamPlan,other.players.get(2).teamPlan);
+  assert.notEqual(mid.teamPlan,red.players.get(7).teamPlan);
   for(const team of [side,red])for(const [seat,p] of team.players){
     assert.equal(p.role,roleNames[seat%5]);
     assert.equal(p.teamPlan.byRole[p.role].role,p.role);
@@ -61,13 +61,13 @@ test('each active champion can play each seat with the seat-specific starter',()
 test('real swapped roster keeps lane, jungle starter and strategy independent',()=>{
   const sim=new WasmRift(wasm);
   const roster=sim.description.roster.slice();
-  [roster[3],roster[4]]=['Leona','Ahri'];
-  [roster[6],roster[7]]=['Vi','Darius'];
+  [roster[2],roster[4]]=['Leona','Ahri'];
+  [roster[5],roster[6]]=['Vi','Darius'];
   const sides=['Blue','Red'].map(t=>create(t,1023,13));
   sim.start(13,sides,{record:true,roster});
   sim.run(3650);
   assert.deepEqual(sim.rejected,{});
-  for(const [seat,role,lane] of [[3,'mid',1],[4,'support',2],[6,'top',0],[7,'jungle',1]]){
+  for(const [seat,role,lane] of [[2,'mid',1],[4,'support',2],[5,'top',0],[6,'jungle',1]]){
     const player=sides[seat<5?0:1].players.get(seat);
     assert.equal(player.role,role);
     assert.equal(player.lane,lane);
@@ -93,16 +93,16 @@ test('standalone Worker uses V2, transfers control and bypasses bots during prac
   evaluate(RiftRuntime.worker);
   const send=data=>{ctx.onmessage({data});const m=posts.at(-1);assert.notEqual(m.type,'fault',m.stack);return m};
   send({op:'init',data:RiftContent,wasm});
-  const options={op:'start',seed:0,seat:1,paused:true};
+  const options={op:'start',seed:0,seat:0,paused:true};
   send(options);
   evaluate('game.run(4);publish()');
-  assert.equal(evaluate('game.control[0].players.get(2).teamPlan.seed'),0);
-  assert.equal(evaluate('game.control[0].players.has(1)'),false);
-  assert.equal(posts.at(-1).plan.direction,evaluate('game.control[0].players.get(2).direction'));
-  assert.equal(send({op:'seat',seat:7,take:true}).plan,null);
+  assert.equal(evaluate('game.control[0].players.get(1).teamPlan.seed'),0);
+  assert.equal(evaluate('game.control[0].players.has(0)'),false);
+  assert.equal(posts.at(-1).plan.direction,evaluate('game.control[0].players.get(1).direction'));
+  assert.equal(send({op:'seat',seat:6,take:true}).plan,null);
   evaluate('game.run(4);publish()');
-  assert.equal(evaluate('game.control[1].players.has(7)'),false);
-  assert.equal(evaluate('game.control[0].players.has(1)'),true);
+  assert.equal(evaluate('game.control[1].players.has(6)'),false);
+  assert.equal(evaluate('game.control[0].players.has(0)'),true);
   assert.equal(posts.at(-1).plan,null);
   const tape=evaluate('game.tape()');
   for(const mode of [{tape},{practice:true},{scenario:'Teamfight'}]){
@@ -151,15 +151,15 @@ test('native foreground routes V2 inputs, drops stale replies and only shows the
   assert.deepEqual(Object.keys(orders).sort(),['generation','inputs','op']);
   assert.equal(orders.inputs.length,9);
   assert.ok(orders.inputs.every(i=>i.seat!==3));
-  assert.equal(vm.runInContext('adapters[0].players.get(2).teamPlan.seed',worker.ctx),0);
-  assert.equal(frames.at(-1).plan.direction,vm.runInContext('adapters[0].players.get(2).direction',worker.ctx));
-  picture(7,2);
+  assert.equal(vm.runInContext('adapters[0].players.get(1).teamPlan.seed',worker.ctx),0);
+  assert.equal(frames.at(-1).plan.direction,vm.runInContext('adapters[0].players.get(1).direction',worker.ctx));
+  picture(6,2);
   assert.equal(frames.at(-1).plan,null);
   worker.onmessage({data:{generation:1,view:3,inputs:orders.inputs,plan:{key:'dragon'}}});
   control(3,1);
   assert.equal(sent.length,0);
-  control(7,2);picture(7,2);
+  control(6,2);picture(6,2);
   assert.equal(frames.at(-1).plan,null);
   assert.equal(sent.length,1);
-  assert.ok(sent[0].inputs.every(i=>i.seat!==7));
+  assert.ok(sent[0].inputs.every(i=>i.seat!==6));
 });

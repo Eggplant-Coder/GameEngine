@@ -482,19 +482,19 @@ fn force_of_nature_gains_distinct_magic_and_control_stacks() {
 fn jungle_evolutions_keep_effects_after_leaving_inventory() {
     for item in [1101, 1102, 1103] {
         let mut w = fixture();
-        let (a, b) = (w.actor(2), w.actor(5));
-        w.s.units[a].pos = w.s.heroes[2].home;
-        w.trade(2, Some(item), 0).unwrap();
-        let g = &mut w.s.heroes[2].gear;
+        let (a, b) = (w.actor(1), w.actor(5));
+        w.s.units[a].pos = w.s.heroes[1].home;
+        w.trade(1, Some(item), 0).unwrap();
+        let g = &mut w.s.heroes[1].gear;
         assert_eq!(g.next_treat_ms, 150000);
         g.treats = 35;
         g.embers = 100;
-        w.s.heroes[2].items = [0; 6];
+        w.s.heroes[1].items = [0; 6];
         w.s.tick = sec(3);
         match item {
             1101 => {
                 w.settle(vec![Impact::basic(a, b, 10.)]).unwrap();
-                assert_eq!(w.s.heroes[2].gear.embers, 0);
+                assert_eq!(w.s.heroes[1].gear.embers, 0);
                 close(w.s.units[b].slow, 0.30);
                 assert_eq!(w.s.effects.periodic.len(), 1);
                 w.s.tick += sec(1);
@@ -524,7 +524,7 @@ fn jungle_evolutions_keep_effects_after_leaving_inventory() {
 
 #[test]
 fn ward_health_sight_regen_and_placement_use_item_values() {
-    let mut w = World::new(Route::new(1, 1), Config::rift(74)).unwrap();
+    let mut w = World::new(Route::new(1, 1), Config::combat_rift(74)).unwrap();
     w.trade(1, Some(2055), 0).unwrap();
     let a = w.actor(1);
     let p = w.s.units[a].pos;

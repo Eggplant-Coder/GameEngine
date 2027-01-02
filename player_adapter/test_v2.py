@@ -237,7 +237,7 @@ class BoundaryTests(TestCase):
         h = self.host
         for x in (0, 550):
             with self.subTest(x=x):
-                w = h.create([33], map_name="Fixture")[0]
+                w = h.create([33], map_name="Fixture", roster=["Ashe","Garen","MasterYi","Ahri","Leona","Ezreal","Darius","Vi","Lux","Morgana"])[0]
                 positions = [(0, [-500, 0]), (5, [x, 0]), (6, [x, 400])]
                 h.step_ticks([w], 300, [[w.command(i, "Move", point=pos) for i, pos in positions]])
                 p = PlayerAdapter(h, w)
@@ -265,11 +265,11 @@ class BoundaryTests(TestCase):
         h = self.host
         w = h.create([77])[0]
         p = PlayerAdapter(h, w)
-        p.observe(seat=2)
-        p.step({2: {"op": "D", "point": [0, 0]}}, ticks=1)
+        p.observe(seat=1)
+        p.step({1: {"op": "D", "point": [0, 0]}}, ticks=1)
         self.assertEqual(w.seq, [0]*10)
-        p.step({2: {"op": "Learn", "slot": "Q"}}, ticks=1)
-        h.transfer(w, 2)
+        p.step({1: {"op": "Learn", "slot": "Q"}}, ticks=1)
+        h.transfer(w, 1)
         p.step({})
-        self.assertEqual(p.observe(seat=2)["me"]["ranks"][0], 0)
+        self.assertEqual(p.observe(seat=1)["me"]["ranks"][0], 0)
         self.assertEqual(w.seq, [0]*10)

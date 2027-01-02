@@ -53,7 +53,7 @@ fn authored_rules_are_flat_and_keys_are_local() {
 }
 
 fn five(champ: Champion) -> World {
-    let mut cfg = Config::fixture(27);
+    let mut cfg = Config::combat_fixture(27);
     cfg.roster[..5].fill(champ);
     let mut w = game_with_config(cfg);
     for i in 0..5 {
@@ -196,7 +196,7 @@ fn bandages() -> World {
     q.validate("amumu", 1).unwrap();
     q.index = Some(Box::new(crate::actions::EventIndex::build(&q)));
     rules.install_partial(Champion::Amumu, [None, Some(q), None, None, None]);
-    let mut cfg = Config::fixture(27);
+    let mut cfg = Config::combat_fixture(27);
     cfg.roster[..5].fill(Champion::Amumu);
     let state = state::State::fixture(cfg, &rules);
     let mut w = World::from_state(Route::new(1, 1), state, std::sync::Arc::new(rules));
@@ -347,7 +347,7 @@ fn veigar() -> World {
         slots[i] = Some(def);
     }
     r.install_partial(Champion::Veigar, slots);
-    let mut cfg = Config::fixture(39);
+    let mut cfg = Config::combat_fixture(39);
     cfg.roster[0] = Champion::Veigar;
     let state = state::State::fixture(cfg, &r);
     let mut w = World::from_state(Route::new(1, 1), state, std::sync::Arc::new(r));

@@ -3,7 +3,7 @@ use crate::{
     *,
 };
 fn arena() -> World {
-    let mut w = World::new(Route::new(1, 1), Config::fixture(7)).unwrap();
+    let mut w = World::new(Route::new(1, 1), Config::combat_fixture(7)).unwrap();
     for h in &mut w.s.heroes {
         h.gold = 10000.
     }
@@ -11,7 +11,7 @@ fn arena() -> World {
 }
 #[test]
 fn shop_and_regeneration_share_both_staircases() {
-    let mut w = World::new(Route::new(1, 1), Config::rift(42)).unwrap();
+    let mut w = World::new(Route::new(1, 1), Config::combat_rift(42)).unwrap();
     let radius = w.rules.lane.assumptions.shop_radius;
     for i in 0..SEATS {
         let id = w.actor(i as u8);
@@ -145,7 +145,7 @@ fn trinity_arms_only_once() {
 }
 #[test]
 fn control_ward_disables_and_reveals_totem() {
-    let mut w = World::new(Route::new(3, 1), Config::rift(842)).unwrap();
+    let mut w = World::new(Route::new(3, 1), Config::combat_rift(842)).unwrap();
     let a = w.actor(1);
     let e = w.actor(6);
     let p = Point::ZERO;
@@ -183,30 +183,30 @@ fn control_ward_disables_and_reveals_totem() {
 }
 #[test]
 fn only_junglers_buy_and_upgrade_smite() {
-    let mut w = World::new(Route::new(1, 1), Config::rift(3)).unwrap();
+    let mut w = World::new(Route::new(1, 1), Config::combat_rift(3)).unwrap();
     assert_eq!(w.trade(0, Some(1102), 0), Err(Reject::Unavailable));
-    w.trade(2, Some(1102), 0).unwrap();
-    assert_eq!(w.trade(2, None, 0), Err(Reject::Unavailable));
+    w.trade(1, Some(1102), 0).unwrap();
+    assert_eq!(w.trade(1, None, 0), Err(Reject::Unavailable));
     w.step_ticks(sec(56)).unwrap();
-    let id = w.actor(2);
+    let id = w.actor(1);
     let target =
         w.s.units
             .iter()
             .find(|(_, u)| u.monster == Some(MonsterKind::Blue))
             .unwrap()
             .0;
-    let xp = w.s.heroes[2].level;
+    let xp = w.s.heroes[1].level;
     w.settle(vec![Impact::basic(id, target, 10000.)]).unwrap();
-    assert!(w.s.heroes[2].level > xp);
-    assert_eq!(w.s.heroes[2].cs, 4);
+    assert!(w.s.heroes[1].level > xp);
+    assert_eq!(w.s.heroes[1].cs, 4);
 }
 
 #[test]
 fn jungle_treats_change_smite_and_are_not_shared() {
-    let mut w = World::new(Route::new(1, 1), Config::rift(789)).unwrap();
-    w.trade(2, Some(1102), 0).unwrap();
+    let mut w = World::new(Route::new(1, 1), Config::combat_rift(789)).unwrap();
+    w.trade(1, Some(1102), 0).unwrap();
     w.step_ticks(sec(56)).unwrap();
-    let id = w.actor(2);
+    let id = w.actor(1);
     let foe =
         w.s.units
             .iter()
@@ -220,8 +220,8 @@ fn jungle_treats_change_smite_and_are_not_shared() {
     let hp = w.s.units[foe].hp;
     w.step_ticks(sec(1) + 1).unwrap();
     assert!(w.s.units[foe].hp < hp);
-    assert_eq!(w.s.heroes[7].gear.treats, 0);
-    w.s.heroes[2].gear.treats = 14;
+    assert_eq!(w.s.heroes[6].gear.treats, 0);
+    w.s.heroes[1].gear.treats = 14;
     w.settle(vec![Impact::basic(id, foe, 10000.)]).unwrap();
     w.step_ticks(1).unwrap();
     let next =
@@ -233,7 +233,7 @@ fn jungle_treats_change_smite_and_are_not_shared() {
     let p = w.s.units[next].pos;
     w.s.units[id].pos = p + Point::new(10., 0.);
     w.rebuild_index();
-    w.summoner(2, CommandKind::Smite(next)).unwrap();
+    w.summoner(1, CommandKind::Smite(next)).unwrap();
     let before = w.s.units[next].hp;
     w.step_ticks(1).unwrap();
     assert!((before - w.s.units[next].hp - 1000.).abs() < 1e-7);
@@ -414,7 +414,7 @@ fn every_published_item_is_atomic_at_the_price_boundary_and_replays() {
     let rules = shared_rules();
     assert!(rules.items.len() >= 76);
     for (&num, def) in &rules.items {
-        let seat = if def.number("jungle") > 0. { 2 } else { 0 };
+        let seat = if def.number("jungle") > 0. { 1 } else { 0 };
         let mut direct = arena();
         let actor = direct.actor(seat as u8);
         let price = def.cost;

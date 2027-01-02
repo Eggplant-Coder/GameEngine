@@ -111,7 +111,7 @@ fn index_and_dispatch_cost_single_world() {
         Route::new(1, 1),
         Config {
             map: MapKind::Teamfight,
-            ..Config::rift(71)
+            ..Config::combat_rift(71)
         },
     )
     .unwrap();
@@ -481,7 +481,7 @@ fn repeated_ability_reward_respects_configured_grant_and_cap() {
 
 #[test]
 fn independent_arrivals_keep_the_same_hash_after_reversing_projectile_rows() {
-    let mut cfg = Config::fixture(27);
+    let mut cfg = Config::combat_fixture(27);
     cfg.roster[9] = Champion::Lux;
     let mut w = game_with_config(cfg);
     for (i, y) in [(8, 0.), (9, 250.)] {

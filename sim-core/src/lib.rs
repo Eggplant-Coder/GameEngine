@@ -107,7 +107,39 @@ pub mod version {
     pub const BINARY: &[u8; 4] = b"LRP3";
 }
 pub mod resolution;
+#[cfg(test)]
+impl Config {
+    fn combat_fixture(seed: u64) -> Config {
+        use Champion::*;
+        Config {
+            roster: [
+                Ashe, Garen, MasterYi, Ahri, Leona, Ezreal, Darius, Vi, Lux, Morgana,
+            ],
+            ..Config::fixture(seed)
+        }
+    }
+    fn combat_rift(seed: u64) -> Config {
+        Config {
+            map: MapKind::Rift,
+            ..Config::combat_fixture(seed)
+        }
+    }
+}
+
 mod roster;
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Role {
+    Top,
+    Jungle,
+    Mid,
+    Bot,
+    Support,
+}
+pub fn seat_role(seat: usize) -> Role {
+    const ROLES: [Role; TEAM_SIZE] = include!(concat!(env!("OUT_DIR"), "/seat_roles.rs"));
+    ROLES[seat % TEAM_SIZE]
+}
+
 pub use roster::{Champion, DEFAULT_ROSTER, Roster, SEATS, TEAM_SIZE};
 mod rules;
 mod scenes;

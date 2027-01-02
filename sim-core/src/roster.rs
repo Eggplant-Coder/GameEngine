@@ -69,16 +69,16 @@ champions! {
     Veigar => "veigar",
 }
 
-/// Seat order on each side: bot, top, jungle, mid, support.
+/// Seat order on each side: top, jungle, mid, bot, support.
 pub const DEFAULT_ROSTER: Roster = [
-    Champion::Ashe,
     Champion::Garen,
     Champion::MasterYi,
     Champion::Ahri,
+    Champion::Ashe,
     Champion::Leona,
-    Champion::Ezreal,
     Champion::Darius,
     Champion::Vi,
     Champion::Lux,
+    Champion::Ezreal,
     Champion::Morgana,
 ];

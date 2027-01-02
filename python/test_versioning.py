@@ -15,7 +15,7 @@ PLAY = ROOT / "play"
 class Release(unittest.TestCase):
     def test_manifest(self):
         m = json.loads((PLAY / 'version.json').read_bytes())
-        self.assertEqual(m["wire"], [4, 0])
+        self.assertEqual(m["wire"], [5, 0])
         self.assertEqual(m["wire"], list(VERSION))
         # An installed release can still use the previous, sealed table.
         with (PLAY/'rules.ldb').open('rb') as pack:
@@ -93,7 +93,7 @@ class Release(unittest.TestCase):
         pending, done = json.loads(subprocess.check_output(
             ['node', 'reference/pending-volley.cjs'], cwd=ROOT))
         with Host.published(1) as h:
-            w = h.create([pending['seed']], map_name='Fixture')[0]
+            w = h.create([pending['seed']], map_name='Fixture', roster=pending['roster'])[0]
             h.record(w)
             h.submit([w], [[w.command(0, 'Learn', slot='Q'),
                             w.command(0, 'AttackMove', point=(2800., -440.))]])

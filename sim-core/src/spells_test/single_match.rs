@@ -197,7 +197,7 @@ fn brush_hides_one_way_but_does_not_stop_a_directional_arrow() {
             .then_some((a, b))
         })
         .unwrap();
-    let mut w = World::new(Route::new(1, 1), Config::rift(42)).unwrap();
+    let mut w = World::new(Route::new(1, 1), Config::combat_rift(42)).unwrap();
     let foe = at_pos(&mut w, 5, a.x, a.y);
     let hero = at_pos(&mut w, 0, b.x, b.y);
     w.record_sight();
@@ -239,7 +239,7 @@ fn brush_hides_one_way_but_does_not_stop_a_directional_arrow() {
 #[test]
 fn same_tick_learn_cast_and_windup_boundary() {
     for reverse in [true, false] {
-        let mut w = World::new(Route::new(1, 1), Config::rift(903)).unwrap();
+        let mut w = World::new(Route::new(1, 1), Config::combat_rift(903)).unwrap();
         let mut acts = [
             CommandKind::Learn(Slot::W),
             CommandKind::Cast {
@@ -332,7 +332,7 @@ fn simultaneous_alpha_strikes_seeded_arbitration() {
             let mut baseline = None;
             for reverse in [false, true] {
                 let [a, b] = pair;
-                let mut cfg = Config::fixture(seed);
+                let mut cfg = Config::combat_fixture(seed);
                 cfg.roster = [Champion::MasterYi; 10];
                 let mut w = World::new(Route::new(1, 1), cfg).unwrap();
                 let x = at_pos(&mut w, a, 0., 0.);
@@ -369,7 +369,7 @@ fn simultaneous_alpha_strikes_seeded_arbitration() {
 #[test]
 fn release_during_alpha_probe() {
     for (seat, yi) in [(1u8, 7u8), (6, 2), (7, 2)] {
-        let mut cfg = Config::fixture(27);
+        let mut cfg = Config::combat_fixture(27);
         cfg.roster[yi as usize] = Champion::MasterYi;
         let mut w = game_with_config(cfg);
         let a = at_pos(&mut w, seat, 0., 0.);

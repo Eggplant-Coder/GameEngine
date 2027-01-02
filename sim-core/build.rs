@@ -96,6 +96,7 @@ fn skill_graphs(kits: &[catalog::Kit], hash: &str) -> serde_json::Value {
 }
 
 fn compatibility(
+    roles: &serde_json::Value,
     tables: &catalog::Catalog,
     groups: &serde_json::Map<String, serde_json::Value>,
     dir: &std::path::Path,
@@ -129,6 +130,7 @@ fn compatibility(
         format!("{:x}", Sha256::digest(&nav[start..start + len]))
     };
     let effective = json!({
+        "seat_roles": roles, "default_roster": roster::DEFAULT_ROSTER,
         "logic":v["rules_logic_revision"],"tick_ms":clock::TICK_MS,
         "champions":ids,"units":catalog::Kind::ALL,"groups":groups,"tables":tables,
         "geometry":geo,"grid":[map["width"],map["height"],map["cellSize"],map["minimum"],
@@ -210,6 +212,28 @@ fn main() {
             "champion keys must match protocol names"
         );
     }
+    // Read the common seat order used by the wire clients and the browser.
+    let roles = protocol["seat_roles"].as_array().unwrap();
+    let names: Vec<_> = roles
+        .iter()
+        .map(|v| match v.as_str().unwrap() {
+            "top" => "Role::Top",
+            "jungle" => "Role::Jungle",
+            "mid" => "Role::Mid",
+            "bot" => "Role::Bot",
+            "support" => "Role::Support",
+            name => panic!("unknown role {name}"),
+        })
+        .collect();
+    assert_eq!(names.len(), roster::TEAM_SIZE);
+    assert_eq!(
+        names
+            .iter()
+            .collect::<std::collections::BTreeSet<_>>()
+            .len(),
+        roster::TEAM_SIZE
+    );
+    fs::write(dir.join("seat_roles.rs"), format!("[{}]", names.join(", "))).unwrap();
     let roster_ids = roster::DEFAULT_ROSTER.map(|id| id as u8);
     fs::write(
         dir.join("roster.json"),
@@ -235,7 +259,7 @@ fn main() {
         serde_json::to_vec(&groups).unwrap(),
     )
     .unwrap();
-    compatibility(&tables, &groups, &dir);
+    compatibility(&protocol["seat_roles"], &tables, &groups, &dir);
     fs::write(dir.join("rules.ldb"), out).unwrap();
     let draft_bytes = content("../content/reserve/abilities.json");
     let drafts: Vec<catalog::Kit> =

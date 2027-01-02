@@ -56,7 +56,7 @@ fn t1_first_body_on_one_segment_even_when_rows_are_reversed() {
 
 #[test]
 fn t3_one_tick_late_shield_cannot_reverse_damage() {
-    let mut cfg = Config::fixture(27);
+    let mut cfg = Config::combat_fixture(27);
     cfg.roster[3] = Champion::Lux;
     let mut w = game_with_config(cfg);
     let victim = at_pos(&mut w, 0, 0., 0.);
@@ -78,7 +78,7 @@ fn t3_one_tick_late_shield_cannot_reverse_damage() {
 
 #[test]
 fn t3_area_and_flying_shield_share_one_primary_batch() {
-    let mut cfg = Config::fixture(27);
+    let mut cfg = Config::combat_fixture(27);
     cfg.roster[3] = Champion::Lux;
     let mut w = game_with_config(cfg);
     let v = at_pos(&mut w, 0, 0., 0.);

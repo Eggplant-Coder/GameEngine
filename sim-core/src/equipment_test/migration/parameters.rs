@@ -24,7 +24,7 @@ fn bind_gear(
 
 #[test]
 fn edited_ward_can_be_placed_beyond_original_range_and_regenerates_on_deadline() {
-    let mut w = World::new(Route::new(1, 1), Config::rift(24)).unwrap();
+    let mut w = World::new(Route::new(1, 1), Config::combat_rift(24)).unwrap();
     bind_gear(&mut w, 2055, 1, "OnUse", "Ground", |e| {
         let ward = &mut e["basic_effects"][0]["PlaceWard"];
         ward["range"] = 800.into();
@@ -298,7 +298,7 @@ fn spirit_stack_threshold_and_max_stat_are_independent() {
 
 #[test]
 fn evolved_smite_camp_reward_and_pet_threshold_follow_shared_bindings() {
-    let mut w = World::new(Route::new(1, 1), Config::rift(789)).unwrap();
+    let mut w = World::new(Route::new(1, 1), Config::combat_rift(789)).unwrap();
     let mut c = read_catalog(PACK).unwrap();
     for e in &mut c.jungle.companion_effects {
         match &mut e.basic_effects[0] {
@@ -316,10 +316,10 @@ fn evolved_smite_camp_reward_and_pet_threshold_follow_shared_bindings() {
         }
     }
     install_test_catalog(&mut w, c);
-    w.trade(2, Some(1103), 0).unwrap();
-    assert_eq!(w.s.heroes[2].gear.next_treat_ms, 3300);
+    w.trade(1, Some(1103), 0).unwrap();
+    assert_eq!(w.s.heroes[1].gear.next_treat_ms, 3300);
     w.step_ticks(sec(56)).unwrap();
-    let id = w.actor(2);
+    let id = w.actor(1);
     let monster = |w: &World, kind| {
         w.s.units
             .iter()
@@ -329,19 +329,19 @@ fn evolved_smite_camp_reward_and_pet_threshold_follow_shared_bindings() {
     };
     let blue = monster(&w, MonsterKind::Blue);
     w.settle(vec![Impact::basic(id, blue, 10000.)]).unwrap();
-    assert_eq!(w.s.heroes[2].gear.treats, 1);
-    assert_eq!(w.s.heroes[2].gear.meal, w.tick() + 6);
+    assert_eq!(w.s.heroes[1].gear.treats, 1);
+    assert_eq!(w.s.heroes[1].gear.meal, w.tick() + 6);
     let red = monster(&w, MonsterKind::Red);
     w.s.units[id].pos = w.s.units[red].pos + Point::new(20., 0.);
     w.rebuild_index();
-    w.summoner(2, CommandKind::Smite(red)).unwrap();
+    w.summoner(1, CommandKind::Smite(red)).unwrap();
     let mut hits = vec![];
     w.release_smites(&mut hits);
     close(hits[0].damage, 950.);
     w.settle(vec![Impact::basic(id, red, 10000.)]).unwrap();
-    assert_eq!(w.s.heroes[2].gear.treats, 2);
-    assert_eq!(w.s.heroes[2].items[0], 0);
-    assert_eq!(w.s.heroes[2].gear.jungle, 1103);
+    assert_eq!(w.s.heroes[1].gear.treats, 2);
+    assert_eq!(w.s.heroes[1].items[0], 0);
+    assert_eq!(w.s.heroes[1].gear.jungle, 1103);
 }
 
 #[test]

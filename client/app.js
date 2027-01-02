@@ -60,10 +60,10 @@
    $('help').hidden=$('tip').hidden=true;
    $('loadMode').textContent=readOnly?(live?'即時觀戰':'對戰回放'):practice?'練習模式':'5 對 5';
    $('loadBack').hidden=$('loadRetry').hidden=true;
-   const roles=['下路','上路','打野','中路','輔助'];
+   const roles=RiftDraft.roles;
    for(const [team,row] of loadingScreen.querySelectorAll('.load-team').entries()){
      row.replaceChildren();
-     for(const role of [1,2,3,0,4]){
+     for(const role of [0,1,2,3,4]){
        const i=team*5+role,h=ui.lineup[i],card=document.createElement('div');
        card.dataset.seat=i;
        if(!readOnly&&i===chosen)card.className='is-me';

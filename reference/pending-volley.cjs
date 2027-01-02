@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 require('../client/core.js');
 require('../play/runtime.js');
 const game = new WasmRift(Buffer.from(RiftRuntime.wasm, 'base64'));
-game.start(184, null, {map:'Fixture', record:true});
+game.start(184, null, {map:'Fixture', record:true, roster:['Ashe','Garen','MasterYi','Ahri','Leona','Ezreal','Darius','Vi','Lux','Morgana']});
 assert.equal(game.submit(0, {Learn:'Q'}), null);
 assert.equal(game.submit(0, {AttackMove:{x:2800,y:-440}}), null);
 for (let i=0; i<900 && game.observe(0).me.focus!==4; i++) game.run(1);

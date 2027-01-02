@@ -17,7 +17,7 @@ test('every live champion has a working build, skill order and matching player s
       assert.equal(new Set(bot.strategy.build).size,6);
       for(const id of bot.strategy.build)assert.ok(config.items.some(it=>it.id===id));
       const starter=bot.shop({champion:name,items:[0,0,0,0,0,0],gold:500,treats:0});
-      assert.equal(starter.item===1103,role===2);
+      assert.equal(starter.item===1103,PlayerSeats.roles[role]==='jungle');
     }
   }
 });

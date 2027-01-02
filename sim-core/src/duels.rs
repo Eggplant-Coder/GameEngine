@@ -1,6 +1,6 @@
 use crate::{state::*, *};
 fn arena(champ: Champion) -> World {
-    let mut cfg = Config::fixture(712);
+    let mut cfg = Config::combat_fixture(712);
     cfg.roster[0] = champ;
     let mut w = World::new(Route::new(9, 1), cfg).unwrap();
     for seat in [0usize, 5] {
@@ -281,7 +281,7 @@ fn justice_uses_missing_hp_and_ignores_resistances() {
 }
 #[test]
 fn item_recipes_are_atomic() {
-    let mut w = World::new(Route::new(1, 1), Config::fixture(9001)).unwrap();
+    let mut w = World::new(Route::new(1, 1), Config::combat_fixture(9001)).unwrap();
     w.s.heroes[0].gold = 1100.;
     for item in [1001, 1042, 1042, 3006] {
         issue(&mut w, 0, CommandKind::Buy(item));
@@ -302,7 +302,7 @@ fn move_before_and_after_basic_launch() {
     // The command phase runs before release_basic at the same tick.
     for seat in [0u8, 1, 5] {
         for offset in [-4i32, -3, -2, -1, 0, 1, 3, 7, 12] {
-            let mut w = World::new(Route::new(1, 1), Config::fixture(42)).unwrap();
+            let mut w = World::new(Route::new(1, 1), Config::combat_fixture(42)).unwrap();
             let attacker = w.actor(seat);
             let origin = Point::ZERO;
             w.s.units[attacker].pos = origin;
@@ -364,7 +364,7 @@ fn move_before_and_after_basic_launch() {
 
 #[test]
 fn levels_growth_and_attack_cancellation() {
-    let mut w = World::new(Route::new(22, 1), Config::fixture(73)).unwrap();
+    let mut w = World::new(Route::new(22, 1), Config::combat_fixture(73)).unwrap();
     let target = w.actor(5);
     let me = w.actor(0);
     w.s.units[me].pos = Point::ZERO;
@@ -497,7 +497,7 @@ fn three_champions_contesting_one_hit_follow_the_champion_across_team_swaps() {
     use crate::combat::{DamageType, Impact};
     let champions = [Champion::Ashe, Champion::Garen, Champion::MasterYi];
     let winner = |seed, roles: [usize; 3], victim: u8, reverse: bool| {
-        let mut cfg = Config::fixture(seed);
+        let mut cfg = Config::combat_fixture(seed);
         for (k, i) in roles.iter().copied().enumerate() {
             cfg.roster[i] = champions[k]
         }
@@ -535,7 +535,7 @@ fn tied_shared_barrier_arbitrates_all_holders_once() {
     use crate::combat::{DamageType, Impact};
     let mut first = [0; 2];
     for seed in 1..=64 {
-        let mut w = World::new(Route::new(77, 1), Config::fixture(seed)).unwrap();
+        let mut w = World::new(Route::new(77, 1), Config::combat_fixture(seed)).unwrap();
         let mut claims = Vec::new();
         let caster = w.actor(2);
         let holders = [w.actor(5), w.actor(6)];
@@ -569,7 +569,7 @@ fn tied_shared_barrier_arbitrates_all_holders_once() {
 #[test]
 fn equal_approach_crosses_range_on_the_same_tick_for_every_playable_champion() {
     for champion in Champion::ALL {
-        let mut cfg = Config::fixture(7740);
+        let mut cfg = Config::combat_fixture(7740);
         cfg.roster = [champion; SEATS];
         let initial = World::new(Route::new(1, 1), cfg).unwrap();
         for direct in [true, false] {
@@ -627,7 +627,7 @@ fn equal_approach_crosses_range_on_the_same_tick_for_every_playable_champion() {
 #[test]
 fn attack_range_is_sampled_before_either_side_withdraws() {
     for attacker in [2u8, 7] {
-        let mut cfg = Config::fixture(771);
+        let mut cfg = Config::combat_fixture(771);
         cfg.roster = [Champion::Ashe; SEATS];
         let mut w = World::new(Route::new(7, 1), cfg).unwrap();
         let enemy = 9 - attacker;

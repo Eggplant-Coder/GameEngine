@@ -1,7 +1,8 @@
 {
  "name": "Rift local pipe",
  "entity_identity": "world_slot_generation",
- "major": 4,
+ "seat_roles": ["top", "jungle", "mid", "bot", "support"],
+ "major": 5,
  "minor": 0,
  "header": "<4sHH32s32sQIIHHI",
  "max_bytes": 67108864,

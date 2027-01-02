@@ -1,10 +1,10 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict');
-require('../roster.js');
 require('../../play/data.js');
+require('../roster.js');
 const names=RiftContent.champions.map(c=>c.key);
-const pools=[['ashe','ezreal'],['garen','darius','nasus'],['masteryi','vi','amumu'],
-  ['ahri','lux','kassadin','veigar'],['leona','morgana','blitzcrank']];
+const pools=[['garen','darius','nasus'],['masteryi','vi','amumu'],
+  ['ahri','lux','kassadin','veigar'],['ashe','ezreal'],['leona','morgana','blitzcrank']];
 function check(lineup,seat,pick){
   assert.equal(lineup.length,10);
   assert.equal(new Set(lineup).size,10);
@@ -48,7 +48,7 @@ test('taking the opposite pick swaps only those two seats',()=>{
   }
 });
 test('switching seat or replacing a champion never leaves an off-role bot behind',()=>{
-  let rows=RiftDraft.deal(7250,1,'nasus');
+  let rows=RiftDraft.deal(7250,0,'nasus');
   for(let i=0;i<300;i++){
     const seat=i%10,pick=i%2?rows[seat]:pools[seat%5][i%pools[seat%5].length];
     const old=Object.freeze(rows);

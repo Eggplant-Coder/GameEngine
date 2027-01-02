@@ -1,4 +1,4 @@
-// Seat order is bot, top, jungle, mid, support on each side. Each bit
+// Seat order is top, jungle, mid, bot, support on each side. Each bit
 // exchanges the two champions at that role without advancing the world RNG.
 globalThis.pairedRoster=function pairedRoster(seed){
   // Fold all 32 seed bits into five. Each aligned block of 32 seeds
@@ -15,14 +15,14 @@ globalThis.pairedRoster=function pairedRoster(seed){
 // Normal offline matches sample without replacement. Keep pairedRoster stable
 // for recorded benchmarks, native parity and callers specifying teams=paired.
 globalThis.RiftDraft=(()=>{
-  const pools=[
-    ['ashe','ezreal'],
-    ['garen','darius','nasus'],
-    ['masteryi','vi','amumu'],
-    ['ahri','lux','kassadin','veigar'],
-    ['leona','morgana','blitzcrank']
-  ].map(p=>Object.freeze(p));
-  const roles=['下路','上路','打野','中路','輔助'];
+  const poolByRole={
+    top:['garen','darius','nasus'], jungle:['masteryi','vi','amumu'],
+    mid:['ahri','lux','kassadin','veigar'], bot:['ashe','ezreal'],
+    support:['leona','morgana','blitzcrank']
+  };
+  const labels={top:'上路',jungle:'打野',mid:'中路',bot:'下路',support:'輔助'};
+  const pools=RiftContent.seat_roles.map(r=>Object.freeze(poolByRole[r]));
+  const roles=RiftContent.seat_roles.map(r=>labels[r]);
   function deal(seed,seat,champion,previous=[]){
     if(!Number.isInteger(seat)||seat<0||seat>=10||
        (champion!==undefined&&!pools[seat%5].includes(champion)))

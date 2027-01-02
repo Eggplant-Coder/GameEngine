@@ -2,7 +2,7 @@
 use crate::{combat::Impact, *};
 
 fn start() -> World {
-    World::new(Route::new(1, 1), Config::rift(42)).unwrap()
+    World::new(Route::new(1, 1), Config::combat_rift(42)).unwrap()
 }
 fn hit(w: &mut World, from: EntityId, victim: u8, damage: f64) {
     w.settle(vec![Impact::spell(

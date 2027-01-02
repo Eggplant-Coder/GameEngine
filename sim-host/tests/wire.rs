@@ -34,9 +34,12 @@ fn untrusted_content_cannot_crash_or_allocate_from_count() {
 }
 
 #[test]
-fn v4_has_one_native_layout_and_rejects_old_headers() {
+fn v5_has_one_native_layout_and_rejects_old_headers() {
     let h = build(0, 71, 0, 0, &[]).unwrap();
-    assert_eq!(&h[..8], b"LSB4\x04\0\0\0");
+    assert_eq!(&h[..8], b"LSB5\x05\0\0\0");
+    let mut v4 = h.clone();
+    v4[..8].copy_from_slice(b"LSB4\x04\0\0\0");
+    assert!(decode(&v4).is_err());
     let mut v3 = h.clone();
     v3[..8].copy_from_slice(b"LSB3\x03\0\0\0");
     assert!(decode(&v3).is_err());

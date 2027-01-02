@@ -3,7 +3,7 @@ use crate::{
     *,
 };
 fn game() -> World {
-    World::new(Route::new(4, 1), Config::rift(844)).unwrap()
+    World::new(Route::new(4, 1), Config::combat_rift(844)).unwrap()
 }
 fn fort(w: &World, role: &str, lane: Option<u8>) -> EntityId {
     let i = rift()
@@ -425,7 +425,7 @@ fn mixed_build_structure_attack_adds_both_stats_then_selects_damage_type() {
             (100., 40., 160.),
             (0., 40., 100. / 1.2),
         ] {
-            let mut w = World::new(Route::new(22, 1), Config::fixture(552)).unwrap();
+            let mut w = World::new(Route::new(22, 1), Config::combat_fixture(552)).unwrap();
             let a = w.actor(0);
             w.s.heroes[0].bonus_ad = bonus;
             w.s.heroes[0].ap = ap;

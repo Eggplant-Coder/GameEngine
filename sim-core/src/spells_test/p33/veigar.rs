@@ -124,7 +124,7 @@ fn cast_vision_has_one_deadline_on_either_team() {
 fn brush_visibility_follows_the_point_not_the_caster() {
     let (inside, outside) = brush_edge();
     for dx in [0., 239., 240., 241., 400.] {
-        let mut cfg = Config::rift(234);
+        let mut cfg = Config::combat_rift(234);
         cfg.roster[0] = Champion::Veigar;
         let mut w = scenario(cfg);
         let a = at_pos(&mut w, 0, outside.x, outside.y);

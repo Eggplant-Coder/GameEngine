@@ -11,7 +11,7 @@ const RiftHUD=(()=>{
  const icons=new Set(RiftContent.icons);
  const names=['艾希','蓋倫','易大師','阿璃','雷歐娜','伊澤瑞爾','達瑞斯','菲艾','拉克絲','魔甘娜'];
  const en=['ASHE','GAREN','MASTER YI','AHRI','LEONA','EZREAL','DARIUS','VI','LUX','MORGANA'];
- const roles=['下路','上路','打野','中路','輔助'];
+ const roles=RiftDraft.roles;
  const objectives={FirstScuttle:'峽谷河蟹',Scuttle:'峽谷河蟹',Herald:'峽谷預示者',Elder:'遠古巨龍',
    Infernal:'火龍',Mountain:'地龍',Cloud:'風龍',Ocean:'水龍',Chemtech:'生化科技飛龍',
    Hextech:'海克斯科技飛龍',Baron:'巴龍',Grub:'虛空幼蟲'};
@@ -109,8 +109,8 @@ const RiftHUD=(()=>{
    el.onmouseleave=()=>{$('tip').hidden=true}
  }
  // Public TAB data only. Seats and the hero roster are independent.
- const laneOrder=[1,2,3,0,4],boardOrder=[...laneOrder,...laneOrder.map(i=>i+5)];
- const spellsFor=seat=>seat%5===2?['Smite','Flash']:['Flash','Heal'];
+ const laneOrder=[0,1,2,3,4],boardOrder=[...laneOrder,...laneOrder.map(i=>i+5)];
+ const spellsFor=seat=>RiftContent.seat_roles[seat%5]==='jungle'?['Smite','Flash']:['Flash','Heal'];
  const spellNames={Flash:'閃現',Smite:'重擊',Heal:'治癒'};
  const elements=['Infernal','Mountain','Ocean','Cloud','Hextech','Chemtech'];
  const glyph={
@@ -122,11 +122,11 @@ const RiftHUD=(()=>{
    dragon:'M1 2l7 4 4-4 4 4 7-4-3 10-3-3-1 5-4 8-4-8-1-5-3 3zM9 8l3 5 3-5-3-2z',
    switch:'M2 7h13V3l7 6-7 5v-4H2zm20 10H9v4l-7-6 7-4v4h13z',
    watch:'M1 12Q12-4 23 12 12 28 1 12M6 12a6 6 0 1 0 12 0 6 6 0 1 0-12 0M9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0',
-   0:'M3 3h14l-4 4H7v6l-4 4zm18 4v14H7l4-4h6v-6zM9 9h6v6H9z',
-   1:'M3 3h14l-4 4H7v6l-4 4zm18 4v14H7l2-2h10V9zM9 9h6v6H9z',
-   2:'M1 5l7 6L5 1q8 6 7 16l7-16-2 9 6-5-6 11-5 7-5-7z',
-   3:'M3 3h13l-4 4H7v5l-4 4zm18 5v13H8l4-4h5v-5zM2 20 20 2h3v3L5 23H2z',
-   4:'M1 5h8l3 4 3-4h8l-5 6-4-1 2 9-4 4-4-4 2-9-4 1zM9 2h6l-3 5z'
+   bot:'M3 3h14l-4 4H7v6l-4 4zm18 4v14H7l4-4h6v-6zM9 9h6v6H9z',
+   top:'M3 3h14l-4 4H7v6l-4 4zm18 4v14H7l2-2h10V9zM9 9h6v6H9z',
+   jungle:'M1 5l7 6L5 1q8 6 7 16l7-16-2 9 6-5-6 11-5 7-5-7z',
+   mid:'M3 3h13l-4 4H7v5l-4 4zm18 5v13H8l4-4h5v-5zM2 20 20 2h3v3L5 23H2z',
+   support:'M1 5h8l3 4 3-4h8l-5 6-4-1 2 9-4 4-4-4 2-9-4 1zM9 2h6l-3 5z'
  };
  const mark=k=>`<svg aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="${glyph[k]}"/></svg>`;
  const campData=new Map(RiftContent.jungle.monsters.map(m=>[m.kind,m]));
@@ -209,7 +209,7 @@ const RiftHUD=(()=>{
      $('lobby').classList.add('drafting');
      tray.hidden=false;
      document.querySelector('.selection-label b').textContent='先選席位，再挑英雄';
-     for(const index of [1,2,3,0,4]){
+     for(const index of [0,1,2,3,4]){
        const group=document.createElement('div'),title=document.createElement('div');
        group.className='pool';group.dataset.role=index;title.textContent=roles[index];
        group.style.gridTemplateColumns='repeat('+RiftDraft.pools[index].length+',var(--tile))';
@@ -265,7 +265,7 @@ const RiftHUD=(()=>{
    }
 
 bind(i){
-     this.seat=i;this.ally=i<5?0:1;this.hero=this.lineup[i];this.jungle=i%5===2;
+     this.seat=i;this.ally=i<5?0:1;this.hero=this.lineup[i];this.jungle=RiftContent.seat_roles[i%5]==='jungle';
      this.summoners=spellsFor(i);
      $('portrait').firstElementChild.src=this.hero.skin;
      $('skills').replaceChildren();
@@ -516,7 +516,7 @@ drawMap(){
        const status=dead?`<span class="respawn-count">${wait>0?wait+'s':'×'}</span>`:
          visible?'':'<span class="sb-fog" title="不在視野內">?</span>';
        return `<div class="scoreline side${team}${mine?' is-me':''}${dead?' is-dead':''}${known?'':' unseen'}" data-seat-id="${i}">
-         ${button}<span class="sb-spells">${summoners}</span><span class="sb-role" title="${roles[role]}">${mark(role)}</span>
+         ${button}<span class="sb-spells">${summoners}</span><span class="sb-role" title="${roles[role]}">${mark(RiftContent.seat_roles[role])}</span>
          <img class="board-icon" src="${hero.skin}" alt="${hero.cn}" draggable="false">
          <span class="sb-badges">${status}${ult}<b>${level||'–'}</b></span>
          <span class="sb-cs" title="${h?h.cs+' CS':'尚無補兵資訊'}">${h?.cs??'–'}</span>

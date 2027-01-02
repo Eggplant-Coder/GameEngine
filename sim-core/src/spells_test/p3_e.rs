@@ -29,7 +29,7 @@ fn real_brush_hidden_targets_take_ground_damage_without_granting_target_lock() {
         })
         .expect("a walkable brush edge in the Rift");
     for distance in [0., 150., 200., 201., 300., 550.] {
-        let mut cfg = Config::rift(233);
+        let mut cfg = Config::combat_rift(233);
         cfg.roster[0] = Champion::Nasus;
         let mut w = super::p3_candidates::scenario(cfg);
         let a = at_pos(&mut w, 0, foe.x + 550., foe.y);

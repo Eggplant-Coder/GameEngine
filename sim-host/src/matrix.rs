@@ -241,7 +241,7 @@ pub(super) fn player(out: &mut Output, seat: usize, actor: &UnitView, u: &HeroVi
         floats(&mut out[INVENTORY], row);
     }
     let flash = (1., u.flash_ready);
-    let pair = if seat % 5 == 2 {
+    let pair = if seat_role(seat) == Role::Jungle {
         [(3., u.smite_ready), flash]
     } else {
         [flash, (2., u.heal_ready)]

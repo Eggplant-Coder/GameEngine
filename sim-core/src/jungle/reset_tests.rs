@@ -1,7 +1,7 @@
 use super::*;
 
 fn input(w: &mut World, kind: CommandKind, ticks: u32) {
-    let seat = 2;
+    let seat = 1;
     let seq = w.last_sequence(seat).unwrap() + 1;
     w.submit(
         w.seat(seat).unwrap(),
@@ -19,7 +19,7 @@ fn input(w: &mut World, kind: CommandKind, ticks: u32) {
 
 fn new_raptors() -> (World, usize, Point) {
     let mut cfg = Config::rift(7250);
-    cfg.roster.swap(2, 7);
+    cfg.roster.swap(1, 6);
     cfg.roster.swap(3, 8);
     cfg.roster.swap(4, 9);
     let mut w = World::new(Route::new(1, 1), cfg).unwrap();
@@ -76,7 +76,7 @@ fn pull_and_return(pull: Point, expected: u32) {
     input(&mut w, CommandKind::Move(Point::new(750., 4300.)), 404);
     input(&mut w, CommandKind::Move(point), 384);
     assert_eq!(w.tick(), 3260);
-    let vi = w.actor(2);
+    let vi = w.actor(1);
     input(&mut w, CommandKind::Attack(big), 1);
     let mut counter = 0;
     for _ in 1..484 {
@@ -108,7 +108,7 @@ fn occupied_home_cannot_pin_a_hard_reset_forever() {
     let (mut w, site, _) = new_raptors();
     let t = w.tick();
     let m = camp(&w, site).members[5];
-    let block = w.actor(2);
+    let block = w.actor(1);
     let u = &mut w.s.units[block];
     u.pos = m.home;
     u.previous = m.home;

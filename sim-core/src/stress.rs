@@ -26,7 +26,7 @@ fn arrow(w: &mut World, cast: u64) -> Payload {
     }))
 }
 fn stress_world() -> World {
-    let mut w = World::new(Route::new(1, 1), Config::fixture(91)).unwrap();
+    let mut w = World::new(Route::new(1, 1), Config::combat_fixture(91)).unwrap();
     for i in 0u32..646 {
         let kind = match i {
             0..64 => Kind::Summon,
@@ -94,7 +94,7 @@ fn dense_fight_no_capacity_loss() {
 
 #[test]
 fn stale_projectile_source_no_wrong_kill_or_crash() {
-    let mut w = World::new(Route::new(1, 1), Config::fixture(91)).unwrap();
+    let mut w = World::new(Route::new(1, 1), Config::combat_fixture(91)).unwrap();
     let src =
         w.s.units
             .insert(Unit::blank(Kind::Summon, Team::Blue, Point::ZERO, 555));
@@ -158,7 +158,7 @@ fn shot_contact_and_vision_against_full_scan() {
 
 #[test]
 fn active_world_hash_survives_legal_row_permutations() {
-    let mut w = World::new(Route::new(70, 1), Config::rift(7014)).unwrap();
+    let mut w = World::new(Route::new(70, 1), Config::combat_rift(7014)).unwrap();
     w.step_ticks(sec(62)).unwrap();
     for s in 0..10 {
         let cmd = Command {
@@ -187,7 +187,7 @@ fn active_world_hash_survives_legal_row_permutations() {
 
 #[test]
 fn checked_snapshot_rejects_valid_checksum_with_invalid_indices_or_numbers() {
-    let w = World::new(Route::new(34, 2), Config::rift(441)).unwrap();
+    let w = World::new(Route::new(34, 2), Config::combat_rift(441)).unwrap();
     for mode in 0..5 {
         let mut other = w.clone();
         match mode {
@@ -216,7 +216,7 @@ fn checked_snapshot_rejects_valid_checksum_with_invalid_indices_or_numbers() {
 // Exercise both original lane geometry and the real objective pit. Extra bodies
 // are stationary collision targets. They have no controller or movement logic.
 fn terrain_stress(dense: bool) -> World {
-    let mut w = World::new(Route::new(8, 1), Config::rift(8877)).unwrap();
+    let mut w = World::new(Route::new(8, 1), Config::combat_rift(8877)).unwrap();
     let g = &rift().geo;
     let pit = g.camps.iter().find(|c| c.id == "baron").unwrap().members[0].pos;
     let positions: Vec<_> = g
@@ -340,7 +340,7 @@ fn projectile_columns_keep_order_at_capacity_edges() {
 }
 #[test]
 fn saturated_inbox_rejects_atomically_and_event_gaps_are_detectable() {
-    let mut w = World::new(Route::new(72, 1), Config::fixture(777)).unwrap();
+    let mut w = World::new(Route::new(72, 1), Config::combat_fixture(777)).unwrap();
     let seat = w.seat(0).unwrap();
     let key = w.route();
     let c = |seq| Command {
@@ -367,7 +367,7 @@ fn saturated_inbox_rejects_atomically_and_event_gaps_are_detectable() {
         (3073, 4097, 1024)
     );
     assert_eq!(log.capture(&w), Err(Reject::Capacity));
-    let mut reset = World::new(Route::new(22, 1), Config::fixture(777)).unwrap();
+    let mut reset = World::new(Route::new(22, 1), Config::combat_fixture(777)).unwrap();
     let mut log = TraceLog::new(&reset).unwrap();
     assert_eq!(log.capture(&w), Err(Reject::StaleWorld));
     reset.step_ticks(2).unwrap();

@@ -1,7 +1,7 @@
 // Test only the ABI of the local rule controller. No training, optimization or weight I/O.
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const root=path.resolve(__dirname,'..');
-require('../client/roster.js');require('../play/data.js');require('../client/player-input.js');require('../client/core.js');
+require('../play/data.js');require('../client/roster.js');require('../client/player-input.js');require('../client/core.js');
 const load=p=>fs.readFileSync(path.resolve(root,p));
 const wasm=load('target/wasm32-unknown-unknown/release/sim_web.wasm');
 const args=process.argv.filter(v=>v!=='--paired');

@@ -11,17 +11,17 @@ from python.rift import Host
 with Host.published(threads=1) as host:
     world = host.create([7001], limit_ms=3_600_000)[0]
     player = PlayerAdapter(host, world, action_delay_ticks=1)
-    blue = player.observe(seat=1)
-    red = player.observe(seat=6)
+    blue = player.observe(seat=0)
+    red = player.observe(seat=5)
     result = player.step({
-        1: {"op": "Move", "point": [-300, 300]},
-        6: {"op": "Learn", "slot": "Q"},
+        0: {"op": "Move", "point": [-300, 300]},
+        5: {"op": "Learn", "slot": "Q"},
     })
     print(blue["tick"], red["tick"], result["tick"])  # 0 0 4
-    print(player.observe(seat=6)["me"]["ranks"])
+    print(player.observe(seat=5)["me"]["ranks"])
 ```
 
-| 席位 | 下路 | 上路 | 打野 | 中路 | 輔助 |
+| 席位 | 上路 | 打野 | 中路 | 下路 | 輔助 |
 |---|---:|---:|---:|---:|---:|
 | 藍方 | 0 | 1 | 2 | 3 | 4 |
 | 紅方 | 5 | 6 | 7 | 8 | 9 |
@@ -68,8 +68,8 @@ with Host.published() as host:
     adapter = PlayerAdapter(host, host.create(range(7001, 7033)))
     obs = adapter.observe_raw()
     assert obs.layout == "trusted_v2"
-    top_hp = obs.self_state[:, 1::5, SelfF.HP]      # [32, 2]
-    enemy_top = obs.heroes[0, 1, 6]                 # 紅方眼中的藍上
+    top_hp = obs.self_state[:, 0::5, SelfF.HP]      # [32, 2]
+    enemy_top = obs.heroes[0, 1, 5]                 # 紅方眼中的藍上
     if enemy_top[HeroF.VISIBLE]:
         print(enemy_top[HeroF.HP])
     start, count = obs.units_start[0,1], obs.units_count[0,1]
@@ -96,11 +96,11 @@ with Host.published() as host:
 
 ## V7 公開資訊與遷移
 
-A003 使用 `trusted_v2` 和 `observe_raw_trusted_v2`，只搭配 LSB 4.0。讀取前核對能力與布局，禁止把舊 33 欄張量直接補零或換標籤。原始操作、Self 及非英雄物件的欄序不變。
+A003 使用 `trusted_v2` 和 `observe_raw_trusted_v2`，只搭配 LSB 5.0。讀取前核對能力與布局，禁止把舊 33 欄張量直接補零或換標籤。原始操作、Self 及非英雄物件的欄序不變。
 
 | HeroF | 意義 |
 | --- | --- |
-| 0–27 | `CHAMPION`、`TEAM` 從 Tick 0 公開。角色分路由相對列索引對 5 取餘數決定，順序為 bot、top、jungle、mid、support。`observe(seat=...)` 的 `scoreboard[ally/enemy][role].champion` 提供相同陣容。位置、生命、魔力、裝備和施法依視野或最後可見畫面提供。開局得知身分不建立 Last Seen 或點擊目標。 |
+| 0–27 | `CHAMPION`、`TEAM` 從 Tick 0 公開。角色分路由相對列索引對 5 取餘數決定，順序為 top、jungle、mid、bot、support。`observe(seat=...)` 的 `scoreboard[ally/enemy][role].champion` 提供相同陣容。位置、生命、魔力、裝備和施法依視野或最後可見畫面提供。開局得知身分不建立 Last Seen 或點擊目標。 |
 | 28–31 | `KILLS, DEATHS, ASSISTS, CS`。公開人頭即時更新已知 KDA，不帶出霧中的 CS、裝備或位置 |
 | 32–33 | `DEAD, RESPAWN_SECONDS`。已知死亡及向上取整的倒數。倒數到期不會刷新歷史位置 |
 | 34–35 | `VISIBLE, AGE_SECONDS`。年齡只反映畫面，不因公告刷新。己方年齡固定為 0，死亡時可見旗標為 0 |
@@ -124,7 +124,7 @@ from engine.python.rift import Host
 |---|---|
 | `PlayerAdapter(host, world, seat=1)` | `p = PlayerAdapter(host, world)`，讀取時用 `p.observe(seat=1)` |
 | `MirrorAdapter` 分開讀兩隊 | 同一個 `p` 依序呼叫 `p.observe(seat=1)` 與 `p.observe(seat=6)` |
-| `match.step(blue, red)` | 兩位上路各有一筆操作時用 `p.step({1: blue_action, 6: red_action})` |
+| `match.step(blue, red)` | 兩位上路各有一筆操作時用 `p.step({0: blue_action, 5: red_action})` |
 | 從 Step 回傳值取 HUD | `result = p.step(actions)` 後讀 `p.observe(seat=i)["me"]` |
 | `host.step_decision(worlds, commands, mask=..., required=...)` | 直接使用原始 Host 的呼叫端改用 `host.step_ticks(worlds, 4, commands, mask=...)` |
 | 以 `advanced / 60` 計算秒數 | `result["advanced_ticks"] * host.tick_ms / 1000`。Host 原始欄位仍為 `batch.results[i]["advanced"]` |
@@ -137,7 +137,7 @@ from engine.python.rift import Host
 
 Adapter 透過 Host 從 `play/player-data.json` 讀取 `selection_radius`。這張表與 Chrome 使用相同的來源資料，無須讀取前端 JS。近戰兵、遠程兵為 115，砲車 140，超級兵 145，防禦塔 130，英雄按角色設定。未設定的單位沿用觀測中的戰鬥半徑。這些距離以地圖單位計算，忽略選取高度。調整設定後須重新打包，開啟新 Host 才會讀到新資料。
 
-公開契約為 A003。建立 World 前可查詢 `PlayerAdapter.API_VERSION` 與 `PlayerAdapter.CAPABILITIES`。`Host.published()` 會檢查 LSB 4.0、執行檔與玩家資料表，並將配套資料保留至 Host 關閉。用 `host.release_version` 取得 R、A、B 整數，用 `host.rules_fingerprint` 取得規則指紋。既有的 `host.release(world)` 仍用來釋放對局。
+公開契約為 A003。建立 World 前可查詢 `PlayerAdapter.API_VERSION` 與 `PlayerAdapter.CAPABILITIES`。`Host.published()` 會檢查 LSB 5.0、執行檔與玩家資料表，並將配套資料保留至 Host 關閉。用 `host.release_version` 取得 R、A、B 整數，用 `host.rules_fingerprint` 取得規則指紋。既有的 `host.release(world)` 仍用來釋放對局。
 
 | op | 其他欄位 | 行為 |
 | --- | --- | --- |
@@ -197,7 +197,7 @@ Adapter 透過 Host 從 `play/player-data.json` 讀取 `selection_radius`。這�
 
 ### TAB 裝備
 
-單席、全隊與對練觀測都有十個固定位置。先依 `ally`、`enemy` 分隊，再用 `bot`、`top`、`jungle`、`mid`、`support` 查詢。每個位置包含 `champion`、`items` 和 `current`。裝備 ID 可直接對照商店。當前可見的英雄在 `units` 裡也有 `items`。
+單席、全隊與對練觀測都有十個固定位置。先依 `ally`、`enemy` 分隊，再用 `top`、`jungle`、`mid`、`bot`、`support` 查詢。每個位置包含 `champion`、`items` 和 `current`。裝備 ID 可直接對照商店。當前可見的英雄在 `units` 裡也有 `items`。
 
 ```python
 bot = obs["scoreboard"]["enemy"]["bot"]

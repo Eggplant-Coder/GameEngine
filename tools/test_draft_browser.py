@@ -2,7 +2,7 @@
 import argparse
 from browser import ENGINE, launch, sync_playwright
 
-ADDITIONS = [('nasus',1),('amumu',7),('kassadin',3),('blitzcrank',9),('veigar',8)]
+ADDITIONS = [('nasus',0),('amumu',6),('kassadin',2),('blitzcrank',9),('veigar',7)]
 
 
 def check_catalog(page):
@@ -60,9 +60,9 @@ def check(page, practice):
         assert page.evaluate('Array.from(document.querySelectorAll(".pick img, #abilities img")).every(el=>el.naturalWidth>0)')
         page.click('#practiceStart' if practice else '#enter')
         wait("s=>RiftTest.frame?.seat===s && !RiftTest.loading && RiftTest.frame.tick>=10",arg=seat)
-        # Opponents that were never in sight can have no public TAB row yet.
+        # All ten draft identities are public even in fog.
         tab=page.evaluate('RiftTest.frame.tab.map(u=>u.champion?.toLowerCase()??null)')
-        assert all(k is None or k==lineup[i] for i,k in enumerate(tab))
+        assert tab == lineup
         assert tab[seat]==hero
         assert page.evaluate('RiftTest.frame.me.level')==1
         assert page.locator('#practiceTools').is_visible()==practice

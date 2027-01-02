@@ -1,4 +1,4 @@
-//! LSB4: one, bounded, little-endian message per host round trip.
+//! LSB5: one, bounded, little-endian message per host round trip.
 //! Local trusted coordinator on stdio. Seats cannot upload snapshots.
 use crate::{Scheduler, encode::*};
 #[path = "replay_file.rs"]
@@ -15,7 +15,7 @@ pub const HEADER: usize = 96;
 pub const MAX_BYTES: usize = 64 * 1024 * 1024;
 const MAX_WORLDS: usize = 256;
 const SCHEMA: &[u8] = include_bytes!("../../protocol/schema.json");
-const VERSION: [u8; 4] = [4, 0, 0, 0];
+const VERSION: [u8; 4] = [5, 0, 0, 0];
 include!(concat!(env!("OUT_DIR"), "/native_schema.rs"));
 pub(crate) fn stride(k: u32) -> usize {
     STRIDES[k as usize]
@@ -88,7 +88,7 @@ impl Packet<'_> {
     }
 }
 pub fn decode(b: &[u8]) -> Result<Packet<'_>, u32> {
-    if b.len() < HEADER || b.len() > MAX_BYTES + HEADER || &b[..4] != b"LSB4" {
+    if b.len() < HEADER || b.len() > MAX_BYTES + HEADER || &b[..4] != b"LSB5" {
         return Err(29);
     }
     if b[4..8] != VERSION {
@@ -149,7 +149,7 @@ fn write_header(
     bytes: usize,
     n: usize,
 ) {
-    out.extend(b"LSB4");
+    out.extend(b"LSB5");
     out.extend(VERSION);
     out.extend(schema_hash());
     out.extend(shared_rules().hash);

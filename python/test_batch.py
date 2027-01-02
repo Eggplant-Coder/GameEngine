@@ -4,6 +4,16 @@ import numpy as np
 from rift import Host, EngineError, BatchError, SCHEMA
 
 class BatchTests(unittest.TestCase):
+    def test_public_role_order_and_r006_boundary(self):
+        from pathlib import Path
+        self.assertEqual(tuple(SCHEMA["seat_roles"]), ('top','jungle','mid','bot','support'))
+        self.assertEqual(self.service.info['roster'], [
+            'Garen','MasterYi','Ahri','Ashe','Leona',
+            'Darius','Vi','Lux','Ezreal','Morgana'])
+        old = Path(__file__).resolve().parents[1]/'releases/R006.A002.B0008/sample.lrp'
+        with self.assertRaises(EngineError):
+            self.service.replay(old.read_bytes())
+
     def setUp(self):
         self.service=Host(threads=3)
     def tearDown(self):

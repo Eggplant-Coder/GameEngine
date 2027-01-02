@@ -13,7 +13,7 @@ fn rule<'a>(s: &'a mut Ability, key: &str) -> &'a mut EffectDefinition {
 
 #[test]
 fn recast_only_ends_the_callers_field_even_when_both_keys_and_points_match() {
-    let mut cfg = Config::fixture(27);
+    let mut cfg = Config::combat_fixture(27);
     cfg.roster[9] = Champion::Lux;
     let mut w = game_with_config(cfg);
     let first = at_pos(&mut w, 8, 0., 0.);

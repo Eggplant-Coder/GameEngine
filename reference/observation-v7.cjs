@@ -4,13 +4,14 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 require('../play/data.js');
+require('../client/roster.js');
 const elements = new Map();
 const document = { getElementById(id) {
   if (!elements.has(id)) elements.set(id, {innerHTML:'',replaceChildren(){this.innerHTML=''},querySelectorAll(){return []}});
   return elements.get(id);
 }};
 const js = fs.readFileSync('client/hud.js','utf8');
-const ui = vm.runInNewContext(js+'\n;RiftHUD',{RiftContent,document});
+const ui = vm.runInNewContext(js+'\n;RiftHUD',{RiftContent,RiftDraft,document});
 const get = id => document.getElementById(id).innerHTML;
 const hud = Object.assign(Object.create(ui.HUD.prototype),{
   lineup:ui.defaultLineup, bySeat:Array(10).fill(null), seat:1, feed:[], view:{team:'Blue'}
@@ -23,8 +24,8 @@ const f={tick:772,seat:1,kills:[1,0],units:[],tab,scoreboard,me:scoreboard[1],ev
 hud.frame(f,true);
 hud.board();
 const feed=get('feed');
-assert.match(feed,/ashe\.png/);
-assert.match(feed,/ezreal\.png/);
+assert.match(feed,/garen\.png/);
+assert.match(feed,/darius\.png/);
 assert.equal((feed.match(/<img/g)||[]).length,4);
 assert.match(get('scoreboard'),/40 CS/);
 assert.match(get('scoreboard'),/0 \/ 1 \/ 0/);
@@ -42,7 +43,10 @@ console.log('V7 TAB, assist portraits, expiry and stale client cache isolation p
 
 require('../client/core.js');
 const game = new WasmRift(fs.readFileSync('target/wasm32-unknown-unknown/release/sim_web.wasm'));
-game.start(42,null,{record:true});
+game.start(42,null,{record:true,roster:['Ashe','Garen','MasterYi','Ahri','Leona','Ezreal','Darius','Vi','Lux','Morgana']});
+hud.lineup = game.roster.map(name=>ui.champions.find(h=>h.key===name.toLowerCase()));
+const oldTape = JSON.parse(fs.readFileSync('releases/R006.A002.B0008/sample.rift'));
+assert.throws(()=>game.startReplay(oldTape), /規則版本或指紋不符/);
 const opening = [game.observe(1), game.observe(6)];
 const draft = opening[0].tab.map(row => row.champion);
 assert.ok(draft.length === 10 && draft.every(name => name != null));

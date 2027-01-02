@@ -6,7 +6,7 @@ use crate::duels::install_test_catalog;
 use crate::intercept::{Barrier, Center, End, Termination};
 
 fn arena() -> World {
-    let mut cfg = Config::fixture(27);
+    let mut cfg = Config::combat_fixture(27);
     cfg.roster[9] = Champion::Lux;
     let mut w = game_with_config(cfg);
     let mut c = read_catalog(PACK).unwrap();

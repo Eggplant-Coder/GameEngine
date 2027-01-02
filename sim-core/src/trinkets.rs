@@ -95,7 +95,7 @@ impl World {
                 (EventKind::Flash, None)
             }
             CommandKind::Heal(p) => {
-                if matches!(i, 2 | 7) {
+                if crate::seat_role(i) == crate::Role::Jungle {
                     return Err(Reject::Unavailable);
                 }
                 if b.heal_ready > t {
@@ -188,7 +188,7 @@ impl World {
                 (EventKind::Ward, Some(ward))
             }
             CommandKind::Smite(target) => {
-                if !matches!(i, 2 | 7) {
+                if crate::seat_role(i) != crate::Role::Jungle {
                     return Err(Reject::Unavailable);
                 }
                 if b.smite_ready > t || b.smites == 0 {

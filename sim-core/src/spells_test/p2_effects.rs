@@ -300,7 +300,7 @@ fn the_expiring_effect_commits_before_a_new_order_on_the_same_tick() {
 #[test]
 fn replay_cutoff_with_four_pending_arrows_is_deterministic() {
     let route = Route::new(901, 1);
-    let mut s = Recorded::new(route, Config::fixture(184)).unwrap();
+    let mut s = Recorded::new(route, Config::combat_fixture(184)).unwrap();
     let issue = |s: &mut Recorded, seq, kind| {
         let tick = s.world().tick();
         s.issue(

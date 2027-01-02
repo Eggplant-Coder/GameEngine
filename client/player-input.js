@@ -1,12 +1,13 @@
 // The policy only sees public positions and its own HUD. This boundary alone
 // owns the association between a clickable circle and a Rust entity handle.
 globalThis.PlayerSeats=class PlayerSeats {
-  static roles=Object.freeze(['bot','top','jungle','mid','support']);
+  static roles=globalThis.RiftContent?.seat_roles;
   static roleOf(seat){
     if(!Number.isInteger(seat)||seat<0||seat>=10)throw Error('Invalid player seat');
     return PlayerSeats.roles[seat%5];
   }
   constructor(data,team,mask,create){
+    PlayerSeats.roles??=Object.freeze(data.seat_roles.slice());
     this.team=team;
     this.mask=mask;
     this.data=data;
